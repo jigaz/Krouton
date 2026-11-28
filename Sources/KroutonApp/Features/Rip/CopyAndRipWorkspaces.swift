@@ -288,11 +288,11 @@ struct CopyAndRipWorkspaceView: View {
             MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 14) {
-                        Toggle(KroutonL10n.tr("Fit Dual-Layer DVD-9 (8.5 GB) onto Single-Layer DVD-5 (4.7 GB) (Experimental)"), isOn: Bindable(store).fitToDiscDVD9Shrink).toggleStyle(.checkbox).font(.caption.bold())
+                        Toggle(KroutonL10n.tr("Fit Dual-Layer DVD-9 (8.5 GB) onto Single-Layer DVD-5 (4.7 GB)"), isOn: Bindable(store).fitToDiscDVD9Shrink).toggleStyle(.checkbox).font(.caption.bold())
                         Toggle(KroutonL10n.tr("Keep the DVD menus (off: the disc plays every title in order)"), isOn: Bindable(store).preserveMenusAndExtras).toggleStyle(.checkbox).font(.caption)
                         Spacer()
                     }
-                    Text("Experimental: each chapter is re-encoded on its own, so a player may pause briefly between chapters, and titles with several camera angles can't be shrunk. It hasn't been checked on many players, so play the image before burning.")
+                    Text("Each chapter is re-encoded on its own, so a player may pause briefly between chapters. Titles with several camera angles can't be shrunk. Play the image in a player before burning a stack.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let kbps = shrinkRetryKbps {
                         Button("Shrink Again at \(kbps) kbps") { startVideoOrDiscExtraction(isShrinkTask: true) }

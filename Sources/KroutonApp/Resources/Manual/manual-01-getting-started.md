@@ -44,6 +44,7 @@ Krouton is young. These parts are finished and tested on real drives:
 - Rescuing a damaged data disc into an image, with a ddrescue-style map so you can retry later.
 - Saving a DVD's titles as MKV files (with ffmpeg) or as MPEG files.
 - High-definition video on a DVD (AVCHD) that Blu-ray players play, from ordinary video files (with ffmpeg).
+- Shrinking a dual-layer DVD onto a single-layer disc (with ffmpeg). Chapters are kept, but a player may pause briefly between them, and multi-angle titles can't be shrunk.
 - Already-authored DVD-Video (a VIDEO_TS folder) and Blu-ray video (a BDMV folder, written as UDF 2.50).
 - Identifying console disc images (Wii, GameCube, PlayStation, Dreamcast, Saturn, Xbox) and burning them as they are.
 - Ripping audio CDs, with MusicBrainz lookup and per-track checksums.
@@ -58,7 +59,6 @@ These are still being built. Their screens are there so you can see where Krouto
 - Audio CDs on many players and drives. Krouton burns them session-at-once with CD-Text, but this hasn't been tried on many drives yet; burn one and play it before making more.
 - DVD-Audio, Video CD and Photo CD discs can't be made yet.
 - Authoring DVD or Blu-ray menus from plain video files.
-- Shrinking a dual-layer DVD onto a single-layer disc (experimental). Chapters are kept, but a player may pause briefly between them, multi-angle titles can't be shrunk, and it hasn't been checked on many players yet.
 - AVCHD discs on players: the format follows the Blu-ray specification and libbluray reads it, but it hasn't been checked on many players yet.
 - Quality grading of a burned disc. Krouton can't run a C1/C2 error scan yet, so the burn report says the disc was not measured and the certificate can't be copied.
 - Burning .gdi images (Dreamcast GD-ROM) and compressed images (.wbfs, .rvz, .chd). Krouton names these and explains how to convert them, but can't burn them.
