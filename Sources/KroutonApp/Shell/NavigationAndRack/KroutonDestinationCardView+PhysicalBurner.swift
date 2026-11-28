@@ -29,9 +29,15 @@ extension KroutonDestinationCardView {
 
         VStack(alignment: .leading, spacing: 10) {
                 if driveManager.availableDrives.isEmpty {
-                    HStack {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        Text(KroutonL10n.tr("No USB Optical Drive Connected")).font(.system(size: 11, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Text(KroutonL10n.tr("No Optical Drive Connected")).font(.system(size: 11, weight: .semibold))
+                        }
+                        Text("Switch this card to a Disc Image File or a Krouton Server.")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     Menu {
@@ -191,15 +197,12 @@ extension KroutonDestinationCardView {
                         }
                         HStack(spacing: 8) {
                             if batchSt.countdownSecondsRemaining == nil {
+                                // For a blank put in without the tray reporting an eject. The
+                                // Auto-Load monitor still checks it's blank and starts the copy.
                                 Button {
-                                    driveManager.triggerImmediateBatchCountdownForTesting(
-                                        driveID: activeCardDriveID,
-                                        countdownSeconds: store.autoLoadCountdownSeconds
-                                    ) {
-                                        store.executeSingleDestination(item, driveManager: driveManager, primarySelectedDrive: primarySelectedDrive)
-                                    }
+                                    driveManager.acceptDiscAlreadyInDrive(for: activeCardDriveID)
                                 } label: {
-                                    Text("Simulate Blank Disc Insert (\(store.autoLoadCountdownSeconds)s)")
+                                    Text("Use the Disc in the Drive")
                                         .font(.system(size: 9, weight: .bold))
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 3)

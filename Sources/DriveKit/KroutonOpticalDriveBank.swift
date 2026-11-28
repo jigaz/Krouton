@@ -11,21 +11,34 @@ import OpticalCore
 import SwiftUI
 import os
 
+/// The drives of this Mac and everything that runs on them: it polls DiscRecording for drives every
+/// 2 seconds, runs one burn, erase, rip or copy at a time, and publishes progress and telemetry for
+/// the UI. Only `KroutonBurnCoordinator` (BurnKit) starts a burn.
 @Observable
 @MainActor
 public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriveTelemetryStore {
     public var mediaKind: OpticalMediaKind {
         OpticalMediaKind(mediaDescription: availableDrives.first?.mediaType ?? "DVD-R")
     }
+    /// The drives found by the last poll.
     public var availableDrives: [KroutonOpticalDriveInfo] = []
+    /// The drive the user picked, if any.
     public var selectedDrive: KroutonOpticalDriveInfo?
+    /// The latest status line for the drive panel.
     public var hardwareStatusLog: String = "Scanning IOKit / DiscRecording bus..."
 
-        public var isExecutingQueue: Bool = false
+    /// True while a job runs, or a burn is being prepared; polling pauses meanwhile.
+    public var isExecutingQueue: Bool = false
+    /// How many times Abort was chosen (`abortActiveBurn`); see `beginPreparingBurn`.
+    public internal(set) var abortRequestCount = 0
+    var preparingBurnCount = 0
+    /// What the running job is doing, for display.
     public var activeJobPhase: String = "Idle"
     public var activeJobProgress: Double = 0.0
     public var activeJobDetail: String = ""
+    /// Live burn graph state per drive ID.
     public var driveTelemetry: [String: KroutonDrivePhaseScopeTelemetry] = [:]
+    /// Multi-copy run state per drive ID.
     public var batchStates: [String: KroutonBatchBurnState] = [:]
     var batchCountdownTimers: [String: Timer] = [:]
     var perDriveTimers: [String: Timer] = [:]
@@ -43,6 +56,7 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
     public var writeStrategyText: String = "P-CAV / CLV"
     var activeTrackNumber: Int = 1
     public var elapsedSeconds: Int = 0
+    /// The report of the last job that finished.
     public var completionReport: KroutonBurnSessionReport? = nil
 
     var pollTimer: Timer?
@@ -89,22 +103,30 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
         return stripped.isEmpty ? "Optical Media" : stripped
     }
 
+    /// What the media type alone says about a disc. DiscRecording reports no book type and no
+    /// recording layer, so those say so, with what is typical for the format; the laser and the
+    /// sector layout follow from the format's standard and are named as such.
     static func deduceMediaPhysics(mediaType: String, isErasable: Bool) -> (book: String, dye: String, laser: String, block: String) {
+        let book = "\(mediaType): book type not read from the disc"
         if mediaType.contains("BD") {
-            let book = isErasable ? "Blu-ray System Description BD-RE Part 1" : "Blu-ray System Description BD-R Part 1"
-            let dye = isErasable ? "GeSbTe Phase-Change Recording Layer" : "HTL Inorganic / M-DISC Rock-Like Layer"
-            return (book, dye, "405 nm Blue-Violet (0.85 NA)", "2,048 Bytes (64 KB ECC Cluster)")
+            let dye = isErasable
+                ? "Not reported (BD-RE is typically phase-change)"
+                : "Not reported (BD-R is typically inorganic, sometimes organic dye)"
+            return (book, dye, "405 nm, 0.85 NA (Blu-ray standard)", "2,048-byte sectors, 64 KB ECC clusters")
         } else if mediaType.contains("DVD") {
-            let book = isErasable ? "DVD Forum Part 2 / RW Physical Spec" : "DVD Forum Part 1 / Recordable Spec"
-            let dye = isErasable ? "AgInSbTe Phase-Change Alloy" : "Azo / Cyanine Organic Recording Dye"
-            return (book, dye, "650 nm Red Laser (0.60 NA)", "2,048 Bytes (32 KB ECC Block)")
+            let dye = isErasable
+                ? "Not reported (rewritable DVD is typically phase-change)"
+                : "Not reported (DVD±R is typically organic dye)"
+            return (book, dye, "650 nm, 0.60 NA (DVD standard)", "2,048-byte sectors, 32 KB ECC blocks")
         } else {
-            let book = isErasable ? "Orange Book Part III (CD-RW High-Speed)" : "Orange Book Part II (CD-R)"
-            let dye = isErasable ? "AgInSbTe Phase-Change (1x–12x / 10x–24x)" : "Phthalocyanine / Cyanine Organic Dye"
-            return (book, dye, "780 nm Infrared (0.45 NA)", "2,048 Bytes Mode 1 (2,352 Raw)")
+            let dye = isErasable
+                ? "Not reported (CD-RW is typically phase-change)"
+                : "Not reported (CD-R is typically organic dye)"
+            return (book, dye, "780 nm, 0.45 NA (CD standard)", "2,048-byte Mode 1 sectors (2,352 raw)")
         }
     }
 
+    /// Asks DiscRecording for the drives and their discs, and updates `availableDrives`.
     public func refreshDrives() {
         var found: [KroutonOpticalDriveInfo] = []
 
@@ -131,7 +153,7 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
                     capList.append("BD-R/RE")
                 }
                 if (writeCaps[DRDeviceCanWriteCDTextKey] as? Bool) == true { capList.append("CD-TEXT") }
-                let capSummary = capList.isEmpty ? "DVD±R DL • CD-R/RW" : capList.joined(separator: " • ")
+                let capSummary = capList.isEmpty ? "Not reported by the drive" : capList.joined(separator: " • ")
 
                 let rawState = status[DRDeviceMediaStateKey] as? String ?? DRDeviceMediaStateNone
                 let isPresent = (rawState == DRDeviceMediaStateMediaPresent)
@@ -181,15 +203,9 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
                     } else if let totalBlocks = mediaInfo[DRDeviceMediaBlocksOverwritableKey] as? NSNumber, totalBlocks.int64Value > 0 {
                         freeBlocks = totalBlocks.int64Value
                         freeByteCount = freeBlocks * 2048
-                    } else if isBlank || isErasable {
-                        if mType.contains("DVD") {
-                            freeBlocks = 2_295_104
-                            freeByteCount = 4_700_372_992
-                        } else {
-                            freeBlocks = 359_847
-                            freeByteCount = 736_966_656
-                        }
                     }
+                    // Otherwise the free space stays 0, "not reported": callers fall back to the
+                    // format's nominal size and say so, instead of a made-up figure.
 
                     if let uBlocks = mediaInfo[DRDeviceMediaBlocksUsedKey] as? NSNumber, uBlocks.int64Value > 0 {
                         usedBlocks = uBlocks.int64Value
@@ -199,9 +215,7 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
                     if let mfg = mediaInfo["DRDeviceMediaManufacturerKey"] as? String, !mfg.isEmpty {
                         manufacturer = mfg
                     } else {
-                        manufacturer = isErasable
-                            ? "Mitsubishi Chemical / Verbatim (SERL Phase-Change)"
-                            : "Taiyo Yuden / CMC Magnetics (ATIP / ADIP Verified)"
+                        manufacturer = "Not reported by the drive"
                     }
 
                     let physics = Self.deduceMediaPhysics(mediaType: mType, isErasable: isErasable)
@@ -333,7 +347,10 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
         )
     }
 
-    // MARK: - Hands-Free Multi-Copy Batch Duplication & 5s Auto-Load Station
+    // MARK: - Multi-Copy Runs
+
+    /// After copy `completedCopy` of `totalCopies`, watches the drive for the disc to be ejected
+    /// and a blank inserted, counts down, then calls `onFireNextCopy`.
     public func startBatchAutoLoadMonitor(
         for driveID: String,
         completedCopy: Int,
@@ -391,10 +408,9 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
                     } else if remaining <= 1 {
                         self.batchCountdownTimers[key]?.invalidate()
                         self.batchCountdownTimers.removeValue(forKey: key)
-                        st.isWaitingForBlankDisc = false
-                        st.countdownSecondsRemaining = nil
-                        st.statusMessage = "Firing Laser for Copy #\(nextCopy) of \(totalCopies)..."
-                        self.batchStates[key] = st
+                        // The wait is over: a state left here kept the card's banner, and its
+                        // Use the Disc in the Drive button, up through the burn and after the last copy.
+                        self.batchStates.removeValue(forKey: key)
                         onFireNextCopy()
                     } else {
                         st.countdownSecondsRemaining = remaining - 1
@@ -410,61 +426,24 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
                     st.countdownSecondsRemaining = startSec
                     st.statusMessage = "Blank Disc Locked — Auto-Starting Copy #\(nextCopy)/\(totalCopies) in \(startSec)s..."
                     self.batchStates[key] = st
-                    /* Acoustic cue handled by KroutonApp UI layer */
                 }
             }
         }
     }
 
-    public func triggerImmediateBatchCountdownForTesting(
-        driveID: String,
-        countdownSeconds: Int = 5,
-        onFireNextCopy: @escaping @MainActor () -> Void
-    ) {
-        let resolved = driveForID(driveID)
-        let key = resolved?.id ?? driveID
-        guard !key.isEmpty else { return }
-        let name = resolved?.displayName ?? "Optical Burner"
-        let currentSt = batchStates[key] ?? KroutonBatchBurnState(id: key, driveName: name, currentCopyIndex: 2, totalCopies: 2)
-        let nextCopy = currentSt.currentCopyIndex
-        let total = max(2, currentSt.totalCopies)
-        let startSec = max(1, countdownSeconds)
-
-        batchStates[key] = KroutonBatchBurnState(
-            id: key,
-            driveName: name,
-            currentCopyIndex: nextCopy,
-            totalCopies: total,
-            isWaitingForBlankDisc: false,
-            countdownSecondsRemaining: startSec,
-            statusMessage: "Blank Disc Locked — Auto-Starting Copy #\(nextCopy)/\(total) in \(startSec)s...",
-            bitsetDVDROMActive: currentSt.bitsetDVDROMActive
-        )
-
-        batchCountdownTimers[key]?.invalidate()
-        batchCountdownTimers[key] = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self = self, var st = self.batchStates[key] else {
-                    self?.batchCountdownTimers[key]?.invalidate()
-                    self?.batchCountdownTimers.removeValue(forKey: key)
-                    return
-                }
-                if let rem = st.countdownSecondsRemaining {
-                    if rem <= 1 {
-                        self.batchCountdownTimers[key]?.invalidate()
-                        self.batchCountdownTimers.removeValue(forKey: key)
-                        self.batchStates.removeValue(forKey: key)
-                        onFireNextCopy()
-                    } else {
-                        st.countdownSecondsRemaining = rem - 1
-                        st.statusMessage = "Blank Disc Locked — Auto-Starting Copy #\(nextCopy)/\(total) in \(rem - 1)s..."
-                        self.batchStates[key] = st
-                    }
-                }
-            }
-        }
+    /// The card's "Use the Disc in the Drive" button: the operator has already put the next blank
+    /// in, so don't wait for the tray to report an eject first. Nothing else is skipped: the
+    /// Auto-Load monitor still checks that the disc is blank, counts down, and starts the copy
+    /// through the same path, which never overwrites a written disc.
+    public func acceptDiscAlreadyInDrive(for driveID: String) {
+        let key = driveForID(driveID)?.id ?? driveID
+        guard var state = batchStates[key], state.countdownSecondsRemaining == nil else { return }
+        state.hasDetectedDiscEject = true
+        state.statusMessage = "Checking the Disc in \(state.driveName)..."
+        batchStates[key] = state
     }
 
+    /// Stops a multi-copy run on a drive.
     public func cancelBatchDuplication(for driveID: String) {
         let resolved = driveForID(driveID)
         let key = resolved?.id ?? driveID
@@ -473,5 +452,4 @@ public final class KroutonOpticalDriveBank: OpticalDriveControlling, KroutonDriv
         batchStates.removeValue(forKey: key)
         hardwareStatusLog = "[Duplication Station] Cancelled multi-copy batch on \(resolved?.displayName ?? driveID)."
     }
-
 }

@@ -1,7 +1,9 @@
 import Foundation
 
-// MARK: - Strongly-Typed Optical Format & Task Identifiers (Phase 2 Type-Safety Gate)
+// MARK: - Format and Task Identifiers
 
+/// Every disc format Krouton lists, by its saved identifier. The raw values are stored in projects
+/// and must not change.
 public enum KroutonFormatID: String, CaseIterable, Codable, Sendable {
     case cdDA = "cd-da"
     case mp3CD = "mp3-cd"
@@ -36,6 +38,8 @@ public enum KroutonFormatID: String, CaseIterable, Codable, Sendable {
     case photoCD = "photo-cd"
     case vcdSVCD = "vcd-svcd"
 
+    /// True for formats whose disc-image destination saves a raw 2,352-byte .cue/.bin (audio and
+    /// the CD-based consoles).
     public var usesRawCueBinImage: Bool {
         switch self {
         case .cdDA, .cdExtra, .dtsCD, .consolePS1, .consoleSaturn, .console3DO, .consoleDC:
@@ -45,6 +49,7 @@ public enum KroutonFormatID: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// True for formats whose disc-image destination saves an Apple disk image (.dmg).
     public var usesAppleDiskImage: Bool {
         switch self {
         case .dataAppleAPFS, .macos9HFS:
@@ -54,6 +59,7 @@ public enum KroutonFormatID: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// The short name the sidebar and the task chooser show.
     public var exactShortDisplayName: String {
         switch self {
         case .cdDA: return "Audio CD"
@@ -88,6 +94,7 @@ public enum KroutonFormatID: String, CaseIterable, Codable, Sendable {
     }
 }
 
+/// The tasks in the Copy section that read a disc instead of making one.
 public enum KroutonCopyTaskID: String, CaseIterable, Codable, Sendable {
     case duplicateDisc = "copy-duplicate"
     case ripAudioCD = "copy-rip-audio"
@@ -95,6 +102,7 @@ public enum KroutonCopyTaskID: String, CaseIterable, Codable, Sendable {
     case rescueDisc = "copy-rescue"
 }
 
+/// The workspace a format opens in the app.
 public enum KroutonMasteringWorkspaceKind: String, CaseIterable, Codable, Sendable {
     case discImageInspector
     case redBookAudio
@@ -104,6 +112,7 @@ public enum KroutonMasteringWorkspaceKind: String, CaseIterable, Codable, Sendab
     case dataAndArchival
 }
 
+/// The filters of the format list. The raw values are display names.
 public enum KroutonWorkflowFilterGroup: String, CaseIterable, Identifiable, Sendable {
     case all = "All Formats"
     case enabled = "Enabled Only"
@@ -115,20 +124,36 @@ public enum KroutonWorkflowFilterGroup: String, CaseIterable, Identifiable, Send
     public var id: String { rawValue }
 }
 
+/// One row of the format catalog: what the format is, for the format list and its detail pane, and
+/// which workspace it opens. The descriptive strings are display text, not checked facts.
 public struct KroutonOpticalWorkflowSpec: Identifiable, Hashable, Sendable {
+    /// The format's identifier; a `KroutonFormatID` raw value.
     public let id: String
+    /// True when the format appears in the task chooser, not only in the full list.
     public var showInTaskChooser: Bool
+    /// The format's technical name.
     public var technicalName: String
+    /// A plain description of the format.
     public var colloquialName: String
+    /// The year the format appeared.
     public var launchYear: String
+    /// Capacity, as display text.
     public var capacity: String
+    /// Capacity of the usual medium in GB, for sorting.
     public var capacityGB: Double
+    /// The laser the medium uses, as display text.
     public var laserType: String
+    /// What plays or reads the disc, as display text.
     public var platform: String
+    /// Whether the format is current, legacy or obsolete, as display text.
     public var deprecationStatus: String
+    /// What the format starts from; "Disc Image" routes it to the image workspace.
     public var sourceSupport: String
+    /// The specification or file systems, as display text.
     public var bookOrFileSystem: String
+    /// The SF Symbols name for the format's icon.
     public var sfSymbol: String
+    /// The filter group the format belongs to.
     public var filterGroup: KroutonWorkflowFilterGroup
     var isMediaPlaylist: Bool
     var isDataDisc: Bool
@@ -169,15 +194,17 @@ public struct KroutonOpticalWorkflowSpec: Identifiable, Hashable, Sendable {
         self.isDataDisc = isDataDisc
     }
 
+    /// The typed identifier, or nil for an unknown `id`.
     public var formatID: KroutonFormatID? {
         KroutonFormatID(rawValue: id)
     }
 
+    /// 1 for formats in the task chooser, 0 for the rest.
     public var visibilitySortKey: Int {
         showInTaskChooser ? 1 : 0
     }
 
-    /// Deterministic workspace classification tested by krouton-verify
+    /// The workspace the format opens. krouton-verify Suite 3 checks the routing.
     public var workspaceKind: KroutonMasteringWorkspaceKind {
         if id == KroutonFormatID.imageBurn.rawValue || sourceSupport == "Disc Image" {
             return .discImageInspector
@@ -197,13 +224,16 @@ public struct KroutonOpticalWorkflowSpec: Identifiable, Hashable, Sendable {
         return .dataAndArchival
     }
 
+    /// True for the M-DISC archival format, which writes PAR2 recovery files.
     public var isMDiscParityFormat: Bool {
         id == KroutonFormatID.mdiscVault.rawValue || technicalName.contains("M-DISC")
     }
 }
 
-// MARK: - Strict Per-Format File Type Compatibility & OpenPanel UTType Rules
+// MARK: - Accepted Files
+
 extension KroutonOpticalWorkflowSpec {
+    /// The file extensions the format's open panel and drop target accept.
     public var allowedFileExtensions: [String] {
         switch formatID {
         case .cdDA, .cdExtra, .dtsCD, .dvdAudio:
@@ -238,6 +268,7 @@ extension KroutonOpticalWorkflowSpec {
         }
     }
 
+    /// False for image and console formats, which take one image file.
     public var allowsDirectorySelection: Bool {
         if formatID == .imageBurn || filterGroup == .console {
             return false
@@ -245,6 +276,7 @@ extension KroutonOpticalWorkflowSpec {
         return true
     }
 
+    /// What to drop, for the empty deck.
     public var expectedMediaDescription: String {
         if filterGroup == .audio { return "Audio tracks (.wav, .flac, .aiff, .m4a, .mp3)" }
         if filterGroup == .video { return "Video streams (.mkv, .mp4, .mov, .m2ts, VIDEO_TS, BDMV)" }
@@ -266,7 +298,9 @@ extension KroutonOpticalWorkflowSpec {
     }
 }
 
-// MARK: - Canonical Optical Format Catalog (Testable by KroutonVerify)
+// MARK: - Format Catalog
+
+/// The format catalog the app shows: 28 formats.
 public enum KroutonOpticalWorkflowCatalog {
     public static let defaultFormats: [KroutonOpticalWorkflowSpec] = [
         KroutonOpticalWorkflowSpec(id: "cd-da", showInTaskChooser: true, technicalName: "Audio CD (Red Book)", colloquialName: "Red Book Audio CD w/ CD-TEXT & ISRC", launchYear: "1982", capacity: "700 MB / 80m", capacityGB: 0.7, laserType: "780nm IR", platform: "All CD / DVD / BD Players", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "IEC 60908 Red Book", sfSymbol: "waveform.circle.fill", filterGroup: .audio, isMediaPlaylist: true, isDataDisc: false),
@@ -277,16 +311,16 @@ public enum KroutonOpticalWorkflowCatalog {
 
         KroutonOpticalWorkflowSpec(id: "dvd-video", showInTaskChooser: true, technicalName: "DVD-Video (DVD-5 / DVD-9)", colloquialName: "Standard Movie DVD w/ Menus", launchYear: "1996", capacity: "4.7 GB / 8.5 GB", capacityGB: 4.7, laserType: "650nm Red", platform: "Standalone DVD & BD Players", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 1.02 Bridge (VIDEO_TS)", sfSymbol: "film.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
         KroutonOpticalWorkflowSpec(id: "bd-on-dvd", showInTaskChooser: true, technicalName: "AVCHD / BD-5 / BD-9", colloquialName: "1080p Blu-ray Video on 4.7GB DVD", launchYear: "2006", capacity: "4.7 GB / 8.5 GB", capacityGB: 4.7, laserType: "650nm Red", platform: "Blu-ray Players, PS3/PS4/PS5", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BDMV on DVD)", sfSymbol: "sparkles.tv.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
-        KroutonOpticalWorkflowSpec(id: "bd-25", showInTaskChooser: true, technicalName: "BD-R / BD-RE SL (BDMV)", colloquialName: "25 GB Single-Layer Blu-ray Video", launchYear: "2006", capacity: "25.0 GB", capacityGB: 25.0, laserType: "405nm Violet", platform: "Blu-ray Players & Consoles", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 / 2.60 (BDMV)", sfSymbol: "film.stack.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
-        KroutonOpticalWorkflowSpec(id: "bd-50", showInTaskChooser: true, technicalName: "BD-R DL Dual-Layer (BDMV)", colloquialName: "50 GB Dual-Layer Blu-ray Video", launchYear: "2006", capacity: "50.0 GB", capacityGB: 50.0, laserType: "405nm Violet", platform: "Blu-ray Players & Consoles", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 Seamless Break", sfSymbol: "square.stack.3d.up.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
+        KroutonOpticalWorkflowSpec(id: "bd-25", showInTaskChooser: true, technicalName: "BD-R / BD-RE SL (BDMV)", colloquialName: "25 GB Single-Layer Blu-ray Video", launchYear: "2006", capacity: "25.0 GB", capacityGB: 25.0, laserType: "405nm Violet", platform: "Blu-ray Players & Consoles", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BDMV)", sfSymbol: "film.stack.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
+        KroutonOpticalWorkflowSpec(id: "bd-50", showInTaskChooser: true, technicalName: "BD-R DL Dual-Layer (BDMV)", colloquialName: "50 GB Dual-Layer Blu-ray Video", launchYear: "2006", capacity: "50.0 GB", capacityGB: 50.0, laserType: "405nm Violet", platform: "Blu-ray Players & Consoles", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BDMV)", sfSymbol: "square.stack.3d.up.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
         KroutonOpticalWorkflowSpec(id: "bd-uhd", showInTaskChooser: true, technicalName: "BDXL / UHD-BD (TL / QL)", colloquialName: "4K Ultra HD Blu-ray (an authored BDMV)", launchYear: "2016", capacity: "100 / 128 GB BD-R XL", capacityGB: 100.0, laserType: "405nm Violet", platform: "4K UHD players that accept BD-R XL", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BD-ROM Part 2), HEVC 10-bit", sfSymbol: "4k.tv.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
 
         KroutonOpticalWorkflowSpec(id: "image-burn", showInTaskChooser: true, technicalName: "Burn Disc Image (.ISO / .BIN / .DMG)", colloquialName: "Sector-Exact Image & Bootable OS Burner", launchYear: "1988", capacity: "700 MB - 128 GB", capacityGB: 4.7, laserType: "All Lasers", platform: "Bootable PC, Mac, Linux & Consoles", deprecationStatus: "Current", sourceSupport: "Disc Image", bookOrFileSystem: "El Torito / APM / Raw 2,352B & 2,048B", sfSymbol: "opticaldisc.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: false),
-        KroutonOpticalWorkflowSpec(id: "data-hybrid", showInTaskChooser: true, technicalName: "Universal Hybrid Data (Mac + PC + Linux)", colloquialName: "4-Way Bridge (UDF + HFS+ + Joliet + Rock Ridge)", launchYear: "1995", capacity: "700 MB - 128 GB", capacityGB: 4.7, laserType: "All Lasers", platform: "Every Mac, Windows & Linux PC", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "UDF 1.02 + HFS+ + ISO9660/Joliet", sfSymbol: "externaldrive.fill.badge.plus", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
+        KroutonOpticalWorkflowSpec(id: "data-hybrid", showInTaskChooser: true, technicalName: "Universal Hybrid Data (Mac + PC + Linux)", colloquialName: "Hybrid Disc (ISO 9660 + Joliet + HFS+, UDF on DVD & BD)", launchYear: "1995", capacity: "700 MB - 128 GB", capacityGB: 4.7, laserType: "All Lasers", platform: "Every Mac, Windows & Linux PC", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "ISO9660/Joliet + HFS+ (+ UDF on DVD & BD)", sfSymbol: "externaldrive.fill.badge.plus", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
         KroutonOpticalWorkflowSpec(id: "data-udf-modern", showInTaskChooser: true, technicalName: "UDF 2.50 Large-File Data (>4 GiB)", colloquialName: "Single Files of Any Size (macOS, Windows 10+, Linux)", launchYear: "2005", capacity: "4.7 GB - 128 GB", capacityGB: 25.0, laserType: "650nm / 405nm", platform: "macOS 10.5+, Windows 7/10/11, Linux", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "ECMA-167 UDF 2.50 (no ISO 9660)", sfSymbol: "internaldrive.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
         KroutonOpticalWorkflowSpec(id: "data-apple-apfs", showInTaskChooser: false, technicalName: "Apple HFS+ Data Disc", colloquialName: "Mac-First Hybrid with an HFS+ Volume", launchYear: "2017", capacity: "700 MB - 128 GB", capacityGB: 4.7, laserType: "All Lasers", platform: "macOS (HFS+), others via ISO / Joliet / UDF", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "HFS+ + ISO 9660 + Joliet + UDF 1.02", sfSymbol: "apple.logo", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
         KroutonOpticalWorkflowSpec(id: "data-retro-iso", showInTaskChooser: false, technicalName: "ISO9660 Level 1 (Retro 8.3 DOS / Win9x)", colloquialName: "Strict 8.3 Uppercase for Vintage PCs & System 7", launchYear: "1988", capacity: "650 MB / 700 MB", capacityGB: 0.7, laserType: "780nm IR", platform: "MS-DOS, Win 3.1/95, OS/2, Classic Mac", deprecationStatus: "1999 (Vintage)", sourceSupport: "New File Tree", bookOrFileSystem: "ECMA-119 Level 1 (8.3) + HFS Bridge", sfSymbol: "desktopcomputer", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
-        KroutonOpticalWorkflowSpec(id: "mdisc-vault", showInTaskChooser: true, technicalName: "M-DISC Archival + PAR2", colloquialName: "1,000-Year Inorganic Vault w/ Parity", launchYear: "2009", capacity: "25 / 50 / 100 GB", capacityGB: 25.0, laserType: "405nm / 650nm", platform: "macOS, Windows, Linux", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.60 + 10% PAR2 Recovery", sfSymbol: "lock.shield.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
+        KroutonOpticalWorkflowSpec(id: "mdisc-vault", showInTaskChooser: true, technicalName: "M-DISC Archival + PAR2", colloquialName: "Archival Data Disc w/ PAR2 Parity", launchYear: "2009", capacity: "25 / 50 / 100 GB", capacityGB: 25.0, laserType: "405nm / 650nm", platform: "macOS, Windows, Linux", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "Hybrid Data + PAR2 Recovery Files", sfSymbol: "lock.shield.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
         KroutonOpticalWorkflowSpec(id: "dvd-ram", showInTaskChooser: false, technicalName: "DVD-RAM (UDF 1.50 / 2.01)", colloquialName: "Random-Access Zoned Rewritable Disc", launchYear: "1996", capacity: "4.7 GB / 9.4 GB", capacityGB: 4.7, laserType: "650nm Red", platform: "Broadcast Recorders, Mac/PC", deprecationStatus: "2015 (Pro Broadcast)", sourceSupport: "New & Image", bookOrFileSystem: "Hardware Defect Mgmt UDF", sfSymbol: "memorychip.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
 
         KroutonOpticalWorkflowSpec(id: "console-wii", showInTaskChooser: true, technicalName: "Nintendo Wii (RVL-006)", colloquialName: "Wii Optical Disc (.rvz / .wbfs / .iso)", launchYear: "2006", capacity: "4.7 GB / 8.54 GB", capacityGB: 4.7, laserType: "650nm Red", platform: "Nintendo Wii & Dolphin", deprecationStatus: "Archival", sourceSupport: "Image Only", bookOrFileSystem: "Wii Partition Table (.rvz/.wbfs)", sfSymbol: "gamecontroller.fill", filterGroup: .console, isMediaPlaylist: false, isDataDisc: false),
