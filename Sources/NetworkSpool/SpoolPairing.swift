@@ -54,7 +54,7 @@ public struct SpoolPairingResult: Sendable {
     public let peerIdentityKey: Curve25519.Signing.PublicKey
     /// The peer's node ID.
     public let peerNodeID: String
-    /// The transcript hash (pairing v1.1): what both identities sign.
+    /// The transcript hash: what both identities sign.
     public let transcript: Data
 }
 
@@ -67,21 +67,17 @@ public enum SpoolPairingError: Error, Sendable, Equatable {
     /// The peer's signature over the transcript didn't verify against the identity key in its
     /// hello: it doesn't hold that key, or the transcript (and so the TLS session) differs.
     case identityProofFailed
-    /// The peer speaks a pairing version other than `SpoolPairing.protocolVersion`.
-    case unsupportedVersion(String?)
 }
 
 /// First-time pairing by numeric comparison with commit-then-reveal: the responder commits to its
 /// hello before seeing the initiator's, so neither side can pick its keys to steer the six-digit
 /// code. Both derive the code and a pairing key from an X25519 exchange and the transcript.
 ///
-/// Pairing v1.1 (`krouton-server/crates/krsp/src/pairing.rs`): the transcript also covers the TLS
+/// As in `krouton-server/crates/krsp/src/pairing.rs`, the transcript also covers the TLS
 /// exporter of the connection (`SpoolTLS.exporterSecret`), and each side signs the transcript
 /// hash with its Ed25519 identity, which the other verifies against the key in the hello. A peer
 /// that only presents someone else's identity key, or relays between two TLS sessions, fails.
 public enum SpoolPairing {
-    /// The pairing version both sides announce; anything else is refused.
-    public static let protocolVersion = "1.1"
     /// The role the server signs the transcript as.
     public static let serverRole = "node"
     /// The role this Mac signs the transcript as.
@@ -150,12 +146,12 @@ public enum SpoolPairing {
         )
     }
 
-    /// `SHA256("krouton-spool-pairing-v1.1" ‖ exporter ‖ initiator hello ‖ responder hello)`.
+    /// `SHA256("krouton-spool-pairing-v1" ‖ exporter ‖ initiator hello ‖ responder hello)`.
     static func transcriptHash(exporter: Data, initiator: SpoolPairingHello, responder: SpoolPairingHello) -> Data {
-        Data(SHA256.hash(data: Data("krouton-spool-pairing-v1.1".utf8) + exporter + initiator.encoded + responder.encoded))
+        Data(SHA256.hash(data: Data("krouton-spool-pairing-v1".utf8) + exporter + initiator.encoded + responder.encoded))
     }
 
-    // MARK: - Transcript Signatures (pairing v1.1)
+    // MARK: - Transcript Signatures
 
     /// Signs `transcript` as `role` with this side's identity.
     public static func signTranscript(_ transcript: Data, role: String,
@@ -169,9 +165,9 @@ public enum SpoolPairing {
         key.isValidSignature(signature, for: signedMessage(transcript: transcript, role: role))
     }
 
-    /// `"krouton-spool-pairing-v1.1|" ‖ role ‖ "|" ‖ transcript`.
+    /// `"krouton-spool-pairing-v1|" ‖ role ‖ "|" ‖ transcript`.
     public static func signedMessage(transcript: Data, role: String) -> Data {
-        Data("krouton-spool-pairing-v1.1|\(role)|".utf8) + transcript
+        Data("krouton-spool-pairing-v1|\(role)|".utf8) + transcript
     }
 }
 

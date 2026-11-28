@@ -14,9 +14,7 @@ use krsp::control::{BurnOptions, Content, Control, ErrorCode, telemetry_frame};
 use krsp::frame::{Frame, FrameKind};
 use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
 use krsp::manifest::{ExtentBitmap, ManifestOffer, TransferManifest};
-use krsp::pairing::{
-    PAIRING_VERSION, PairingHello, commitment, ct_eq, derive, transcript_salt, transcript_signature_message,
-};
+use krsp::pairing::{PairingHello, commitment, ct_eq, derive, transcript_salt, transcript_signature_message};
 use krsp::pipeline::StagingReceiver;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
@@ -87,7 +85,7 @@ enum PairingStep {
         own: PairingHello,
         ephemeral: Box<dyn Ephemeral>,
     },
-    /// `transcript` is the v1.1 transcript hash both identities sign.
+    /// `transcript` is the transcript hash both identities sign.
     Confirm {
         device: String,
         peer: PairingHello,
@@ -440,16 +438,7 @@ impl Session {
         };
         let Phase::Pairing(step) = std::mem::replace(&mut self.phase, Phase::Closed) else { return Vec::new() };
         match (step, message) {
-            (PairingStep::Start, Control::PairStart { device_name, version }) => {
-                if version.as_deref() != Some(PAIRING_VERSION) {
-                    // Left out of the operator's pairing window on purpose: an old app must not be
-                    // able to close it for the Mac that is meant to pair.
-                    crate::log(&format!("{}: refused pairing v1 (an older Krouton)", self.peer.address));
-                    return self.close_with(
-                        ErrorCode::PairingRejected,
-                        "This Krouton Server needs a newer Krouton to pair (pairing v1.1). Update Krouton, then pair again; Macs already paired keep working.",
-                    );
-                }
+            (PairingStep::Start, Control::PairStart { device_name }) => {
                 if !self.ctx.pairing.is_open() {
                     return self.close_with(ErrorCode::PairingClosed, "The pairing window on the server has closed");
                 }
@@ -472,10 +461,7 @@ impl Session {
                 };
                 let device: String = device_name.chars().filter(|c| !c.is_control()).take(64).collect();
                 self.phase = Phase::Pairing(PairingStep::Hello { device, own, ephemeral });
-                vec![
-                    Control::PairCommit { commitment: commitment(&own), version: Some(PAIRING_VERSION.to_owned()) }
-                        .to_frame(),
-                ]
+                vec![Control::PairCommit { commitment: commitment(&own) }.to_frame()]
             }
             (PairingStep::Hello { device, own, ephemeral }, Control::PairHello { hello, .. }) => {
                 let peer = PairingHello::decode(&hello);

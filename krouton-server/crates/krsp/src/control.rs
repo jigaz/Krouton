@@ -20,14 +20,15 @@
 //! operator has opened a pairing window on the server (`krouton-server pair`):
 //!
 //! ```text
-//! C→S PairStart{deviceName, version: "1.1"}   S→C PairCommit{commitment, version: "1.1"}
+//! C→S PairStart{deviceName}   S→C PairCommit{commitment}
 //! C→S PairHello{hello}   S→C PairHello{hello, signature}   (signature: the server's identity over
 //!     the transcript hash, which covers the TLS exporter; see pairing.rs)
 //! both show the 6-digit code; C→S PairConfirm{accepted, signature}; operator confirms on the server
 //! S→C PairResult{accepted, nodeId, serverName}
 //! ```
 //!
-//! A `pairStart` or `pairCommit` without `"version": "1.1"` is pairing v1, which both sides refuse.
+//! A peer that sends no signature (or a wrong one) fails the identity check, so a mismatched build
+//! is refused at that step.
 
 use crate::frame::{Frame, FrameHeader, FrameKind};
 use crate::json::{self, JsonError, Value};
@@ -294,19 +295,17 @@ pub enum Control {
     },
     PairStart {
         device_name: String,
-        /// `pairing::PAIRING_VERSION`; `None` from an app that only speaks pairing v1.
-        version: Option<String>,
     },
     /// Also server → client: the server's reveal carries its transcript signature.
     PairHello {
         hello: [u8; PAIRING_HELLO_LEN],
-        /// Ed25519 over `pairing::transcript_signature_message` (v1.1; the app's hello has none,
+        /// Ed25519 over `pairing::transcript_signature_message` (the server's; the app's hello has none,
         /// because it is sent before the transcript is complete).
         signature: Option<[u8; 64]>,
     },
     PairConfirm {
         accepted: bool,
-        /// The app's Ed25519 identity over the transcript (v1.1; required when `accepted`).
+        /// The app's Ed25519 identity over the transcript (required when `accepted`).
         signature: Option<[u8; 64]>,
     },
 
@@ -334,8 +333,6 @@ pub enum Control {
     },
     PairCommit {
         commitment: [u8; 32],
-        /// `pairing::PAIRING_VERSION`; `None` from a server that only speaks pairing v1.
-        version: Option<String>,
     },
     PairResult {
         accepted: bool,
@@ -427,12 +424,7 @@ impl Control {
             }
             Self::Watch { job } | Self::Cancel { job } | Self::Accepted { job } => put("job", job.as_str().into()),
             Self::Eject { drive } => put("drive", drive.as_str().into()),
-            Self::PairStart { device_name, version } => {
-                put("deviceName", device_name.as_str().into());
-                if let Some(version) = version {
-                    put("version", version.as_str().into());
-                }
-            }
+            Self::PairStart { device_name } => put("deviceName", device_name.as_str().into()),
             Self::PairHello { hello, signature } => {
                 put("hello", hex(hello).into());
                 if let Some(signature) = signature {
@@ -461,12 +453,7 @@ impl Control {
                 }
             }
             Self::Jobs { jobs } => put("jobs", jobs.iter().map(job_value).collect::<Vec<_>>().into()),
-            Self::PairCommit { commitment, version } => {
-                put("commitment", hex(commitment).into());
-                if let Some(version) = version {
-                    put("version", version.as_str().into());
-                }
-            }
+            Self::PairCommit { commitment } => put("commitment", hex(commitment).into()),
             Self::PairResult { accepted, node_id, server_name } => {
                 put("accepted", (*accepted).into());
                 put("nodeId", node_id.as_str().into());
@@ -655,9 +642,7 @@ impl Control {
             "cancel" => Self::Cancel { job: ident(v, "job")? },
             "listJobs" => Self::ListJobs,
             "eject" => Self::Eject { drive: ident(v, "drive")? },
-            "pairStart" => {
-                Self::PairStart { device_name: text(v, "deviceName")?, version: optional(v, "version", text)? }
-            }
+            "pairStart" => Self::PairStart { device_name: text(v, "deviceName")? },
             "pairHello" => Self::PairHello { hello: bytes(v, "hello")?, signature: optional(v, "signature", bytes)? },
             "pairConfirm" => {
                 Self::PairConfirm { accepted: flag(v, "accepted")?, signature: optional(v, "signature", bytes)? }
@@ -683,9 +668,7 @@ impl Control {
             "accepted" => Self::Accepted { job: ident(v, "job")? },
             "job" => Self::Job(job_from(v)?),
             "jobs" => Self::Jobs { jobs: list(v, "jobs", job_from)? },
-            "pairCommit" => {
-                Self::PairCommit { commitment: bytes(v, "commitment")?, version: optional(v, "version", text)? }
-            }
+            "pairCommit" => Self::PairCommit { commitment: bytes(v, "commitment")? },
             "pairResult" => Self::PairResult {
                 accepted: flag(v, "accepted")?,
                 node_id: text(v, "nodeId")?,
@@ -768,8 +751,7 @@ mod tests {
             Control::Cancel { job: "j1".into() },
             Control::ListJobs,
             Control::Eject { drive: "drive-1".into() },
-            Control::PairStart { device_name: "Studio Mac".into(), version: None },
-            Control::PairStart { device_name: "Studio Mac".into(), version: Some("1.1".into()) },
+            Control::PairStart { device_name: "Studio Mac".into() },
             Control::PairHello { hello: [1; PAIRING_HELLO_LEN], signature: None },
             Control::PairHello { hello: [1; PAIRING_HELLO_LEN], signature: Some([5; 64]) },
             Control::PairConfirm { accepted: true, signature: Some([6; 64]) },
@@ -787,8 +769,7 @@ mod tests {
             Control::Accepted { job: "j1".into() },
             Control::Job(job.clone()),
             Control::Jobs { jobs: vec![job.clone(), JobInfo { fraction: None, ..job }] },
-            Control::PairCommit { commitment: [4; 32], version: None },
-            Control::PairCommit { commitment: [4; 32], version: Some("1.1".into()) },
+            Control::PairCommit { commitment: [4; 32] },
             Control::PairResult { accepted: true, node_id: "n".into(), server_name: "s".into() },
         ]
     }

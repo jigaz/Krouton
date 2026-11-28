@@ -168,10 +168,10 @@ public enum SpoolControl: Sendable, Equatable {
     case cancel(job: String)
     /// Client: ejects a drive.
     case eject(drive: String)
-    /// Client: starts pairing; `version` is `SpoolPairing.protocolVersion` (nil: pairing v1).
-    case pairStart(deviceName: String, version: String?)
+    /// Client: starts pairing.
+    case pairStart(deviceName: String)
     /// Either side: its pairing hello (identity key, ephemeral key and nonce, 80 bytes). The
-    /// server's carries its Ed25519 signature over the transcript (pairing v1.1); the client's
+    /// server's carries its Ed25519 signature over the transcript; the client's
     /// has none.
     case pairHello(Data, signature: Data?)
     /// Client: whether the user confirmed the code, with this Mac's Ed25519 signature over the
@@ -187,8 +187,8 @@ public enum SpoolControl: Sendable, Equatable {
     case job(SpoolJobInfo)
     /// Server: every job.
     case jobs([SpoolJobInfo])
-    /// Server: its commitment, before the reveal; `version` as in `pairStart`.
-    case pairCommit(Data, version: String?)
+    /// Server: its commitment, before the reveal.
+    case pairCommit(Data)
     /// Server: how pairing ended.
     case pairResult(accepted: Bool, nodeID: String, serverName: String)
 
@@ -212,8 +212,7 @@ public enum SpoolControl: Sendable, Equatable {
         case .watch(let job): ["type": "watch", "job": job]
         case .cancel(let job): ["type": "cancel", "job": job]
         case .eject(let drive): ["type": "eject", "drive": drive]
-        case .pairStart(let device, let version):
-            Self.adding(["type": "pairStart", "deviceName": device], "version", version)
+        case .pairStart(let device): ["type": "pairStart", "deviceName": device]
         case .pairHello(let hello, let signature):
             Self.adding(["type": "pairHello", "hello": SpoolHex.encode(hello)], "signature", signature.map(SpoolHex.encode))
         case .pairConfirm(let accepted, let signature):
@@ -226,8 +225,7 @@ public enum SpoolControl: Sendable, Equatable {
         case .accepted(let job): ["type": "accepted", "job": job]
         case .job(let info): Self.jobObject(info).merging(["type": "job"]) { _, new in new }
         case .jobs(let jobs): ["type": "jobs", "jobs": jobs.map(Self.jobObject)]
-        case .pairCommit(let c, let version):
-            Self.adding(["type": "pairCommit", "commitment": SpoolHex.encode(c)], "version", version)
+        case .pairCommit(let c): ["type": "pairCommit", "commitment": SpoolHex.encode(c)]
         case .pairResult(let accepted, let node, let server):
             ["type": "pairResult", "accepted": accepted, "nodeId": node, "serverName": server]
         }
@@ -306,9 +304,7 @@ extension SpoolControl {
         case "watch": guard let j = s("job") else { return nil }; self = .watch(job: j)
         case "cancel": guard let j = s("job") else { return nil }; self = .cancel(job: j)
         case "eject": guard let d = s("drive") else { return nil }; self = .eject(drive: d)
-        case "pairStart":
-            guard let d = s("deviceName"), let version = Self.optionalText(o, "version") else { return nil }
-            self = .pairStart(deviceName: d, version: version)
+        case "pairStart": guard let d = s("deviceName") else { return nil }; self = .pairStart(deviceName: d)
         case "pairHello":
             guard let h = hex("hello"), h.count == 80, let signature = Self.optionalSignature(o) else { return nil }
             self = .pairHello(h, signature: signature)
@@ -336,9 +332,7 @@ extension SpoolControl {
             let jobs = list.compactMap(Self.job)
             guard jobs.count == list.count else { return nil }
             self = .jobs(jobs)
-        case "pairCommit":
-            guard let c = hex("commitment"), c.count == 32, let version = Self.optionalText(o, "version") else { return nil }
-            self = .pairCommit(c, version: version)
+        case "pairCommit": guard let c = hex("commitment"), c.count == 32 else { return nil }; self = .pairCommit(c)
         case "pairResult":
             guard let a = b("accepted"), let node = s("nodeId"), let server = s("serverName") else { return nil }
             self = .pairResult(accepted: a, nodeID: node, serverName: server)

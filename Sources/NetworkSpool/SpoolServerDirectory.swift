@@ -42,8 +42,7 @@ public struct SpoolPairedServer: Codable, Sendable, Equatable, Identifiable {
 
 /// Keeps the paired servers in the keychain as one JSON item (service `app.krouton.spool`, account
 /// `paired-servers`, this device only, readable after first unlock), next to this Mac's own keys
-/// (`SpoolClientIdentity`). Versions before 2026-11 kept them in `UserDefaults`; the first load
-/// moves that copy into the keychain and deletes it, and after that `UserDefaults` is never read.
+/// (`SpoolClientIdentity`).
 public enum SpoolPairedServerStore {
     /// Where the list's bytes live: the keychain in the app, memory in `krouton-verify`.
     public struct Vault: Sendable {
@@ -51,22 +50,17 @@ public enum SpoolPairedServerStore {
         public enum Read: Sendable, Equatable {
             /// The stored bytes.
             case found(Data)
-            /// No item yet.
+            /// No item: no servers.
             case missing
             /// The keychain refused (locked, or another error), with its status.
             case failed(OSStatus)
-
-            var isFailure: Bool {
-                if case .failed = self { return true }
-                return false
-            }
         }
 
         let read: @Sendable () -> Read
         let write: @Sendable (Data) -> Bool
         let delete: @Sendable () -> Bool
-        /// True after a load that couldn't read the item: what the caller holds may be missing
-        /// servers that are stored, so a save must read and merge first.
+        /// True after a load that couldn't read the item: the caller's list may lack servers
+        /// that are stored, so the next save reads and merges first.
         let unreadSinceLoad = OSAllocatedUnfairLock(initialState: false)
 
         public init(read: @escaping @Sendable () -> Read, write: @escaping @Sendable (Data) -> Bool,
@@ -82,54 +76,38 @@ public enum SpoolPairedServerStore {
                                            delete: { SpoolPairedServerStore.deleteKeychain() })
     }
 
-    /// Where versions before 2026-11 kept the list.
-    static let legacyDefaultsKey = "app.krouton.pairedBurnServers"
     static let service = "app.krouton.spool"
     static let account = "paired-servers"
 
     // MARK: - Load, Save, Remove
 
-    /// The saved servers; empty when there are none or they can't be read. Moves a list left in
-    /// `defaults` by an older version into `vault` once, then deletes it there.
-    public static func load(from defaults: UserDefaults = .standard, vault: Vault = .keychain) -> [SpoolPairedServer] {
-        let read = vault.read()
-        vault.unreadSinceLoad.withLock { $0 = read.isFailure }
-        switch read {
+    /// The saved servers; empty when there are none or the keychain can't be read.
+    public static func load(vault: Vault = .keychain) -> [SpoolPairedServer] {
+        switch vault.read() {
         case .found(let data):
-            // A list in UserDefaults now is a leftover, or planted: never trusted.
-            defaults.removeObject(forKey: legacyDefaultsKey)
+            vault.unreadSinceLoad.withLock { $0 = false }
             return decode(data)
-        case .failed:
-            // Leave any old copy alone so a later launch can still move it; `update` won't
-            // overwrite the stored list until it has read it.
-            return []
         case .missing:
-            let servers = defaults.data(forKey: legacyDefaultsKey).map(decode) ?? []
-            // Written even when empty, so the keychain item exists from now on and UserDefaults
-            // is never consulted again.
-            if let data = try? JSONEncoder().encode(servers), vault.write(data) {
-                defaults.removeObject(forKey: legacyDefaultsKey)
-            }
-            return servers
+            vault.unreadSinceLoad.withLock { $0 = false }
+            return []
+        case .failed:
+            vault.unreadSinceLoad.withLock { $0 = true }
+            return []
         }
     }
 
-    /// Saves `servers`, replacing the list.
-    /// - Returns: false if the keychain refused, or if the last load couldn't read the stored list
-    ///   and it still can't be read (see `update`).
+    /// Saves `servers` (see `update`).
+    /// - Returns: false if nothing was written.
     @discardableResult
-    public static func save(_ servers: [SpoolPairedServer], to defaults: UserDefaults = .standard,
-                            vault: Vault = .keychain) -> Bool {
-        update(servers, in: defaults, vault: vault) != nil
+    public static func save(_ servers: [SpoolPairedServer], vault: Vault = .keychain) -> Bool {
+        update(servers, vault: vault) != nil
     }
 
-    /// Saves `servers` and returns the list now stored, or nil when nothing was written. When the
-    /// last load couldn't read the keychain, `servers` may lack stored servers, so the stored list
-    /// is read first and `servers` merged into it (a server in `servers` replaces the stored one
-    /// with its node ID). If it still can't be read, nothing is written: the stored list is never
-    /// overwritten by one that was made without it.
-    public static func update(_ servers: [SpoolPairedServer], in defaults: UserDefaults = .standard,
-                              vault: Vault = .keychain) -> [SpoolPairedServer]? {
+    /// Saves `servers` and returns the list now stored, or nil when nothing was written. After a
+    /// load that couldn't read the keychain, the stored list is read first and `servers` merged
+    /// into it (a server in `servers` replaces the stored one with its node ID); if it still can't
+    /// be read, nothing is written, so the stored list is never replaced by one made without it.
+    public static func update(_ servers: [SpoolPairedServer], vault: Vault = .keychain) -> [SpoolPairedServer]? {
         var list = servers
         if vault.unreadSinceLoad.withLock({ $0 }) {
             switch vault.read() {
@@ -142,19 +120,15 @@ public enum SpoolPairedServerStore {
         }
         guard let data = try? JSONEncoder().encode(list), vault.write(data) else { return nil }
         vault.unreadSinceLoad.withLock { $0 = false }
-        defaults.removeObject(forKey: legacyDefaultsKey)
         return list
     }
 
-    /// Forgets every paired server: an empty list in `vault`, and no old copy in `defaults`.
+    /// Forgets every paired server by deleting the item (nothing stored is meant to survive it,
+    /// so there is nothing to merge).
     /// - Returns: false if the keychain refused.
     @discardableResult
-    public static func removeAll(from defaults: UserDefaults = .standard, vault: Vault = .keychain) -> Bool {
-        defaults.removeObject(forKey: legacyDefaultsKey)
-        // Forgetting everything needs no merge: nothing stored is meant to survive it.
-        guard let data = try? JSONEncoder().encode([SpoolPairedServer]()), vault.write(data) || vault.delete() else {
-            return false
-        }
+    public static func removeAll(vault: Vault = .keychain) -> Bool {
+        guard vault.delete() else { return false }
         vault.unreadSinceLoad.withLock { $0 = false }
         return true
     }

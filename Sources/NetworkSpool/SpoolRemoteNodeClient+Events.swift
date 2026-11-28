@@ -125,8 +125,7 @@ extension SpoolRemoteNodeClient {
         case let pairing as SpoolPairingError:
             switch pairing {
             case .commitmentMismatch: return "the server changed its key mid-pairing (possible interception)"
-            case .identityProofFailed: return "the server could not prove its identity over this connection (possible interception)"
-            case .unsupportedVersion: return "this Krouton Server is too old to pair securely; update krouton-server, then pair again"
+            case .identityProofFailed: return "the server could not prove its identity over this connection (possible interception, or a krouton-server that doesn't match this Krouton)"
             case .malformedHello: return "the server's pairing message was malformed"
             }
         default: return error.localizedDescription

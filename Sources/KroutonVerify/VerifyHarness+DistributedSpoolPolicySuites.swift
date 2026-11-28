@@ -106,7 +106,7 @@ extension VerifyHarness {
                 "Server telemetry must never move the progress bar backwards or reopen a finished burn")
     }
 
-    /// Pairing v1.1: the transcript covers the TLS session, and each identity's signature over it
+    /// Pairing: the transcript covers the TLS session, and each identity's signature over it
     /// verifies only for that key, that role and that session.
     static func verifyPairingTranscriptProofs(_ h: inout VerifyHarness, alice: Curve25519.Signing.PrivateKey,
                                               bob: Curve25519.Signing.PrivateKey,

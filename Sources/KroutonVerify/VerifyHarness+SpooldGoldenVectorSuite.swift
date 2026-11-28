@@ -16,9 +16,9 @@ extension VerifyHarness {
             h.check(vectors.count >= 30, "Golden vector file loads from \(url.path)")
             Self.verifyGoldenFramesAndManifest(&h, vectors)
             Self.verifyGoldenIdentityAndPairing(&h, vectors)
-            let v11 = Self.goldenVectors(at: Self.repositoryRoot.appendingPathComponent("Vectors/krsp-pairing-v1.1.txt"))
-            h.check(v11.count >= 16, "Pairing v1.1 vector file loads")
-            Self.verifyGoldenPairingV11(&h, v11)
+            let pairing = Self.goldenVectors(at: Self.repositoryRoot.appendingPathComponent("Vectors/krsp-pairing-v1.txt"))
+            h.check(pairing.count >= 16, "Pairing vector file loads")
+            Self.verifyGoldenPairing(&h, pairing)
         }
     }
 
@@ -86,21 +86,21 @@ extension VerifyHarness {
                 "Session proof is bound to its role")
     }
 
-    // MARK: - Pairing v1.1 (Vectors/krsp-pairing-v1.1.txt, signed by the Rust server's ring)
+    // MARK: - Pairing (Vectors/krsp-pairing-v1.txt, signed by the Rust server's ring)
 
-    static func verifyGoldenPairingV11(_ h: inout VerifyHarness, _ v: [String: String]) {
+    static func verifyGoldenPairing(_ h: inout VerifyHarness, _ v: [String: String]) {
         let key = { (name: String) in Data(Self.goldenBytes(v[name])) }
         guard let alice = try? Curve25519.Signing.PrivateKey(rawRepresentation: key("alice_seed")),
               let bob = try? Curve25519.Signing.PrivateKey(rawRepresentation: key("bob_seed")),
               let aliceEph = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: key("alice_ephemeral_secret")),
               let bobEph = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: key("bob_ephemeral_secret")) else {
-            h.check(false, "Pairing v1.1 keys must load")
+            h.check(false, "Pairing keys must load")
             return
         }
         let helloA = SpoolPairing.makeHello(identity: alice.publicKey, ephemeral: aliceEph, nonce: Data(repeating: 1, count: 16))
         let helloB = SpoolPairing.makeHello(identity: bob.publicKey, ephemeral: bobEph, nonce: Data(repeating: 2, count: 16))
         h.check(Self.goldenHex(Array(helloA.encoded)) == v["hello_alice"] && Self.goldenHex(Array(helloB.encoded)) == v["hello_bob"],
-                "Pairing v1.1 hellos match")
+                "Pairing hellos match")
         let exporter = key("exporter")
         let atA = try? SpoolPairing.complete(isInitiator: true, ownHello: helloA, ownEphemeral: aliceEph, peerHello: helloB,
                                              peerCommitment: key("commitment_bob"), exporter: exporter)

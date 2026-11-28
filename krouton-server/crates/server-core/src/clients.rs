@@ -87,7 +87,7 @@ impl ClientStore {
     }
 
     /// Adds a client and saves the file. Only a record of the same identity is replaced: pairing
-    /// v1.1 makes the Mac prove that identity, so it is the same Mac with a new TLS key (its jobs,
+    /// makes the Mac prove that identity, so it is the same Mac with a new TLS key (its jobs,
     /// keyed by identity, stay its own). A record of another identity is never removed: a TLS key
     /// already paired to another identity is refused with `AlreadyExists`, and the file is left as
     /// it was.

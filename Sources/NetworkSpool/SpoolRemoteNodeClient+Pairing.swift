@@ -63,14 +63,12 @@ extension SpoolRemoteNodeClient {
         // nested function would make it main-actor state that `next()` then has to send away.
         var events = connection.events.makeAsyncIterator()
         var message: SpoolControl?
-        try await connection.send([.pairStart(deviceName: deviceName, version: SpoolPairing.protocolVersion)])
+        try await connection.send([.pairStart(deviceName: deviceName)])
         message = nil
         while message == nil, let event = try await events.next() { message = try Self.pairingControl(from: event) }
-        guard case .pairCommit(let commitment, let version) = try Self.require(message) else {
+        guard case .pairCommit(let commitment) = try Self.require(message) else {
             throw SpoolServerConnection.Failure.protocolError("Expected a commitment")
         }
-        // A server that only speaks pairing v1 can't prove its identity over this session.
-        guard version == SpoolPairing.protocolVersion else { throw SpoolPairingError.unsupportedVersion(version) }
 
         let ephemeral = Curve25519.KeyAgreement.PrivateKey()
         var nonce = Data(count: 16)

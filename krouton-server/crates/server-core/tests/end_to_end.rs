@@ -17,7 +17,7 @@ use krsp::control::{BurnOptions, Content, Control, ErrorCode, JobState};
 use krsp::frame::{Frame, FrameDecoder, FrameKind};
 use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
 use krsp::manifest::{ManifestOffer, TransferManifest};
-use krsp::pairing::{PAIRING_VERSION, PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
+use krsp::pairing::{PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
 use krsp::pipeline::{SenderPhase, UploadSender};
 use krsp::sha256::Sha256;
 use server_core::clients::ClientStore;
@@ -238,12 +238,9 @@ fn pair_signed_by(h: &Harness, identity: [u8; 32], signer: [u8; 32], pin: [u8; 3
 
     let exporter = [1; 32];
     let mut c = Client::connect(h, pin, exporter);
-    c.send_control(Control::PairStart { device_name: "Studio Mac".into(), version: Some(PAIRING_VERSION.into()) });
+    c.send_control(Control::PairStart { device_name: "Studio Mac".into() });
     let server_commit = match c.expect_control("pairCommit", |m| matches!(m, Control::PairCommit { .. })) {
-        Control::PairCommit { commitment, version } => {
-            assert_eq!(version.as_deref(), Some(PAIRING_VERSION));
-            commitment
-        }
+        Control::PairCommit { commitment } => commitment,
         _ => unreachable!(),
     };
     let my_ephemeral = [0x42; 32];
@@ -459,24 +456,11 @@ fn bad_session_proof_and_operator_rejection_are_refused() {
 }
 
 #[test]
-fn pairing_v1_and_borrowed_identities_are_refused() {
+fn borrowed_identities_are_refused() {
     let h = start_server();
     let mac = [0x71; 32];
     let pin = [0x72; 32];
     assert!(matches!(pair(&h, mac, pin, true), Control::PairResult { accepted: true, .. }));
-
-    // An app that only speaks pairing v1 is told to update, even with the window open.
-    let window = PairingWindow::new(&h.ctx.jobs.config.state_dir);
-    window.open(Duration::from_secs(60)).unwrap();
-    let mut old = Client::connect(&h, [0x73; 32], [2; 32]);
-    old.send_control(Control::PairStart { device_name: "Old Mac".into(), version: None });
-    match old.expect_control("refusal", |m| matches!(m, Control::Error { .. })) {
-        Control::Error { code: ErrorCode::PairingRejected, message, .. } => assert!(message.contains("Update Krouton")),
-        other => panic!("expected a pairing refusal, got {other:?}"),
-    }
-    assert!(old.is_closed_by_server());
-    assert!(window.is_open(), "an old app must not close the operator's pairing window");
-    window.close();
 
     // A Mac presenting the paired Mac's identity key without holding it is refused, and the real
     // Mac's record stays.

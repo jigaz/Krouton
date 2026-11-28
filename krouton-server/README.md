@@ -158,14 +158,13 @@ client knows before sending a folder. Burning on Linux still needs `xorriso`.
   server commits to its key before seeing the Mac's (commit-then-reveal), so an attacker in the
   middle gets one guess at the 6-digit code. Both the operator at the server and the person at
   the Mac must confirm that the codes match.
-* **Pairing proves both identities (pairing v1.1).** The transcript the code comes from covers
+* **Pairing proves both identities.** The transcript the code comes from covers
   the TLS 1.3 exporter of the connection, and each side signs the transcript hash with its
   Ed25519 identity; the other side checks that signature against the identity key in the hello
   before it shows the code (the Mac) or stores anything (the server). A client that presents
   another Mac's identity key, or a relay between two TLS sessions, fails. Pairing a new identity
   never removes another Mac's record; only the same identity (a Mac that made a new TLS key) is
-  replaced. Pairing v1, which had neither, is refused in both directions with a message to
-  update; pairings made with v1 keep working, because session authentication is unchanged.
+  replaced.
 * **Local networks only by default.** Connections from public addresses are refused before TLS.
   VPN and Tailscale ranges can be opted in.
 * **Isolation.** A job can only be seen, watched or cancelled by the Mac that submitted it. Other
@@ -182,7 +181,7 @@ index, first LBA, sector size, payload length, SHA-256 digest) followed by the p
 data, bitmaps and credit use binary frames. Control messages are JSON objects in kind-8 frames.
 See `crates/krsp/src/control.rs` for the full message list and session sequence. The Swift side
 lives in `Sources/NetworkSpool`. Shared fixtures in `Vectors/` pin both implementations: frames and
-manifests (`krsp-golden-v1.txt`, Suite 29), pairing v1.1 (`krsp-pairing-v1.1.txt`: transcript, code
+manifests (`krsp-golden-v1.txt`, Suite 29), pairing (`krsp-pairing-v1.txt`: transcript, code
 and both identity signatures, Suite 29), every control message (`krsp-control-v1.txt`), the
 bundle format byte for byte (`krsp-bundle-v1.tar`) and the name rules (`krsp-bundle-names-v1.txt`),
 all checked by `cargo test` and by `krouton-verify` Suite 27. `udf-bd-v1.sha256` and

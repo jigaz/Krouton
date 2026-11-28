@@ -99,15 +99,15 @@ fn pairing_commitment_matches() {
     assert_eq!(hex(&commitment(&bob)), v["pairing.commitment_bob"]);
 }
 
-const PAIRING_V11: &str = include_str!("../../../../Vectors/krsp-pairing-v1.1.txt");
+const PAIRING: &str = include_str!("../../../../Vectors/krsp-pairing-v1.txt");
 
-/// Pairing v1.1 (`Vectors/krsp-pairing-v1.1.txt`, written by the `krouton-server` crate, which has
+/// Pairing (`Vectors/krsp-pairing-v1.txt`, written by the `krouton-server` crate, which has
 /// Ed25519): the transcript over the TLS exporter, the code, the key and what each side signs.
 #[test]
-fn pairing_v11_transcript_code_and_key_match() {
+fn pairing_transcript_code_and_key_match() {
     use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION};
     use krsp::pairing::{PairingHello, derive, transcript_salt, transcript_signature_message};
-    let v: BTreeMap<&str, &str> = PAIRING_V11
+    let v: BTreeMap<&str, &str> = PAIRING
         .lines()
         .filter(|l| !l.starts_with('#'))
         .filter_map(|l| l.split_once(" = "))
