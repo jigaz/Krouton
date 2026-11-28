@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 import Foundation
 
 // MARK: - Audio Analysis
@@ -186,7 +187,8 @@ public actor AudioAnalysisService {
         }
     }
 
-    /// One absolute peak per Red Book frame, at the file's own sample rate.
+    /// One absolute peak per Red Book frame, at the file's own sample rate (`vDSP_maxmgv` per
+    /// frame and channel).
     /// The peak is the larger of the channels, because each channel is burned
     /// separately and either one can clip.
     private static func framePeaks(_ channels: [[Float]], sampleRate: Double, alignToEnd: Bool) -> FramePeaks {
@@ -201,8 +203,12 @@ public actor AudioAnalysisService {
             let lower = max(0, Int(offset + Double(frame) * samplesPerFrame))
             let upper = min(sampleCount, Int(offset + Double(frame + 1) * samplesPerFrame))
             var peak: Float = 0
-            for channel in channels {
-                for i in lower..<max(lower, upper) { peak = max(peak, abs(channel[i])) }
+            if upper > lower {
+                for channel in channels {
+                    var channelPeak: Float = 0
+                    channel.withUnsafeBufferPointer { vDSP_maxmgv($0.baseAddress! + lower, 1, &channelPeak, vDSP_Length(upper - lower)) }
+                    peak = max(peak, channelPeak)
+                }
             }
             values[frame] = peak
         }
