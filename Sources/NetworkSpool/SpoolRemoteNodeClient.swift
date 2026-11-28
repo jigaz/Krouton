@@ -219,7 +219,8 @@ public final class SpoolRemoteNodeClient {
         session?.pinger = Task { [weak self] in
             var n: UInt64 = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(20))
+                // Tolerance lets macOS fold this wakeup in with others while the session idles.
+                try? await Task.sleep(for: .seconds(20), tolerance: .seconds(5))
                 n += 1
                 guard let self, let connection = self.session?.connection else { return }
                 try? await connection.send([.ping(n)])

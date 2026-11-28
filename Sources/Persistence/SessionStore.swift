@@ -132,7 +132,8 @@ public actor SessionStore<Payload: Codable & Sendable> {
         pending = payload
         saveTask?.cancel()
         saveTask = Task { [debounce] in
-            try? await Task.sleep(for: debounce)
+            // A debounce needn't be exact: the tolerance lets the wakeup share a timer.
+            try? await Task.sleep(for: debounce, tolerance: .milliseconds(250))
             guard !Task.isCancelled else { return }
             self.flush()
         }
@@ -204,7 +205,7 @@ public actor SessionStore<Payload: Codable & Sendable> {
                 let resolution = reference.resolve()
                 if gate.claim() { continuation.resume(returning: resolution) }
             }
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) {
                 if gate.claim() { continuation.resume(returning: .missing(lastKnownPath: reference.lastKnownPath)) }
             }
         }
