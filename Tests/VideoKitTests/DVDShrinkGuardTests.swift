@@ -31,7 +31,11 @@ final class DVDShrinkGuardTests: XCTestCase {
                 sourceVideoTSDirectory: paths.source, outputVideoTSDirectory: paths.output, preserveMenus: false
             )
         } catch {
-            if case .requantizationUnavailable = error as? VideoShrinkError { refused = true }
+            // Without ffmpeg the shrink can't run; with it, this title set isn't a real one.
+            switch error as? VideoShrinkError {
+            case .requantizationUnavailable?, .unsupportedTitleSet?: refused = true
+            default: break
+            }
         }
         XCTAssertTrue(refused)
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.output.path))

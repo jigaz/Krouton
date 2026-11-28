@@ -196,38 +196,44 @@ extension VerifyHarness {
     h.check(blueprint.relinkedCells.allSatisfy { $0.seamlessPlaybackFlagSet },
             "All relinked cells on DVD-5 must have seamlessPlaybackFlagSet = true")
 
-    // Verify binary NV_PCK DSI patching + VTS_xx_0.IFO / VIDEO_TS.IFO sector relinking
-    var synthVOB = [UInt8](repeating: 0, count: 4 * 2048)
-    for (packIdx, cellID) in [(0, UInt8(1)), (2, UInt8(2))] {
-        let base = packIdx * 2048
-        synthVOB[base] = 0x00; synthVOB[base + 1] = 0x00; synthVOB[base + 2] = 0x01; synthVOB[base + 3] = 0xBA
-        synthVOB[base + 38] = 0x00; synthVOB[base + 39] = 0x00; synthVOB[base + 40] = 0x01; synthVOB[base + 41] = 0xBF
-        synthVOB[base + 0x0400] = 0x00; synthVOB[base + 0x0401] = 0x00; synthVOB[base + 0x0402] = 0x01; synthVOB[base + 0x0403] = 0xBF
-        DVDVideoIFORelinker.writeUInt16BE(1, into: &synthVOB, at: base + 0x041F)
-        synthVOB[base + 0x0422] = cellID
-    }
-    let (patchedVOB, vobuSecs, relinkedRanges) = DVDVideoIFORelinker.scanAndPatchTitleVOBs(Data(synthVOB))
-    let patchedBytes = [UInt8](patchedVOB)
-    h.check(vobuSecs == [0, 2] && relinkedRanges.count == 2,
-            "scanAndPatchTitleVOBs must detect both VOBUs and map Cell 1 (0..1) and Cell 2 (2..3)")
-    h.check(DVDVideoIFORelinker.readUInt32BE(patchedBytes, at: 2 * 2048 + 0x040B) == 2
-            && DVDVideoIFORelinker.readUInt32BE(patchedBytes, at: 2 * 2048 + 0x040F) == 1,
-            "NV_PCK DSI nv_pck_lbn and vobu_ea must be patched in place for Cell 2")
+    // VOBU_SRI search pointers stay inside their cell: VOBUs at sectors 0, 2 and 5.
+    let pointers = DVDVideoIFORelinker.searchPointers(vobuStarts: [0, 2, 5], index: 1)
+    h.check(pointers.count == 42 && pointers[0] == 0x8000_0003 && pointers[21] == 0x8000_0002 && pointers[1] == 0x3FFF_FFFF,
+            "VOBU_SRI: FWDI Video, BWDI Prev and the end-of-cell marker for the middle VOBU")
 
-    var synthIFO = [UInt8](repeating: 0, count: 2048)
-    DVDVideoIFORelinker.writeUInt32BE(1, into: &synthIFO, at: 0x00E0) // VTS_C_ADT at sector 1
-    let relinkedIFOData = DVDVideoIFORelinker.relinkVTSIFO(
-        ifoData: Data(synthIFO),
-        menuVobSectors: 50,
-        titleVobSectors: 4,
-        vobuStartSectors: vobuSecs,
-        cells: relinkedRanges
-    )
-    let relinkedIFOBytes = [UInt8](relinkedIFOData)
+    // A title set IFO with one program chain of two cells (VOB 1, cells 1 and 2) and its cell
+    // address table at sector 2: both cells are relinked by number, so chapters keep their cells.
+    var synthIFO = [UInt8](repeating: 0, count: 3 * 2048)
+    synthIFO.replaceSubrange(0..<12, with: Array("DVDVIDEO-VTS".utf8))
+    DVDVideoIFORelinker.writeUInt32BE(1, into: &synthIFO, at: 0x00CC)   // VTS_PGCITI at sector 1
+    DVDVideoIFORelinker.writeUInt32BE(2, into: &synthIFO, at: 0x00E0)   // VTS_C_ADT at sector 2
+    let pgcTable = 2048, pgc = pgcTable + 16
+    DVDVideoIFORelinker.writeUInt16BE(1, into: &synthIFO, at: pgcTable)
+    DVDVideoIFORelinker.writeUInt32BE(16, into: &synthIFO, at: pgcTable + 12)
+    synthIFO[pgc + 3] = 2
+    DVDVideoIFORelinker.writeUInt16BE(0xEC, into: &synthIFO, at: pgc + 0xE8)
+    DVDVideoIFORelinker.writeUInt16BE(0xEC + 48, into: &synthIFO, at: pgc + 0xEA)
+    for cell in 0..<2 {
+        DVDVideoIFORelinker.writeUInt16BE(1, into: &synthIFO, at: pgc + 0xEC + 48 + cell * 4)
+        synthIFO[pgc + 0xEC + 48 + cell * 4 + 3] = UInt8(cell + 1)
+        DVDVideoIFORelinker.writeUInt16BE(1, into: &synthIFO, at: 4096 + 8 + cell * 12)
+        synthIFO[4096 + 8 + cell * 12 + 2] = UInt8(cell + 1)
+    }
+    DVDVideoIFORelinker.writeUInt32BE(8 + 24 - 1, into: &synthIFO, at: 4096 + 4)
+    let shrunkCells = [
+        DVDVideoRelinkedCellRange(vobID: 1, cellID: 1, startSector: 0, endSector: 9, vobuStarts: [0, 5], vobuSeconds: [0, 0.5], seconds: 1),
+        DVDVideoRelinkedCellRange(vobID: 1, cellID: 2, startSector: 10, endSector: 13, vobuStarts: [10], vobuSeconds: [0], seconds: 0.5)
+    ]
+    let relinkedIFOBytes = DVDVideoIFORelinker.relinkVTSIFO(synthIFO, cells: shrunkCells, menuVobSectors: 50, titleVobSectors: 14)
     let newIfoSecs = DVDVideoIFORelinker.readUInt32BE(relinkedIFOBytes, at: 0x001C) + 1
     let newTitleStart = DVDVideoIFORelinker.readUInt32BE(relinkedIFOBytes, at: 0x00C4)
     h.check(newTitleStart == newIfoSecs + 50,
             "relinkVTSIFO must place VTSTT_VOBS immediately after VTS_01_0.IFO + VTS_01_0.VOB menu sectors")
+    let secondCell = pgc + 0xEC + 24
+    h.check(DVDVideoIFORelinker.readUInt32BE(relinkedIFOBytes, at: secondCell + 0x08) == 10
+            && DVDVideoIFORelinker.readUInt32BE(relinkedIFOBytes, at: secondCell + 0x14) == 13
+            && DVDVideoIFORelinker.readUInt32BE(relinkedIFOBytes, at: 4096 + 8 + 12 + 4) == 10,
+            "Cell 2 keeps its number and gets its new sectors in the cell playback and address tables")
 
     // AVCHD / BD-on-DVD is covered by Suite 36.
     }

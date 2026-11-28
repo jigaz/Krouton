@@ -2,20 +2,39 @@ import Foundation
 
 // MARK: - DVD-9 -> DVD-5 Shrink
 
-/// Why a shrink couldn't run. The descriptions are for the user.
+/// Why a shrink couldn't run, or why its result wasn't kept. The descriptions are for the user.
 public enum VideoShrinkError: Error, LocalizedError, Sendable, Equatable {
     case requantizationUnavailable(sourceBytes: Int64, dvd5Bytes: Int64)
     case transcodeFailed(exitCode: Int32)
+    /// A title set the shrink can't rebuild, and why.
+    case unsupportedTitleSet(vts: Int, reason: String)
+    /// ffmpeg wrote a cell without the navigation packs players need.
+    case encodeHasNoNavigationPacks(vts: Int)
+    /// Even the lowest video bitrate the shrink uses wouldn't fit.
+    case cannotFit(neededKbps: Int, minimumKbps: Int)
+    /// The shrunk disc came out larger than a DVD-5; `suggestedVideoKbps` should fit.
+    case outputTooLarge(outputBytes: Int64, dvd5Bytes: Int64, suggestedVideoKbps: Int?)
 
     public var errorDescription: String? {
+        let format = ByteCountFormatter()
+        format.countStyle = .file
         switch self {
         case .requantizationUnavailable(let source, let limit):
-            let format = ByteCountFormatter()
-            format.countStyle = .file
             return "This disc is \(format.string(fromByteCount: source)) and a DVD-5 holds \(format.string(fromByteCount: limit)). "
                 + "Install ffmpeg (Homebrew: brew install ffmpeg) to enable DVD-9 -> DVD-5 MPEG-2 shrink, or turn off Fit to DVD-5 for a dual-layer blank."
         case .transcodeFailed(let exitCode):
             return "DVD-9 -> DVD-5 MPEG-2 requantization exited with code \(exitCode)."
+        case .unsupportedTitleSet(let vts, let reason):
+            return "Title set \(vts) can't be shrunk: \(reason). Use a dual-layer blank for this disc."
+        case .encodeHasNoNavigationPacks(let vts):
+            return "ffmpeg wrote title set \(vts) without DVD navigation packs, so players couldn't find their way through it. Nothing was kept."
+        case .cannotFit(let needed, let minimum):
+            return "The video would need \(needed) kbps to fit a DVD-5, below the \(minimum) kbps the shrink goes down to. "
+                + "Turn off Keep the DVD menus to make room, or use a dual-layer blank."
+        case .outputTooLarge(let output, let limit, let suggested):
+            let advice = suggested.map { " Shrink again at \($0) kbps to fit." } ?? " Use a dual-layer blank for this disc."
+            return "The shrunk disc came to \(format.string(fromByteCount: output)), more than the "
+                + "\(format.string(fromByteCount: limit)) a DVD-5 holds, so it wasn't kept." + advice
         }
     }
 }
@@ -38,19 +57,25 @@ extension VideoDiscPlanner {
         return try DVDVideoPlayAllNavigation.convert(videoTSDirectory: outputVideoTSDirectory)
     }
 
-    /// Executes a complete, menu-preserving DVD-9 -> DVD-5 shrink on disk:
+    /// Executes a DVD-9 -> DVD-5 shrink on disk:
     /// 1. When the source `VIDEO_TS` already fits inside DVD-5, copies all files intact.
-    /// 2. When the source exceeds DVD-5, preserves all menu VOBs (`VIDEO_TS.VOB`, `VTS_xx_0.VOB`),
-    ///    re-encodes title VOBs (`VTS_xx_1..9.VOB`) to the target DVD-5 MPEG-2 bitrate while stream-copying
-    ///    audio & subpictures, patches every `NV_PCK` DSI sector offset, and rebuilds `VTS_C_ADT`,
-    ///    `VTS_VOBU_ADMAP`, `VTS_PGCI`, and `VIDEO_TS.IFO` / `.BUP` sector tables.
+    /// 2. Otherwise reads every title set's cells first (refusing multi-angle and other layouts
+    ///    it can't rebuild), works out the video bitrate from the cells' play time and the size
+    ///    of the audio and subpicture streams it copies, then re-encodes each cell on its own
+    ///    with ffmpeg, streaming the result into new title VOBs while filling in every NV_PCK.
+    ///    `VTS_C_ADT`, `VTS_VOBU_ADMAP`, the cell playback tables and `VTS_TMAPTI` are rebuilt
+    ///    with the cells' numbers kept, so chapters still point at their cells. Kept menus are
+    ///    copied intact. `videoKbps` overrides the computed bitrate.
     /// 3. Without `preserveMenus`, the menus are left out (their space goes to the video) and the
     ///    disc is rewired to play every title in order (`DVDVideoPlayAllNavigation`).
+    /// A result larger than a DVD-5 is deleted and `VideoShrinkError.outputTooLarge` says which
+    /// bitrate should fit.
     @discardableResult
     public static func executeDVD9ToDVD5ShrinkOnDisk(
         sourceVideoTSDirectory: URL,
         outputVideoTSDirectory: URL,
-        preserveMenus: Bool
+        preserveMenus: Bool,
+        videoKbps: Int? = nil
     ) throws -> DVD9ShrinkPlan {
         let fm = FileManager.default
         let entries = try fm.contentsOfDirectory(
@@ -63,22 +88,16 @@ extension VideoDiscPlanner {
         var menuBytes: Int64 = 0
         var menuVOBBytes: Int64 = 0
         for url in entries {
-            let name = url.lastPathComponent.uppercased()
-            let sz = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-            if name.hasSuffix(".VOB") && !name.hasSuffix("_0.VOB") && name != "VIDEO_TS.VOB" {
-                mainBytes += sz
+            let size = fileSize(url)
+            if isTitleVOB(url) {
+                mainBytes += size
             } else {
-                menuBytes += sz
-                if name.hasSuffix(".VOB") { menuVOBBytes += sz }
+                menuBytes += size
+                if url.lastPathComponent.uppercased().hasSuffix(".VOB") { menuVOBBytes += size }
             }
         }
         let keptMenuBytes = preserveMenus ? menuBytes : menuBytes - menuVOBBytes
-        let isMenuVOB: (URL) -> Bool = { url in
-            let name = url.lastPathComponent.uppercased()
-            return name == "VIDEO_TS.VOB" || (name.hasPrefix("VTS_") && name.hasSuffix("_0.VOB"))
-        }
 
-        // Kept menus are copied intact so VMGM/VTSM navigation commands and button highlights stay valid.
         let plan = planDVD9ToDVD5Shrink(
             mainFeatureBytes: mainBytes,
             menusAndExtrasBytes: keptMenuBytes,
@@ -101,125 +120,108 @@ extension VideoDiscPlanner {
                 sourceBytes: mainBytes + menuBytes, dvd5Bytes: plan.targetUsableDVD5Bytes
             )
         }
+        var result = plan
+        result.videoKbps = try requantizeVideoTS(
+            entries: entries,
+            outputVideoTSDirectory: outputVideoTSDirectory,
+            preserveMenus: preserveMenus,
+            videoKbps: videoKbps,
+            ffmpegURL: ffmpegURL,
+            capacityBytes: VideoTargetMedium.dvd5SingleLayer.capacityBytes
+        )
+        return result
+    }
+
+    // MARK: - Re-encoding
+
+    /// Re-encodes the title sets in `entries` into `outputVideoTSDirectory` so the folder fits
+    /// `capacityBytes`, and returns the video bitrate used. Nothing is written until every
+    /// title set has been read and the bitrate is known; on any failure the output is deleted.
+    static func requantizeVideoTS(
+        entries: [URL],
+        outputVideoTSDirectory: URL,
+        preserveMenus: Bool,
+        videoKbps: Int?,
+        ffmpegURL: URL,
+        capacityBytes: Int64
+    ) throws -> Int {
+        let fm = FileManager.default
+        let source = try readShrinkSource(entries: entries)
+        // A bitrate given by the caller skips counting the streams; the peak then leaves room
+        // for the heaviest common audio.
+        let rates = try videoKbps.map { (videoKbps: $0, maxKbps: 7_500) }
+            ?? shrinkVideoRates(source: source, preserveMenus: preserveMenus, capacityBytes: capacityBytes)
+        let kbps = rates.videoKbps
+        let maxKbps = rates.maxKbps
+        guard kbps >= minimumShrinkVideoKbps else {
+            throw VideoShrinkError.cannotFit(neededKbps: kbps, minimumKbps: minimumShrinkVideoKbps)
+        }
+
         // Only now that the shrink can actually run does anything get written.
         try fm.createDirectory(at: outputVideoTSDirectory, withIntermediateDirectories: true)
-
-        // Group VTS_xx title sets (01..99)
-        var titleVOBsByVTS: [Int: [URL]] = [:]
-        var menuVOBByVTS: [Int: URL] = [:]
-        var ifoByVTS: [Int: URL] = [:]
-        var vmgIFOURL: URL? = nil
-        var vmgMenuVOBURL: URL? = nil
-
-        for url in entries {
-            let upper = url.lastPathComponent.uppercased()
-            if upper == "VIDEO_TS.IFO" {
-                vmgIFOURL = url
-            } else if upper == "VIDEO_TS.VOB" {
-                vmgMenuVOBURL = url
-            } else if upper.hasPrefix("VTS_"), upper.count == 12,
-                      let vtsNum = Int(upper.dropFirst(4).prefix(2)) {
-                if upper.hasSuffix("_0.IFO") {
-                    ifoByVTS[vtsNum] = url
-                } else if upper.hasSuffix("_0.VOB") {
-                    menuVOBByVTS[vtsNum] = url
-                } else if upper.hasSuffix(".VOB") {
-                    titleVOBsByVTS[vtsNum, default: []].append(url)
-                }
+        let work = fm.temporaryDirectory.appendingPathComponent("KroutonVTSWork_\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: work) }
+        do {
+            try fm.createDirectory(at: work, withIntermediateDirectories: true)
+            var vmgMenuSectors: UInt32 = 0
+            if preserveMenus, let menu = source.vmgMenuVOB {
+                vmgMenuSectors = try copyIntact(menu, into: outputVideoTSDirectory)
             }
-        }
-
-        // Copy VIDEO_TS.VOB intact if present
-        var vmgMenuSectors: UInt32 = 0
-        if preserveMenus, let vmgVOB = vmgMenuVOBURL {
-            let dest = outputVideoTSDirectory.appendingPathComponent("VIDEO_TS.VOB")
-            if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
-            try fm.copyItem(at: vmgVOB, to: dest)
-            let sz = Int((try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-            vmgMenuSectors = UInt32((sz + DVDVideoIFORelinker.sectorBytes - 1) / DVDVideoIFORelinker.sectorBytes)
-        }
-
-        // Estimate target MPEG-2 bitrate from source size & requantization ratio
-        let estimatedDurationSec = max(60.0, Double(mainBytes) / (6_500_000.0 / 8.0))
-        let targetVideoKbps = Int((Double(plan.targetUsableDVD5Bytes - keptMenuBytes) * 8.0 / estimatedDurationSec) / 1000.0) - 448
-
-        var vtsLayouts: [DVDVideoVTSLayout] = []
-        let tempWorkDir = fm.temporaryDirectory.appendingPathComponent("KroutonVTSWork_\(UUID().uuidString)")
-        try fm.createDirectory(at: tempWorkDir, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: tempWorkDir) }
-
-        for vtsNum in titleVOBsByVTS.keys.sorted() {
-            let prefix = String(format: "VTS_%02d", vtsNum)
-            let inputVOBs = (titleVOBsByVTS[vtsNum] ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
-
-            // 1. Copy menu VTS_xx_0.VOB intact
-            var menuSectors: UInt32 = 0
-            if preserveMenus, let menuURL = menuVOBByVTS[vtsNum] {
-                let destMenu = outputVideoTSDirectory.appendingPathComponent("\(prefix)_0.VOB")
-                if fm.fileExists(atPath: destMenu.path) { try fm.removeItem(at: destMenu) }
-                try fm.copyItem(at: menuURL, to: destMenu)
-                let sz = Int((try? destMenu.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-                menuSectors = UInt32((sz + DVDVideoIFORelinker.sectorBytes - 1) / DVDVideoIFORelinker.sectorBytes)
+            var layouts: [DVDVideoVTSLayout] = []
+            var videoBytes: Int64 = 0
+            for titleSet in source.titleSets {
+                let shrunk = try shrinkTitleSet(titleSet, ffmpegURL: ffmpegURL, output: outputVideoTSDirectory, work: work,
+                                                preserveMenus: preserveMenus, videoKbps: kbps, maxKbps: maxKbps)
+                layouts.append(shrunk.layout)
+                videoBytes += shrunk.videoBytes
             }
-
-            // 2. Transcode title VOBs to DVD-5 target MPEG-2 bitrate & patch NV_PCK DSI tables
-            let combinedOut = tempWorkDir.appendingPathComponent("\(prefix)_shrunk.vob")
-            try DVDVideoIFORelinker.transcodeTitleVOBsToDVD5Bitrate(
-                ffmpegURL: ffmpegURL,
-                inputVOBFiles: inputVOBs,
-                outputCombinedVOBURL: combinedOut,
-                targetVideoKbps: targetVideoKbps
-            )
-            let rawShrunkData = try Data(contentsOf: combinedOut)
-            let (patchedVOBData, vobuStartSectors, relinkedCells) = DVDVideoIFORelinker.scanAndPatchTitleVOBs(rawShrunkData)
-            let titleSectors = UInt32((patchedVOBData.count + DVDVideoIFORelinker.sectorBytes - 1) / DVDVideoIFORelinker.sectorBytes)
-
-            // 3. Split patched title VOB into <= 1 GiB - 32 KiB chunks (VTS_xx_1.VOB, VTS_xx_2.VOB...)
-            var offset = 0
-            var chunkIndex = 1
-            while offset < patchedVOBData.count {
-                let end = min(patchedVOBData.count, offset + DVDVideoIFORelinker.maxSingleVOBBytes)
-                let chunkURL = outputVideoTSDirectory.appendingPathComponent(String(format: "%@_%d.VOB", prefix, chunkIndex))
-                try patchedVOBData.subdata(in: offset..<end).write(to: chunkURL)
-                offset = end
-                chunkIndex += 1
-            }
-
-            // 4. Relink VTS_xx_0.IFO & write identical VTS_xx_0.BUP
-            var ifoSectors: UInt32 = 16
-            if let srcIFOURL = ifoByVTS[vtsNum], let srcIFOData = try? Data(contentsOf: srcIFOURL) {
-                let relinkedIFO = DVDVideoIFORelinker.relinkVTSIFO(
-                    ifoData: srcIFOData,
-                    menuVobSectors: menuSectors,
-                    titleVobSectors: titleSectors,
-                    vobuStartSectors: vobuStartSectors,
-                    cells: relinkedCells
+            if let vmg = source.vmgIFO {
+                let relinked = DVDVideoIFORelinker.relinkVideoManagerIFO(
+                    vmgIfoData: Data(vmg), vmgMenuVobSectors: vmgMenuSectors, vtsLayouts: layouts
                 )
-                ifoSectors = UInt32((relinkedIFO.count + DVDVideoIFORelinker.sectorBytes - 1) / DVDVideoIFORelinker.sectorBytes)
-                try relinkedIFO.write(to: outputVideoTSDirectory.appendingPathComponent("\(prefix)_0.IFO"))
-                try relinkedIFO.write(to: outputVideoTSDirectory.appendingPathComponent("\(prefix)_0.BUP"))
+                try relinked.write(to: outputVideoTSDirectory.appendingPathComponent("VIDEO_TS.IFO"))
+                try relinked.write(to: outputVideoTSDirectory.appendingPathComponent("VIDEO_TS.BUP"))
             }
+            if !preserveMenus { try DVDVideoPlayAllNavigation.convert(videoTSDirectory: outputVideoTSDirectory) }
 
-            vtsLayouts.append(DVDVideoVTSLayout(
-                vtsNumber: vtsNum,
-                ifoSectors: ifoSectors,
-                menuVobSectors: menuSectors,
-                titleVobSectors: titleSectors
-            ))
+            let written = try fm.contentsOfDirectory(at: outputVideoTSDirectory, includingPropertiesForKeys: [.fileSizeKey])
+                .reduce(Int64(0)) { $0 + fileSize($1) }
+            let limit = capacityBytes - shrinkFileSystemReserveBytes
+            if written > limit {
+                throw VideoShrinkError.outputTooLarge(
+                    outputBytes: written, dvd5Bytes: capacityBytes,
+                    suggestedVideoKbps: suggestedShrinkVideoKbps(usedKbps: kbps, writtenBytes: written,
+                                                                 videoBytes: videoBytes, limitBytes: limit)
+                )
+            }
+        } catch {
+            try? fm.removeItem(at: outputVideoTSDirectory)
+            throw error
         }
+        return kbps
+    }
 
-        // 5. Relink VIDEO_TS.IFO & VIDEO_TS.BUP
-        if let srcVMG = vmgIFOURL, let vmgData = try? Data(contentsOf: srcVMG) {
-            let relinkedVMG = DVDVideoIFORelinker.relinkVideoManagerIFO(
-                vmgIfoData: vmgData,
-                vmgMenuVobSectors: vmgMenuSectors,
-                vtsLayouts: vtsLayouts
-            )
-            try relinkedVMG.write(to: outputVideoTSDirectory.appendingPathComponent("VIDEO_TS.IFO"))
-            try relinkedVMG.write(to: outputVideoTSDirectory.appendingPathComponent("VIDEO_TS.BUP"))
-        }
-        if !preserveMenus { try DVDVideoPlayAllNavigation.convert(videoTSDirectory: outputVideoTSDirectory) }
+    /// Copies a menu VOB unchanged and returns its size in sectors.
+    static func copyIntact(_ url: URL, into directory: URL) throws -> UInt32 {
+        let fm = FileManager.default
+        let destination = directory.appendingPathComponent(url.lastPathComponent.uppercased())
+        if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
+        try fm.copyItem(at: url, to: destination)
+        let sector = Int64(DVDVideoIFORelinker.sectorBytes)
+        return UInt32((fileSize(destination) + sector - 1) / sector)
+    }
 
-        return plan
+    static func fileSize(_ url: URL) -> Int64 {
+        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    }
+
+    static func isMenuVOB(_ url: URL) -> Bool {
+        let name = url.lastPathComponent.uppercased()
+        return name == "VIDEO_TS.VOB" || (name.hasPrefix("VTS_") && name.hasSuffix("_0.VOB"))
+    }
+
+    static func isTitleVOB(_ url: URL) -> Bool {
+        let name = url.lastPathComponent.uppercased()
+        return name.hasSuffix(".VOB") && !isMenuVOB(url)
     }
 }
