@@ -44,8 +44,7 @@ public struct SpoolDriveInfo: Sendable, Equatable, Identifiable {
     public let queue: Int
     /// True while it burns or verifies.
     public let busy: Bool
-    /// The disc families the drive writes; nil when the server can't tell (or is older than
-    /// drive capabilities, 2026-11).
+    /// The disc families the drive writes; nil when the server can't tell.
     public let writes: SpoolNodeCapabilities?
     /// The disc in the tray, such as "DVD+R"; nil when there is none or it isn't known.
     public let disc: String?
@@ -291,14 +290,7 @@ extension SpoolControl {
         case "submit":
             guard let job = s("job"), let drive = s("drive"), let label = s("label"), let speed = n("speed"),
                   let verify = b("verify"), let simulate = b("simulate"), let eject = b("eject") else { return nil }
-            let content: SpoolUploadContent
-            if o["content"] == nil {
-                content = .image
-            } else if let wire = s("content"), let known = SpoolUploadContent(rawValue: wire) {
-                content = known
-            } else {
-                return nil
-            }
+            guard let wire = s("content"), let content = SpoolUploadContent(rawValue: wire) else { return nil }
             self = .submit(job: job, drive: drive, label: label, content: content,
                            options: SpoolBurnOptions(speed: Int(clamping: speed), verify: verify, simulate: simulate, eject: eject))
         case "watch": guard let j = s("job") else { return nil }; self = .watch(job: j)
@@ -314,14 +306,7 @@ extension SpoolControl {
         case "welcome":
             guard let name = s("serverName"), let node = s("nodeId"), let version = s("version"),
                   let max = n("maxImageBytes"), let free = n("freeBytes"), let drives = Self.drives(o["drives"]) else { return nil }
-            let fileSystems: [String]
-            if o["fileSystems"] == nil {
-                fileSystems = []
-            } else if let list = o["fileSystems"] as? [String] {
-                fileSystems = list
-            } else {
-                return nil
-            }
+            guard let fileSystems = o["fileSystems"] as? [String] else { return nil }
             self = .welcome(SpoolServerWelcome(serverName: name, nodeID: node, version: version, maxImageBytes: max,
                                                freeBytes: free, fileSystems: fileSystems, drives: drives))
         case "drives": guard let d = Self.drives(o["drives"]) else { return nil }; self = .drives(d)

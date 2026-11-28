@@ -48,11 +48,14 @@ renames below from `Scripts/renames.tsv`, one module per PR (see [Sequencing](#s
    (`bitrateBudget(…)` rather than `computeBitrateBudget`, `timecode(frames:)` rather than
    `formatFramesToMMSSFF`). These member renames aren't in the table yet: they touch public API
    names one at a time and belong in each module's own clean-up.
-8. **Never rename what is saved.** Raw values, Codable property names, `CodingKeys`, UserDefaults
-   keys (`krouton.pref.*`), window ids (`"track-montage"`), notification voice ids
-   (`"toaster-ding"`) and the `.krut` schema stay as they are. Renaming the *type* that holds them
-   is safe; renaming a case or stored property isn't, and the script refuses one unless the row
-   says why it's safe.
+8. **Never rename what is saved, once there are releases.** Raw values, Codable property names,
+   `CodingKeys`, UserDefaults keys (`krouton.pref.*`), window ids (`"track-montage"`),
+   notification voice ids (`"toaster-ding"`) and the `.krut` schema are what people's files and
+   settings hold. Until Krouton's first release there are no installs to keep working, so one
+   current format is the only one and nothing reads old shapes (open question 7); a rename then
+   only costs the developers' own saved sessions and settings. From the first release on they stay
+   as they are, or change with a migration. Renaming the *type* that holds them is always safe;
+   the script still refuses a case or stored property rename unless the row says why it's safe.
 
 ## The 15 renames that help a newcomer most
 
@@ -124,7 +127,7 @@ The *Hazards* column is what `apply-renames.py --report` found for each row, che
 | 26 | 1 | `KroutonCentralWorkspaceCapacityBarView` → `CapacityBarView` | type | KroutonApp/Shell/NavigationAndRack/KroutonCentralWorkspaceCapacityBarView.swift | The disc capacity bar | — |
 | 27 | 1 | `KroutonLeftFormatChooserColumnView` → `FormatChooserColumnView` | type | KroutonApp/Shell/NavigationAndRack/KroutonNavigationAndTelemetryBars.swift | The format chooser column | — |
 | 28 | 1 | `AutoLabelEngine` → `AutoLabelStoreAdapter` | type | KroutonApp/Features/Label/AutoLabelStoreAdapter.swift | Matches its file; LabelKit's AutoLabelComposer does the work | — |
-| 29 | 1 | `KroutonBurnDestinationKind` → `DestinationKind` | type | KroutonApp/Shell/StateAndModels/KroutonStateDomainModels.swift | What a DestinationCard does; pairs with DestinationCard | name in verify messages or strings (rewritten); **persisted**: raw values saved, plus pre-2026-11-27 aliases: keep cases |
+| 29 | 1 | `KroutonBurnDestinationKind` → `DestinationKind` | type | KroutonApp/Shell/StateAndModels/KroutonStateDomainModels.swift | What a DestinationCard does; pairs with DestinationCard | name in verify messages or strings (rewritten); **persisted**: raw values saved: keep cases |
 | 30 | 2 | `SpliceDragController.swift` → `SpliceWindowState.swift` | file | KroutonApp/Features/AudioCD/Splice/SpliceDragController.swift | Holds the window state (split SpliceDragModifier into its own file by hand) | — |
 | 31 | 2 | `SpliceAuditioner.swift` → `SpliceAudioAuditioner.swift` | file | KroutonApp/Features/AudioCD/Splice/SpliceAuditioner.swift | Matches its type | — |
 | 32 | 2 | `DataDiscSpanningHeaderView.swift` → `DataDiscHeaderBannerView.swift` | file | KroutonApp/Features/Data/DataDiscSpanningHeaderView.swift | Matches its type | — |

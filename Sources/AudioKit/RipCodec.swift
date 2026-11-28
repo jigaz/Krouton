@@ -41,28 +41,4 @@ public enum RipCodec: String, CaseIterable, Codable, Sendable, Identifiable {
         case .aiff: return "AIFF"
         }
     }
-
-    // MARK: - Reading Saved Text
-
-    /// Reads the codec from text saved by Krouton: a raw value, a title, or a free-text label
-    /// from before 2026-11-27 such as "FLAC (Lossless) + AccurateRip". Returns nil when the
-    /// text names none of the four, such as "MP3 (320 kbps CBR)" or a burn speed.
-    public init?(savedLabel: String) {
-        if let exact = RipCodec(rawValue: savedLabel) {
-            self = exact
-            return
-        }
-        let text = savedLabel.uppercased()
-        if text.contains("FLAC") {
-            self = .flac
-        } else if text.contains("ALAC") || text.contains("APPLE LOSSLESS") {
-            self = .alac
-        } else if text.contains("WAV") {
-            self = .wav
-        } else if text.contains("AIFF") {
-            self = .aiff
-        } else {
-            return nil
-        }
-    }
 }

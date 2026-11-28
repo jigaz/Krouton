@@ -31,7 +31,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 4 | Does a Krouton HFS disc boot a classic Mac? | Open | SheepShaver, or an old Mac and a burner | Contributor |
 | 5 | How do printer tools scale a label image? | Open | Epson or Canon disc printer | Contributor |
 | 6 | The archival quality grade can never be shown | Open | Research; drives for the scanning option | Owner |
-| 7 | Do projects saved by earlier versions still open? | **Settled** (PR #10) | — | — |
+| 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (PR #53) | — | Owner, at the first release |
 | 8 | Destination cards that say one thing and do another | Mostly settled (PR #5); 4 items left | Mac with Xcode 27.2 | Contributor |
 | 9 | Unused-code report triage | Partly settled | Mac with Xcode 27.2 | Owner for Auto-Label; Contributor for the rest |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
@@ -109,9 +109,9 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner: implement real scanning for the drives that support it, or remove the grade, its menu item and the certificate text.
 
 ### 7. Do projects saved by earlier versions still open?
-- **Status:** **settled** by PR #10 (commit 2be1bb7, "Open projects and sessions saved by another version").
-- **What was done:** A project or session that `JSONDecoder` refuses is read a second time with repairs (`OpticalCore/Codable/PersistedDecoder.swift`): a missing field takes the value a new project starts with (`PersistedDefault`), an unknown choice falls back to the plainest one, and an unreadable list element is left out. Repairs are counted in the banner and listed in the log. Tests: `Tests/OpticalCoreTests/PersistedJSONTests.swift`, `AudioProjectPersistenceTests.swift`.
-- **Left:** nothing tracked here. Delete this entry once a release ships with it.
+- **Status:** **settled, then withdrawn** (PR #53, 2026-11-28). PR #10 added a tolerant second read (`PersistedJSON`) so projects and sessions from other versions opened with what they lacked filled in. Krouton and Krouton Server have no installs in the wild yet, so the owner chose one current format instead.
+- **What was done:** the tolerant reader, every format shim for earlier builds and their tests are gone (list in the PR). Projects and sessions are read with `JSONDecoder`; a file in another shape is refused (a project says it couldn't be opened; a session isn't restored, and a session with another `schemaVersion` is skipped). The `.krut` schema lists every field the reader requires.
+- **Left:** once a release ships, saved formats need a policy again: never rename what is saved (`naming-and-structure.md` rule 8), and decide then between versioned migrations and a tolerant read. **Owner** decides when that starts.
 
 ### 8. Destination cards that say one thing and do another
 - **Status:** mostly settled by PR #5 (`fix/honest-destination-cards`); item 4 below settled since.
@@ -120,14 +120,14 @@ without that Mac can still open a PR and let CI check it.
   - Rip cards use a typed `RipCodec` (FLAC, ALAC, WAV, AIFF), shown and chosen on the card. The "MP3" card that wrote AIFF is gone, and so is the AIFF-into-"Apple Lossless" switch.
   - Rip Audio CD and Extract Video Disc no longer offer a disc-image card: it imaged the burn deck, not the disc, while claiming ".BIN + .CUE" and "Decrypted". A saved one refuses and points to Duplicate Disc. There's no HEVC extract card any more.
   - Label cards save into their own folder (Downloads for new cards); Vector PDF Label writes only the PDF.
-  - An unknown kind in a saved project is dropped instead of becoming a disc burner. Cards saved earlier are repaired on restore (`repairingLegacyPresets`).
+  - An unknown kind in a saved project is dropped instead of becoming a disc burner. (Cards saved before this were repaired on restore by `repairingLegacyPresets`, removed since with the other format shims, see #7.)
   - "localhost:7420" is gone; an empty server means the first paired server. The card's picker already showed that server, so card and burn agreed; only the placeholder text was wrong.
-- **Settled since:** item 4, renaming `DestinationKind`'s raw values. Commit 33ce27f stores short identifiers ("video-extract", "label-print-sheet") and still reads the old values through `init(storedValue:)`. Suite 21 checks the old values stay readable. Builds from before that change can't read the new values.
+- **Settled since:** item 4, renaming `DestinationKind`'s raw values. Commit 33ce27f stores short identifiers ("video-extract", "label-print-sheet"). The old values are no longer read (#7); Suite 21 checks the raw values stay short identifiers, not titles.
 - **Still open:**
   1. Saving an audio CD in the drive as .bin/.cue (raw 2,352-byte reads). Krouton can't yet, so no card offers it.
   2. Letting a queue disc-image card in Copy run the same sector copy as Duplicate Disc (`store.rescue`), instead of refusing.
   3. Choosing the folder on rip and label cards; today it's shown, not editable.
-  5. `speedOrCodec` is still one free-text field for every kind; typed settings per kind would end this class of bug. The tolerant decoding from #7 now makes that change safe for saved projects.
+  5. `speedOrCodec` is still one free-text field for every kind; typed settings per kind would end this class of bug. With one format until the first release (#7), that change needs no migration now.
 - **Who decides:** Contributor for each item; ask the owner first if an item changes what a card offers.
 
 ### 9. Unused-code report triage
@@ -316,7 +316,7 @@ without that Mac can still open a PR and let CI check it.
 - **Done:**
   - `stagedFiles`, `discVolumeTitle` and `destinationQueue` schedule a debounced session save (`StateStore.scheduleSessionSave()`: 0.6 s after changes stop, at least every 5 s while they go on). The task switch and the Audio CD project go through it too.
   - `CrashRecoveryController.saveCurrentState` no longer makes a bookmark per staged file on the main actor: `FileReferenceCache` (Persistence) keeps one per file and makes new ones on its own actor; saves are chained so they reach `SessionStore` in order. A restore in progress isn't saved over.
-  - The session keeps each staged file's `showOnMac`, `showOnPC` and `startsNewDisc` (`stagedFileFlags`, optional, decoded with `decodeIfPresent`), so older sessions still load.
+  - The session keeps each staged file's `showOnMac`, `showOnPC` and `startsNewDisc` (`stagedFileFlags`, always saved since the format shims went, #7).
   - Folder walks moved off the main actor: `addStagedURLs` (returns its task; batches land in order), `purgeIncompatibleStagedFilesForCurrentTask` (an audio folder is checked with an early-exit search instead of being expanded), the session restore's `inspectFileOrFolder` (now `nonisolated`), and `applyProjectManifest` (bookmarks and the planet photo's preview decode).
   - The queue column and the capacity bar read `StateStore.mountedAudioCD`, scanned when the drives' mounted volumes change, instead of scanning `/Volumes` on every draw.
   - `.krut` save writes the file again from the exporter's completion with `relativePath` filled in, and an empty label title is saved empty.

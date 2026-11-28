@@ -136,15 +136,15 @@ final class BurnJournalInterruptedBurnTests: XCTestCase {
         XCTAssertEqual(Set(interrupted.map(\.jobID)), Set([before, after]))
     }
 
-    func testRecordsWithoutTheRewritableFieldStillDecode() async throws {
+    func testALineInAnotherShapeIsSkipped() async throws {
         let folder = makeFolder()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let job = UUID()
+        // No isRewritable: not a record Krouton writes, so it reads like a torn line.
         let line = #"{"jobID":"\#(job.uuidString)","at":"2026-11-27T10:00:00Z","phase":"started","deviceName":"Drive","mediaDescription":"CD-R","projectTitle":"OLD"}"#
         try Data((line + "\n").utf8).write(to: folder.appendingPathComponent("burn-journal.jsonl"))
         let interrupted = await BurnJournal(directory: folder).interruptedJobs()
-        XCTAssertEqual(interrupted.map(\.jobID), [job])
-        XCTAssertEqual(interrupted.first?.isRewritable, nil)
+        XCTAssertTrue(interrupted.isEmpty)
     }
 }

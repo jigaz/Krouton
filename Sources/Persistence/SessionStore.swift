@@ -1,5 +1,4 @@
 import Foundation
-import OpticalCore
 import os
 
 // Session persistence for Krouton. The app wires these up at launch, at quit and
@@ -106,8 +105,6 @@ public actor SessionStore<Payload: Codable & Sendable> {
         case none
         /// A snapshot, when it was saved, and whether it came from the backup.
         case loaded(Payload, savedAt: Date, fromBackup: Bool)
-        /// Written by a newer Krouton. Leave the file alone and start fresh.
-        case newerSchema(Int)
     }
 
     private let schemaVersion: Int
@@ -116,24 +113,17 @@ public actor SessionStore<Payload: Codable & Sendable> {
     private let debounce: Duration
     private var pending: Payload?
     private var saveTask: Task<Void, Never>?
-    /// Upgrade hook: (rawJSON, fromVersion) -> rawJSON at `schemaVersion`.
-    private let migrate: (@Sendable (Data, Int) throws -> Data)?
-    /// What the last `load()` had to fill in or leave out to read a session saved by another
-    /// version (see `PersistedJSON`); empty when it read as saved.
-    public private(set) var lastLoadRepairs: [String] = []
 
-    /// Saves under `directory`. `migrate` upgrades a snapshot saved with an older `schemaVersion`.
+    /// Saves under `directory`. Only a snapshot saved with this `schemaVersion` is read back.
     public init(
         directory: URL,
         schemaVersion: Int,
-        debounce: Duration = .seconds(1),
-        migrate: (@Sendable (Data, Int) throws -> Data)? = nil
+        debounce: Duration = .seconds(1)
     ) {
         self.schemaVersion = schemaVersion
         self.currentURL = directory.appendingPathComponent("session.json")
         self.backupURL = directory.appendingPathComponent("session.previous.json")
         self.debounce = debounce
-        self.migrate = migrate
     }
 
     /// Call on every model change. Cheap: the write happens once, after changes
@@ -169,22 +159,17 @@ public actor SessionStore<Payload: Codable & Sendable> {
         }
     }
 
-    /// Reads the current snapshot, or the backup when the current one can't be read.
+    /// Reads the current snapshot, or the backup when the current one can't be read. A snapshot
+    /// with another schema version, or that doesn't decode, counts as unreadable.
     public func load() -> LoadResult {
-        lastLoadRepairs = []
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
         for (url, isBackup) in [(currentURL, false), (backupURL, true)] {
-            guard var data = try? Data(contentsOf: url) else { continue }
-            guard let probe = try? JSONDecoder().decode(SessionVersionProbe.self, from: data) else { continue }
-            if probe.schemaVersion > schemaVersion { return .newerSchema(probe.schemaVersion) }
-            if probe.schemaVersion < schemaVersion {
-                guard let migrate, let upgraded = try? migrate(data, probe.schemaVersion) else { continue }
-                data = upgraded
-            }
-            // A session saved by another version opens with what it lacks filled in, rather
-            // than being skipped for the older backup or for nothing.
-            if let read = try? PersistedJSON.decode(Envelope.self, from: data, iso8601Dates: true) {
-                lastLoadRepairs = read.repairs
-                return .loaded(read.value.payload, savedAt: read.value.savedAt, fromBackup: isBackup)
+            guard let data = try? Data(contentsOf: url),
+                  let probe = try? JSONDecoder().decode(SessionVersionProbe.self, from: data),
+                  probe.schemaVersion == schemaVersion else { continue }
+            if let envelope = try? decoder.decode(Envelope.self, from: data) {
+                return .loaded(envelope.payload, savedAt: envelope.savedAt, fromBackup: isBackup)
             }
         }
         return .none

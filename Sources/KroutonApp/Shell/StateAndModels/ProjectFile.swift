@@ -26,11 +26,10 @@ struct ProjectSourceRecord: Codable, Hashable, Sendable {
     var posixPermissions: String
     var showOnMac: Bool
     var showOnPC: Bool
-    /// A manual disc break before this source. Optional so files saved before it existed read
-    /// as they are (no break) instead of being reported as repaired.
-    var startsNewDisc: Bool?
-    /// A folder's sectors with each file rounded up (`StagedFileEntry.measuredSectors`); nil in
-    /// files saved before it existed, and for files.
+    /// A manual disc break before this source.
+    var startsNewDisc: Bool
+    /// A folder's sectors with each file rounded up (`StagedFileEntry.measuredSectors`); nil for
+    /// a file, and for a folder known only by its total size.
     var measuredSectors: Int64?
 
     static func redactHomePath(_ rawPath: String) -> String {
@@ -115,10 +114,9 @@ struct SavedDestinationRecord: Codable, Hashable, Sendable {
         self.copiesToBurn = item.copiesToBurn
     }
 
-    /// The card, or nil when its kind is one this version doesn't know. Before 2026-11-27 an
-    /// unknown kind came back as a disc burner, so a rip card could return as a burn.
+    /// The card, or nil when its kind is one Krouton doesn't know (never a disc burner in its place).
     func toBatchItem() -> DestinationCard? {
-        guard let resolvedKind = DestinationKind(storedValue: kindRawValue) else { return nil }
+        guard let resolvedKind = DestinationKind(rawValue: kindRawValue) else { return nil }
         return DestinationCard(
             kind: resolvedKind,
             targetDriveID: targetDriveID,
@@ -128,7 +126,7 @@ struct SavedDestinationRecord: Codable, Hashable, Sendable {
             verifyAfterBurn: verifyAfterBurn,
             compressAfterCreation: compressAfterCreation,
             copiesToBurn: copiesToBurn
-        ).repairingLegacyPresets()
+        )
     }
 }
 
@@ -162,13 +160,13 @@ struct ProjectManifest: Codable, Hashable, Sendable {
         return try encoder.encode(self)
     }
 
-    /// Reads a project saved by this or another version; what an older or newer file lacks is
-    /// filled in from `persistedDefault` and listed in `repairs` (see `PersistedJSON`).
-    static func decode(from data: Data) throws -> PersistedJSON.Result<ProjectManifest> {
+    /// Reads a project in the current format. A file that lacks a field or holds a value Krouton
+    /// doesn't know is refused, not patched.
+    static func decode(from data: Data) throws -> ProjectManifest {
         guard data.count <= maxAllowedKrutBytes else {
             throw CocoaError(.fileReadTooLarge)
         }
-        return try PersistedJSON.decode(ProjectManifest.self, from: data)
+        return try JSONDecoder().decode(ProjectManifest.self, from: data)
     }
 }
 
@@ -223,7 +221,6 @@ extension StateStore {
             payloadSHA256Hex: verifiedSHA256,
             writeMethod: writeMethod,
             dualLayerBreakSectorLBA: dualLayerBreakSectorLBA,
-            forceDVDROMBookType: false,
             performOPCBeforeWrite: true,
             ephemeralAutoPurgeOnComplete: true
         )

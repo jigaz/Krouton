@@ -28,9 +28,6 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
     public var writeMethod: String
     /// The layer break of a dual-layer image, when set.
     public var dualLayerBreakSectorLBA: Int64?
-    /// Not acted on: Krouton sends no book-type (bitsetting) command, so this is always written
-    /// false. Kept so older project files decode.
-    public var forceDVDROMBookType: Bool
     /// Recorded in the project; Krouton sends no OPC command, so nothing acts on it.
     public var performOPCBeforeWrite: Bool
     /// Recorded in the project; nothing acts on it yet.
@@ -46,7 +43,6 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
         payloadSHA256Hex: String = "",
         writeMethod: String = "DAO / SAO Sector-Exact",
         dualLayerBreakSectorLBA: Int64? = nil,
-        forceDVDROMBookType: Bool = false,
         performOPCBeforeWrite: Bool = true,
         ephemeralAutoPurgeOnComplete: Bool = true
     ) {
@@ -59,7 +55,6 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
         self.payloadSHA256Hex = payloadSHA256Hex
         self.writeMethod = writeMethod
         self.dualLayerBreakSectorLBA = dualLayerBreakSectorLBA
-        self.forceDVDROMBookType = forceDVDROMBookType
         self.performOPCBeforeWrite = performOPCBeforeWrite
         self.ephemeralAutoPurgeOnComplete = ephemeralAutoPurgeOnComplete
     }
@@ -74,7 +69,6 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
         case payloadSHA256Hex = "payload_sha256_hex"
         case writeMethod = "write_method"
         case dualLayerBreakSectorLBA = "dual_layer_break_lba"
-        case forceDVDROMBookType = "force_dvdrom_book_type"
         case performOPCBeforeWrite = "perform_opc_before_write"
         case ephemeralAutoPurgeOnComplete = "ephemeral_auto_purge_on_complete"
     }

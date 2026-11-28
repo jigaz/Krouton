@@ -10,8 +10,6 @@
     "%@ / %@": {},
     "%@ file": {},
     "%@ View": {},
-    "%@ was saved by another version of Krouton. Settings it didn't include now use their defaults: %lld.": {},
-    "%@ was saved by another version of Krouton. Settings set to their defaults: %lld. Items it couldn't read, left out: %lld.": {},
     "%@ — In Use": {},
     "%@ • %@": {},
     "%@ • %lld LBA (%@)": {},
@@ -1900,7 +1898,6 @@
     "X/Y Offset:": {},
     "Year": {},
     "Year:": {},
-    "Your last session": {},
     "YYYY": {},
     "Zero-Pad Prefixes (001 - Title.mp3)": {},
     "Zoom In Canvas": {

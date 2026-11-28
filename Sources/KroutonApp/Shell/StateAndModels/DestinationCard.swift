@@ -31,34 +31,6 @@ enum DestinationKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case pdfVector = "label-pdf"
     var id: String { rawValue }
 
-    /// The values saved before 2026-11-27, which described more than Krouton does
-    /// ("Video Transcode (H.265 / HEVC)" only ever remuxed; "Disc Printer (Epson ET-8550)"
-    /// writes files). Read, never written.
-    private static let savedBefore20261127: [String: DestinationKind] = [
-        "Physical Burner": .physicalBurner,
-        "Network Server Burner": .networkBurner,
-        "Disc Image File": .discImage,
-        "Audio Rip (ALAC / AAC / FLAC)": .audioRip,
-        "Video Transcode (H.265 / HEVC)": .videoExtract,
-        "Disc Printer (Epson ET-8550)": .discPrinter,
-        "Vector PDF Label": .pdfVector,
-    ]
-
-    /// A kind from saved text, current or from before 2026-11-27; nil for one this version doesn't know.
-    init?(storedValue: String) {
-        guard let kind = Self(rawValue: storedValue) ?? Self.savedBefore20261127[storedValue] else { return nil }
-        self = kind
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let stored = try container.decode(String.self)
-        guard let kind = Self(storedValue: stored) else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown destination kind \(stored)")
-        }
-        self = kind
-    }
-
     /// What the destination does, in the words the card and the notifications use.
     var title: String {
         switch self {
@@ -99,8 +71,7 @@ enum DestinationKind: String, CaseIterable, Identifiable, Codable, Sendable {
 
 /// One destination card in the queue: its kind, its drive or path, its speed or rip format,
 /// and its copy and pool state. Saved with sessions and projects. `speedOrCodec` and
-/// `hardwareOrPath` are text for older saved queues; use the typed accessors in
-/// `DestinationCard+Presets.swift`.
+/// `hardwareOrPath` are text; use the typed accessors in `DestinationCard+Presets.swift`.
 struct DestinationCard: Identifiable, Hashable, Codable, Sendable {
     var id: UUID = UUID()
     var kind: DestinationKind

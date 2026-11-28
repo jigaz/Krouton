@@ -2,29 +2,13 @@ import Foundation
 import XCTest
 @testable import KroutonApp
 
-/// A notification's sound: reading what earlier versions saved, and the cue each drive gets.
+/// A notification's sound: how it is saved, and the cue each drive gets.
 final class NotificationSoundTests: XCTestCase {
     private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
         try JSONDecoder().decode(type, from: Data(json.utf8))
     }
 
     // MARK: - Saved sounds
-
-    func testSoundSavedBeforeTheEffectsExistedKeepsItsVoice() throws {
-        let sound = try decode(NotificationSound.self, #"{"source":"toaster-ding"}"#)
-        XCTAssertEqual(sound, NotificationSound(source: "toaster-ding"))
-        XCTAssertFalse(sound.isShaped)
-    }
-
-    func testSoundWithSomeEffectsFillsInTheRest() throws {
-        let sound = try decode(NotificationSound.self, #"{"source":"system:Glass","pitch":-3,"reversed":true}"#)
-        XCTAssertEqual(sound.source, "system:Glass")
-        XCTAssertEqual(sound.pitch, -3)
-        XCTAssertTrue(sound.reversed)
-        XCTAssertEqual(sound.lofiBits, 0)
-        XCTAssertEqual(sound.metallicHz, 0)
-        XCTAssertTrue(sound.isShaped)
-    }
 
     func testSoundRoundTripsThroughJSON() throws {
         let sound = NotificationSound(source: "tray-lock", pitch: 5, reversed: true, lofiBits: 6, metallicHz: 40)
@@ -36,15 +20,18 @@ final class NotificationSoundTests: XCTestCase {
         XCTAssertThrowsError(try decode(NotificationSound.self, #"{"pitch":2}"#))
     }
 
-    func testSavedNotificationRowsFromAnOlderVersionDecode() throws {
-        let rows = try decode([NotificationEventSetting.Saved].self, """
-            [{"id":"done","bannerEnabled":false,"soundEnabled":true,"sound":{"source":"servo-thud"}},
-             {"id":"gone-event","bannerEnabled":true,"soundEnabled":false,"sound":{"source":"system:Ping","pitch":2}}]
-            """)
-        XCTAssertEqual(rows.map(\.id), ["done", "gone-event"])
-        XCTAssertFalse(rows[0].bannerEnabled)
-        XCTAssertEqual(rows[0].sound, NotificationSound(source: "servo-thud"))
-        XCTAssertEqual(rows[1].sound.pitch, 2)
+    func testSoundWithoutEveryEffectIsRefused() {
+        // There is one saved shape: every field is written, so one missing means another format.
+        XCTAssertThrowsError(try decode(NotificationSound.self, #"{"source":"toaster-ding"}"#))
+    }
+
+    func testSavedNotificationRowsRoundTrip() throws {
+        let rows = [NotificationEventSetting.Saved(id: "done", bannerEnabled: false, soundEnabled: true,
+                                                   sound: NotificationSound(source: "servo-thud", pitch: 2))]
+        let read = try JSONDecoder().decode([NotificationEventSetting.Saved].self, from: JSONEncoder().encode(rows))
+        XCTAssertEqual(read.map(\.id), ["done"])
+        XCTAssertFalse(read[0].bannerEnabled)
+        XCTAssertEqual(read[0].sound, NotificationSound(source: "servo-thud", pitch: 2))
     }
 
     // MARK: - Names

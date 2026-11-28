@@ -23,18 +23,6 @@ struct NotificationSound: Hashable, Codable, Sendable {
         self.metallicHz = metallicHz
     }
 
-    /// Fields a later version adds start at their defaults, so saved sounds aren't lost.
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        source = try values.decode(String.self, forKey: .source)
-        pitch = try values.decodeIfPresent(Double.self, forKey: .pitch) ?? 0
-        reversed = try values.decodeIfPresent(Bool.self, forKey: .reversed) ?? false
-        lofiBits = try values.decodeIfPresent(Int.self, forKey: .lofiBits) ?? 0
-        metallicHz = try values.decodeIfPresent(Double.self, forKey: .metallicHz) ?? 0
-    }
-
-    private enum CodingKeys: String, CodingKey { case source, pitch, reversed, lofiBits, metallicHz }
-
     struct Voice: Identifiable, Sendable {
         let id: String
         let name: String
@@ -102,8 +90,8 @@ struct NotificationSound: Hashable, Codable, Sendable {
 // MARK: - Saved Notifications
 
 extension Defaults {
-    /// Settings › Notifications as saved: each event's banner, sound and voice. Events this version
-    /// adds keep their defaults; ones it no longer has are dropped.
+    /// Settings › Notifications as saved: each event's banner, sound and voice. An event with no
+    /// saved row keeps its defaults; a saved row for an event Krouton doesn't have is ignored.
     static func notificationEvents(defaults: [NotificationEventSetting]) -> [NotificationEventSetting] {
         guard let text = string(for: .notificationEvents), let data = text.data(using: .utf8),
               let saved = try? JSONDecoder().decode([NotificationEventSetting.Saved].self, from: data) else { return defaults }
@@ -125,7 +113,7 @@ extension Defaults {
 }
 
 extension NotificationEventSetting {
-    /// What is saved of a row; the titles come from this version.
+    /// What is saved of a row; the titles come from the code.
     struct Saved: Codable {
         let id: String
         let bannerEnabled: Bool

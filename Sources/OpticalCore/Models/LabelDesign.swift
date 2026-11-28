@@ -219,10 +219,10 @@ public struct EmbeddedLabelSpec: Codable, Hashable, Sendable {
     public var kaleidoscopeFacetCount: Int = 8
     public var kaleidoscopeMirrorRig: KaleidoscopeMirrorRig = .twoMirrorRosette
     public var kaleidoscopeChamberTumble: Double = 0.35
-    /// The panorama planet's settings and photo; nil in projects saved before it existed.
-    public var planet: PlanetSettings?
+    /// The panorama planet's settings, and its photo when one was chosen.
+    public var planet: PlanetSettings = PlanetSettings()
     public var planetPhotoPath: String?
-    public var printSettings: LabelPrintSettings?
+    public var printSettings: LabelPrintSettings = LabelPrintSettings()
     public var useVisionForegroundCutout: Bool = false
     public var topArcRadiusMM: Double = 47.0
     public var bottomArcRadiusMM: Double = 45.0

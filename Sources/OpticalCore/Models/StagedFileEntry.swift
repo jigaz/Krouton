@@ -25,7 +25,7 @@ public struct StagedFileEntry: Identifiable, Hashable, Sendable {
     public var startsNewDisc: Bool
     /// 2,048-byte sectors a folder's contents were measured to take (see
     /// `sectors(forFileSizes:directoryCount:)`); nil for a file, and for a folder known only by
-    /// its total size, such as one read back from an older project.
+    /// its total size.
     public var measuredSectors: Int64?
 
     public init(

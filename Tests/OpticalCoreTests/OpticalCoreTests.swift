@@ -91,7 +91,7 @@ final class StagedFolderSectorTests: XCTestCase {
     func testAFolderKnownOnlyByItsTotalIsNeverUnderestimated() {
         // 10 files, 1,000 bytes: at most one part-full sector each plus the directory.
         XCTAssertEqual(folder(bytes: 1_000, items: 10).sectorsLBA, 11)
-        // A folder read from an older project with no item count still rounds its total up.
+        // A folder with no item count still rounds its total up.
         XCTAssertEqual(folder(bytes: 4_097, items: 0).sectorsLBA, 3)
     }
 
