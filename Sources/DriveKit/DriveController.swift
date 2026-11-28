@@ -59,7 +59,6 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
     var batchCountdownTimers: [String: Timer] = [:]
     var perDriveTimers: [String: Timer] = [:]
 
-    var speedSamples: [BurnTelemetrySample] = []
     public var currentSpeedX: Double = 0.0
     public var currentSpeedKBs: Double = 0.0
     public var peakSpeedX: Double = 0.0

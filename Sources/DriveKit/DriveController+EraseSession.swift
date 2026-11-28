@@ -109,7 +109,6 @@ extension DriveController {
         isExecutingQueue = true
         jobStartTime = Date()
         elapsedSeconds = 0
-        speedSamples = []
 
         let laserText = mType.contains("BD") ? "405 nm Violet (BD-RE)" : (mType.contains("DVD") ? "650 nm Red (DVD-RW)" : "780 nm IR (CD-RW)")
         let strategyText = fullErase ? "Full Zero CLV" : "Quick PMA/TOC Blank"

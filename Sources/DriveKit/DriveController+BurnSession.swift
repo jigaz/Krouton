@@ -127,7 +127,6 @@ extension DriveController {
         isExecutingQueue = true
         jobStartTime = Date()
         elapsedSeconds = 0
-        speedSamples = []
         peakSpeedX = 0.0
         averageSpeedX = 0.0
         activeJobProgress = 0.01
@@ -363,12 +362,6 @@ extension DriveController {
             activeJobPhase = Self.formatHumanBurnState(rawState, isErase: false)
         }
 
-        speedSamples.append(BurnTelemetrySample(
-            progressFraction: clampedPct,
-            speedMultiplierX: speedX,
-            spindleRPM: 0.0,
-            throughputKBs: reportedKBs
-        ))
         if speedX > 0 {
             session.speedSumX += speedX
             session.speedSampleCount += 1
