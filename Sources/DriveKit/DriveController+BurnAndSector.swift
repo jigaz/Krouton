@@ -28,7 +28,7 @@ extension DriveController {
         let lower = sourceURL.lastPathComponent.lowercased()
         let isBinToIso = lower.hasSuffix(".bin") || lower.hasSuffix(".cue")
 
-        isExecutingQueue = true
+        holdBankWork()
         let startTime = Date()
         activeJobProgress = 0.1
         activeJobPhase = isBinToIso ? "Converting Raw 2,352 B/s .BIN to 2,048 B/s .ISO..." : "Wrapping 2,048 B/s .ISO into 2,352 B/s .BIN + .CUE..."
@@ -36,7 +36,7 @@ extension DriveController {
         let result = await Task.detached(priority: .userInitiated) {
             Self.convertSectorImage(sourceURL: sourceURL, startTime: startTime)
         }.value
-        isExecutingQueue = false
+        releaseBankWork()
         if result.outputURL != nil {
             activeJobProgress = 1.0
             activeJobPhase = isBinToIso ? "Converted .BIN to .ISO Successfully" : "Generated .BIN + .CUE Pair Successfully"
