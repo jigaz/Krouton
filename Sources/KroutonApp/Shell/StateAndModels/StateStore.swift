@@ -32,6 +32,8 @@ final class StateStore {
     let rip = RipSettings()
     let rescue = RescueController()
     let avchd = AVCHDController()
+    /// Each burner card's prepared disc, kept between its Auto-Load copies.
+    let preparedBurnCache = PreparedBurnCache()
 
     static weak var shared: StateStore?
     var isHydratingPreferences: Bool = false

@@ -48,6 +48,10 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Labels: disc label sizes were lost at every quit. They now persist and sync with settings in iCloud; Reset Settings restores the built-in four. (#18)
 - Discs: **Burn Disc Image** burned the image as a file on a data disc. A single .iso, .cdr, .dmg, .cue or .toc on the deck is now burned sector for sector; .cdi, .gdi, .wbfs, .rvz and .chd are refused with a reason.
 - App: the Shortcuts action **Open Krouton Mastering Format** defaults to a format that exists (`data-hybrid`).
+- Burning: a burn from the destination queue that a crash or power loss cut short is shown at the next launch, with the drive, the disc and the volume. Queue burns never wrote the burn journal before, so Settings › Storage & Reset's burn history described nothing. A journal line torn by a crash no longer swallows the next record.
+- Burning: with Auto-Load, a copy whose countdown ended while another job had the drives (Run All with copies) was dropped without a word. It now waits for that job and then starts.
+- Burning: each Auto-Load copy built its disc image (UDF, HFS, Blu-ray) again. A card's copies now share one image while their files and settings are unchanged.
+- Burning: Abort while a disc image was being built or a sector image converted marked the drives free while the work went on. They stay busy until it ends, and a queue card's audio CD rip stops after the track being read.
 
 ### Removed
 - Depot: the made-up catalogue and placeholder images.
