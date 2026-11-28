@@ -150,6 +150,22 @@ impl StagedImage {
     }
 }
 
+/// How many extents of `manifest` are already durable in `dir`, read without creating,
+/// truncating or discarding anything (so a submission refused for lack of space changes
+/// nothing). 0 when `dir` holds no upload or an upload of a different manifest.
+#[must_use]
+pub fn committed_extents(dir: &Path, manifest: &TransferManifest) -> usize {
+    if !load_manifest(dir).is_ok_and(|existing| existing == *manifest) {
+        return 0;
+    }
+    if dir.join(IMAGE_FILE).exists() {
+        return manifest.extent_count();
+    }
+    let Ok(journal) = fs::read(dir.join(JOURNAL_FILE)) else { return 0 };
+    let valid_len = valid_journal_prefix(&journal);
+    CommitRecord::replay(journal.get(..valid_len).unwrap_or_default(), manifest).committed_count()
+}
+
 /// Reads back the manifest stored by a previous `open` (used after a server restart).
 pub fn load_manifest(dir: &Path) -> io::Result<TransferManifest> {
     let bytes = fs::read(dir.join(MANIFEST_FILE))?;
@@ -290,6 +306,30 @@ mod tests {
         let staged = StagedImage::open(tmp.path(), &second).unwrap();
         assert_eq!(staged.committed().committed_count(), 0);
         assert!(staged.seal_check_incomplete());
+    }
+
+    #[test]
+    fn committed_extents_reads_without_changing_anything() {
+        let tmp = TempDir::new("store-peek");
+        let dir = tmp.path().join("job");
+        let data = image();
+        let manifest = TransferManifest::from_image(&data, 2048, 4).unwrap();
+        assert_eq!(committed_extents(&dir, &manifest), 0);
+        assert!(!dir.exists(), "a peek must not create the job directory");
+
+        let mut staged = StagedImage::open(&dir, &manifest).unwrap();
+        for i in [1, 2] {
+            let r = manifest.byte_range(i);
+            staged.commit(i, &data[r.start as usize..r.end as usize]).unwrap();
+        }
+        drop(staged);
+        assert_eq!(committed_extents(&dir, &manifest), 2);
+        let mut other = data.clone();
+        other[0] ^= 1;
+        let different = TransferManifest::from_image(&other, 2048, 4).unwrap();
+        assert_eq!(committed_extents(&dir, &different), 0);
+        // The peek with another manifest discarded nothing.
+        assert_eq!(committed_extents(&dir, &manifest), 2);
     }
 
     impl StagedImage {

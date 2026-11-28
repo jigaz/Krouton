@@ -1,18 +1,24 @@
 #!/bin/sh
 # Installs Krouton Server as a systemd service on Debian, Ubuntu, Raspberry Pi OS or Proxmox VE.
 # Usage: sudo ./install.sh [path/to/krouton-server]
+# KROUTON_INSTALL_DRY_RUN=1 only finds the binary and stops (CI checks the package with it).
 set -eu
 
 BIN="${1:-$(dirname "$0")/../../krouton-server}"
 HOME_DIR=/var/lib/krouton-server
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-if [ "$(id -u)" -ne 0 ]; then
-  echo "Run this with sudo." >&2
+# -f, not -x: an archive that lost the executable bit still installs (install -m 0755 sets it).
+if [ ! -f "$BIN" ]; then
+  echo "Cannot find the krouton-server binary at $BIN" >&2
   exit 1
 fi
-if [ ! -x "$BIN" ]; then
-  echo "Cannot find the krouton-server binary at $BIN" >&2
+if [ "${KROUTON_INSTALL_DRY_RUN:-}" = 1 ]; then
+  echo "Found $BIN (dry run: nothing installed)"
+  exit 0
+fi
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run this with sudo." >&2
   exit 1
 fi
 

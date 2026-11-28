@@ -4,6 +4,7 @@
 # inside a logged-in session, so the server runs as a LaunchAgent of that user. Turn on
 # automatic login (System Settings > Users & Groups) so it starts after a reboot.
 # Usage: ./install.sh [path/to/krouton-server]
+# KROUTON_INSTALL_DRY_RUN=1 only finds the binary and stops (CI checks the package with it).
 set -eu
 
 BIN="${1:-$(dirname "$0")/../../krouton-server}"
@@ -13,12 +14,16 @@ HOME_DIR="$HOME/Library/Application Support/Krouton Server"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/Krouton Server.log"
 
-if [ "$(id -u)" -eq 0 ]; then
-  echo "Run this as the logged-in user, not with sudo (it asks for your password when needed)." >&2
-  exit 1
-fi
 if [ ! -f "$BIN" ]; then
   echo "Cannot find the krouton-server binary at $BIN" >&2
+  exit 1
+fi
+if [ "${KROUTON_INSTALL_DRY_RUN:-}" = 1 ]; then
+  echo "Found $BIN (dry run: nothing installed)"
+  exit 0
+fi
+if [ "$(id -u)" -eq 0 ]; then
+  echo "Run this as the logged-in user, not with sudo (it asks for your password when needed)." >&2
   exit 1
 fi
 
