@@ -7,7 +7,7 @@ import SwiftUI
 /// One accent colour in Settings › General, with its shades for dark and light mode and the
 /// text colour that reads on it. `id` is what the preference stores; -1 is Multicolor, which
 /// follows the system accent.
-struct KroutonAccentColorPreset: Identifiable, Hashable, Sendable {
+struct AccentColorPreset: Identifiable, Hashable, Sendable {
     let id: Int
     let swatchColor: Color
     let darkAccent: Color
@@ -24,29 +24,29 @@ struct KroutonAccentColorPreset: Identifiable, Hashable, Sendable {
         scheme == .light ? lightOnAccentText : darkOnAccentText
     }
 
-    static let allPresets: [KroutonAccentColorPreset] = [
+    static let allPresets: [AccentColorPreset] = [
         // -1: Multicolor (macOS System Settings Rainbow Wheel)
-        KroutonAccentColorPreset(id: -1, swatchColor: Color.blue, darkAccent: Color(red: 0.32, green: 0.62, blue: 0.98), lightAccent: Color(red: 0.0, green: 0.44, blue: 0.92), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: -1, swatchColor: Color.blue, darkAccent: Color(red: 0.32, green: 0.62, blue: 0.98), lightAccent: Color(red: 0.0, green: 0.44, blue: 0.92), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 0: Red
-        KroutonAccentColorPreset(id: 0, swatchColor: Color(red: 0.90, green: 0.23, blue: 0.23), darkAccent: Color(red: 0.92, green: 0.26, blue: 0.26), lightAccent: Color(red: 0.82, green: 0.16, blue: 0.16), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 0, swatchColor: Color(red: 0.90, green: 0.23, blue: 0.23), darkAccent: Color(red: 0.92, green: 0.26, blue: 0.26), lightAccent: Color(red: 0.82, green: 0.16, blue: 0.16), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 1: Orange
-        KroutonAccentColorPreset(id: 1, swatchColor: Color.orange, darkAccent: Color.orange, lightAccent: Color(red: 0.88, green: 0.44, blue: 0.04), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 1, swatchColor: Color.orange, darkAccent: Color.orange, lightAccent: Color(red: 0.88, green: 0.44, blue: 0.04), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 2: High-Contrast Gold / Yellow (Dark text on bright amber-gold in Dark mode; deep warm gold in Light mode)
-        KroutonAccentColorPreset(id: 2, swatchColor: Color(red: 0.96, green: 0.78, blue: 0.12), darkAccent: Color(red: 0.95, green: 0.76, blue: 0.14), lightAccent: Color(red: 0.76, green: 0.53, blue: 0.02), darkOnAccentText: Color.black.opacity(0.88), lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 2, swatchColor: Color(red: 0.96, green: 0.78, blue: 0.12), darkAccent: Color(red: 0.95, green: 0.76, blue: 0.14), lightAccent: Color(red: 0.76, green: 0.53, blue: 0.02), darkOnAccentText: Color.black.opacity(0.88), lightOnAccentText: .white, isMonochrome: false),
         // 3: Green
-        KroutonAccentColorPreset(id: 3, swatchColor: Color.green, darkAccent: Color(red: 0.18, green: 0.78, blue: 0.36), lightAccent: Color(red: 0.12, green: 0.62, blue: 0.26), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 3, swatchColor: Color.green, darkAccent: Color(red: 0.18, green: 0.78, blue: 0.36), lightAccent: Color(red: 0.12, green: 0.62, blue: 0.26), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 4: Cyan / Teal
-        KroutonAccentColorPreset(id: 4, swatchColor: Color(red: 0.08, green: 0.82, blue: 0.68), darkAccent: Color(red: 0.08, green: 0.82, blue: 0.68), lightAccent: Color(red: 0.05, green: 0.68, blue: 0.55), darkOnAccentText: Color.black.opacity(0.88), lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 4, swatchColor: Color(red: 0.08, green: 0.82, blue: 0.68), darkAccent: Color(red: 0.08, green: 0.82, blue: 0.68), lightAccent: Color(red: 0.05, green: 0.68, blue: 0.55), darkOnAccentText: Color.black.opacity(0.88), lightOnAccentText: .white, isMonochrome: false),
         // 5: 405nm Laser Blue
-        KroutonAccentColorPreset(id: 5, swatchColor: Color.blue, darkAccent: Color.blue, lightAccent: Color(red: 0.0, green: 0.40, blue: 0.88), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 5, swatchColor: Color.blue, darkAccent: Color.blue, lightAccent: Color(red: 0.0, green: 0.40, blue: 0.88), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 6: Slate Blue
-        KroutonAccentColorPreset(id: 6, swatchColor: Color(red: 0.35, green: 0.52, blue: 0.78), darkAccent: Color(red: 0.38, green: 0.56, blue: 0.84), lightAccent: Color(red: 0.24, green: 0.42, blue: 0.68), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 6, swatchColor: Color(red: 0.35, green: 0.52, blue: 0.78), darkAccent: Color(red: 0.38, green: 0.56, blue: 0.84), lightAccent: Color(red: 0.24, green: 0.42, blue: 0.68), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 7: Indigo / Violet
-        KroutonAccentColorPreset(id: 7, swatchColor: Color.indigo, darkAccent: Color(red: 0.46, green: 0.42, blue: 0.92), lightAccent: Color.indigo, darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 7, swatchColor: Color.indigo, darkAccent: Color(red: 0.46, green: 0.42, blue: 0.92), lightAccent: Color.indigo, darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 8: Krouton Brown (the default)
-        KroutonAccentColorPreset(id: 8, swatchColor: Color(red: 0.64, green: 0.42, blue: 0.24), darkAccent: Color(red: 0.72, green: 0.49, blue: 0.30), lightAccent: Color(red: 0.52, green: 0.32, blue: 0.16), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
+        AccentColorPreset(id: 8, swatchColor: Color(red: 0.64, green: 0.42, blue: 0.24), darkAccent: Color(red: 0.72, green: 0.49, blue: 0.30), lightAccent: Color(red: 0.52, green: 0.32, blue: 0.16), darkOnAccentText: .white, lightOnAccentText: .white, isMonochrome: false),
         // 9: High-Contrast Black & White Monochrome (Silver-White w/ Black text in Dark mode; Graphite-Black w/ White text in Light mode)
-        KroutonAccentColorPreset(id: 9, swatchColor: Color.primary, darkAccent: Color(white: 0.86), lightAccent: Color(white: 0.18), darkOnAccentText: Color.black.opacity(0.92), lightOnAccentText: .white, isMonochrome: true)
+        AccentColorPreset(id: 9, swatchColor: Color.primary, darkAccent: Color(white: 0.86), lightAccent: Color(white: 0.18), darkOnAccentText: Color.black.opacity(0.92), lightOnAccentText: .white, isMonochrome: true)
     ]
 }
 
@@ -85,7 +85,7 @@ enum IconStyle: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// The Format Chooser's row size (Settings › General › Sidebar icon size).
-enum KroutonTrackIconSizeMode: String, CaseIterable, Identifiable, Sendable {
+enum TrackIconSizeMode: String, CaseIterable, Identifiable, Sendable {
     case small = "Small"
     case medium = "Medium"
     case large = "Large"
@@ -117,7 +117,7 @@ enum KroutonTrackIconSizeMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// The colour of folder icons on the deck (Settings › General › Folder color).
-enum KroutonStageFolderColorMode: String, CaseIterable, Identifiable, Sendable {
+enum StageFolderColorMode: String, CaseIterable, Identifiable, Sendable {
     case automatic = "Automatic"
     case classicAqua = "Classic Aqua Blue"
     case accentTinted = "Theme Accent"
@@ -128,7 +128,7 @@ enum KroutonStageFolderColorMode: String, CaseIterable, Identifiable, Sendable {
 
     @MainActor
     func resolvedFolderColor(accent: Color) -> Color {
-        let store = KroutonStateStore.shared
+        let store = StateStore.shared
         switch self {
         case .automatic:
             if let store, store.enableSecondaryAccentUITints {
@@ -203,7 +203,7 @@ enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// One disc image card in the Depot: from the depot.krouton.app feed or an Internet Archive search.
-struct KroutonDepotCatalogItem: Identifiable, Hashable, Sendable {
+struct DepotCatalogItem: Identifiable, Hashable, Sendable {
     let id: String
     var title: String
     var subtitle: String
@@ -216,11 +216,11 @@ struct KroutonDepotCatalogItem: Identifiable, Hashable, Sendable {
     var sfSymbol: String
     var isDownloaded: Bool
     /// The depot.krouton.app entry this card shows; nil for Internet Archive search results.
-    var feed: KroutonDepotFeed.Item? = nil
+    var feed: DepotFeed.Item? = nil
 }
 
 /// A section of the depot feed that can be shown or hidden (Settings › Disc Image Depot).
-struct KroutonDepotFeedSubscription: Identifiable, Hashable, Sendable {
+struct DepotFeedSubscription: Identifiable, Hashable, Sendable {
     let id: String
     var name: String
     var description: String
@@ -230,7 +230,7 @@ struct KroutonDepotFeedSubscription: Identifiable, Hashable, Sendable {
 }
 
 /// A disc size and tray offset preset for labels (Settings › Labels & Printers).
-struct KroutonDiscLabelGeometry: Identifiable, Hashable, Codable, Sendable {
+struct DiscLabelGeometry: Identifiable, Hashable, Codable, Sendable {
     var id = UUID()
     var name: String
     var outerDiameterMM: Double
@@ -247,7 +247,7 @@ struct NotificationEventSetting: Identifiable, Hashable, Sendable {
     var eventSubtitle: String
     var bannerEnabled: Bool
     var soundEnabled: Bool
-    var sound: KroutonNotificationSound
+    var sound: NotificationSound
 }
 
 // MARK: - Destination Cards
@@ -350,9 +350,9 @@ struct DestinationCard: Identifiable, Hashable, Codable, Sendable {
     /// Which disc of a spanned set this card burns (1 is Disc 1), or nil when there is one disc.
     var spannedDiscNumber: Int? = nil
     /// The pool ticket this burner card is working on.
-    var assignedPoolTicket: KroutonPoolBurnTicket? = nil
+    var assignedPoolTicket: PoolBurnTicket? = nil
     /// The next ticket, waiting for you to approve it (Ask / Manual mode).
-    var pendingApprovalTicket: KroutonPoolBurnTicket? = nil
+    var pendingApprovalTicket: PoolBurnTicket? = nil
 }
 
 // MARK: - Burn Pool

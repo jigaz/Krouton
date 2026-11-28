@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Cue Sheet and Classification Models
 
 /// A cue sheet track's mode. The raw values are as cue sheets write them.
-public enum KroutonRawSectorMode: String, Codable, Sendable, Equatable {
+public enum RawSectorMode: String, Codable, Sendable, Equatable {
     case mode1_2352      = "MODE1/2352"
     case mode2Form1_2352 = "MODE2/2352"
     case iso2048         = "MODE1/2048"
@@ -11,12 +11,12 @@ public enum KroutonRawSectorMode: String, Codable, Sendable, Equatable {
 }
 
 /// One track of a cue sheet.
-public struct KroutonDiscImageCueTrack: Sendable, Equatable, Identifiable {
+public struct DiscImageCueTrack: Sendable, Equatable, Identifiable {
     public var id: Int { trackNumber }
     /// The track number.
     public let trackNumber: Int
     /// The track's mode.
-    public let mode: KroutonRawSectorMode
+    public let mode: RawSectorMode
     /// The track's TITLE, or empty.
     public let title: String
     /// Where the pregap starts (INDEX 00), when the sheet has one.
@@ -26,7 +26,7 @@ public struct KroutonDiscImageCueTrack: Sendable, Equatable, Identifiable {
 }
 
 /// What the image inspector shows about an image.
-public struct KroutonDiscImageClassification: Sendable, Equatable {
+public struct DiscImageClassification: Sendable, Equatable {
     /// The file systems found, or "Raw Sector Image".
     public let detectedFilesystems: [String]
     /// True when an El Torito record or an Apple partition map was found.
@@ -62,10 +62,10 @@ public struct DiscImageClassifier {
     }
 
     /// The tracks of a cue sheet, with each track's mode, title and INDEX 00 and 01 addresses.
-    public static func parseCueSheet(_ cueText: String) -> [KroutonDiscImageCueTrack] {
-        var tracks: [KroutonDiscImageCueTrack] = []
+    public static func parseCueSheet(_ cueText: String) -> [DiscImageCueTrack] {
+        var tracks: [DiscImageCueTrack] = []
         var currentNum: Int? = nil
-        var currentMode: KroutonRawSectorMode = .audio2352
+        var currentMode: RawSectorMode = .audio2352
         var currentTitle: String = ""
         var currentIdx00: Int64? = nil
         var currentIdx01: Int64 = 0
@@ -73,7 +73,7 @@ public struct DiscImageClassifier {
         let flushCurrent = {
             if let num = currentNum {
                 tracks.append(
-                    KroutonDiscImageCueTrack(
+                    DiscImageCueTrack(
                         trackNumber: num,
                         mode: currentMode,
                         title: currentTitle.isEmpty ? String(format: "Track %02d", num) : currentTitle,
@@ -94,7 +94,7 @@ public struct DiscImageClassifier {
                 flushCurrent()
                 currentNum = tNum
                 let modeStr = String(tokens[2]).uppercased()
-                currentMode = KroutonRawSectorMode(rawValue: modeStr) ?? .audio2352
+                currentMode = RawSectorMode(rawValue: modeStr) ?? .audio2352
                 currentTitle = ""
                 currentIdx00 = nil
                 currentIdx01 = 0
@@ -142,7 +142,7 @@ public struct DiscImageClassifier {
     /// Names the file systems and boot format found by looking for signature strings ("CD001",
     /// "NSR02"/"NSR03", "Apple_partition_map", "EL TORITO") in `signatureSampleASCII`, and
     /// suggests the smallest blank the image fits.
-    public static func classifyDepotImage(byteSize: Int64, signatureSampleASCII: String) -> KroutonDiscImageClassification {
+    public static func classifyDepotImage(byteSize: Int64, signatureSampleASCII: String) -> DiscImageClassification {
         var fs: [String] = []
         if signatureSampleASCII.contains("CD001") { fs.append("ISO-9660") }
         if signatureSampleASCII.contains("NSR02") || signatureSampleASCII.contains("NSR03") || signatureSampleASCII.contains("UDF") {
@@ -172,7 +172,7 @@ public struct DiscImageClassifier {
         }
 
         let sectors = max(1, (byteSize + 2047) / 2048)
-        return KroutonDiscImageClassification(
+        return DiscImageClassification(
             detectedFilesystems: fs,
             isBootable: isBootable,
             bootStandard: bootStd,

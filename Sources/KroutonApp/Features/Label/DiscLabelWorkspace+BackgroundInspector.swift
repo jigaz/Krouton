@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 // MARK: - Disc Label Inspector and Background Tool
 
-extension KroutonDiscLabelWorkspaceView {
+extension DiscLabelWorkspaceView {
     // MARK: - Inspector (the Chosen Tool's Controls)
 
     @ViewBuilder
@@ -153,10 +153,10 @@ extension KroutonDiscLabelWorkspaceView {
                             }
 
                             Picker(KroutonL10n.tr("Object Chamber"), selection: Bindable(store).labelGPUSeedPattern) {
-                                Text("Stained Glass & Gem Shards").tag(KroutonGPUSeedPattern.neonLaserPrism)
-                                Text("Dichroic Neon Filaments").tag(KroutonGPUSeedPattern.cyberSunburst)
-                                Text("Liquid Oil Interference").tag(KroutonGPUSeedPattern.holographicFoil)
-                                Text("Botanical Golden Spirals").tag(KroutonGPUSeedPattern.cmykHalftone)
+                                Text("Stained Glass & Gem Shards").tag(GPUSeedPattern.neonLaserPrism)
+                                Text("Dichroic Neon Filaments").tag(GPUSeedPattern.cyberSunburst)
+                                Text("Liquid Oil Interference").tag(GPUSeedPattern.holographicFoil)
+                                Text("Botanical Golden Spirals").tag(GPUSeedPattern.cmykHalftone)
                             }
                             .labelsHidden()
 
@@ -177,7 +177,7 @@ extension KroutonDiscLabelWorkspaceView {
                                     .foregroundStyle(.secondary)
 
                                 Picker(KroutonL10n.tr("Mirror Rig"), selection: Bindable(store).labelKaleidoscopeRig) {
-                                    ForEach(KroutonKaleidoscopeMirrorRig.allCases) { rig in
+                                    ForEach(KaleidoscopeMirrorRig.allCases) { rig in
                                         Text(rig.rawValue).tag(rig)
                                     }
                                 }
@@ -192,7 +192,7 @@ extension KroutonDiscLabelWorkspaceView {
         }
     }
 
-    func backgroundModeButton(title: String, subtitle: String, style: KroutonVectorBackgroundStyle, icon: String) -> some View {
+    func backgroundModeButton(title: String, subtitle: String, style: VectorBackgroundStyle, icon: String) -> some View {
         let isSel = (store.labelBackgroundStyle == style)
         return Button {
             store.labelBackgroundStyle = style

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 // MARK: - Track Selection Bar and Disc Break Header
 
 struct AudioBatchSelectionActionBarView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     let controller: AudioProjectController
     @Binding var selectedTrackIDs: Set<UUID>
     @Binding var isrcDrafts: [UUID: String]
@@ -36,7 +36,7 @@ struct AudioBatchSelectionActionBarView: View {
                     $0.switched(to: .gapless)
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: false))
+            .buttonStyle(PillButtonStyle(isOn: false))
 
             Button(KroutonL10n.tr("2s Pause")) {
                 controller.applyBatchTransition(to: selectedTrackIDs, actionName: "Batch Set 2s Pause") {
@@ -45,14 +45,14 @@ struct AudioBatchSelectionActionBarView: View {
                     return s
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: false))
+            .buttonStyle(PillButtonStyle(isOn: false))
 
             Button(KroutonL10n.tr("2.5s X-Fade")) {
                 controller.applyBatchTransition(to: selectedTrackIDs, actionName: "Batch Set Crossfade") {
                     $0.switched(to: .crossfade)
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: false))
+            .buttonStyle(PillButtonStyle(isOn: false))
 
             Divider().frame(height: 14)
 
@@ -60,14 +60,14 @@ struct AudioBatchSelectionActionBarView: View {
                 guard !project.albumPerformer.isEmpty else { return }
                 controller.applyBatchPerformer(project.albumPerformer, to: selectedTrackIDs)
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: false))
+            .buttonStyle(PillButtonStyle(isOn: false))
             .disabled(project.albumPerformer.isEmpty)
             .help("Stamp the Album Artist onto all checked tracks")
 
             Button(KroutonL10n.tr("Auto-ISRC…")) {
                 showISRCBatchPopover.toggle()
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: showISRCBatchPopover))
+            .buttonStyle(PillButtonStyle(isOn: showISRCBatchPopover))
             .popover(isPresented: $showISRCBatchPopover, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("SEQUENTIAL ISO 3901 ISRC GENERATOR")
@@ -105,7 +105,7 @@ struct AudioBatchSelectionActionBarView: View {
                     return s
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: false))
+            .buttonStyle(PillButtonStyle(isOn: false))
 
             Spacer(minLength: 4)
 
@@ -120,7 +120,7 @@ struct AudioBatchSelectionActionBarView: View {
                     Text("Remove (\(selectedTrackIDs.count))")
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: false))
+            .buttonStyle(PillButtonStyle(isOn: false))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -134,7 +134,7 @@ struct AudioBatchSelectionActionBarView: View {
 }
 
 struct AudioAdditionalDiscHeaderView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     let controller: AudioProjectController
     let disc: AudioDisc
     let totalDiscs: Int
@@ -171,7 +171,7 @@ struct AudioAdditionalDiscHeaderView: View {
                     Button("Merge Into Disc \(dNum - 1)") {
                         controller.toggleManualDiscBreak(before: firstTrack.id)
                     }
-                    .buttonStyle(KroutonPillButtonStyle(isOn: false))
+                    .buttonStyle(PillButtonStyle(isOn: false))
                 } else {
                     Text(disc.startedBecause == .itemLimit ? "99-Track Limit" : "Auto-Spanned (Disc \(dNum - 1) Full)")
                         .kroutonReadout()
@@ -190,7 +190,7 @@ struct AudioAdditionalDiscHeaderView: View {
                     .frame(minWidth: 110)
 
                 Text("UPC/EAN:").font(.caption.bold()).fixedSize()
-                KroutonDigitsOnlyTextField(placeholder: "12/13 digits", text: controller.discUPCBinding(forDisc: dNum))
+                DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.discUPCBinding(forDisc: dNum))
                     .frame(width: 125)
             }
         }
@@ -238,7 +238,7 @@ struct AudioTrackReorderDropDelegate: DropDelegate {
 
 /// Instantaneous pure-SwiftUI digits-only field (max 13 ASCII digits for UPC-A / EAN-13)
 /// that filters non-numeric characters synchronously in `.onChange` without per-keystroke undo lag.
-struct KroutonDigitsOnlyTextField: View {
+struct DigitsOnlyTextField: View {
     let placeholder: String
     @Binding var text: String
     var maxDigits: Int = 13

@@ -5,7 +5,7 @@ import Foundation
 /// Which parts of a disc have been copied, and how hard the rest has been tried. It is written in
 /// GNU ddrescue's mapfile format, so a rescue started in Krouton can be finished with ddrescue
 /// (or `ddrescueview` can draw it), and the reverse.
-public struct KroutonRescueMap: Sendable, Equatable {
+public struct RescueMap: Sendable, Equatable {
     /// ddrescue's block states.
     public enum Status: Character, Sendable, CaseIterable {
         case nonTried = "?"
@@ -124,8 +124,8 @@ public struct KroutonRescueMap: Sendable, Equatable {
     }
 
     /// Reads a mapfile written by Krouton or ddrescue. Returns nil if it isn't one.
-    public static func parse(mapfile text: String) -> KroutonRescueMap? {
-        var map = KroutonRescueMap(totalBytes: 0)
+    public static func parse(mapfile text: String) -> RescueMap? {
+        var map = RescueMap(totalBytes: 0)
         var sawStatusLine = false
         var blocks: [Block] = []
         for raw in text.split(whereSeparator: \.isNewline) {

@@ -5,7 +5,7 @@ import SwiftUI
 
 // MARK: - Disc Label Shapes Tool
 
-extension KroutonDiscLabelWorkspaceView {
+extension DiscLabelWorkspaceView {
     @ViewBuilder
     func shapesAndBadgesToolInspector() -> some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -125,11 +125,11 @@ extension KroutonDiscLabelWorkspaceView {
         }
     }
 
-    func shapeStampButton(_ title: String, icon: String, kind: KroutonVectorShapeKind, cy: Double, r: Double) -> some View {
+    func shapeStampButton(_ title: String, icon: String, kind: VectorShapeKind, cy: Double, r: Double) -> some View {
         Button {
             store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
             let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
-            let stroke = KroutonRGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.92)
+            let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.92)
             let shape = LabelGeometry.makeParametricVectorShape(
                 kind: kind,
                 centerX: 0.0,
@@ -157,11 +157,11 @@ extension KroutonDiscLabelWorkspaceView {
         .buttonStyle(.plain)
     }
 
-    func opticalBadgeButton(_ title: String, subtitle: String, badgeText: String, kind: KroutonVectorShapeKind) -> some View {
+    func opticalBadgeButton(_ title: String, subtitle: String, badgeText: String, kind: VectorShapeKind) -> some View {
         Button {
             store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
             let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
-            let stroke = KroutonRGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.90)
+            let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.90)
             let shape = LabelGeometry.makeParametricVectorShape(
                 kind: kind,
                 centerX: 0.0,
@@ -170,7 +170,7 @@ extension KroutonDiscLabelWorkspaceView {
                 strokeColor: stroke
             )
             store.labelVectorShapes.append(shape)
-            let arcItem = KroutonLabelTextElement(
+            let arcItem = LabelTextElement(
                 text: badgeText,
                 isCurvedArc: true,
                 radiusMM: max(24.0, activePreset.outerDiameterMM * 0.41),
@@ -204,7 +204,7 @@ extension KroutonDiscLabelWorkspaceView {
     }
 
     @ViewBuilder
-    func shapeLayerControlCard(index: Int, layer: KroutonVectorShapeLayer) -> some View {
+    func shapeLayerControlCard(index: Int, layer: VectorShapeLayer) -> some View {
         let strokeBinding = Binding<Color>(
             get: {
                 let c = store.labelVectorShapes.indices.contains(index) ? store.labelVectorShapes[index].strokeColor : layer.strokeColor
@@ -213,11 +213,11 @@ extension KroutonDiscLabelWorkspaceView {
             set: { newCol in
                 guard store.labelVectorShapes.indices.contains(index) else { return }
                 let (r, g, b, a) = ColorMath.extractSRGB(newCol)
-                let nextRGBA = KroutonRGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
+                let nextRGBA = RGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
                 store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                 store.labelVectorShapes[index].strokeColor = nextRGBA
                 if store.labelVectorShapes[index].fillColor != nil {
-                    store.labelVectorShapes[index].fillColor = KroutonRGBAColor(r: Double(r), g: Double(g), b: Double(b), a: 0.22)
+                    store.labelVectorShapes[index].fillColor = RGBAColor(r: Double(r), g: Double(g), b: Double(b), a: 0.22)
                 }
             }
         )

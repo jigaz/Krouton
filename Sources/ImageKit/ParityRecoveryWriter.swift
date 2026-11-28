@@ -3,7 +3,7 @@ import Foundation
 // MARK: - PAR2 Recovery Files
 
 /// Why recovery files couldn't be written. The descriptions are for the user.
-public enum KroutonParityError: Error, LocalizedError, Sendable, Equatable {
+public enum ParityError: Error, LocalizedError, Sendable, Equatable {
     case par2Missing
     case failed(Int32)
 
@@ -42,7 +42,7 @@ public enum ParityRecoveryWriter {
     /// Adds the recovery files to `folder`. Blocking: call it off the main actor.
     public static func addRecovery(to folder: URL, percent: Int, par2: URL?) throws {
         guard percent > 0 else { return }
-        guard let par2 else { throw KroutonParityError.par2Missing }
+        guard let par2 else { throw ParityError.par2Missing }
         let process = Process()
         process.executableURL = par2
         process.arguments = arguments(folder: folder, percent: percent)
@@ -50,6 +50,6 @@ public enum ParityRecoveryWriter {
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw KroutonParityError.failed(process.terminationStatus) }
+        guard process.terminationStatus == 0 else { throw ParityError.failed(process.terminationStatus) }
     }
 }

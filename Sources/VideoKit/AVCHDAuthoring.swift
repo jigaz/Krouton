@@ -3,17 +3,17 @@ import Foundation
 // MARK: - AVCHD / BD-on-DVD Authoring
 
 /// A finished `BDMV` + `CERTIFICATE` folder, ready to be put on a UDF 2.50 disc.
-public struct KroutonAVCHDDisc: Sendable, Equatable {
+public struct AVCHDDisc: Sendable, Equatable {
     /// The folder holding `BDMV` and `CERTIFICATE`.
     public let root: URL
     /// The clips, in play order.
-    public let clips: [KroutonBDMVClip]
+    public let clips: [BDMVClip]
     /// The video bitrate the clips were encoded at.
     public let videoKbps: Int
 }
 
 /// Why authoring stopped. The descriptions are for the user.
-public enum KroutonAVCHDError: Error, LocalizedError, Sendable, Equatable {
+public enum AVCHDError: Error, LocalizedError, Sendable, Equatable {
     case ffmpegMissing
     case noSources
     case tooLong(minutes: Int)
@@ -55,9 +55,9 @@ public enum AVCHDAuthoring {
         capacityBytes: Int64,
         progress: Progress = { _, _ in },
         isCancelled: @escaping @Sendable () -> Bool = { false }
-    ) throws -> KroutonAVCHDDisc {
-        guard !sources.isEmpty else { throw KroutonAVCHDError.noSources }
-        guard let ffmpeg = DVDVideoIFORelinker.locateFFmpegExecutable() else { throw KroutonAVCHDError.ffmpegMissing }
+    ) throws -> AVCHDDisc {
+        guard !sources.isEmpty else { throw AVCHDError.noSources }
+        guard let ffmpeg = DVDVideoIFORelinker.locateFFmpegExecutable() else { throw AVCHDError.ffmpegMissing }
         let ffprobe = ffmpeg.deletingLastPathComponent().appendingPathComponent("ffprobe")
         let probes = sources.map { probe($0, ffprobe: ffprobe) }
         let totalSeconds = probes.map(\.duration).reduce(0, +)
@@ -72,8 +72,8 @@ public enum AVCHDAuthoring {
 
         // One format for the whole title: players handle a change of frame rate between play
         // items badly, so every clip is converted to the first one's.
-        let format = KroutonBDMVVideoFormat.nearest(framesPerSecond: probes[0].framesPerSecond)
-        var clips: [KroutonBDMVClip] = []
+        let format = BDMVVideoFormat.nearest(framesPerSecond: probes[0].framesPerSecond)
+        var clips: [BDMVClip] = []
         var doneSeconds = 0.0
         for (index, source) in sources.enumerated() {
             let name = String(format: "%05d", index)
@@ -90,25 +90,25 @@ public enum AVCHDAuthoring {
                 progress(min(0.99, (base + seconds) / max(totalSeconds, 1)), "Converting \(source.lastPathComponent)")
             }
             doneSeconds += span
-            let analysis = try KroutonM2TSAnalyzer.analyze(url: output)
+            let analysis = try M2TSAnalyzer.analyze(url: output)
             let rate = UInt32((videoKbps + videoKbps / 10 + audioKbps + 640) * 1000 / 8)
-            let clip = KroutonBDMVClip(name: name, analysis: analysis, format: format, recordingRate: rate)
+            let clip = BDMVClip(name: name, analysis: analysis, format: format, recordingRate: rate)
             clips.append(clip)
-            let info = KroutonBDMVWriter.clipInfo(clip)
+            let info = BDMVWriter.clipInfo(clip)
             try info.write(to: bdmv.appendingPathComponent("CLIPINF/\(name).clpi"))
             try info.write(to: bdmv.appendingPathComponent("BACKUP/CLIPINF/\(name).clpi"))
         }
         let files: [(String, Data)] = [
-            ("index.bdmv", KroutonBDMVWriter.index(format: clips[0].format)),
-            ("MovieObject.bdmv", KroutonBDMVWriter.movieObject()),
-            ("PLAYLIST/00000.mpls", KroutonBDMVWriter.playlist(clips: clips)),
+            ("index.bdmv", BDMVWriter.index(format: clips[0].format)),
+            ("MovieObject.bdmv", BDMVWriter.movieObject()),
+            ("PLAYLIST/00000.mpls", BDMVWriter.playlist(clips: clips)),
         ]
         for (path, data) in files {
             try data.write(to: bdmv.appendingPathComponent(path))
             try data.write(to: bdmv.appendingPathComponent("BACKUP/\(path)"))
         }
         progress(1, "Disc folder ready")
-        return KroutonAVCHDDisc(root: root, clips: clips, videoKbps: videoKbps)
+        return AVCHDDisc(root: root, clips: clips, videoKbps: videoKbps)
     }
 
     /// The highest video bit rate (up to 18 Mbit/s) at which `seconds` of video fits, leaving
@@ -116,14 +116,14 @@ public enum AVCHDAuthoring {
     public static func fittingBitrate(seconds: Double, capacityBytes: Int64) throws -> Int {
         let usable = Double(capacityBytes) * 0.97 * 188 / 192 * 0.94 // file system, packets, muxing
         let kbps = Int(usable * 8 / max(seconds, 1) / 1000) - audioKbps
-        guard kbps >= minVideoKbps else { throw KroutonAVCHDError.tooLong(minutes: Int((seconds / 60).rounded(.up))) }
+        guard kbps >= minVideoKbps else { throw AVCHDError.tooLong(minutes: Int((seconds / 60).rounded(.up))) }
         return min(maxVideoKbps, kbps)
     }
 
     /// The ffmpeg arguments for one clip: x264 in Blu-ray-compatible mode (level 4.1, one-second
     /// GOPs, four slices, access-unit delimiters, VBV within the Blu-ray limits), AC-3 at 448 kbit/s,
     /// scaled and padded to the format's frame size, in a 192-byte-packet transport stream.
-    public static func encodeArguments(source: URL, output: URL, format: KroutonBDMVVideoFormat, videoKbps: Int) -> [String] {
+    public static func encodeArguments(source: URL, output: URL, format: BDMVVideoFormat, videoKbps: Int) -> [String] {
         let keyint = Int(format.framesPerSecond.rounded())
         var x264 = "bluray-compat=1:level=4.1:keyint=\(keyint):min-keyint=1:slices=4:aud=1:nal-hrd=vbr"
             + ":vbv-maxrate=\(min(maxVideoKbps, videoKbps + videoKbps / 4)):vbv-bufsize=15000:b-pyramid=strict:open-gop=0"
@@ -200,7 +200,7 @@ public enum AVCHDAuthoring {
             if isCancelled() {
                 process.terminate()
                 process.waitUntilExit()
-                throw KroutonAVCHDError.cancelled
+                throw AVCHDError.cancelled
             }
             let data = reader.availableData
             if data.isEmpty { break }
@@ -217,7 +217,7 @@ public enum AVCHDAuthoring {
         guard process.terminationStatus == 0 else {
             let message = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 .split(separator: "\n").last.map(String.init) ?? "exit \(process.terminationStatus)"
-            throw KroutonAVCHDError.encodeFailed(file: file, message: message)
+            throw AVCHDError.encodeFailed(file: file, message: message)
         }
     }
 }

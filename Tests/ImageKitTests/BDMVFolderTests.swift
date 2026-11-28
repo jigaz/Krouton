@@ -60,8 +60,8 @@ final class BDMVFolderTests: XCTestCase {
         try FileManager.default.createDirectory(at: root.appendingPathComponent("AACS"), withIntermediateDirectories: true)
         try Data([1]).write(to: root.appendingPathComponent("AACS/Unit_Key_RO.inf"))
         let image = root.deletingLastPathComponent().appendingPathComponent("disc.iso")
-        let all = try KroutonUDFImageWriter.build(folder: root, output: image, label: "MOVIE", now: 1_795_000_000)
-        let kept = try KroutonUDFImageWriter.build(folder: root, output: image, label: "MOVIE", now: 1_795_000_000,
+        let all = try UDFImageWriter.build(folder: root, output: image, label: "MOVIE", now: 1_795_000_000)
+        let kept = try UDFImageWriter.build(folder: root, output: image, label: "MOVIE", now: 1_795_000_000,
                                                    leaveOut: BDMVFolderCheck.leftOut)
         XCTAssertEqual(all.files - kept.files, 2)
         XCTAssertEqual(all.folders - kept.folders, 1)

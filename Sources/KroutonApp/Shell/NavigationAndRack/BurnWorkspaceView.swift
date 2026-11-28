@@ -9,8 +9,8 @@ import UniformTypeIdentifiers
 /// format's own deck (data, audio CD, MP3 CD, video, console, disc image), picked by the
 /// format's `workspaceKind`.
 struct BurnWorkspaceView: View {
-    var store: KroutonStateStore
-    let primarySelectedDrive: KroutonOpticalDriveInfo?
+    var store: StateStore
+    let primarySelectedDrive: OpticalDriveInfo?
     @Environment(\.kroutonLayout) var windowLayout
     var isCenterWorkspaceNarrow: Bool { windowLayout.workspace == .narrow }
     @Binding var isDropTargeted: Bool
@@ -25,7 +25,7 @@ struct BurnWorkspaceView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
-                        KroutonStyledIconBadge(
+                        StyledIconBadge(
                             sfSymbol: activeSpec.sfSymbol,
                             tintColor: store.activeAccent,
                             style: store.iconWidgetStyle,
@@ -65,7 +65,7 @@ struct BurnWorkspaceView: View {
                 .accessibilityValue("Spec: \(activeSpec.bookOrFileSystem), Laser: \(activeSpec.laserType), Source: \(activeSpec.sourceSupport)")
                 Spacer(minLength: 6)
 
-                if KroutonSpanningDiscMedium.supportsTargetDiscSizeSelection(forFormatID: activeSpec.id) {
+                if SpanningDiscMedium.supportsTargetDiscSizeSelection(forFormatID: activeSpec.id) {
                     HStack(spacing: 5) {
                         Image(systemName: "opticaldisc")
                             .font(.system(size: 11, weight: .semibold))
@@ -77,7 +77,7 @@ struct BurnWorkspaceView: View {
                                 .fixedSize()
                         }
                         Picker("", selection: store.targetDiscMediumBinding(forFormatID: activeSpec.id)) {
-                            ForEach(KroutonSpanningDiscMedium.allowedMedia(forFormatID: activeSpec.id)) { med in
+                            ForEach(SpanningDiscMedium.allowedMedia(forFormatID: activeSpec.id)) { med in
                                 Text(med.rawValue).tag(med)
                             }
                         }
@@ -156,28 +156,28 @@ struct BurnWorkspaceView: View {
             // FORMAT-ADAPTIVE WORKSPACE ROUTER (Exhaustive Switch on Canonical workspaceKind)
             switch activeSpec.workspaceKind {
             case .redBookAudio:
-                KroutonRedBookAudioWorkspaceView(
+                RedBookAudioWorkspaceView(
                     store: store,
                     spec: activeSpec,
                     isDropTargeted: $isDropTargeted,
                     onHandleFinderDrop: onHandleFinderDrop
                 )
             case .carSafeMP3Audio:
-                KroutonCarSafeAudioWorkspaceView(
+                CarSafeAudioWorkspaceView(
                     store: store,
                     spec: activeSpec,
                     isDropTargeted: $isDropTargeted,
                     onHandleFinderDrop: onHandleFinderDrop
                 )
             case .videoAuthoring:
-                KroutonVideoAuthoringWorkspaceView(
+                VideoAuthoringWorkspaceView(
                     store: store,
                     spec: activeSpec,
                     isDropTargeted: $isDropTargeted,
                     onHandleFinderDrop: onHandleFinderDrop
                 )
             case .discImageInspector:
-                KroutonDiscImageInspectorWorkspaceView(
+                DiscImageInspectorWorkspaceView(
                     store: store,
                     spec: activeSpec,
                     isDropTargeted: $isDropTargeted,
@@ -185,14 +185,14 @@ struct BurnWorkspaceView: View {
                     onHandleFinderDrop: onHandleFinderDrop
                 )
             case .retroConsole:
-                KroutonRetroConsoleWorkspaceView(
+                RetroConsoleWorkspaceView(
                     store: store,
                     spec: activeSpec,
                     isDropTargeted: $isDropTargeted,
                     onHandleFinderDrop: onHandleFinderDrop
                 )
             case .dataAndArchival:
-                KroutonDataAndArchivalWorkspaceView(
+                DataAndArchivalWorkspaceView(
                     store: store,
                     activeSpec: activeSpec,
                     isDropTargeted: $isDropTargeted,
@@ -204,7 +204,7 @@ struct BurnWorkspaceView: View {
 
     // MARK: - Subviews
 
-    func addButtonTitle(for spec: KroutonOpticalWorkflowSpec) -> String {
+    func addButtonTitle(for spec: OpticalWorkflowSpec) -> String {
         switch spec.workspaceKind {
         case .redBookAudio:       return "Add Audio Tracks..."
         case .carSafeMP3Audio:    return "Add Audio or Folders..."
@@ -215,7 +215,7 @@ struct BurnWorkspaceView: View {
         }
     }
 
-    func addButtonSymbol(for spec: KroutonOpticalWorkflowSpec) -> String {
+    func addButtonSymbol(for spec: OpticalWorkflowSpec) -> String {
         if spec.workspaceKind == .redBookAudio || spec.workspaceKind == .carSafeMP3Audio {
             return "waveform.badge.plus"
         } else if spec.workspaceKind == .videoAuthoring {
@@ -231,7 +231,7 @@ struct BurnWorkspaceView: View {
 
     // MARK: - Game Console Deck and Pre-Burn Checks
 
-    func currentPreFlightSanityWarning(for spec: KroutonOpticalWorkflowSpec) -> String? {
+    func currentPreFlightSanityWarning(for spec: OpticalWorkflowSpec) -> String? {
         if (spec.filterGroup == .console || spec.id.hasPrefix("console-")), let drive = primarySelectedDrive, drive.isMediaPresent && drive.isMediaErasable {
             return "Retro Console Pickup Warning: \(drive.displayName) has rewritable \(drive.mediaType) loaded (~20% reflectivity). Vintage PS1/PS2/GameCube/Dreamcast optical pickups require high-reflectivity write-once CD-R or DVD-R media at 4x–8x."
         }

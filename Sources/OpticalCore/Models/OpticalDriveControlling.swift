@@ -41,7 +41,7 @@ public enum DiagnosticLog {
 @MainActor
 public protocol OpticalDriveControlling: AnyObject {
     /// The drives connected now.
-    var availableDrives: [KroutonOpticalDriveInfo] { get }
+    var availableDrives: [OpticalDriveInfo] { get }
     /// The kind of disc in the first connected drive.
     var mediaKind: OpticalMediaKind { get }
 }

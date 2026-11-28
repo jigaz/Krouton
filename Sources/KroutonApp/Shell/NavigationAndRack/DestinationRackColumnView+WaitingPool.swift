@@ -5,7 +5,7 @@ import SwiftUI
 
 // MARK: - Burner Card's Ticket Banner and the Waiting Pool
 
-extension KroutonDestinationCardView {
+extension DestinationCardView {
     @ViewBuilder
     var activePoolTicketSlotBanner: some View {
         let cardID = item.id
@@ -157,9 +157,9 @@ extension KroutonDestinationCardView {
     }
 }
 
-// MARK: - KroutonDestinationRackColumnView — Divider and Waiting Pool
+// MARK: - DestinationRackColumnView — Divider and Waiting Pool
 
-extension KroutonDestinationRackColumnView {
+extension DestinationRackColumnView {
     var shouldShowBurnPoolZone: Bool {
         let hasBurner = store.destinationQueue.contains { $0.kind == .physicalBurner }
         guard hasBurner else { return false }
@@ -206,7 +206,7 @@ extension KroutonDestinationRackColumnView {
                 // Pool Policy & Multi-Burner Controls Bar
                 HStack(spacing: 6) {
                     Menu {
-                        ForEach(KroutonPoolDispatchMode.allCases) { mode in
+                        ForEach(PoolDispatchMode.allCases) { mode in
                             Button {
                                 store.poolDispatchMode = mode
                             } label: {
@@ -293,7 +293,7 @@ extension KroutonDestinationRackColumnView {
     @ViewBuilder
     private func waitingPoolTicketRow(
         index: Int,
-        ticket: KroutonPoolBurnTicket,
+        ticket: PoolBurnTicket,
         activeBurners: [DestinationCard],
         secondaryTint: Color
     ) -> some View {

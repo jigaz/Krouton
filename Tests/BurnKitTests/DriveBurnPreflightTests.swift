@@ -8,7 +8,7 @@ final class DriveBurnPreflightTests: XCTestCase {
     // MARK: - Drive identifiers
 
     func testUniqueDriveKeepsItsSavedIdentifier() {
-        let ids = KroutonDriveIdentity.uniqueIDs(
+        let ids = DriveIdentity.uniqueIDs(
             baseIDs: ["PIONEER-BD-RW BDR-XD08-1.02", "HL-DT-ST-DVDRAM GP65NB60-RF01"],
             registryPaths: ["IOService:/usb/port2", "IOService:/usb/port1"]
         )
@@ -17,7 +17,7 @@ final class DriveBurnPreflightTests: XCTestCase {
 
     func testIdenticalDrivesGetDistinctIdentifiersOrderedByPort() {
         let base = "PIONEER-BD-RW BDR-XD08-1.02"
-        let ids = KroutonDriveIdentity.uniqueIDs(
+        let ids = DriveIdentity.uniqueIDs(
             baseIDs: [base, base, base],
             registryPaths: ["IOService:/usb/port3", "IOService:/usb/port1", "IOService:/usb/port2"]
         )
@@ -27,8 +27,8 @@ final class DriveBurnPreflightTests: XCTestCase {
 
     func testIdentifiersDoNotDependOnEnumerationOrder() {
         let base = "PLEXTOR-PX-716A-1.11"
-        let forward = KroutonDriveIdentity.uniqueIDs(baseIDs: [base, base], registryPaths: ["a", "b"])
-        let reversed = KroutonDriveIdentity.uniqueIDs(baseIDs: [base, base], registryPaths: ["b", "a"])
+        let forward = DriveIdentity.uniqueIDs(baseIDs: [base, base], registryPaths: ["a", "b"])
+        let reversed = DriveIdentity.uniqueIDs(baseIDs: [base, base], registryPaths: ["b", "a"])
         XCTAssertEqual(forward, [base, "\(base)#2"])
         XCTAssertEqual(reversed, ["\(base)#2", base])
     }
@@ -36,40 +36,40 @@ final class DriveBurnPreflightTests: XCTestCase {
     // MARK: - Overwrite policy
 
     func testBlankDiscNeverNeedsOverwrite() {
-        let decision = KroutonBurnMediaPolicy.evaluate(
+        let decision = BurnMediaPolicy.evaluate(
             isBlank: true, isErasable: true, isOverwritable: false, isAppendable: true, allowOverwrite: false
         )
         XCTAssertEqual(decision, .proceed(overwriteExistingData: false))
     }
 
     func testWrittenRewritableIsRefusedUnlessAPersonStartedTheBurn() {
-        let unattended = KroutonBurnMediaPolicy.evaluate(
+        let unattended = BurnMediaPolicy.evaluate(
             isBlank: false, isErasable: true, isOverwritable: false, isAppendable: false, allowOverwrite: false
         )
         XCTAssertEqual(unattended, .refuseWouldDestroyData)
 
-        let byHand = KroutonBurnMediaPolicy.evaluate(
+        let byHand = BurnMediaPolicy.evaluate(
             isBlank: false, isErasable: true, isOverwritable: false, isAppendable: false, allowOverwrite: true
         )
         XCTAssertEqual(byHand, .proceed(overwriteExistingData: true))
     }
 
     func testFormattedOverwritableMediaCountsAsHoldingData() {
-        let decision = KroutonBurnMediaPolicy.evaluate(
+        let decision = BurnMediaPolicy.evaluate(
             isBlank: false, isErasable: false, isOverwritable: true, isAppendable: false, allowOverwrite: false
         )
         XCTAssertEqual(decision, .refuseWouldDestroyData)
     }
 
     func testOpenWriteOnceDiscAppendsWithoutOverwrite() {
-        let decision = KroutonBurnMediaPolicy.evaluate(
+        let decision = BurnMediaPolicy.evaluate(
             isBlank: false, isErasable: false, isOverwritable: false, isAppendable: true, allowOverwrite: true
         )
         XCTAssertEqual(decision, .proceed(overwriteExistingData: false))
     }
 
     func testClosedWriteOnceDiscIsRefused() {
-        let decision = KroutonBurnMediaPolicy.evaluate(
+        let decision = BurnMediaPolicy.evaluate(
             isBlank: false, isErasable: false, isOverwritable: false, isAppendable: false, allowOverwrite: true
         )
         XCTAssertEqual(decision, .refuseNotWritable)
@@ -87,7 +87,7 @@ final class DriveBurnPreflightTests: XCTestCase {
 
         let goodStage = tmp.appendingPathComponent("stage-ok")
         let ok = await BurnFolderStager.stage(
-            [KroutonBurnStageItem(source: source, name: "One.txt"), KroutonBurnStageItem(source: source, name: "Two.txt")],
+            [BurnStageItem(source: source, name: "One.txt"), BurnStageItem(source: source, name: "Two.txt")],
             into: goodStage
         )
         XCTAssertTrue(ok == nil)
@@ -95,13 +95,13 @@ final class DriveBurnPreflightTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: goodStage.appendingPathComponent("Two.txt").path))
 
         let clash = await BurnFolderStager.stage(
-            [KroutonBurnStageItem(source: source, name: "Notes.txt"), KroutonBurnStageItem(source: source, name: "NOTES.TXT")],
+            [BurnStageItem(source: source, name: "Notes.txt"), BurnStageItem(source: source, name: "NOTES.TXT")],
             into: tmp.appendingPathComponent("stage-clash")
         )
         XCTAssertTrue(clash != nil)
 
         let missing = await BurnFolderStager.stage(
-            [KroutonBurnStageItem(source: tmp.appendingPathComponent("gone.bin"), name: "gone.bin")],
+            [BurnStageItem(source: tmp.appendingPathComponent("gone.bin"), name: "gone.bin")],
             into: tmp.appendingPathComponent("stage-missing")
         )
         XCTAssertTrue(missing != nil)

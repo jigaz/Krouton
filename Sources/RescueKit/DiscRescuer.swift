@@ -4,19 +4,19 @@ import OpticalCore
 // MARK: - Disc Rescuer
 
 /// Where rescued sectors go. Writes may arrive out of order; unwritten areas read back as zeros.
-public protocol KroutonSectorSink: Sendable {
+public protocol SectorSink: Sendable {
     /// Writes `bytes` at byte `offset` of the destination.
     func write(_ bytes: [UInt8], atByte offset: Int64) throws
     /// Flushes and releases the destination once the rescue ends.
     func close() throws
 }
 
-extension KroutonSectorSink {
+extension SectorSink {
     public func close() throws {}
 }
 
 /// An image file on disk. Unread sectors stay zero-filled (sparse on APFS).
-public final class KroutonImageFileSink: KroutonSectorSink {
+public final class ImageFileSink: SectorSink {
     let handle: FileHandle
 
     /// Opens (or creates) the image at `totalBytes`. Pass `keepingExistingData: false` when no
@@ -43,7 +43,7 @@ public final class KroutonImageFileSink: KroutonSectorSink {
 }
 
 /// How hard to try. The defaults suit a scratched CD or DVD in a typical drive.
-public struct KroutonRescuePlan: Sendable, Equatable {
+public struct RescuePlan: Sendable, Equatable {
     /// Sectors per read in the first pass (64 KiB).
     public var clusterSectors: Int = 32
     /// How far to jump after a failed read in the first pass, at least; doubles while reads keep failing.
@@ -71,18 +71,18 @@ public struct KroutonRescuePlan: Sendable, Equatable {
 /// 4. **Retry**: give each bad sector another chance.
 ///
 /// The map is updated after every read, so a rescue can stop at any point and carry on later.
-public struct KroutonDiscRescuer: Sendable {
+public struct DiscRescuer: Sendable {
     /// Called with the map after each read.
-    public typealias Progress = @Sendable (KroutonRescueMap) -> Void
+    public typealias Progress = @Sendable (RescueMap) -> Void
 
     /// Where sectors are read from.
-    public let source: any KroutonSectorSource
+    public let source: any SectorSource
     /// Where rescued sectors are written.
-    public let sink: any KroutonSectorSink
+    public let sink: any SectorSink
     /// How hard to try.
-    public let plan: KroutonRescuePlan
+    public let plan: RescuePlan
 
-    public init(source: any KroutonSectorSource, sink: any KroutonSectorSink, plan: KroutonRescuePlan = KroutonRescuePlan()) {
+    public init(source: any SectorSource, sink: any SectorSink, plan: RescuePlan = RescuePlan()) {
         self.source = source
         self.sink = sink
         self.plan = plan
@@ -90,10 +90,10 @@ public struct KroutonDiscRescuer: Sendable {
 
     /// Runs (or resumes) the rescue. Stops early if the drive fails or the task is cancelled;
     /// the returned map says how far it got either way.
-    public func run(resuming previous: KroutonRescueMap? = nil, progress: Progress = { _ in }) async throws -> KroutonRescueMap {
+    public func run(resuming previous: RescueMap? = nil, progress: Progress = { _ in }) async throws -> RescueMap {
         let sectors = try await source.sectorCount()
         let total = sectors * Int64(DataSector.size)
-        var map = previous.flatMap { $0.totalBytes == total ? $0 : nil } ?? KroutonRescueMap(totalBytes: total)
+        var map = previous.flatMap { $0.totalBytes == total ? $0 : nil } ?? RescueMap(totalBytes: total)
         let size = Int64(DataSector.size)
 
         // 1. Copy.
@@ -172,7 +172,7 @@ public struct KroutonDiscRescuer: Sendable {
         return map
     }
 
-    private func readEachSector(in status: KroutonRescueMap.Status, map: inout KroutonRescueMap, progress: Progress) async throws {
+    private func readEachSector(in status: RescueMap.Status, map: inout RescueMap, progress: Progress) async throws {
         let size = Int64(DataSector.size)
         for block in map.blocks(status) {
             for lba in (block.position / size)..<(block.end / size) {
@@ -188,7 +188,7 @@ public struct KroutonDiscRescuer: Sendable {
 
     /// One read. Success writes the bytes and marks them finished. A read error returns false;
     /// a failing drive throws, which ends the rescue with the map as it stands.
-    private func copy(lba: Int64, count: Int, into map: inout KroutonRescueMap) async throws -> Bool {
+    private func copy(lba: Int64, count: Int, into map: inout RescueMap) async throws -> Bool {
         let bytes: [UInt8]
         do {
             bytes = try await source.read(lba: lba, count: count)

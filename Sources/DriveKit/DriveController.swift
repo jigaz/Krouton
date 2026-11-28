@@ -13,17 +13,17 @@ import os
 
 /// The drives of this Mac and everything that runs on them: it polls DiscRecording for drives every
 /// 2 seconds, runs one burn, erase, rip or copy at a time, and publishes progress and telemetry for
-/// the UI. Only `KroutonBurnCoordinator` (BurnKit) starts a burn.
+/// the UI. Only `BurnCoordinator` (BurnKit) starts a burn.
 @Observable
 @MainActor
-public final class DriveController: OpticalDriveControlling, KroutonDriveTelemetryStore {
+public final class DriveController: OpticalDriveControlling, DriveTelemetryStore {
     public var mediaKind: OpticalMediaKind {
         OpticalMediaKind(mediaDescription: availableDrives.first?.mediaType ?? "DVD-R")
     }
     /// The drives found by the last poll.
-    public var availableDrives: [KroutonOpticalDriveInfo] = []
+    public var availableDrives: [OpticalDriveInfo] = []
     /// The drive the user picked, if any.
-    public var selectedDrive: KroutonOpticalDriveInfo?
+    public var selectedDrive: OpticalDriveInfo?
     /// The latest status line for the drive panel.
     public var hardwareStatusLog: String = "Scanning IOKit / DiscRecording bus..."
 
@@ -37,13 +37,13 @@ public final class DriveController: OpticalDriveControlling, KroutonDriveTelemet
     public var activeJobProgress: Double = 0.0
     public var activeJobDetail: String = ""
     /// Live burn graph state per drive ID.
-    public var driveTelemetry: [String: KroutonDrivePhaseScopeTelemetry] = [:]
+    public var driveTelemetry: [String: DrivePhaseScopeTelemetry] = [:]
     /// Multi-copy run state per drive ID.
-    public var batchStates: [String: KroutonBatchBurnState] = [:]
+    public var batchStates: [String: BatchBurnState] = [:]
     var batchCountdownTimers: [String: Timer] = [:]
     var perDriveTimers: [String: Timer] = [:]
 
-    var speedSamples: [KroutonBurnTelemetrySample] = []
+    var speedSamples: [BurnTelemetrySample] = []
     public var currentSpeedX: Double = 0.0
     public var currentSpeedKBs: Double = 0.0
     public var peakSpeedX: Double = 0.0
@@ -57,11 +57,11 @@ public final class DriveController: OpticalDriveControlling, KroutonDriveTelemet
     var activeTrackNumber: Int = 1
     public var elapsedSeconds: Int = 0
     /// The report of the last job that finished.
-    public var completionReport: KroutonBurnSessionReport? = nil
+    public var completionReport: BurnSessionReport? = nil
 
     var pollTimer: Timer?
-    var activeBurnSession: KroutonActiveBurnSession?
-    var activeEraseSession: KroutonActiveEraseSession?
+    var activeBurnSession: ActiveBurnSession?
+    var activeEraseSession: ActiveEraseSession?
     var burnMonitorTimer: Timer?
     var eraseMonitorTimer: Timer?
     var jobStartTime: Date = Date()
@@ -128,7 +128,7 @@ public final class DriveController: OpticalDriveControlling, KroutonDriveTelemet
 
     /// Asks DiscRecording for the drives and their discs, and updates `availableDrives`.
     public func refreshDrives() {
-        var found: [KroutonOpticalDriveInfo] = []
+        var found: [OpticalDriveInfo] = []
 
         do {
             for (dev, deviceID) in Self.identifiedDevices() {
@@ -178,7 +178,7 @@ public final class DriveController: OpticalDriveControlling, KroutonDriveTelemet
                 var laserSpec = "—"
                 var blockSpec = "—"
                 var drmStatus = "Unencrypted (Clear Sectors)"
-                var mountedVols: [KroutonMountedDiscVolume] = []
+                var mountedVols: [MountedDiscVolume] = []
                 var speeds: [String] = ["Max Safe (Auto)"]
 
                 if isTransition {
@@ -256,7 +256,7 @@ public final class DriveController: OpticalDriveControlling, KroutonDriveTelemet
                     }
                 }
 
-                found.append(KroutonOpticalDriveInfo(
+                found.append(OpticalDriveInfo(
                     id: deviceID,
                     vendor: vendor,
                     product: product,
@@ -323,7 +323,7 @@ public final class DriveController: OpticalDriveControlling, KroutonDriveTelemet
         guard !driveID.isEmpty else { return }
         let wasFloated = driveTelemetry[driveID]?.isFloatingWindowOpen ?? false
         let wasPinned = pinInlineOverride ?? (driveTelemetry[driveID]?.isManuallyPinnedInline ?? false)
-        driveTelemetry[driveID] = KroutonDrivePhaseScopeTelemetry(
+        driveTelemetry[driveID] = DrivePhaseScopeTelemetry(
             id: driveID,
             driveName: driveName,
             isActive: true,
@@ -367,7 +367,7 @@ public final class DriveController: OpticalDriveControlling, KroutonDriveTelemet
         ejectDrive(id: key)
 
         let nextCopy = completedCopy + 1
-        batchStates[key] = KroutonBatchBurnState(
+        batchStates[key] = BatchBurnState(
             id: key,
             driveName: name,
             currentCopyIndex: nextCopy,

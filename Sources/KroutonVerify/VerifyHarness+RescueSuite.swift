@@ -7,7 +7,7 @@ import os
 
 /// A scratched disc: every sector holds a known pattern, some never read, some read on a later try.
 /// Sector 451 fails its first single-sector read (in the trim pass) and reads in the retry pass.
-actor ScratchedDisc: KroutonSectorSource {
+actor ScratchedDisc: SectorSource {
     let sectors: Int64
     let dead: Set<Int64>
     /// Sectors that fail this many times, then read.
@@ -23,9 +23,9 @@ actor ScratchedDisc: KroutonSectorSource {
 
     static func pattern(_ lba: Int64) -> UInt8 { UInt8(truncatingIfNeeded: lba % 251 + 1) }
 
-    func sectorCount() async throws(KroutonSectorReadError) -> Int64 { sectors }
+    func sectorCount() async throws(SectorReadError) -> Int64 { sectors }
 
-    func read(lba: Int64, count: Int) async throws(KroutonSectorReadError) -> [UInt8] {
+    func read(lba: Int64, count: Int) async throws(SectorReadError) -> [UInt8] {
         reads += 1
         if count == 1 { singleSectorReads += 1 }
         let range = lba..<(lba + Int64(count))
@@ -40,7 +40,7 @@ actor ScratchedDisc: KroutonSectorSource {
     }
 }
 
-final class MemorySink: KroutonSectorSink {
+final class MemorySink: SectorSink {
     let storage: OSAllocatedUnfairLock<[UInt8]>
 
     init(bytes: Int) {
@@ -65,7 +65,7 @@ extension VerifyHarness {
             let dead: Set<Int64> = Set(100..<110).union([300, 450])
             let disc = ScratchedDisc(sectors: 600, dead: dead, flaky: [451: 1])
             let sink = MemorySink(bytes: 600 * DataSector.size)
-            let rescuer = KroutonDiscRescuer(source: disc, sink: sink, plan: KroutonRescuePlan(clusterSectors: 16, minimumSkipSectors: 8))
+            let rescuer = DiscRescuer(source: disc, sink: sink, plan: RescuePlan(clusterSectors: 16, minimumSkipSectors: 8))
             let outcome = Self.blockingResult { try await rescuer.run() }
             guard case .success(let map) = outcome else {
                 h.lint(false, "The rescue must finish on a scratched disc: \(outcome)")
@@ -92,7 +92,7 @@ extension VerifyHarness {
 
             // The mapfile survives a round trip, and ddrescue's own lower-case files parse.
             let text = map.mapfile()
-            h.lint(KroutonRescueMap.parse(mapfile: text) == map, "A Krouton mapfile must read back unchanged")
+            h.lint(RescueMap.parse(mapfile: text) == map, "A Krouton mapfile must read back unchanged")
             let ddrescue = """
             # Mapfile. Created by GNU ddrescue version 1.28
             # current_pos  current_status  current_pass
@@ -102,14 +102,14 @@ extension VerifyHarness {
             0x000c8000  0x00000800  /
             0x000c8800  0x00007800  -
             """
-            let parsed = KroutonRescueMap.parse(mapfile: ddrescue)
+            let parsed = RescueMap.parse(mapfile: ddrescue)
             h.lint(parsed?.blocks.count == 3 && parsed?.phase == .scraping && parsed?.totalBytes == 0xD0000,
                    "A GNU ddrescue mapfile must parse")
-            h.lint(KroutonRescueMap.parse(mapfile: "0x0 ? 1\n0x800 0x800 +\n") == nil, "A map with a gap must be refused")
+            h.lint(RescueMap.parse(mapfile: "0x0 ? 1\n0x800 0x800 +\n") == nil, "A map with a gap must be refused")
 
             // Resume after cleaning the disc: only the bad sectors are read again.
             let cleaned = ScratchedDisc(sectors: 600, dead: [])
-            let again = KroutonDiscRescuer(source: cleaned, sink: sink, plan: KroutonRescuePlan(retryPasses: 1))
+            let again = DiscRescuer(source: cleaned, sink: sink, plan: RescuePlan(retryPasses: 1))
             if case .success(let resumed) = Self.blockingResult({ try await again.run(resuming: map) }) {
                 let rereads = Self.blocking { await cleaned.reads }
                 h.lint(resumed.bytes(.finished) == 600 * size, "A resumed rescue must finish the disc")

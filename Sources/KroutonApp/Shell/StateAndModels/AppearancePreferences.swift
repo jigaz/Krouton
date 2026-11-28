@@ -35,7 +35,7 @@ enum DefaultsKey: String, CaseIterable, Sendable {
 }
 
 /// Typed access to the saved preferences. `set` also hands the change to
-/// `KroutonCloudSettings`, which sends it to iCloud when settings sync is on.
+/// `CloudSettings`, which sends it to iCloud when settings sync is on.
 enum Defaults {
     static func string(for key: DefaultsKey) -> String? {
         UserDefaults.standard.string(forKey: key.rawValue)
@@ -52,7 +52,7 @@ enum Defaults {
     }
     static func set(_ value: Any?, for key: DefaultsKey) {
         UserDefaults.standard.set(value, forKey: key.rawValue)
-        KroutonCloudSettings.didChange(key, to: value)
+        CloudSettings.didChange(key, to: value)
     }
     /// A value from iCloud: stored here without being sent back.
     static func setLocally(_ value: Any?, for key: DefaultsKey) {
@@ -83,8 +83,8 @@ final class AppearancePreferences {
     var appearanceMode: AppearanceMode = .auto
     var selectedAccentIndex: Int = 8
     var iconWidgetStyle: IconStyle = .defaultStyle
-    var folderColorMode: KroutonStageFolderColorMode = .automatic
-    var sidebarIconSize: KroutonTrackIconSizeMode = .medium
+    var folderColorMode: StageFolderColorMode = .automatic
+    var sidebarIconSize: TrackIconSizeMode = .medium
     var appLanguage: AppLanguage = .english
     var voiceOverSpokenTelemetry: Bool = true
     var a11yIncreaseContrast: Bool = false
@@ -104,7 +104,7 @@ final class AppearancePreferences {
         if let explicit = appearanceMode.colorScheme {
             return explicit
         }
-        return KroutonOSDesktopBridge.isSystemDarkMode() ? .dark : .light
+        return OSDesktopBridge.isSystemDarkMode() ? .dark : .light
     }
 
     var activeLocale: Locale {
@@ -127,11 +127,11 @@ final class AppearancePreferences {
             iconWidgetStyle = style
         }
         if let rawFolder = Defaults.string(for: .folderColorMode),
-           let fMode = KroutonStageFolderColorMode(rawValue: rawFolder) {
+           let fMode = StageFolderColorMode(rawValue: rawFolder) {
             folderColorMode = fMode
         }
         if let rawSize = Defaults.string(for: .sidebarIconSize),
-           let sSize = KroutonTrackIconSizeMode(rawValue: rawSize) {
+           let sSize = TrackIconSizeMode(rawValue: rawSize) {
             sidebarIconSize = sSize
         }
         if let rawLang = Defaults.string(for: .appLanguage),

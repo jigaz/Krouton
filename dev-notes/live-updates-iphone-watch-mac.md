@@ -8,8 +8,8 @@ A burn, copy, rescue, AVCHD build or Depot download in progress, without Krouton
 
 | Surface | What it shows | Status |
 | --- | --- | --- |
-| Dock icon | percentage badge while a burn runs | shipped (`KroutonAppKitBridge.bindBurnTelemetryAndPowerGuard`) |
-| Menu bar item | disc + slowest task's percentage; click for each task, progress bar, detail, Open Krouton | shipped (`KroutonLiveStatus`, `KroutonMenuBarStatusView`) |
+| Dock icon | percentage badge while a burn runs | shipped (`AppKitBridge.bindBurnTelemetryAndPowerGuard`) |
+| Menu bar item | disc + slowest task's percentage; click for each task, progress bar, detail, Open Krouton | shipped (`LiveStatus`, `MenuBarStatusView`) |
 | Notifications | banner and a synth sound per event (start, done, failed, insert next blank, Depot) | shipped |
 | Mac Live Activity | the menu bar oval / Dynamic Island of the touchscreen MacBook Pro, system-drawn | plan A below |
 | iPhone Lock Screen + Dynamic Island | the same burn, on the phone | plan B |
@@ -31,7 +31,7 @@ struct KroutonBurnActivity: Codable, Hashable, Sendable {   // ActivityKit's Con
 // Attributes (fixed for the activity): volume title, destination kind, started-at.
 ```
 
-`KroutonLiveStatus.items` already gathers this from `DriveController` (`isExecutingQueue`, `activeJobPhase`, `activeJobProgress`, `activeJobDetail`), `store.rescue`, `store.avchd` and `store.depotDownloadProgress`. It moves to OpticalCore (portable, iOS-buildable) when plan A or B starts.
+`LiveStatus.items` already gathers this from `DriveController` (`isExecutingQueue`, `activeJobPhase`, `activeJobProgress`, `activeJobDetail`), `store.rescue`, `store.avchd` and `store.depotDownloadProgress`. It moves to OpticalCore (portable, iOS-buildable) when plan A or B starts.
 
 Send updates on phase changes and every 5 percentage points, not on every progress tick. Between updates the UI uses `expectedEnd` (`ProgressView(timerInterval:)`, `Text(timerInterval:)`) so it keeps moving.
 
@@ -45,7 +45,7 @@ Send updates on phase changes and every 5 percentage points, not on every progre
 - **Where it stands:** SwiftPM can't build an app extension, so PR #17 added an Xcode project for the app host: `XcodeHost/project.yml`, generated with XcodeGen, with the app target and a widget extension (`XcodeHost/Widgets/`). The SPM libraries stay as they are. `XcodeHost/Widgets/KroutonBurnLiveActivity.swift` holds a first `ActivityConfiguration`; it compiles only when `KROUTON_LIVE_ACTIVITIES` is set in the widget target, which needs the macOS 27.3 SDK. Whether to switch the project to Xcode 27.2's JSON format (`.xcproj`) is open question 17. Release zips still come from `Scripts/bundle-app.sh`, which doesn't include the extension.
 - **Gate it:** `if #available(macOS 27.3, *)`. The menu bar item stays for macOS 14–27.2, and as the "Always" option.
 - **Check before starting:** the macOS 27.3 SDK ships in an Xcode 27.3 beta, not 27.2. Confirm that `ActivityKit` imports for macOS in it. Also confirm whether a Developer ID (non-App Store) app may use Live Activities; that's expected but unverified.
-- **Effort:** first estimated at 1–2 days once the SDK is out. The project and the extension now exist; what's left is turning on the flag, adding `NSSupportsLiveActivities`, and wiring `KroutonLiveStatus` to `Activity`. Shipping it to users also needs open question 17 (release builds from the Xcode project).
+- **Effort:** first estimated at 1–2 days once the SDK is out. The project and the extension now exist; what's left is turning on the flag, adding `NSSupportsLiveActivities`, and wiring `LiveStatus` to `Activity`. Shipping it to users also needs open question 17 (release builds from the Xcode project).
 
 ## Plan B: iPhone and Apple Watch
 

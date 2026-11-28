@@ -4,7 +4,7 @@ import OpticalCore
 // MARK: - CD-Text Packs, Timecodes and Cue Sheets
 
 /// One 18-byte CD-Text pack, as `RedBookAudio.buildCDTextPacks` builds it.
-public struct KroutonCDTextPack: Sendable, Equatable {
+public struct CDTextPack: Sendable, Equatable {
     /// The pack type: 0x80 title, 0x81 performer, 0x8E UPC/ISRC.
     public let packType: UInt8
     /// 0 for the album, 1 to 99 for a track.
@@ -73,12 +73,12 @@ public struct RedBookAudio {
         trackNumber: UInt8,
         text: String,
         startSequence: UInt8 = 0
-    ) -> [KroutonCDTextPack] {
-        let clean = KroutonCDTextSanitizer.sanitize(text)
+    ) -> [CDTextPack] {
+        let clean = CDTextSanitizer.sanitize(text)
         var nullTerminated = Array(clean.utf8)
         nullTerminated.append(0x00)
 
-        var packs: [KroutonCDTextPack] = []
+        var packs: [CDTextPack] = []
         var seq = startSequence
         var idx = 0
 
@@ -90,7 +90,7 @@ public struct RedBookAudio {
             let headerAndPayload: [UInt8] = [packType, trackNumber, seq, 0x00] + payload
             let crc = computeCDTextInvertedCRC16(headerAndPayload)
             packs.append(
-                KroutonCDTextPack(
+                CDTextPack(
                     packType: packType,
                     trackNumber: trackNumber,
                     sequenceNumber: seq,
@@ -113,25 +113,25 @@ public struct RedBookAudio {
         albumPerformer: String,
         mcnCatalog: String = "",
         masterBinFilename: String = "KROUTON_AUDIO_MASTER.BIN",
-        tracks: [KroutonRedBookTrack]
+        tracks: [RedBookTrack]
     ) -> String {
         var lines: [String] = []
-        let cleanMCN = KroutonCDTextSanitizer.sanitizeMCN(mcnCatalog)
+        let cleanMCN = CDTextSanitizer.sanitizeMCN(mcnCatalog)
         if cleanMCN.count == 13 {
             lines.append("CATALOG \(cleanMCN)")
         }
-        lines.append("TITLE \"\(KroutonCDTextSanitizer.sanitize(albumTitle))\"")
-        lines.append("PERFORMER \"\(KroutonCDTextSanitizer.sanitize(albumPerformer))\"")
+        lines.append("TITLE \"\(CDTextSanitizer.sanitize(albumTitle))\"")
+        lines.append("PERFORMER \"\(CDTextSanitizer.sanitize(albumPerformer))\"")
         lines.append("FILE \"\(masterBinFilename)\" BINARY")
 
         var cursorFrames: Int64 = 0
         for (idx, cube) in tracks.enumerated() {
             let trackNum = idx + 1
             lines.append(String(format: "  TRACK %02d AUDIO", trackNum))
-            lines.append("    TITLE \"\(KroutonCDTextSanitizer.sanitize(cube.title))\"")
-            lines.append("    PERFORMER \"\(KroutonCDTextSanitizer.sanitize(cube.performer))\"")
+            lines.append("    TITLE \"\(CDTextSanitizer.sanitize(cube.title))\"")
+            lines.append("    PERFORMER \"\(CDTextSanitizer.sanitize(cube.performer))\"")
 
-            let cleanISRC = KroutonCDTextSanitizer.sanitizeISRC(cube.isrcCode)
+            let cleanISRC = CDTextSanitizer.sanitizeISRC(cube.isrcCode)
             if cleanISRC.count == 12 {
                 lines.append("    ISRC \(cleanISRC)")
             }
@@ -160,7 +160,7 @@ public struct RedBookAudio {
 // MARK: - Crossfade Curves and Track Transitions
 
 /// The shape of a fade. The raw values are display names and are saved.
-public enum KroutonCrossfadeCurve: String, CaseIterable, Identifiable, Codable, Sendable {
+public enum CrossfadeCurve: String, CaseIterable, Identifiable, Codable, Sendable {
     case equalPower = "Equal-Power (cos/sin)"
     case sCurveHermite = "S-Curve (Smooth Hermite)"
     case linear = "Linear Ramp"
@@ -203,16 +203,16 @@ public enum KroutonCrossfadeCurve: String, CaseIterable, Identifiable, Codable, 
 
 /// How one track hands over to the next on an audio CD: a pause, a gapless cut or a crossfade, with
 /// its curves and gains. Values are clamped to their ranges on creation.
-public struct KroutonTrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
+public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
     public var id: UUID
     /// How long the two tracks overlap, 0 to 30 s; 0 is a cut or a pause.
     public var overlapSeconds: Double
     /// The pause before the next track (INDEX 00), 0 to 4 s.
     public var preGapSeconds: Double
     /// The curve the outgoing track fades on.
-    public var fadeOutCurve: KroutonCrossfadeCurve
+    public var fadeOutCurve: CrossfadeCurve
     /// The curve the incoming track fades on.
-    public var fadeInCurve: KroutonCrossfadeCurve
+    public var fadeInCurve: CrossfadeCurve
     /// Bends both curves, -1 (dips) to 1 (bulges); 0 leaves them as they are.
     public var curveTension: Double
     /// Where in the overlap the next track's INDEX 01 falls, 0.15 to 0.85.
@@ -246,8 +246,8 @@ public struct KroutonTrackTransitionSpec: Identifiable, Hashable, Codable, Senda
         id: UUID = UUID(),
         overlapSeconds: Double = 0.0,
         preGapSeconds: Double = 2.0,
-        fadeOutCurve: KroutonCrossfadeCurve = .equalPower,
-        fadeInCurve: KroutonCrossfadeCurve = .equalPower,
+        fadeOutCurve: CrossfadeCurve = .equalPower,
+        fadeInCurve: CrossfadeCurve = .equalPower,
         curveTension: Double = 0.0,
         spliceIndex01Ratio: Double = 0.50,
         outgoingTrimDB: Double = 0.0,
@@ -335,7 +335,7 @@ public struct KroutonTrackTransitionSpec: Identifiable, Hashable, Codable, Senda
 // MARK: - Track Title Suggestions
 
 /// A title and performer suggested for a staged file.
-public struct KroutonIdentifiedTrackMetadata: Sendable, Equatable {
+public struct IdentifiedTrackMetadata: Sendable, Equatable {
     public let title: String
     public let performer: String
     /// Always empty: an ISRC can't be guessed.
@@ -345,7 +345,7 @@ public struct KroutonIdentifiedTrackMetadata: Sendable, Equatable {
 
 /// Suggests track metadata for staged files. Not wired into the app yet (see
 /// PENDING_INTEGRATION.md).
-public enum KroutonTrackAutoIdentifier {
+public enum TrackAutoIdentifier {
     /// A title and performer guessed from the file name with `FilenameTitleGuess`, or "Track NN"
     /// and `fallbackPerformer`. It never makes up an ISRC, and it says where each value came from.
     public static func identifyTrack(
@@ -353,15 +353,15 @@ public enum KroutonTrackAutoIdentifier {
         trackNumber: Int,
         fallbackPerformer: String,
         byteSize: Int64 = 0
-    ) -> KroutonIdentifiedTrackMetadata {
+    ) -> IdentifiedTrackMetadata {
         let guessed = FilenameTitleGuess.guess(from: url)
         let title = guessed.title?.value ?? "Track \(String(format: "%02d", trackNumber))"
         let trimmedFallback = fallbackPerformer.trimmingCharacters(in: .whitespacesAndNewlines)
         let performer = guessed.performer?.value ?? trimmedFallback
         let sourceLabel = guessed.title?.source.rawValue ?? MetadataSource.filenameGuess.rawValue
-        return KroutonIdentifiedTrackMetadata(
-            title: KroutonCDTextSanitizer.sanitize(title),
-            performer: performer.isEmpty ? "" : KroutonCDTextSanitizer.sanitize(performer),
+        return IdentifiedTrackMetadata(
+            title: CDTextSanitizer.sanitize(title),
+            performer: performer.isEmpty ? "" : CDTextSanitizer.sanitize(performer),
             isrcCode: "",
             confidenceSource: sourceLabel
         )
@@ -376,10 +376,10 @@ public enum SpliceTransitionMode: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 }
 
-extension KroutonTrackTransitionSpec {
+extension TrackTransitionSpec {
     /// This transition changed to `mode`, keeping what still applies: a 2 s pause for a gap, 2.5 s
     /// of overlap for a new crossfade.
-    public func switched(to mode: SpliceTransitionMode) -> KroutonTrackTransitionSpec {
+    public func switched(to mode: SpliceTransitionMode) -> TrackTransitionSpec {
         var updated = self
         switch mode {
         case .gap:

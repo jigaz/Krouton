@@ -12,8 +12,8 @@ struct SpliceCanvasArea: View {
     var outgoingBPM: Double? = nil
     var incomingBPM: Double? = nil
     @Binding var rubberBandSpan: Double?
-    let onPreview: (KroutonTrackTransitionSpec) -> Void
-    let onCommit: (KroutonTrackTransitionSpec) -> Void
+    let onPreview: (TrackTransitionSpec) -> Void
+    let onCommit: (TrackTransitionSpec) -> Void
 
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var auditioner = SpliceAudioAuditioner.shared
@@ -85,7 +85,7 @@ private struct SpliceHandleOverlay: View {
     let hoveredHiddenMidTarget: SpliceDragTarget?
     let playheadProgress: Double?
 
-    private var spec: KroutonTrackTransitionSpec { snapshot.spec }
+    private var spec: TrackTransitionSpec { snapshot.spec }
     private var topY: CGFloat { SpliceCanvasGeometry.rulerHeight }
 
     private var outgoingBadgeText: String {
@@ -229,7 +229,7 @@ private struct SpliceHandleOverlay: View {
 
                 // Center Tension Bezier Diamond Node
                 bezierDiamondHandle(
-                    color: activeTarget == .curveBody ? KroutonPillMetrics.activeFill : Color.white,
+                    color: activeTarget == .curveBody ? PillMetrics.activeFill : Color.white,
                     isActive: activeTarget == .curveBody,
                     isCenterNode: true
                 )

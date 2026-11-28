@@ -21,7 +21,7 @@ extension Notification.Name {
 /// workspace's own view state post one of the notifications above, which that view receives.
 /// Every keyboard shortcut here must be listed in `manual-09-keyboard-shortcuts.md`
 /// (`Scripts/build-manual.py --check` fails otherwise).
-struct KroutonWorkspaceCommands: Commands {
+struct WorkspaceCommands: Commands {
     var wm: WindowRouter
 
     init(wm: WindowRouter) {
@@ -30,7 +30,7 @@ struct KroutonWorkspaceCommands: Commands {
 
     /// The certificate for the disc in the first drive. Krouton passes no error-scan figures yet,
     /// so this is always "NOT MEASURED" and the menu item stays off.
-    var archivalCertificate: KroutonArchivalQualityCertificate {
+    var archivalCertificate: ArchivalQualityCertificate {
         let drv = wm.driveController.availableDrives.first
         let lba = max(150, Int64((drv?.usedBytes ?? wm.store.totalStagedBytes) / 2048))
         return LabelGeometry.evaluateArchivalDiscGrade(
@@ -86,7 +86,7 @@ struct KroutonWorkspaceCommands: Commands {
 
             Button(KroutonL10n.tr("Add Files or Disc Images…")) {
                 wm.store.selectedCategory = .burn
-                KroutonStageImporterBridge.shared.presentImporter(allowedTypes: [.item, .folder], allowsMultiple: true) { urls in
+                StageImporterBridge.shared.presentImporter(allowedTypes: [.item, .folder], allowsMultiple: true) { urls in
                     wm.store.addStagedURLs(urls)
                 }
             }
@@ -106,7 +106,7 @@ struct KroutonWorkspaceCommands: Commands {
             Divider()
 
             Button(KroutonL10n.tr("Reveal Staged Files in Finder")) {
-                KroutonOSDesktopBridge.revealURLsInFinder(wm.store.stagedFiles.map(\.url))
+                OSDesktopBridge.revealURLsInFinder(wm.store.stagedFiles.map(\.url))
             }
             .keyboardShortcut("f", modifiers: [.command, .shift])
             .disabled(wm.store.stagedFiles.isEmpty)
@@ -114,7 +114,7 @@ struct KroutonWorkspaceCommands: Commands {
             Button(KroutonL10n.tr("Reveal Krouton Rips Folder in Finder")) {
                 let path = ("~/Music/Krouton Rips" as NSString).expandingTildeInPath
                 try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-                KroutonOSDesktopBridge.revealFolderInFinder(path: path)
+                OSDesktopBridge.revealFolderInFinder(path: path)
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
         }
@@ -213,7 +213,7 @@ struct KroutonWorkspaceCommands: Commands {
 
             Button(KroutonL10n.tr("CD Info & Tags…")) {
                 wm.store.selectedCategory = .copy
-                wm.store.selectedTaskID = KroutonCopyTaskID.ripAudioCD.rawValue
+                wm.store.selectedTaskID = CopyTaskID.ripAudioCD.rawValue
                 NotificationCenter.default.post(name: .kroutonMenuShowCDInfo, object: nil)
             }
             .keyboardShortcut("i", modifiers: .command)
@@ -236,7 +236,7 @@ struct KroutonWorkspaceCommands: Commands {
             Toggle(KroutonL10n.tr("Leave Disc Open for More Sessions"), isOn: Bindable(wm.store).leaveDiscOpenForMoreSessions)
 
             Button(KroutonL10n.tr("Copy Archival Quality Certificate")) {
-                KroutonOSDesktopBridge.copyTextToClipboard(archivalCertificate.certificateText)
+                OSDesktopBridge.copyTextToClipboard(archivalCertificate.certificateText)
             }
             .keyboardShortcut("c", modifiers: [.command, .option])
             // No C1/C2/jitter scan exists yet, so there is no grade to copy (open question 6).
@@ -268,13 +268,13 @@ struct KroutonWorkspaceCommands: Commands {
         }
     }
 
-    func selectBurnFormat(_ format: KroutonFormatID) {
+    func selectBurnFormat(_ format: FormatID) {
         wm.store.selectedCategory = .burn
         wm.store.selectedTaskID = format.rawValue
         wm.store.syncDefaultDestinationForCategory(.burn, taskID: format.rawValue, driveController: wm.driveController)
     }
 
-    func selectCopyTask(_ task: KroutonCopyTaskID) {
+    func selectCopyTask(_ task: CopyTaskID) {
         wm.store.selectedCategory = .copy
         wm.store.selectedTaskID = task.rawValue
         wm.store.syncDefaultDestinationForCategory(.copy, taskID: task.rawValue, driveController: wm.driveController)

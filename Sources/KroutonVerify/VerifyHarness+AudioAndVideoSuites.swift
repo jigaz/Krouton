@@ -34,20 +34,20 @@ extension VerifyHarness {
     }
 
     self.runSuite("9. Red Book CD-Text, ISRC (ISO 3901) & MCN Sanitizer Constraints") { h in
-    let sanitizedText = KroutonCDTextSanitizer.sanitize("Café   Krouton — Live!\n\t")
+    let sanitizedText = CDTextSanitizer.sanitize("Café   Krouton — Live!\n\t")
     h.check(!sanitizedText.isEmpty && sanitizedText.allSatisfy { $0.isASCII }, "CD-Text ASCII sanitization")
 
-    let isrc = KroutonCDTextSanitizer.sanitizeISRC("us-kro-26-00001-extra")
+    let isrc = CDTextSanitizer.sanitizeISRC("us-kro-26-00001-extra")
     h.check(isrc == "USKRO2600001" && isrc.count == 12, "ISRC 12-char normalization")
 
-    let mcn = KroutonCDTextSanitizer.sanitizeMCN("0123-4567-89012-abc")
+    let mcn = CDTextSanitizer.sanitizeMCN("0123-4567-89012-abc")
     h.check(mcn == "0123456789012" && mcn.count == 13, "MCN 13-digit EAN-13 normalization")
-    let defaultTrack = KroutonRedBookTrack(url: URL(fileURLWithPath: "/tmp/blank_isrc.wav"), title: "Unassigned")
-    h.check(defaultTrack.isrcCode.isEmpty, "KroutonRedBookTrack must default isrcCode to empty string instead of a fabricated registrant code")
+    let defaultTrack = RedBookTrack(url: URL(fileURLWithPath: "/tmp/blank_isrc.wav"), title: "Unassigned")
+    h.check(defaultTrack.isrcCode.isEmpty, "RedBookTrack must default isrcCode to empty string instead of a fabricated registrant code")
     }
 
     self.runSuite("10. Red Book Audio CD Frame (75 fps) & PCM Byte (2352 B/frame) Math") { h in
-    let cube = KroutonRedBookTrack(
+    let cube = RedBookTrack(
         url: URL(fileURLWithPath: "/tmp/test.wav"),
         title: "Track 01",
         performer: "Krouton Trio",
@@ -88,7 +88,7 @@ extension VerifyHarness {
 
     // 11c. Frame-accurate Red Book .cue sheet generation
     let tracks = [
-        KroutonRedBookTrack(
+        RedBookTrack(
             url: URL(fileURLWithPath: "/tmp/01.wav"),
             title: "Solar Overture",
             performer: "Krouton Studio Ensemble",
@@ -101,7 +101,7 @@ extension VerifyHarness {
             preEmphasisEnabled: true,
             copyPermittedSCMS: true
         ),
-        KroutonRedBookTrack(
+        RedBookTrack(
             url: URL(fileURLWithPath: "/tmp/02.wav"),
             title: "Laser Groove",
             performer: "Krouton Studio Ensemble",
@@ -130,9 +130,9 @@ extension VerifyHarness {
 
     private mutating func runVerifyVideoSuitesPart() {
     self.runSuite("12. VideoKit Optical Bitrate Budget (DVD-5/DVD-9/BD-25/BD-50) & DVD-9 Shrink Math") { h in
-    h.check(KroutonVideoTargetMedium.dvd5SingleLayer.capacityBytes == 4_700_372_992, "Exact DVD-5 byte capacity (2,295,104 sectors)")
-    h.check(KroutonVideoTargetMedium.dvd9DualLayer.capacityBytes == 8_547_991_552, "Exact DVD-9 byte capacity (4,173,824 sectors)")
-    h.check(KroutonVideoTargetMedium.bd25SingleLayer.capacityBytes == 25_025_314_816, "Exact BD-25 byte capacity")
+    h.check(VideoTargetMedium.dvd5SingleLayer.capacityBytes == 4_700_372_992, "Exact DVD-5 byte capacity (2,295,104 sectors)")
+    h.check(VideoTargetMedium.dvd9DualLayer.capacityBytes == 8_547_991_552, "Exact DVD-9 byte capacity (4,173,824 sectors)")
+    h.check(VideoTargetMedium.bd25SingleLayer.capacityBytes == 25_025_314_816, "Exact BD-25 byte capacity")
 
     // Short 30-minute program on DVD-5 should clamp strictly to the 9,800 kbps DVD-Video hardware ceiling
     let shortDVD = VideoDiscPlanner.computeBitrateBudget(durationSeconds: 1800, audioKbps: 448, medium: .dvd5SingleLayer)
@@ -157,7 +157,7 @@ extension VerifyHarness {
         menusAndExtrasBytes: extraBytes,
         preserveMenusAndExtras: false
     )
-    h.check(shrinkWithExtras.requiresRequantization && shrinkWithExtras.estimatedOutputBytes <= KroutonVideoTargetMedium.dvd5SingleLayer.capacityBytes,
+    h.check(shrinkWithExtras.requiresRequantization && shrinkWithExtras.estimatedOutputBytes <= VideoTargetMedium.dvd5SingleLayer.capacityBytes,
             "DVD-9 -> DVD-5 shrink must fit strictly inside DVD-5 capacity")
     h.check(shrinkMainOnly.requantizationRatio > shrinkWithExtras.requantizationRatio,
             "Stripping extras must yield higher video quality retention ratio for the main feature")
@@ -166,9 +166,9 @@ extension VerifyHarness {
     self.runSuite("13. VideoKit DVD-9 -> DVD-5 Menu-Preserving Shrink, .IFO Relinking & Layer-Break Removal") { h in
     // Simulate a 7.85 GB Dual-Layer DVD-9 (450 MB interactive motion menus + 3 main feature cells across Layer 0 & Layer 1)
     let dvd9Cells = [
-        KroutonDVD9CellDescriptor(cellID: 1, originalStartSectorLBA: 0,         originalSectorCountLBA: 1_200_000, hadDualLayerBreakPause: false),
-        KroutonDVD9CellDescriptor(cellID: 2, originalStartSectorLBA: 1_200_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: true), // Layer 0 -> Layer 1 break cell!
-        KroutonDVD9CellDescriptor(cellID: 3, originalStartSectorLBA: 2_300_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: false)
+        DVD9CellDescriptor(cellID: 1, originalStartSectorLBA: 0,         originalSectorCountLBA: 1_200_000, hadDualLayerBreakPause: false),
+        DVD9CellDescriptor(cellID: 2, originalStartSectorLBA: 1_200_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: true), // Layer 0 -> Layer 1 break cell!
+        DVD9CellDescriptor(cellID: 3, originalStartSectorLBA: 2_300_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: false)
     ]
     let blueprint = VideoDiscPlanner.buildDVD9ToDVD5MenuShrinkBlueprint(
         ifoTableBytes: 65_536,
@@ -177,9 +177,9 @@ extension VerifyHarness {
         sourceCells: dvd9Cells
     )
 
-    h.check(blueprint.originalTotalBytes > KroutonVideoTargetMedium.dvd5SingleLayer.capacityBytes,
+    h.check(blueprint.originalTotalBytes > VideoTargetMedium.dvd5SingleLayer.capacityBytes,
             "Source DVD-9 (7.4 GB) must exceed DVD-5 single-layer capacity before shrink")
-    h.check(blueprint.fitsStrictlyOnDVD5 && blueprint.shrunkTotalBytes <= KroutonVideoTargetMedium.dvd5SingleLayer.capacityBytes,
+    h.check(blueprint.fitsStrictlyOnDVD5 && blueprint.shrunkTotalBytes <= VideoTargetMedium.dvd5SingleLayer.capacityBytes,
             "Shrunk DVD-9 -> DVD-5 output (\(blueprint.shrunkTotalBytes) B) must fit strictly inside 4,700,372,992 B DVD-5 ceiling")
     h.check(blueprint.navPacksAndButtonHighlightsIntact && blueprint.menuVobRetentionRatio == 0.90,
             "Menu NV_PCK & SPU button highlight overlays must remain intact with 90% motion-menu video retention")
@@ -246,8 +246,8 @@ extension VerifyHarness {
                 $0.title = String(format: "Song %02d", i + 1)
                 $0.frameCount = (i == 15) ? 30_000 : 22_500
                 $0.transitionToNext = (i == 14)
-                    ? KroutonTrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
-                    : KroutonTrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 0.0)
+                    ? TrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
+                    : TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 0.0)
             }
         }
 
@@ -267,7 +267,7 @@ extension VerifyHarness {
         h.check(hasSplitWarning, "Automatic disc break across a crossfaded boundary must emit .breakSplitsContinuousRun warning")
 
         spanProj.setMetadata(
-            KroutonDiscVolumeMetadata(discNumber: 2, title: "FILLMORE ENCORE (DISC II)", performer: "THE KROUTONS LIVE", upc: "0123456789012"),
+            DiscVolumeMetadata(discNumber: 2, title: "FILLMORE ENCORE (DISC II)", performer: "THE KROUTONS LIVE", upc: "0123456789012"),
             forDisc: 2
         )
         h.check(spanProj.metadata(forDisc: 2).title == "FILLMORE ENCORE (DISC II)", "Disc 2 custom title must be stored")

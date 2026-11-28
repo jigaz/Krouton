@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Car-Safe MP3 Disc Options
 
 /// What the MP3 CD workspace's switches do to the files before they are burned.
-public struct KroutonCarAudioOptions: Sendable, Equatable, Codable {
+public struct CarAudioOptions: Sendable, Equatable, Codable {
     /// How the files are encoded. The raw values are saved.
     public enum Profile: String, Sendable, Equatable, Codable, CaseIterable {
         /// 320 kbps constant bit rate: the form MP3 head units play most reliably.
@@ -38,7 +38,7 @@ public struct KroutonCarAudioOptions: Sendable, Equatable, Codable {
 }
 
 /// Why the MP3 disc couldn't be prepared. The descriptions are for the user.
-public enum KroutonCarAudioError: Error, LocalizedError, Sendable, Equatable {
+public enum CarAudioError: Error, LocalizedError, Sendable, Equatable {
     case ffmpegMissing
     case noAudio
     case conversionFailed(String)
@@ -66,7 +66,7 @@ public enum KroutonCarAudioError: Error, LocalizedError, Sendable, Equatable {
 /// `-map 0:a:0` keeps only the first audio stream, which is how cover art is dropped; with art
 /// kept, the picture stream is copied as an attached picture. Names are cut to 60 characters
 /// and stripped of the characters Joliet refuses, so the data-disc writer never renames them.
-public enum KroutonCarAudioDiscPreparer {
+public enum CarAudioDiscPreparer {
     static let audioExtensions: Set<String> = ["mp3", "flac", "m4a", "wav", "aiff", "aif", "ogg", "aac", "wma", "opus", "alac", "caf"]
 
     /// The audio files a deck stands for, in burn order.
@@ -91,7 +91,7 @@ public enum KroutonCarAudioDiscPreparer {
     }
 
     /// The file name a track gets on the disc.
-    public static func discName(for source: URL, index: Int, options: KroutonCarAudioOptions) -> String {
+    public static func discName(for source: URL, index: Int, options: CarAudioOptions) -> String {
         let forbidden = CharacterSet(charactersIn: "*/:;?\\\"<>|")
         let base = source.deletingPathExtension().lastPathComponent
             .components(separatedBy: forbidden).joined(separator: "_")
@@ -101,7 +101,7 @@ public enum KroutonCarAudioDiscPreparer {
     }
 
     /// The ffmpeg arguments that convert one file.
-    public static func ffmpegArguments(input: URL, output: URL, options: KroutonCarAudioOptions) -> [String] {
+    public static func ffmpegArguments(input: URL, output: URL, options: CarAudioOptions) -> [String] {
         var args = ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", input.path, "-map", "0:a:0"]
         if !options.stripArtwork {
             args += ["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic"]
@@ -123,14 +123,14 @@ public enum KroutonCarAudioDiscPreparer {
     /// call it off the main actor.
     public static func prepare(
         sources: [URL],
-        options: KroutonCarAudioOptions,
+        options: CarAudioOptions,
         into directory: URL,
         ffmpeg: URL?,
         progress: (Double) -> Void = { _ in }
     ) throws -> URL {
         let files = audioFiles(in: sources)
-        guard !files.isEmpty else { throw KroutonCarAudioError.noAudio }
-        if options.needsFFmpeg, ffmpeg == nil { throw KroutonCarAudioError.ffmpegMissing }
+        guard !files.isEmpty else { throw CarAudioError.noAudio }
+        if options.needsFFmpeg, ffmpeg == nil { throw CarAudioError.ffmpegMissing }
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         var names: [String] = []
@@ -147,7 +147,7 @@ public enum KroutonCarAudioDiscPreparer {
                 try process.run()
                 process.waitUntilExit()
                 guard process.terminationStatus == 0, fm.fileExists(atPath: output.path) else {
-                    throw KroutonCarAudioError.conversionFailed(file.lastPathComponent)
+                    throw CarAudioError.conversionFailed(file.lastPathComponent)
                 }
             } else {
                 try fm.copyItem(at: file, to: output)

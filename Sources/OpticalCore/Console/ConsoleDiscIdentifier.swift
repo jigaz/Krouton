@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Console Disc Identity
 
 /// What a console disc image is, read from its own header, and what burning it will (and won't) do.
-public struct KroutonConsoleDisc: Sendable, Equatable {
+public struct ConsoleDisc: Sendable, Equatable {
     /// The console an image is for. The raw values are display names.
     public enum Platform: String, Sendable, CaseIterable {
         case gamecube = "GameCube"
@@ -35,12 +35,12 @@ public struct KroutonConsoleDisc: Sendable, Equatable {
 // MARK: - Identifying an Image
 
 /// Identifies console disc images by their header bytes. Nothing here writes or changes an image.
-public enum KroutonConsoleDiscIdentifier {
+public enum ConsoleDiscIdentifier {
     /// How much of an image to read: enough for the PVD of a raw 2,352-byte CD image and an XISO header.
     public static let headerLength = 0x12000
 
     /// Reads the start of the image (or, for a .cue sheet, of its first .bin) and identifies it.
-    public static func identify(url: URL) -> KroutonConsoleDisc {
+    public static func identify(url: URL) -> ConsoleDisc {
         let ext = url.pathExtension.lowercased()
         var dataURL = url
         if ext == "cue", let sheet = try? String(contentsOf: url, encoding: .utf8), let first = firstBinary(inCue: sheet) {
@@ -70,7 +70,7 @@ public enum KroutonConsoleDiscIdentifier {
 
     /// Identifies an image from its first `headerLength` bytes. The file extension decides only for
     /// `.gdi` (always a GD-ROM) and `.cdi` (the advice text).
-    public static func identify(header: [UInt8], fileExtension: String, byteSize: Int64) -> KroutonConsoleDisc {
+    public static func identify(header: [UInt8], fileExtension: String, byteSize: Int64) -> ConsoleDisc {
         let ext = fileExtension.lowercased()
         if ext == "gdi" {
             return disc(.dreamcast, nil, nil, nil, canBurn: false, byteSize: byteSize, advice: Advice.gdi)
@@ -106,7 +106,7 @@ public enum KroutonConsoleDiscIdentifier {
 
     // MARK: - Header Helpers
 
-    static func nintendo(_ platform: KroutonConsoleDisc.Platform, _ header: [UInt8], byteSize: Int64) -> KroutonConsoleDisc {
+    static func nintendo(_ platform: ConsoleDisc.Platform, _ header: [UInt8], byteSize: Int64) -> ConsoleDisc {
         let id = text(header, 0, 6)
         let regionLetter = id.flatMap { $0.count == 6 ? Array($0)[3] : nil }
         let region: String? = switch regionLetter {
@@ -152,13 +152,13 @@ public enum KroutonConsoleDiscIdentifier {
         return value.isEmpty ? nil : value
     }
 
-    static func disc(_ platform: KroutonConsoleDisc.Platform, _ id: String?, _ title: String?, _ region: String?,
-                     canBurn: Bool, byteSize: Int64, advice: String) -> KroutonConsoleDisc {
-        KroutonConsoleDisc(platform: platform, gameID: id, title: title, region: region, canBurn: canBurn,
+    static func disc(_ platform: ConsoleDisc.Platform, _ id: String?, _ title: String?, _ region: String?,
+                     canBurn: Bool, byteSize: Int64, advice: String) -> ConsoleDisc {
+        ConsoleDisc(platform: platform, gameID: id, title: title, region: region, canBurn: canBurn,
                            recommendedMedia: media(for: platform, byteSize: byteSize), advice: advice)
     }
 
-    static func media(for platform: KroutonConsoleDisc.Platform, byteSize: Int64) -> String {
+    static func media(for platform: ConsoleDisc.Platform, byteSize: Int64) -> String {
         switch platform {
         case .gamecube: return "8 cm mini DVD-R"
         case .playstation, .dreamcast, .saturn: return "CD-R (80-minute), burned slowly"

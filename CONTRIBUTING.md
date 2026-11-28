@@ -70,7 +70,7 @@ CI runs all of this on every pull request to `main`. `ci.yml` builds, tests and 
 `krouton-verify` reads the source tree and runs the domain checks. The rules you are most likely to meet, with the suite that checks each:
 
 1. **Module boundaries (Suites 1 and 31).** Modules import only what [ARCHITECTURE.md](ARCHITECTURE.md) allows. `OpticalCore`, `AudioKit`, `LabelKit`, `RescueKit`, `Persistence` and `NetworkSpool` must also build for iPadOS: no `AppKit`, `IOKit`, `DiscRecording`, `Process` or other macOS-only symbols outside `#if os(macOS)`.
-2. **Pure SwiftUI in `Features/` and `Shell/` (Suite 2).** No `import AppKit`, `NSColor`, `NSView`, `NSImage`, `NSViewRepresentable`, `NSWorkspace`, `NSPasteboard` or runtime AppKit lookups. The one exception is `Shell/App/KroutonAppKitBridge.swift`, for what SwiftUI can't do yet; see [`dev-notes/pure-swiftui-shell.md`](dev-notes/pure-swiftui-shell.md).
+2. **Pure SwiftUI in `Features/` and `Shell/` (Suite 2).** No `import AppKit`, `NSColor`, `NSView`, `NSImage`, `NSViewRepresentable`, `NSWorkspace`, `NSPasteboard` or runtime AppKit lookups. The one exception is `Shell/App/AppKitBridge.swift`, for what SwiftUI can't do yet; see [`dev-notes/pure-swiftui-shell.md`](dev-notes/pure-swiftui-shell.md).
 3. **Size limits (Suite 2).** View files (`*View*.swift`, `*Bar.swift`, `*Canvas.swift`) at most 400 lines, other files 500, any function or computed body 200. Files over 120 lines need `// MARK: -` section headers.
 4. **Naming (Suite 2).** An extension of `Foo` in its own file is `Foo+Role.swift`.
 5. **Imports (Suite 2)** are alphabetical in byte order (`OSLog` sorts before `OpticalCore`) and unique.

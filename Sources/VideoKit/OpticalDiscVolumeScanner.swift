@@ -17,7 +17,7 @@ public struct ScannedOpticalVideoDisc: Sendable, Equatable {
     /// The volume's size in 2,048-byte sectors.
     public var totalSectorsLBA: Int64
     /// The titles found.
-    public var titles: [KroutonVideoExtractTitleItem]
+    public var titles: [VideoExtractTitleItem]
     /// The files that make up each title, by title ID, in play order.
     public var titleSegmentURLs: [String: [URL]]
 }
@@ -126,7 +126,7 @@ public enum OpticalDiscVolumeScanner {
             }
         }
 
-        var titles: [KroutonVideoExtractTitleItem] = []
+        var titles: [VideoExtractTitleItem] = []
         var segmentMap: [String: [URL]] = [:]
 
         for vtsNum in vtsGroups.keys.sorted() {
@@ -144,7 +144,7 @@ public enum OpticalDiscVolumeScanner {
             let tid = String(format: "TITLE_%02d", vtsNum)
             let durString = formatSecondsToHHMMSS(seconds)
             let sizeStr = ByteCountFormatter.string(fromByteCount: vtsBytes, countStyle: .file)
-            let item = KroutonVideoExtractTitleItem(
+            let item = VideoExtractTitleItem(
                 id: tid,
                 name: String(format: "Title %02d (VTS_%02d)", vtsNum, vtsNum),
                 streamInfo: String(format: "MPEG-2 Program Stream • %d VOB segment%@", segments.count, segments.count == 1 ? "" : "s"),
@@ -207,7 +207,7 @@ public enum OpticalDiscVolumeScanner {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
 
         var totalBytes: Int64 = 0
-        var titles: [KroutonVideoExtractTitleItem] = []
+        var titles: [VideoExtractTitleItem] = []
         var segmentMap: [String: [URL]] = [:]
 
         for (idx, file) in m2tsFiles.enumerated() {
@@ -217,7 +217,7 @@ public enum OpticalDiscVolumeScanner {
             let tid = String(format: "TITLE_%02d", num)
             let seconds = max(120, Int(sz / 3_000_000)) // ~24 Mbps Blu-ray transport stream estimate
             let sizeStr = ByteCountFormatter.string(fromByteCount: sz, countStyle: .file)
-            titles.append(KroutonVideoExtractTitleItem(
+            titles.append(VideoExtractTitleItem(
                 id: tid,
                 name: "Stream \(file.lastPathComponent)",
                 streamInfo: "BDMV M2TS Transport Stream",
@@ -245,7 +245,7 @@ public enum OpticalDiscVolumeScanner {
         let fm = FileManager.default
         let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "mpg", "mpeg", "vob", "m2ts", "ts", "avi"]
         var totalBytes: Int64 = 0
-        var titles: [KroutonVideoExtractTitleItem] = []
+        var titles: [VideoExtractTitleItem] = []
         var segmentMap: [String: [URL]] = [:]
 
         if let enumerator = fm.enumerator(at: volumeRoot, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey], options: [.skipsHiddenFiles]) {
@@ -259,7 +259,7 @@ public enum OpticalDiscVolumeScanner {
                     let tid = String(format: "TITLE_%02d", videoIdx)
                     let secs = max(120, Int(sz / 1_000_000))
                     let sizeStr = ByteCountFormatter.string(fromByteCount: sz, countStyle: .file)
-                    titles.append(KroutonVideoExtractTitleItem(
+                    titles.append(VideoExtractTitleItem(
                         id: tid,
                         name: fileURL.lastPathComponent,
                         streamInfo: "\(fileURL.pathExtension.uppercased()) Video Stream",

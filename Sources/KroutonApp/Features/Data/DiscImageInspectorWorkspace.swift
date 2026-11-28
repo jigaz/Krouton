@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 
 // MARK: - DiscImageInspectorWorkspace
 
-struct KroutonDiscImageInspectorWorkspaceView: View {
-    var store: KroutonStateStore
-    let spec: KroutonOpticalWorkflowSpec
+struct DiscImageInspectorWorkspaceView: View {
+    var store: StateStore
+    let spec: OpticalWorkflowSpec
     @Binding var isDropTargeted: Bool
     let onPromptToAddFiles: () -> Void
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
@@ -22,7 +22,7 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
     @State private var imageActionStatusBanner: String = ""
     @State private var inspectionReport: DiscImageInspectionReport? = nil
 
-    private var activeEntry: KroutonStagedFileEntry? {
+    private var activeEntry: StagedFileEntry? {
         if let selID = selectedDepotEntryID,
            let matched = store.stagedFiles.first(where: { $0.id == selID }) {
             return matched
@@ -32,7 +32,7 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            KroutonMasteringDeckCard(store: store) {
+            MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "opticaldisc.fill").foregroundStyle(store.activeAccent)
@@ -201,7 +201,7 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
                     .onChange(of: entry.id) { _, _ in refreshInspection(for: entry) }
                     .onChange(of: entry.name) { _, _ in refreshInspection(for: entry) }
                 } else {
-                    KroutonEmptyDropZoneView(
+                    EmptyDropZoneView(
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: "opticaldisc.fill",
@@ -214,11 +214,11 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
         }
     }
 
-    private func refreshInspection(for entry: KroutonStagedFileEntry) {
+    private func refreshInspection(for entry: StagedFileEntry) {
         inspectionReport = DiscImageInspector.inspectImageFile(at: entry.url)
     }
 
-    private func conversionButtonLabel(for entry: KroutonStagedFileEntry) -> String {
+    private func conversionButtonLabel(for entry: StagedFileEntry) -> String {
         let lower = entry.name.lowercased()
         if lower.hasSuffix(".bin") || lower.hasSuffix(".cue") { return "Extract .ISO (2048B)" }
         if lower.hasSuffix(".dmg") { return "Convert to .ISO" }

@@ -7,18 +7,18 @@ import UniformTypeIdentifiers
 
 /// The Planet tool: wraps a panorama into the disc with polar coordinates. The photo's bottom
 /// meets in the middle and its top runs round the rim (or the other way round for a tunnel).
-extension KroutonDiscLabelWorkspaceView {
+extension DiscLabelWorkspaceView {
     func planetToolInspector() -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("Panorama Planet", systemImage: "globe.americas.fill")
                     .font(.subheadline.bold())
                 Spacer()
-                Button(KroutonL10n.tr("Reset")) { store.labelPlanet = KroutonPlanetSettings() }
+                Button(KroutonL10n.tr("Reset")) { store.labelPlanet = PlanetSettings() }
                     .font(.caption2.bold())
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
-                    .disabled(store.labelPlanet == KroutonPlanetSettings())
+                    .disabled(store.labelPlanet == PlanetSettings())
             }
             Text("Wraps a panorama into the disc: the ground curls into a small world and the sky runs round the rim. A 360° panorama twice as wide as it is tall wraps without a seam.")
                 .font(.caption)
@@ -103,7 +103,7 @@ extension KroutonDiscLabelWorkspaceView {
     }
 
     /// Shaded crops and a dashed horizon line over the photo; dragging moves the horizon.
-    private func planetFramingOverlay(_ planet: KroutonPlanetSettings) -> some View {
+    private func planetFramingOverlay(_ planet: PlanetSettings) -> some View {
         GeometryReader { geo in
             let h = geo.size.height
             let usable = max(0.1, 1 - planet.cropTop - planet.cropBottom)
@@ -157,7 +157,7 @@ extension KroutonDiscLabelWorkspaceView {
         }
     }
 
-    private func planetPresetButton(_ title: String, _ apply: @escaping (inout KroutonPlanetSettings) -> Void) -> some View {
+    private func planetPresetButton(_ title: String, _ apply: @escaping (inout PlanetSettings) -> Void) -> some View {
         Button(title) { apply(&store.labelPlanet) }
             .font(.system(size: 10, weight: .semibold))
             .buttonStyle(.bordered)
@@ -170,13 +170,13 @@ extension KroutonDiscLabelWorkspaceView {
         let planet = Bindable(store).labelPlanet
         return VStack(alignment: .leading, spacing: 8) {
             Picker(KroutonL10n.tr("Projection"), selection: planet.projection) {
-                ForEach(KroutonPlanetSettings.Projection.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(PlanetSettings.Projection.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             Picker(KroutonL10n.tr("Orientation"), selection: planet.orientation) {
-                Text("Planet").tag(KroutonPlanetSettings.Orientation.planet)
-                Text("Tunnel").tag(KroutonPlanetSettings.Orientation.tunnel)
+                Text("Planet").tag(PlanetSettings.Orientation.planet)
+                Text("Tunnel").tag(PlanetSettings.Orientation.tunnel)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -222,7 +222,7 @@ extension KroutonDiscLabelWorkspaceView {
             adjustmentSliderRow(title: "Crop Ground (Bottom)", valueText: "\(Int((store.labelPlanet.cropBottom * 100).rounded()))%",
                                 value: planet.cropBottom, range: 0...0.6, defaultValue: 0)
             Picker(KroutonL10n.tr("Seam"), selection: planet.seam) {
-                ForEach(KroutonPlanetSettings.Seam.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(PlanetSettings.Seam.allCases) { Text($0.rawValue).tag($0) }
             }
             .font(.caption)
             if store.labelPlanet.seam == .blend {
@@ -240,7 +240,7 @@ extension KroutonDiscLabelWorkspaceView {
             get: { Color(red: store.labelPlanet.fadeColor.r, green: store.labelPlanet.fadeColor.g, blue: store.labelPlanet.fadeColor.b) },
             set: { color in
                 let (r, g, b, _) = ColorMath.extractSRGB(color)
-                store.labelPlanet.fadeColor = KroutonRGBAColor(r: Double(r), g: Double(g), b: Double(b))
+                store.labelPlanet.fadeColor = RGBAColor(r: Double(r), g: Double(g), b: Double(b))
             })
         return VStack(alignment: .leading, spacing: 8) {
             Text("Edges").font(.caption2.bold()).foregroundStyle(.secondary)

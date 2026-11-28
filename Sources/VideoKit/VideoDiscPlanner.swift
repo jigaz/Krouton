@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Video Bitrate Budgets
 
 /// The video disc sizes bitrate budgets are worked out for. The raw values are display names.
-public enum KroutonVideoTargetMedium: String, Codable, Sendable, CaseIterable {
+public enum VideoTargetMedium: String, Codable, Sendable, CaseIterable {
     case dvd5SingleLayer = "DVD-5 (4.7 GB SL)"
     case dvd9DualLayer   = "DVD-9 (8.5 GB DL)"
     case bd25SingleLayer = "BD-25 (25 GB SL)"
@@ -43,9 +43,9 @@ public enum KroutonVideoTargetMedium: String, Codable, Sendable, CaseIterable {
 }
 
 /// The result of `computeBitrateBudget`.
-public struct KroutonVideoBitrateBudget: Sendable, Equatable {
+public struct VideoBitrateBudget: Sendable, Equatable {
     /// The disc it is for.
-    public let medium: KroutonVideoTargetMedium
+    public let medium: VideoTargetMedium
     let totalDurationSeconds: Double
     /// The audio bitrate assumed.
     public let audioBitrateKbps: Int
@@ -64,7 +64,7 @@ public struct KroutonVideoBitrateBudget: Sendable, Equatable {
 }
 
 /// The result of `planDVD9ToDVD5Shrink`.
-public struct KroutonDVD9ShrinkPlan: Sendable, Equatable {
+public struct DVD9ShrinkPlan: Sendable, Equatable {
     let sourceMainFeatureBytes: Int64
     /// The menus and extras' size.
     public let sourceMenusAndExtrasBytes: Int64
@@ -91,8 +91,8 @@ public struct VideoDiscPlanner {
     public static func computeBitrateBudget(
         durationSeconds: Double,
         audioKbps: Int = 448, // Dolby Digital 5.1 at 448 kbps
-        medium: KroutonVideoTargetMedium = .dvd5SingleLayer
-    ) -> KroutonVideoBitrateBudget {
+        medium: VideoTargetMedium = .dvd5SingleLayer
+    ) -> VideoBitrateBudget {
         let clampedDuration = max(1.0, durationSeconds)
         let rawCap = Double(medium.capacityBytes)
         // Keep 6.5 % for the file system and multiplexing overhead.
@@ -107,7 +107,7 @@ public struct VideoDiscPlanner {
         let totalUsed = (actualVideoBytes + audioTotalBytes) / 0.935
         let fillRatio = min(1.0, max(0.0, totalUsed / rawCap))
 
-        return KroutonVideoBitrateBudget(
+        return VideoBitrateBudget(
             medium: medium,
             totalDurationSeconds: clampedDuration,
             audioBitrateKbps: audioKbps,
@@ -127,14 +127,14 @@ public struct VideoDiscPlanner {
         mainFeatureBytes: Int64,
         menusAndExtrasBytes: Int64,
         preserveMenusAndExtras: Bool
-    ) -> KroutonDVD9ShrinkPlan {
+    ) -> DVD9ShrinkPlan {
         // Keep 1.5 % of the DVD-5 for IFO and BUP padding.
-        let dvd5Usable = Int64(Double(KroutonVideoTargetMedium.dvd5SingleLayer.capacityBytes) * 0.985)
+        let dvd5Usable = Int64(Double(VideoTargetMedium.dvd5SingleLayer.capacityBytes) * 0.985)
         let includedExtras = preserveMenusAndExtras ? max(0, menusAndExtrasBytes) : 0
         let totalSource = max(1, mainFeatureBytes + includedExtras)
 
         if totalSource <= dvd5Usable {
-            return KroutonDVD9ShrinkPlan(
+            return DVD9ShrinkPlan(
                 sourceMainFeatureBytes: mainFeatureBytes,
                 sourceMenusAndExtrasBytes: menusAndExtrasBytes,
                 preserveMenusAndExtras: preserveMenusAndExtras,
@@ -151,7 +151,7 @@ public struct VideoDiscPlanner {
         let ratio = min(1.0, max(0.35, Double(budgetForMain) / Double(max(1, mainFeatureBytes))))
         let finalBytes = Int64(Double(mainFeatureBytes) * ratio) + shrunkExtras
 
-        return KroutonDVD9ShrinkPlan(
+        return DVD9ShrinkPlan(
             sourceMainFeatureBytes: mainFeatureBytes,
             sourceMenusAndExtrasBytes: menusAndExtrasBytes,
             preserveMenusAndExtras: preserveMenusAndExtras,
@@ -166,7 +166,7 @@ public struct VideoDiscPlanner {
 // MARK: - DVD-9 to DVD-5 Shrink Estimate
 
 /// One cell of a DVD-9's main feature, as the shrink estimate takes it.
-public struct KroutonDVD9CellDescriptor: Sendable, Equatable, Identifiable {
+public struct DVD9CellDescriptor: Sendable, Equatable, Identifiable {
     public var id: Int { cellID }
     /// The cell's number.
     public let cellID: Int
@@ -186,7 +186,7 @@ public struct KroutonDVD9CellDescriptor: Sendable, Equatable, Identifiable {
 }
 
 /// One cell's place after the estimated shrink.
-public struct KroutonShrunkDVD5CellEntry: Sendable, Equatable, Identifiable {
+public struct ShrunkDVD5CellEntry: Sendable, Equatable, Identifiable {
     public var id: Int { cellID }
     /// The cell's number.
     public let cellID: Int
@@ -200,7 +200,7 @@ public struct KroutonShrunkDVD5CellEntry: Sendable, Equatable, Identifiable {
 }
 
 /// The result of `buildDVD9ToDVD5MenuShrinkBlueprint`: an estimate, for display.
-public struct KroutonDVD9MenuShrinkBlueprint: Sendable, Equatable {
+public struct DVD9MenuShrinkBlueprint: Sendable, Equatable {
     /// The source's size.
     public let originalTotalBytes: Int64
     /// The estimated size after the shrink.
@@ -219,7 +219,7 @@ public struct KroutonDVD9MenuShrinkBlueprint: Sendable, Equatable {
     /// True when a source cell had the layer break.
     public let layerBreakPauseRemoved: Bool
     /// Each cell's estimated new range.
-    public let relinkedCells: [KroutonShrunkDVD5CellEntry]
+    public let relinkedCells: [ShrunkDVD5CellEntry]
 }
 
 extension VideoDiscPlanner {
@@ -233,8 +233,8 @@ extension VideoDiscPlanner {
         ifoTableBytes: Int64 = 65_536,
         menuVobBytes: Int64,
         preserveMenus: Bool = true,
-        sourceCells: [KroutonDVD9CellDescriptor]
-    ) -> KroutonDVD9MenuShrinkBlueprint {
+        sourceCells: [DVD9CellDescriptor]
+    ) -> DVD9MenuShrinkBlueprint {
         let sourceMainSectors = sourceCells.reduce(Int64(0)) { $0 + $1.originalSectorCountLBA }
         let sourceMainBytes = sourceMainSectors * 2048
         let corePlan = planDVD9ToDVD5Shrink(
@@ -247,7 +247,7 @@ extension VideoDiscPlanner {
         let shrunkMenuSectors = Int64((Double((menuVobBytes + 2047) / 2048) * menuRetention).rounded())
 
         // Each cell's new sector range, one after another.
-        var relinked: [KroutonShrunkDVD5CellEntry] = []
+        var relinked: [ShrunkDVD5CellEntry] = []
         var cellCursorLBA: Int64 = 0
         var clearedLayerBreak = false
 
@@ -259,7 +259,7 @@ extension VideoDiscPlanner {
                 clearedLayerBreak = true
             }
             relinked.append(
-                KroutonShrunkDVD5CellEntry(
+                ShrunkDVD5CellEntry(
                     cellID: cell.cellID,
                     relinkedStartSectorLBA: startLBA,
                     relinkedEndSectorLBA: endLBA,
@@ -277,10 +277,10 @@ extension VideoDiscPlanner {
         let totalDiscSectors = 288 + (ifoSectors * 2) + totalPayloadSectors + eccPadSectors
         let totalShrunkBytes = totalDiscSectors * 2048
 
-        return KroutonDVD9MenuShrinkBlueprint(
+        return DVD9MenuShrinkBlueprint(
             originalTotalBytes: sourceMainBytes + menuVobBytes + (ifoTableBytes * 2),
             shrunkTotalBytes: totalShrunkBytes,
-            fitsStrictlyOnDVD5: totalShrunkBytes <= KroutonVideoTargetMedium.dvd5SingleLayer.capacityBytes,
+            fitsStrictlyOnDVD5: totalShrunkBytes <= VideoTargetMedium.dvd5SingleLayer.capacityBytes,
             menuVobRetentionRatio: menuRetention,
             mainFeatureDCTRatio: corePlan.requantizationRatio,
             navPacksAndButtonHighlightsIntact: true,

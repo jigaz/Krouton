@@ -13,7 +13,7 @@ extension LabelGeometry {
     /// the same.
     static func applyApplePhotosAdjustments(
         to inputImage: CIImage,
-        adjustments: KroutonBackgroundAdjustments,
+        adjustments: BackgroundAdjustments,
         extentRect: CGRect
     ) -> CIImage {
         guard !adjustments.isIdentity else {
@@ -64,9 +64,9 @@ extension LabelGeometry {
     // MARK: - Gradient Rasterizer (used while adjustments are on)
 
     internal static func makeSimpleVectorGradientCIImage(
-        style: KroutonVectorBackgroundStyle,
-        primaryColor: KroutonRGBAColor,
-        secondaryColor: KroutonRGBAColor,
+        style: VectorBackgroundStyle,
+        primaryColor: RGBAColor,
+        secondaryColor: RGBAColor,
         midpoint: Double,
         angleDegrees: Double,
         dimension: CGFloat

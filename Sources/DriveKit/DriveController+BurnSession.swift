@@ -14,27 +14,27 @@ extension DriveController {
     /// as an image; anything else becomes a data disc. `onCompletion` is always called exactly once,
     /// including when the burn is refused before it starts or is aborted.
     ///
-    /// Called only through `KroutonBurnCoordinator.burnOnThisMac` (BurnKit), which keeps it and the
+    /// Called only through `BurnCoordinator.burnOnThisMac` (BurnKit), which keeps it and the
     /// multi-disc set scheduler off each other's drives. It doesn't know the selected format: data
     /// discs are DiscRecording's ISO 9660 + Joliet (+ UDF 1.02 on DVD/BD) + HFS+, audio CDs arrive as rendered PCM tracks,
     /// and classic HFS, UDF 2.50 and Blu-ray video arrive as images. The app decides beforehand
-    /// what may reach it (`KroutonFormatID.burnSupport`, `KroutonStateStore.burnRefusal(for:)`).
+    /// what may reach it (`FormatID.burnSupport`, `StateStore.burnRefusal(for:)`).
     ///
     /// - Parameter allowOverwriteOfWrittenMedia: pass true only when a person started
     ///   this burn. With false, rewritable media that already holds data is refused
     ///   instead of erased.
     public func startPhysicalDataBurn(
         driveID: String? = nil,
-        stagedFiles: [KroutonStagedFileEntry],
+        stagedFiles: [StagedFileEntry],
         volumeTitle: String,
         requestedSpeedLabel: String,
         simulationMode: Bool,
         verifyDisc: Bool,
         allowOverwriteOfWrittenMedia: Bool = false,
         leaveDiscOpen: Bool = false,
-        audioDisc: KroutonAudioBurnDisc? = nil,
+        audioDisc: AudioBurnDisc? = nil,
         isoLevel1: Bool = false,
-        onCompletion: @escaping @MainActor (KroutonBurnSessionReport) -> Void
+        onCompletion: @escaping @MainActor (BurnSessionReport) -> Void
     ) {
         let requestedID = driveID ?? selectedDrive?.id
         let resolvedMeta = driveForID(requestedID ?? "")
@@ -42,7 +42,7 @@ extension DriveController {
         let fwRev = resolvedMeta?.firmware ?? "—"
 
         func refuse(title: String, summary: String, media: String, advice: String) {
-            let report = KroutonBurnSessionReport(
+            let report = BurnSessionReport(
                 isSuccess: false, title: title, summary: summary, driveModel: driveName, firmwareRevision: fwRev,
                 mediaFormattedName: media, volumeName: volumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
                 averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice
@@ -77,7 +77,7 @@ extension DriveController {
         let mediaInfo = status[DRDeviceMediaInfoKey] as? [String: Any] ?? [:]
         let isErasable = (mediaInfo[DRDeviceMediaIsErasableKey] as? Bool) ?? false
         let mediaType = Self.formatHumanMediaType(mediaInfo[DRDeviceMediaTypeKey] as? String ?? "Disc")
-        let decision = KroutonBurnMediaPolicy.evaluate(
+        let decision = BurnMediaPolicy.evaluate(
             isBlank: (mediaInfo[DRDeviceMediaIsBlankKey] as? Bool) ?? false,
             isErasable: isErasable,
             isOverwritable: (mediaInfo[DRDeviceMediaIsOverwritableKey] as? Bool) ?? false,
@@ -100,7 +100,7 @@ extension DriveController {
             return
         }
 
-        var context = KroutonBurnJobContext(
+        var context = BurnJobContext(
             driveKey: resolvedMeta?.id ?? (driveID ?? ""),
             driveName: driveName,
             firmware: fwRev,
@@ -120,7 +120,7 @@ extension DriveController {
         if let audioDisc { context.adopt(audioDisc) }
         context.isoLevel1 = isoLevel1
         let stageURL = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonHardwareStage_\(UUID().uuidString)")
-        let session = KroutonActiveBurnSession(context: context, device: device, stageURL: stageURL, completion: onCompletion)
+        let session = ActiveBurnSession(context: context, device: device, stageURL: stageURL, completion: onCompletion)
 
         device.acquireMediaReservation()
         activeBurnSession = session
@@ -146,7 +146,7 @@ extension DriveController {
         }
 
         // The copy can be many gigabytes; it runs off the main actor so the UI stays live.
-        let items = stagedFiles.map { KroutonBurnStageItem(source: $0.url, name: $0.name) }
+        let items = stagedFiles.map { BurnStageItem(source: $0.url, name: $0.name) }
         session.stagingTask = Task { [weak self] in
             let stagingError = await BurnFolderStager.stage(items, into: stageURL)
             guard let self, self.activeBurnSession === session else { return }
@@ -165,7 +165,7 @@ extension DriveController {
     }
 
     /// Builds the DiscRecording layout from the staged copy and starts writing.
-    private func beginStagedBurn(_ session: KroutonActiveBurnSession, stagedFiles: [KroutonStagedFileEntry]) {
+    private func beginStagedBurn(_ session: ActiveBurnSession, stagedFiles: [StagedFileEntry]) {
         let context = session.context
         func failSetup(_ what: String) {
             finishBurnSession(session, report: makeBurnReport(
@@ -210,7 +210,7 @@ extension DriveController {
     }
 
     /// Burns a disc image as it is: every sector, boot records and all, in the image's own layout.
-    private func beginImageBurn(_ session: KroutonActiveBurnSession, imageURL: URL) {
+    private func beginImageBurn(_ session: ActiveBurnSession, imageURL: URL) {
         let context = session.context
         guard let layout = DRBurn.layout(forImageFile: imageURL.path), let burn = DRBurn(for: session.device) else {
             finishBurnSession(session, report: makeBurnReport(
@@ -225,7 +225,7 @@ extension DriveController {
     }
 
     /// Applies the burn settings, writes the layout and starts watching progress.
-    func startWriting(_ session: KroutonActiveBurnSession, burn: DRBurn, layout: Any) {
+    func startWriting(_ session: ActiveBurnSession, burn: DRBurn, layout: Any) {
         let context = session.context
         var props = burn.properties() as? [String: Any] ?? [:]
         props[DRBurnTestingKey] = NSNumber(value: context.simulationMode)
@@ -340,7 +340,7 @@ extension DriveController {
         }
     }
 
-    private func updateBurnTelemetry(_ session: KroutonActiveBurnSession, status bStatus: [String: Any], rawState: String) {
+    private func updateBurnTelemetry(_ session: ActiveBurnSession, status bStatus: [String: Any], rawState: String) {
         let context = session.context
         let pct = (bStatus[DRStatusPercentCompleteKey] as? NSNumber)?.doubleValue ?? 0.0
         let clampedPct = max(0.0, min(1.0, pct))
@@ -361,7 +361,7 @@ extension DriveController {
             activeJobPhase = Self.formatHumanBurnState(rawState, isErase: false)
         }
 
-        speedSamples.append(KroutonBurnTelemetrySample(
+        speedSamples.append(BurnTelemetrySample(
             progressFraction: clampedPct,
             speedMultiplierX: speedX,
             spindleRPM: 0.0,
@@ -374,7 +374,7 @@ extension DriveController {
         }
 
         guard !context.driveKey.isEmpty else { return }
-        var dTel = driveTelemetry[context.driveKey] ?? KroutonDrivePhaseScopeTelemetry(id: context.driveKey, driveName: context.driveName)
+        var dTel = driveTelemetry[context.driveKey] ?? DrivePhaseScopeTelemetry(id: context.driveKey, driveName: context.driveName)
         dTel.isActive = (rawState != DRStatusStateDone && rawState != DRStatusStateFailed)
         dTel.phaseTitle = activeJobPhase
         dTel.progressFraction = clampedPct
@@ -394,7 +394,7 @@ extension DriveController {
     }
 
     /// The single exit for every burn. Safe to call more than once; only the first call acts.
-    func finishBurnSession(_ session: KroutonActiveBurnSession, report: KroutonBurnSessionReport) {
+    func finishBurnSession(_ session: ActiveBurnSession, report: BurnSessionReport) {
         guard activeBurnSession === session else { return }
         activeBurnSession = nil
         burnMonitorTimer?.invalidate()
@@ -445,7 +445,7 @@ extension DriveController {
         }
     }
 
-    private func abortedReport(for session: KroutonActiveBurnSession, driveConfirmed: Bool) -> KroutonBurnSessionReport {
+    private func abortedReport(for session: ActiveBurnSession, driveConfirmed: Bool) -> BurnSessionReport {
         let context = session.context
         let reachedDisc = session.burn != nil && !context.simulationMode
         activeJobPhase = "Operation Aborted by User"
@@ -471,16 +471,16 @@ extension DriveController {
     }
 
     func makeBurnReport(
-        _ context: KroutonBurnJobContext,
+        _ context: BurnJobContext,
         isSuccess: Bool,
         title: String,
         summary: String,
         sectors: Int64,
         bytes: Int64,
         advice: String
-    ) -> KroutonBurnSessionReport {
+    ) -> BurnSessionReport {
         let elapsed = max(0, Int(Date().timeIntervalSince(jobStartTime)))
-        return KroutonBurnSessionReport(
+        return BurnSessionReport(
             isSuccess: isSuccess,
             title: title,
             summary: summary,

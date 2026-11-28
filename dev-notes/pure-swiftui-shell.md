@@ -1,13 +1,13 @@
 # Investigation: can `Shell/` go 100% SwiftUI?
 
 **Status:** open. Decided 2026-11-26: keep the one AppKit file for now, and check again with each new macOS SDK.
-**For:** any AI agent or person working on Krouton. Read this before adding to, or removing from, `Shell/App/KroutonAppKitBridge.swift`.
+**For:** any AI agent or person working on Krouton. Read this before adding to, or removing from, `Shell/App/AppKitBridge.swift`.
 
 ## Where things stand
 
 The goal is SwiftUI only in `Sources/KroutonApp/Features/` and `Sources/KroutonApp/Shell/`. Suite 2 of `krouton-verify` enforces it. It bans `import AppKit`, `NSApplication.shared`, `NSWorkspace`, `NSPasteboard` and other AppKit names, and it also bans looking AppKit up at runtime (`NSClassFromString`).
 
-There is one exception: `Shell/App/KroutonAppKitBridge.swift`. It holds the app delegate and a few helpers, the things SwiftUI on macOS had no API for when the rule was written. Everything else calls them through `KroutonOSDesktopBridge`.
+There is one exception: `Shell/App/AppKitBridge.swift`. It holds the app delegate and a few helpers, the things SwiftUI on macOS had no API for when the rule was written. Everything else calls them through `OSDesktopBridge`.
 
 We kept the exception rather than drop the features, because some of them protect the user's discs. The aim is still to empty that file. This note lists what's in it, what SwiftUI offers today, and what to check.
 
@@ -35,7 +35,7 @@ We kept the exception rather than drop the features, because some of them protec
 ## How to work on this
 
 1. **Check one feature at a time.** For each new macOS SDK, check the SwiftUI release notes and that year's "What's new in SwiftUI" for each row above.
-2. **Move what SwiftUI can do.** When SwiftUI covers a row without losing behaviour, move it out of `KroutonAppKitBridge.swift`, delete the AppKit code, and update the table here. The quit protection must never be lost silently.
+2. **Move what SwiftUI can do.** When SwiftUI covers a row without losing behaviour, move it out of `AppKitBridge.swift`, delete the AppKit code, and update the table here. The quit protection must never be lost silently.
 3. **Ask before changing behaviour.** If going SwiftUI-only means changing behaviour (copy buttons becoming ⌘C, number-only badges, opening the folder instead of selecting the file), propose it to the project owner first.
 4. **Bridge emptied:** delete the file and remove its exception from Suite 2 (`VerifyHarness+ArchitectureSuites.swift`) and from `CLAUDE.md`.
 5. **Don't grow the bridge** unless SwiftUI genuinely can't do the job, and never get around the gate with runtime lookups.

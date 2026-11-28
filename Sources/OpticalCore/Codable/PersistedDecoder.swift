@@ -2,11 +2,11 @@ import Foundation
 
 // MARK: - Decoder
 
-/// The `Decoder` behind `KroutonPersistedJSON`'s second read: it walks the JSON tree that
+/// The `Decoder` behind `PersistedJSON`'s second read: it walks the JSON tree that
 /// `JSONSerialization` produced, with the matching part of the enclosing type's default beside
 /// it, and asks the context for every value so the repair rules apply at each level.
-struct KroutonPersistedDecoder: Decoder {
-    let context: KroutonPersistedDecodingContext
+struct PersistedDecoder: Decoder {
+    let context: PersistedDecodingContext
     let value: Any
     let fallback: Any?
     /// The keys of the type being decoded that must be read as saved (`requiredKeys`).
@@ -32,8 +32,8 @@ struct KroutonPersistedDecoder: Decoder {
         SingleContainer(decoder: self)
     }
 
-    func child(_ value: Any, fallback: Any?, key: CodingKey) -> KroutonPersistedDecoder {
-        KroutonPersistedDecoder(context: context, value: value, fallback: fallback, codingPath: codingPath + [key])
+    func child(_ value: Any, fallback: Any?, key: CodingKey) -> PersistedDecoder {
+        PersistedDecoder(context: context, value: value, fallback: fallback, codingPath: codingPath + [key])
     }
 
     // MARK: - Primitives
@@ -87,7 +87,7 @@ struct KroutonPersistedDecoder: Decoder {
 // MARK: - Keyed
 
 private struct KeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
-    let decoder: KroutonPersistedDecoder
+    let decoder: PersistedDecoder
     let object: [String: Any]
     let fallback: [String: Any]?
     var codingPath: [CodingKey] { decoder.codingPath }
@@ -172,34 +172,34 @@ private struct KeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
     }
 }
 
-/// A primitive read through `KroutonPersistedDecodingContext.decode`, so the repair rules apply.
+/// A primitive read through `PersistedDecodingContext.decode`, so the repair rules apply.
 private struct PersistedPrimitive<T>: Decodable, _KroutonPrimitiveWrapper {
     static var wrappedType: Any.Type { T.self }
     let value: T
     init(from decoder: Decoder) throws {
-        guard let persisted = decoder as? KroutonPersistedDecoder else {
+        guard let persisted = decoder as? PersistedDecoder else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unexpected decoder"))
         }
-        value = try KroutonPersistedDecoder.primitive(T.self, from: persisted.value, path: decoder.codingPath)
+        value = try PersistedDecoder.primitive(T.self, from: persisted.value, path: decoder.codingPath)
     }
 }
 
 // MARK: - Unkeyed
 
 private struct UnkeyedContainer: UnkeyedDecodingContainer {
-    let decoder: KroutonPersistedDecoder
+    let decoder: PersistedDecoder
     let elements: [Any]
     private(set) var currentIndex = 0
     var codingPath: [CodingKey] { decoder.codingPath }
     var count: Int? { elements.count }
     var isAtEnd: Bool { currentIndex >= elements.count }
 
-    init(decoder: KroutonPersistedDecoder, elements: [Any]) {
+    init(decoder: PersistedDecoder, elements: [Any]) {
         self.decoder = decoder
         self.elements = elements
     }
 
-    private var key: CodingKey { KroutonPersistedKey(index: currentIndex) }
+    private var key: CodingKey { PersistedKey(index: currentIndex) }
 
     mutating func decodeNil() throws -> Bool {
         guard !isAtEnd, elements[currentIndex] is NSNull else { return false }
@@ -253,30 +253,30 @@ private struct UnkeyedContainer: UnkeyedDecodingContainer {
 // MARK: - Single Value
 
 private struct SingleContainer: SingleValueDecodingContainer {
-    let decoder: KroutonPersistedDecoder
+    let decoder: PersistedDecoder
     var codingPath: [CodingKey] { decoder.codingPath }
 
     func decodeNil() -> Bool { decoder.value is NSNull }
 
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
-        if let special = try? KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) {
+        if let special = try? PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) {
             return special
         }
         return try decoder.context.decode(type, from: decoder.value, fallback: decoder.fallback, path: codingPath)
     }
 
-    func decode(_ type: Bool.Type) throws -> Bool { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: String.Type) throws -> String { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: Double.Type) throws -> Double { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: Float.Type) throws -> Float { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: Int.Type) throws -> Int { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: Int8.Type) throws -> Int8 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: Int16.Type) throws -> Int16 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: Int32.Type) throws -> Int32 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: Int64.Type) throws -> Int64 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: UInt.Type) throws -> UInt { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: UInt8.Type) throws -> UInt8 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: UInt16.Type) throws -> UInt16 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: UInt32.Type) throws -> UInt32 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
-    func decode(_ type: UInt64.Type) throws -> UInt64 { try KroutonPersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Bool.Type) throws -> Bool { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: String.Type) throws -> String { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Double.Type) throws -> Double { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Float.Type) throws -> Float { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Int.Type) throws -> Int { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Int8.Type) throws -> Int8 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Int16.Type) throws -> Int16 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Int32.Type) throws -> Int32 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: Int64.Type) throws -> Int64 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: UInt.Type) throws -> UInt { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: UInt8.Type) throws -> UInt8 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: UInt16.Type) throws -> UInt16 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: UInt32.Type) throws -> UInt32 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
+    func decode(_ type: UInt64.Type) throws -> UInt64 { try PersistedDecoder.primitive(type, from: decoder.value, path: codingPath) }
 }

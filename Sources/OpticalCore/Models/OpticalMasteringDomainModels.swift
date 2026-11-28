@@ -4,7 +4,7 @@ import Foundation
 // MARK: - Rip, Extract and Console Models
 
 /// One row of the Rip Audio CD track list.
-public struct KroutonRipTrackItem: Identifiable, Hashable, Codable, Sendable {
+public struct RipTrackItem: Identifiable, Hashable, Codable, Sendable {
     public var id: Int { num }
     public var num: Int
     public var title: String
@@ -22,13 +22,13 @@ public struct KroutonRipTrackItem: Identifiable, Hashable, Codable, Sendable {
     }
 
     /// Empty: the list starts empty until a disc is read.
-    public static let defaultRedBookTOC: [KroutonRipTrackItem] = []
+    public static let defaultRedBookTOC: [RipTrackItem] = []
     /// Empty, like `defaultRedBookTOC`.
-    public static let musicBrainzMatchedTOC: [KroutonRipTrackItem] = []
+    public static let musicBrainzMatchedTOC: [RipTrackItem] = []
 }
 
 /// One title of a video disc in Extract Video Disc.
-public struct KroutonVideoExtractTitleItem: Identifiable, Hashable, Codable, Sendable {
+public struct VideoExtractTitleItem: Identifiable, Hashable, Codable, Sendable {
     public var id: String
     public var name: String
     public var streamInfo: String
@@ -46,12 +46,12 @@ public struct KroutonVideoExtractTitleItem: Identifiable, Hashable, Codable, Sen
     }
 
     /// Empty: the list starts empty until a disc is read.
-    public static let defaultVideoTitles: [KroutonVideoExtractTitleItem] = []
+    public static let defaultVideoTitles: [VideoExtractTitleItem] = []
 }
 
 /// Retro-console burn options. Not wired to any burn yet (see PENDING_INTEGRATION.md); Krouton
 /// sends no bitsetting or OPC commands.
-public struct KroutonConsoleMasteringConfig: Equatable, Codable, Sendable {
+public struct ConsoleMasteringConfig: Equatable, Codable, Sendable {
     public var romWriteModeDAO96SubQ: Bool = true
     public var romBitsetDVDROM: Bool = true
     public var romPerformOPCBeforeWrite: Bool = true
@@ -63,7 +63,7 @@ public struct KroutonConsoleMasteringConfig: Equatable, Codable, Sendable {
 }
 
 /// Web addresses written into saved projects.
-public enum KroutonWebEndpoints {
+public enum WebEndpoints {
     public static let homeURLString = "https://krouton.app"
     public static let krutSchemaURLString = "https://krouton.app/schema/krut/v1.json"
 }
@@ -72,9 +72,9 @@ public enum KroutonWebEndpoints {
 
 /// The mastering part of a `.krut` project file: format, volume, image size and digest. The JSON
 /// keys are snake_case and must not change.
-public struct KroutonKrutCoreSpec: Codable, Hashable, Sendable {
+public struct KrutCoreSpec: Codable, Hashable, Sendable {
     var specVersion: String
-    /// The format, as a `KroutonFormatID` raw value.
+    /// The format, as a `FormatID` raw value.
     public var formatID: String
     /// The volume label.
     public var volumeTitle: String
@@ -187,7 +187,7 @@ public enum KrutSecurity {
 // MARK: - Disc Label Models (saved in .krut projects)
 
 /// A color as sRGB components and opacity, each 0…1, as saved in projects.
-public struct KroutonRGBAColor: Codable, Hashable, Sendable {
+public struct RGBAColor: Codable, Hashable, Sendable {
     public var r: Double
     public var g: Double
     public var b: Double
@@ -202,7 +202,7 @@ public struct KroutonRGBAColor: Codable, Hashable, Sendable {
 }
 
 /// The label background. The raw values are display names and are saved.
-public enum KroutonVectorBackgroundStyle: String, Codable, CaseIterable, Identifiable, Sendable {
+public enum VectorBackgroundStyle: String, Codable, CaseIterable, Identifiable, Sendable {
     case templateDefault = "Template Default"
     case solidColor      = "Solid Color"
     case linearGradient  = "Linear Gradient"
@@ -214,7 +214,7 @@ public enum KroutonVectorBackgroundStyle: String, Codable, CaseIterable, Identif
 }
 
 /// Image adjustments for the label background.
-public struct KroutonBackgroundAdjustments: Codable, Hashable, Sendable {
+public struct BackgroundAdjustments: Codable, Hashable, Sendable {
     public var blurRadius: Double = 0.0
     public var brightness: Double = 0.0
     public var contrast: Double = 1.0
@@ -246,7 +246,7 @@ public struct KroutonBackgroundAdjustments: Codable, Hashable, Sendable {
 }
 
 /// The mirror layout of the kaleidoscope background.
-public enum KroutonKaleidoscopeMirrorRig: String, Codable, CaseIterable, Identifiable, Sendable {
+public enum KaleidoscopeMirrorRig: String, Codable, CaseIterable, Identifiable, Sendable {
     case twoMirrorRosette  = "2-Mirror Mandala"
     case threeMirrorPrism  = "3-Mirror Triangle Lattice"
     case eightFoldStarTile = "8-Fold Star Tile"
@@ -254,7 +254,7 @@ public enum KroutonKaleidoscopeMirrorRig: String, Codable, CaseIterable, Identif
 }
 
 /// The generated pattern the kaleidoscope background starts from.
-public enum KroutonGPUSeedPattern: String, Codable, CaseIterable, Identifiable, Sendable {
+public enum GPUSeedPattern: String, Codable, CaseIterable, Identifiable, Sendable {
     case neonLaserPrism   = "Neon Laser Prism"
     case cyberSunburst    = "Cyber Sunburst Horizon"
     case holographicFoil  = "Holographic Lenticular Foil"
@@ -263,7 +263,7 @@ public enum KroutonGPUSeedPattern: String, Codable, CaseIterable, Identifiable, 
 }
 
 /// The shapes a label's vector layers can be. The raw values are display names and are saved.
-public enum KroutonVectorShapeKind: String, Codable, CaseIterable, Identifiable, Sendable {
+public enum VectorShapeKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case line           = "Diagonal Line"
     case curveArc       = "Bezier Arc"
     case roundedRect    = "Rounded Square"
@@ -285,7 +285,7 @@ public enum KroutonVectorShapeKind: String, Codable, CaseIterable, Identifiable,
 
 /// A point on the label in disc radii from the centre: (0, 0) is the centre, -1 and 1 the edges,
 /// and y grows downwards.
-public struct KroutonNormalizedPoint: Codable, Hashable, Sendable {
+public struct NormalizedPoint: Codable, Hashable, Sendable {
     public var nx: Double
     public var ny: Double
 
@@ -296,7 +296,7 @@ public struct KroutonNormalizedPoint: Codable, Hashable, Sendable {
 }
 
 /// A text layer on the label, straight or along an arc.
-public struct KroutonLabelTextElement: Codable, Hashable, Identifiable, Sendable {
+public struct LabelTextElement: Codable, Hashable, Identifiable, Sendable {
     public var id: UUID
     public var text: String
     public var isCurvedArc: Bool
@@ -311,7 +311,7 @@ public struct KroutonLabelTextElement: Codable, Hashable, Identifiable, Sendable
     public var hasDropShadow: Bool = false
     /// The font design ("Default", "Serif", "Rounded", "Monospaced").
     public var fontDesignRaw: String
-    public var color: KroutonRGBAColor
+    public var color: RGBAColor
 
     public init(
         id: UUID = UUID(),
@@ -324,7 +324,7 @@ public struct KroutonLabelTextElement: Codable, Hashable, Identifiable, Sendable
         isBottomUpright: Bool = false,
         isBold: Bool = true,
         fontDesignRaw: String = "Default",
-        color: KroutonRGBAColor = KroutonRGBAColor(r: 0.10, g: 0.11, b: 0.14, a: 1.0)
+        color: RGBAColor = RGBAColor(r: 0.10, g: 0.11, b: 0.14, a: 1.0)
     ) {
         self.id = id
         self.text = text
@@ -341,26 +341,26 @@ public struct KroutonLabelTextElement: Codable, Hashable, Identifiable, Sendable
 }
 
 /// A vector shape on the label.
-public struct KroutonVectorShapeLayer: Codable, Hashable, Identifiable, Sendable {
+public struct VectorShapeLayer: Codable, Hashable, Identifiable, Sendable {
     public var id: UUID
     public var name: String
-    public var kind: KroutonVectorShapeKind
-    public var points: [KroutonNormalizedPoint]
+    public var kind: VectorShapeKind
+    public var points: [NormalizedPoint]
     public var strokeWidthPoints: Double
     public var isClosed: Bool
-    public var strokeColor: KroutonRGBAColor
+    public var strokeColor: RGBAColor
     /// The fill, or nil for an outline only.
-    public var fillColor: KroutonRGBAColor?
+    public var fillColor: RGBAColor?
 
     public init(
         id: UUID = UUID(),
         name: String,
-        kind: KroutonVectorShapeKind,
-        points: [KroutonNormalizedPoint],
+        kind: VectorShapeKind,
+        points: [NormalizedPoint],
         strokeWidthPoints: Double = 2.2,
         isClosed: Bool = true,
-        strokeColor: KroutonRGBAColor = KroutonRGBAColor(r: 0.25, g: 0.88, b: 0.96, a: 1.0),
-        fillColor: KroutonRGBAColor? = nil
+        strokeColor: RGBAColor = RGBAColor(r: 0.25, g: 0.88, b: 0.96, a: 1.0),
+        fillColor: RGBAColor? = nil
     ) {
         self.id = id
         self.name = name
@@ -374,7 +374,7 @@ public struct KroutonVectorShapeLayer: Codable, Hashable, Identifiable, Sendable
 }
 
 /// The disc label saved in a project: text, colors, background, layers and print settings.
-public struct KroutonEmbeddedLabelSpec: Codable, Hashable, Sendable {
+public struct EmbeddedLabelSpec: Codable, Hashable, Sendable {
     var specVersion: String
     public var primaryArcTitle: String
     public var bottomSubtitle: String
@@ -395,26 +395,26 @@ public struct KroutonEmbeddedLabelSpec: Codable, Hashable, Sendable {
     public var accentPresetIndex: Int
     public var useHarmonySplitComplement: Bool
     public var autoSearchQuery: String
-    public var backgroundStyle: KroutonVectorBackgroundStyle = .templateDefault
-    public var backgroundPrimaryColor: KroutonRGBAColor = KroutonRGBAColor(r: 0.08, g: 0.10, b: 0.15)
-    public var backgroundSecondaryColor: KroutonRGBAColor = KroutonRGBAColor(r: 0.18, g: 0.36, b: 0.62)
+    public var backgroundStyle: VectorBackgroundStyle = .templateDefault
+    public var backgroundPrimaryColor: RGBAColor = RGBAColor(r: 0.08, g: 0.10, b: 0.15)
+    public var backgroundSecondaryColor: RGBAColor = RGBAColor(r: 0.18, g: 0.36, b: 0.62)
     public var gradientAngleDegrees: Double = 45.0
-    public var gpuSeedPattern: KroutonGPUSeedPattern = .neonLaserPrism
+    public var gpuSeedPattern: GPUSeedPattern = .neonLaserPrism
     public var kaleidoscopeFacetCount: Int = 8
-    public var kaleidoscopeMirrorRig: KroutonKaleidoscopeMirrorRig = .twoMirrorRosette
+    public var kaleidoscopeMirrorRig: KaleidoscopeMirrorRig = .twoMirrorRosette
     public var kaleidoscopeChamberTumble: Double = 0.35
     /// The panorama planet's settings and photo; nil in projects saved before it existed.
-    public var planet: KroutonPlanetSettings?
+    public var planet: PlanetSettings?
     public var planetPhotoPath: String?
-    public var printSettings: KroutonLabelPrintSettings?
+    public var printSettings: LabelPrintSettings?
     public var useVisionForegroundCutout: Bool = false
     public var topArcRadiusMM: Double = 47.0
     public var bottomArcRadiusMM: Double = 45.0
     public var arcLetterSpacing: Double = 1.0
-    public var textElements: [KroutonLabelTextElement] = []
+    public var textElements: [LabelTextElement] = []
     public var gradientMidpointRatio: Double = 0.50
-    public var bgAdjustments: KroutonBackgroundAdjustments = KroutonBackgroundAdjustments()
-    public var vectorShapeLayers: [KroutonVectorShapeLayer] = []
+    public var bgAdjustments: BackgroundAdjustments = BackgroundAdjustments()
+    public var vectorShapeLayers: [VectorShapeLayer] = []
     var renderedPreviewPNGBase64: String?
 
     public init(

@@ -16,7 +16,7 @@ final class ImageFileSinkTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         try Data(repeating: 0xAB, count: 8192).write(to: url)
 
-        let sink = try KroutonImageFileSink(url: url, totalBytes: 8192, keepingExistingData: false)
+        let sink = try ImageFileSink(url: url, totalBytes: 8192, keepingExistingData: false)
         try sink.write([UInt8](repeating: 0x11, count: 2048), atByte: 0)
         try sink.close()
 
@@ -32,7 +32,7 @@ final class ImageFileSinkTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         try Data(repeating: 0xAB, count: 8192).write(to: url)
 
-        let sink = try KroutonImageFileSink(url: url, totalBytes: 8192)
+        let sink = try ImageFileSink(url: url, totalBytes: 8192)
         try sink.write([UInt8](repeating: 0x11, count: 2048), atByte: 2048)
         try sink.close()
 

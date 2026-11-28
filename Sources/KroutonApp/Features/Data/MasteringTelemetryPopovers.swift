@@ -12,9 +12,9 @@ import VideoKit
 
 // MARK: - Inspector Popovers
 
-struct KroutonHybridLBAMapPopoverView: View {
-    var store: KroutonStateStore
-    let activeSpec: KroutonOpticalWorkflowSpec
+struct HybridLBAMapPopoverView: View {
+    var store: StateStore
+    let activeSpec: OpticalWorkflowSpec
 
     var body: some View {
         let plan = store.planLiveHybridDataLayout(
@@ -38,7 +38,7 @@ struct KroutonHybridLBAMapPopoverView: View {
                     LBA \(plan.udfAnchorAVDPLBA): ECMA-167 UDF Anchor (AVDP)
                     TOTAL SECTORS: \(plan.totalSectorsLBA) (\(plan.totalBytes) bytes)
                     """
-                    KroutonOSDesktopBridge.copyTextToClipboard(report)
+                    OSDesktopBridge.copyTextToClipboard(report)
                 } label: {
                     Label("Copy Map", systemImage: "doc.on.doc")
                         .font(.caption.bold())
@@ -99,8 +99,8 @@ struct KroutonHybridLBAMapPopoverView: View {
     }
 }
 
-struct KroutonAudioCuePopoverView: View {
-    var store: KroutonStateStore
+struct AudioCuePopoverView: View {
+    var store: StateStore
 
     private var project: AudioProject { store.audioController.project }
 
@@ -141,7 +141,7 @@ struct KroutonAudioCuePopoverView: View {
                 Spacer()
                 if let cueText {
                     Button {
-                        KroutonOSDesktopBridge.copyTextToClipboard(cueText)
+                        OSDesktopBridge.copyTextToClipboard(cueText)
                     } label: {
                         Label("Copy .CUE", systemImage: "doc.on.doc")
                             .font(.caption.bold())
@@ -192,14 +192,14 @@ struct KroutonAudioCuePopoverView: View {
     }
 }
 
-struct KroutonVideoBitratePopoverView: View {
-    var store: KroutonStateStore
-    let spec: KroutonOpticalWorkflowSpec
+struct VideoBitratePopoverView: View {
+    var store: StateStore
+    let spec: OpticalWorkflowSpec
     let isBluRay: Bool
     let isDualLayer: Bool
 
     var body: some View {
-        let medium: KroutonVideoTargetMedium = {
+        let medium: VideoTargetMedium = {
             if isBluRay {
                 return isDualLayer ? .bd50DualLayer : .bd25SingleLayer
             } else {
@@ -239,7 +239,7 @@ struct KroutonVideoBitratePopoverView: View {
                     DVD-9 -> DVD-5 SHRINK RATIO: \(String(format: "%.1f%%", shrinkPlan.requantizationRatio * 100.0))
                     ESTIMATED OUTPUT: \(shrinkPlan.estimatedOutputBytes) bytes (Preserve Menus: \(shrinkPlan.preserveMenusAndExtras))
                     """
-                    KroutonOSDesktopBridge.copyTextToClipboard(summary)
+                    OSDesktopBridge.copyTextToClipboard(summary)
                 } label: {
                     Label("Copy Budget", systemImage: "doc.on.doc")
                         .font(.caption.bold())
@@ -283,9 +283,9 @@ struct KroutonVideoBitratePopoverView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
 
             let totalLBA = max(0, stagedBytes / 2048)
-            let sampleCells: [KroutonDVD9CellDescriptor] = store.stagedFiles.enumerated().map { idx, entry in
+            let sampleCells: [DVD9CellDescriptor] = store.stagedFiles.enumerated().map { idx, entry in
                 let sectors = max(1, entry.byteSize / 2048)
-                return KroutonDVD9CellDescriptor(cellID: idx + 1, originalStartSectorLBA: 0, originalSectorCountLBA: sectors, hadDualLayerBreakPause: totalLBA > 2_086_912 && idx == 0)
+                return DVD9CellDescriptor(cellID: idx + 1, originalStartSectorLBA: 0, originalSectorCountLBA: sectors, hadDualLayerBreakPause: totalLBA > 2_086_912 && idx == 0)
             }
             let blueprint = VideoDiscPlanner.buildDVD9ToDVD5MenuShrinkBlueprint(
                 menuVobBytes: extrasBytes,

@@ -7,7 +7,7 @@ import SwiftUI
 // MARK: - Guided Tours
 
 /// The part of the main window a tour step highlights.
-enum KroutonTutorialTargetZone: String, Sendable, Equatable {
+enum TutorialTargetZone: String, Sendable, Equatable {
     case leftFormatSidebar
     case centerMasteringDeck
     case centerWorkspaceBody
@@ -16,7 +16,7 @@ enum KroutonTutorialTargetZone: String, Sendable, Equatable {
 }
 
 /// The guided tours in Help › Guided Tours. The raw values are identifiers, never shown.
-enum KroutonGuidedTutorialID: String, CaseIterable, Identifiable, Sendable {
+enum GuidedTutorialID: String, CaseIterable, Identifiable, Sendable {
     case redBookCrossfade = "red-book-crossfade"
     case multiBurnerPool = "multi-burner-pool"
     case multiDiscSpanning = "multi-disc-spanning"
@@ -54,9 +54,9 @@ enum KroutonGuidedTutorialID: String, CaseIterable, Identifiable, Sendable {
 
 /// One step of a tour: what to highlight, what to say, and the optional button that does the
 /// step's action for you (`performLiveStepAction`).
-struct KroutonGuidedTutorialStep: Identifiable, Sendable, Equatable {
+struct GuidedTutorialStep: Identifiable, Sendable, Equatable {
     let id: Int
-    let zone: KroutonTutorialTargetZone
+    let zone: TutorialTargetZone
     let headline: String
     let body: String
     let shortcutHint: String
@@ -71,29 +71,29 @@ struct KroutonGuidedTutorialStep: Identifiable, Sendable, Equatable {
 final class TutorialController {
     static let shared = TutorialController()
 
-    var activeTutorial: KroutonGuidedTutorialID? = nil
+    var activeTutorial: GuidedTutorialID? = nil
     var currentStepIndex: Int = 0
 
     var isRunning: Bool { activeTutorial != nil }
 
-    var activeSteps: [KroutonGuidedTutorialStep] {
+    var activeSteps: [GuidedTutorialStep] {
         guard let activeTutorial else { return [] }
         return Self.steps(for: activeTutorial)
     }
 
-    var currentStep: KroutonGuidedTutorialStep? {
+    var currentStep: GuidedTutorialStep? {
         let list = activeSteps
         guard list.indices.contains(currentStepIndex) else { return nil }
         return list[currentStepIndex]
     }
 
-    func start(_ tutorial: KroutonGuidedTutorialID, store: KroutonStateStore, driveController: DriveController) {
+    func start(_ tutorial: GuidedTutorialID, store: StateStore, driveController: DriveController) {
         activeTutorial = tutorial
         currentStepIndex = 0
         applyWorkspaceContextForCurrentStep(store: store, driveController: driveController)
     }
 
-    func nextStep(store: KroutonStateStore, driveController: DriveController) {
+    func nextStep(store: StateStore, driveController: DriveController) {
         let list = activeSteps
         if currentStepIndex + 1 < list.count {
             currentStepIndex += 1
@@ -103,7 +103,7 @@ final class TutorialController {
         }
     }
 
-    func previousStep(store: KroutonStateStore, driveController: DriveController) {
+    func previousStep(store: StateStore, driveController: DriveController) {
         if currentStepIndex > 0 {
             currentStepIndex -= 1
             applyWorkspaceContextForCurrentStep(store: store, driveController: driveController)
@@ -115,7 +115,7 @@ final class TutorialController {
         currentStepIndex = 0
     }
 
-    func performLiveStepAction(store: KroutonStateStore, driveController: DriveController) {
+    func performLiveStepAction(store: StateStore, driveController: DriveController) {
         guard let tut = activeTutorial else { return }
         switch (tut, currentStepIndex) {
         case (.redBookCrossfade, 1):
@@ -135,13 +135,13 @@ final class TutorialController {
         }
     }
 
-    private func applyWorkspaceContextForCurrentStep(store: KroutonStateStore, driveController: DriveController) {
+    private func applyWorkspaceContextForCurrentStep(store: StateStore, driveController: DriveController) {
         guard let tut = activeTutorial else { return }
         switch tut {
         case .redBookCrossfade:
             store.selectedCategory = .burn
-            store.selectedTaskID = KroutonFormatID.cdDA.rawValue
-            store.syncDefaultDestinationForCategory(.burn, taskID: KroutonFormatID.cdDA.rawValue, driveController: driveController)
+            store.selectedTaskID = FormatID.cdDA.rawValue
+            store.syncDefaultDestinationForCategory(.burn, taskID: FormatID.cdDA.rawValue, driveController: driveController)
         case .multiBurnerPool:
             store.selectedCategory = .burn
             if store.poolTotalCopies < 3 {
@@ -149,19 +149,19 @@ final class TutorialController {
             }
         case .multiDiscSpanning:
             store.selectedCategory = .burn
-            store.selectedTaskID = KroutonFormatID.dataHybrid.rawValue
-            store.syncDefaultDestinationForCategory(.burn, taskID: KroutonFormatID.dataHybrid.rawValue, driveController: driveController)
+            store.selectedTaskID = FormatID.dataHybrid.rawValue
+            store.syncDefaultDestinationForCategory(.burn, taskID: FormatID.dataHybrid.rawValue, driveController: driveController)
         case .polarLabelStudio:
             store.selectedCategory = .label
             store.selectedTaskID = "label-manual"
         }
     }
 
-    static func steps(for tutorial: KroutonGuidedTutorialID) -> [KroutonGuidedTutorialStep] {
+    static func steps(for tutorial: GuidedTutorialID) -> [GuidedTutorialStep] {
         switch tutorial {
         case .redBookCrossfade:
             return [
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 0,
                     zone: .leftFormatSidebar,
                     headline: "1. Choose Audio CD",
@@ -169,7 +169,7 @@ final class TutorialController {
                     shortcutHint: "⌃⌘2 • Red Book Audio CD",
                     actionButtonTitle: nil
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 1,
                     zone: .centerMasteringDeck,
                     headline: "2. Add CD-Text and Check the Cue Sheet",
@@ -177,7 +177,7 @@ final class TutorialController {
                     shortcutHint: "⌃⌘U • Inspect Cue Sheet",
                     actionButtonTitle: "Show the Cue Sheet"
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 2,
                     zone: .centerWorkspaceBody,
                     headline: "3. Shape a Crossfade",
@@ -185,7 +185,7 @@ final class TutorialController {
                     shortcutHint: "⌥⌘M • Track Montage Editor",
                     actionButtonTitle: "Open the Track Montage Editor"
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 3,
                     zone: .rightBurnerPool,
                     headline: "4. Set the Burner and Burn",
@@ -196,7 +196,7 @@ final class TutorialController {
             ]
         case .multiBurnerPool:
             return [
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 0,
                     zone: .rightBurnerPool,
                     headline: "1. Burners Above, Waiting Discs Below",
@@ -204,7 +204,7 @@ final class TutorialController {
                     shortcutHint: "⇧⌘D • Add Destination Card",
                     actionButtonTitle: nil
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 1,
                     zone: .rightBurnerPool,
                     headline: "2. Queue Several Copies",
@@ -212,7 +212,7 @@ final class TutorialController {
                     shortcutHint: "1× to 99× • Copies",
                     actionButtonTitle: "Add 2 Copies"
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 2,
                     zone: .rightBurnerPool,
                     headline: "3. Auto-Assign or Ask Each Time",
@@ -220,7 +220,7 @@ final class TutorialController {
                     shortcutHint: "Auto-Assign / Ask / Manual",
                     actionButtonTitle: "Turn Auto-Load On or Off"
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 3,
                     zone: .rightBurnerPool,
                     headline: "4. Watch Each Burner",
@@ -231,7 +231,7 @@ final class TutorialController {
             ]
         case .multiDiscSpanning:
             return [
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 0,
                     zone: .leftFormatSidebar,
                     headline: "1. Choose a Data Disc",
@@ -239,7 +239,7 @@ final class TutorialController {
                     shortcutHint: "⌃⌘1 • Hybrid ISO-9660 + Joliet + UDF",
                     actionButtonTitle: nil
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 1,
                     zone: .centerMasteringDeck,
                     headline: "2. See Where Things Go on the Disc",
@@ -247,7 +247,7 @@ final class TutorialController {
                     shortcutHint: "⌃⌘L • Inspect LBA Layout",
                     actionButtonTitle: "Show the Sector Map"
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 2,
                     zone: .centerCapacityBar,
                     headline: "3. More Than One Disc's Worth",
@@ -255,7 +255,7 @@ final class TutorialController {
                     shortcutHint: "Capacity Bar",
                     actionButtonTitle: nil
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 3,
                     zone: .rightBurnerPool,
                     headline: "4. A Set Survives a Quit",
@@ -266,7 +266,7 @@ final class TutorialController {
             ]
         case .polarLabelStudio:
             return [
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 0,
                     zone: .leftFormatSidebar,
                     headline: "1. Open the Label Workspace",
@@ -274,7 +274,7 @@ final class TutorialController {
                     shortcutHint: "⌘4 • Disc Label",
                     actionButtonTitle: nil
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 1,
                     zone: .centerMasteringDeck,
                     headline: "2. Let Auto Label Start It",
@@ -282,7 +282,7 @@ final class TutorialController {
                     shortcutHint: "⌘G • 10 mm Alignment Grid",
                     actionButtonTitle: "Show or Hide the Grid"
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 2,
                     zone: .centerWorkspaceBody,
                     headline: "3. Add Text and Shapes",
@@ -290,7 +290,7 @@ final class TutorialController {
                     shortcutHint: "⌘T • Add Curved Text Layer",
                     actionButtonTitle: nil
                 ),
-                KroutonGuidedTutorialStep(
+                GuidedTutorialStep(
                     id: 3,
                     zone: .centerMasteringDeck,
                     headline: "4. Export for Your Printer",

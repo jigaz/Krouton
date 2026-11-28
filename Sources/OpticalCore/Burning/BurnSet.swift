@@ -218,7 +218,7 @@ public struct BurnSetProgress: Sendable, Equatable, Identifiable {
     }
 }
 
-// At launch, `KroutonBurnSetController.loadResumableSet` (in the app) replays the journal,
+// At launch, `BurnSetController.loadResumableSet` (in the app) replays the journal,
 // records every disc that was mid-burn as `.interrupted` (on write-once media that disc is
 // spoiled), and offers to resume a set that isn't complete; resuming burns `remaining` only.
 //

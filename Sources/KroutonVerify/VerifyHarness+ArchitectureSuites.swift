@@ -124,17 +124,17 @@ extension VerifyHarness {
                 h.lint(dirFiles.contains { $0.contains("Workspace") }, "Feature domain \(fDir.lastPathComponent) must contain at least one primary *Workspace*.swift file")
             }
             // Pure-SwiftUI Gate: Features/ and Shell/ use SwiftUI only. The one exception is
-            // Shell/App/KroutonAppKitBridge.swift, for what SwiftUI on macOS has no API for. Looking
+            // Shell/App/AppKitBridge.swift, for what SwiftUI on macOS has no API for. Looking
             // AppKit classes up by name at runtime counts as using AppKit.
             let appKitTokens = ["import AppKit", "import Cocoa", "NSColor", "NSView", "NSImage", "NSApplication.shared",
                                 "NSWorkspace", "NSPasteboard", "NSClassFromString", "NSSelectorFromString"]
             for fileURL in allSwiftFiles {
                 let relPath = fileURL.path.replacingOccurrences(of: rootURL.path + "/", with: "")
                 guard relPath.hasPrefix("Sources/KroutonApp/Features/") || relPath.hasPrefix("Sources/KroutonApp/Shell/"),
-                      relPath != "Sources/KroutonApp/Shell/App/KroutonAppKitBridge.swift" else { continue }
+                      relPath != "Sources/KroutonApp/Shell/App/AppKitBridge.swift" else { continue }
                 let src = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
                 let found = appKitTokens.filter { src.contains($0) }
-                h.check(found.isEmpty, "\(relPath) must use pure SwiftUI; AppKit goes in Shell/App/KroutonAppKitBridge.swift (found \(found.joined(separator: ", ")))")
+                h.check(found.isEmpty, "\(relPath) must use pure SwiftUI; AppKit goes in Shell/App/AppKitBridge.swift (found \(found.joined(separator: ", ")))")
             }
 
             for (clusterKey, combinedSrc) in clusterSourceByPrefix where clusterKey.contains("/KroutonApp/Features/") {
@@ -145,8 +145,8 @@ extension VerifyHarness {
                     && !clusterKey.contains("/Features/Label/")
                     && !clusterKey.contains("/Splice/")
                 if isAuthoringWorkspaceCluster && combinedSrc.contains(": View") {
-                    h.lint(combinedSrc.contains("KroutonMasteringDeckCard"), "Authoring workspace cluster \(shortCluster) must adopt KroutonMasteringDeckCard")
-                    h.lint(combinedSrc.contains("KroutonEmptyDropZoneView"), "Authoring workspace cluster \(shortCluster) must adopt KroutonEmptyDropZoneView")
+                    h.lint(combinedSrc.contains("MasteringDeckCard"), "Authoring workspace cluster \(shortCluster) must adopt MasteringDeckCard")
+                    h.lint(combinedSrc.contains("EmptyDropZoneView"), "Authoring workspace cluster \(shortCluster) must adopt EmptyDropZoneView")
                 }
             }
 
@@ -225,7 +225,7 @@ extension VerifyHarness {
                 // 8. Access-control law: zero redundant `public` declarations in the leaf targets (KroutonApp & KroutonVerify).
                 // KroutonApp is a library only so the Xcode app target can start it: the entry point and the App
                 // Intents package that target names are its only public symbols.
-                let publicEntryFiles = ["Sources/KroutonApp/Shell/CLI/KroutonCLIRunner.swift",
+                let publicEntryFiles = ["Sources/KroutonApp/Shell/CLI/CLIRunner.swift",
                                         "Sources/KroutonApp/Shell/Services/KroutonAppIntents.swift"]
                 if (relPath.hasPrefix("Sources/KroutonApp/") && !publicEntryFiles.contains(relPath)) || relPath.hasPrefix("Sources/KroutonVerify/") {
                     let hasPublicDecl = lines.contains {
@@ -243,9 +243,9 @@ extension VerifyHarness {
                 // 9. Typed Preferences Gate (zero raw UserDefaults.standard or krouton.pref.* outside AppearancePreferences)
                 if relPath.hasPrefix("Sources/KroutonApp/")
                     && relPath != "Sources/KroutonApp/Shell/StateAndModels/AppearancePreferences.swift"
-                    && relPath != "Sources/KroutonApp/Shell/NavigationAndRack/KroutonBurnSetSheetView.swift"
+                    && relPath != "Sources/KroutonApp/Shell/NavigationAndRack/BurnSetSheetView.swift"
                     && relPath != "Sources/KroutonApp/Shell/Services/NotificationPoster.swift"
-                    && relPath != "Sources/KroutonApp/Shell/Services/KroutonOSDesktopBridge.swift" {
+                    && relPath != "Sources/KroutonApp/Shell/Services/OSDesktopBridge.swift" {
                     let hasRawDefaults = lines.contains { $0.contains("UserDefaults.standard") || $0.contains("krouton.pref.") }
                     h.lint(!hasRawDefaults, "\(relPath) must route preferences through typed Defaults")
                 }
@@ -264,8 +264,8 @@ extension VerifyHarness {
                 }
 
                 // 10. Boundary check: UI target must delegate ISO-9660 synthesis to ImageKit
-                if relPath == "Sources/KroutonApp/Shell/StateAndModels/KroutonStateStore+DepotCache.swift" {
-                    h.lint(!src.contains("Primary Volume Descriptor"), "KroutonStateStore+DepotCache must delegate raw ISO synthesis to ImageKit")
+                if relPath == "Sources/KroutonApp/Shell/StateAndModels/StateStore+DepotCache.swift" {
+                    h.lint(!src.contains("Primary Volume Descriptor"), "StateStore+DepotCache must delegate raw ISO synthesis to ImageKit")
                 }
             }
 
@@ -277,20 +277,20 @@ extension VerifyHarness {
     self.runSuite("3. Functional Kit Modules & Type-Safe Optical Workflow Catalog Routing") { h in
     h.check(RedBookAudio.version == "0.1.0-alpha.1", "AudioKit version")
     h.check(VideoDiscPlanner.version == "0.1.0-alpha.1", "VideoKit version")
-    h.check(KroutonHybridImagePlanner.version == "0.1.0-alpha.1", "ImageKit Hybrid Planner version")
+    h.check(HybridImagePlanner.version == "0.1.0-alpha.1", "ImageKit Hybrid Planner version")
     h.check(DiscImageClassifier.version == "0.1.0-alpha.1", "ImageKit Depot version")
     h.check(LabelGeometry.version == "0.1.0-alpha.1", "LabelKit version")
-    let autoTrack = KroutonTrackAutoIdentifier.identifyTrack(url: URL(fileURLWithPath: "/tmp/01 - Solar Echoes.wav"), trackNumber: 1, fallbackPerformer: "Krouton Studio")
-    h.check(!autoTrack.title.isEmpty && !autoTrack.performer.isEmpty, "KroutonTrackAutoIdentifier must parse track metadata conservatively")
+    let autoTrack = TrackAutoIdentifier.identifyTrack(url: URL(fileURLWithPath: "/tmp/01 - Solar Echoes.wav"), trackNumber: 1, fallbackPerformer: "Krouton Studio")
+    h.check(!autoTrack.title.isEmpty && !autoTrack.performer.isEmpty, "TrackAutoIdentifier must parse track metadata conservatively")
     let pyramid = PeakPyramid(mono: [Float](repeating: 0.42, count: 1176))
     h.check(!pyramid.levels.isEmpty && pyramid.levels[0].maxima.count == 2, "PeakPyramid must compute 588-sample Red Book frame peaks")
     h.check(SpoolHostCheck.isAllowedLANEndpoint("http://192.168.1.50:7420") && !SpoolHostCheck.isAllowedLANEndpoint("https://example.com:7420"), "SpoolHostCheck must enforce RFC-1918 / mDNS LAN boundary")
 
-    let formats = KroutonOpticalWorkflowCatalog.defaultFormats
+    let formats = OpticalWorkflowCatalog.defaultFormats
     h.check(formats.count == 28, "Expected 28 canonical optical recipes, found \(formats.count)")
 
     for spec in formats {
-        h.check(spec.formatID != nil, "Recipe '\(spec.id)' must map to a valid KroutonFormatID enum case")
+        h.check(spec.formatID != nil, "Recipe '\(spec.id)' must map to a valid FormatID enum case")
         h.check(!spec.exactShortDisplayName.isEmpty, "Recipe '\(spec.id)' must have a non-empty exactShortDisplayName")
 
         if spec.filterGroup == .console {
@@ -305,18 +305,18 @@ extension VerifyHarness {
     }
 
     // Verify per-console specialized extensions
-    let wii = formats.first { $0.id == KroutonFormatID.consoleWii.rawValue }!
+    let wii = formats.first { $0.id == FormatID.consoleWii.rawValue }!
     h.check(wii.allowedFileExtensions.contains("rvz") && wii.allowedFileExtensions.contains("wbfs"), "Wii must allow .rvz and .wbfs")
     h.check(!wii.allowedFileExtensions.contains("ccd"), "Wii must not allow PS1 .ccd")
 
-    let ps1 = formats.first { $0.id == KroutonFormatID.consolePS1.rawValue }!
+    let ps1 = formats.first { $0.id == FormatID.consolePS1.rawValue }!
     h.check(ps1.allowedFileExtensions.contains("cue") && ps1.allowedFileExtensions.contains("ccd"), "PS1 must allow .cue and .ccd")
     h.check(!ps1.allowedFileExtensions.contains("wbfs"), "PS1 must not allow Wii .wbfs")
 
     // Verify Copy Task IDs
-    h.check(KroutonCopyTaskID.allCases.count == 4, "Expected 4 canonical KroutonCopyTaskID cases")
-    h.check(KroutonFormatID.cdDA.usesRawCueBinImage && KroutonFormatID.consolePS1.usesRawCueBinImage && !KroutonFormatID.dvdVideo.usesRawCueBinImage, "KroutonFormatID.usesRawCueBinImage must classify raw .cue/.bin formats")
-    h.check(KroutonFormatID.dataAppleAPFS.usesAppleDiskImage && KroutonFormatID.macos9HFS.usesAppleDiskImage && !KroutonFormatID.dataHybrid.usesAppleDiskImage, "KroutonFormatID.usesAppleDiskImage must classify Apple .dmg formats")
+    h.check(CopyTaskID.allCases.count == 4, "Expected 4 canonical CopyTaskID cases")
+    h.check(FormatID.cdDA.usesRawCueBinImage && FormatID.consolePS1.usesRawCueBinImage && !FormatID.dvdVideo.usesRawCueBinImage, "FormatID.usesRawCueBinImage must classify raw .cue/.bin formats")
+    h.check(FormatID.dataAppleAPFS.usesAppleDiskImage && FormatID.macos9HFS.usesAppleDiskImage && !FormatID.dataHybrid.usesAppleDiskImage, "FormatID.usesAppleDiskImage must classify Apple .dmg formats")
     }
     }
 
@@ -327,7 +327,7 @@ extension VerifyHarness {
     ) {
         let menuClusterText = clusterSourceByPrefix.first { $0.key.hasSuffix("/KroutonMenuCommands") }?.value ?? ""
         h.lint(menuClusterText.contains("CommandGroup(replacing: .appSettings)"), "KroutonMenuCommands cluster must register canonical .appSettings CommandGroup")
-        h.lint(menuClusterText.contains("func selectBurnFormat(_ format: KroutonFormatID)") && !menuClusterText.contains("selectBurnFormat(\""), "KroutonMenuCommands must dispatch burn formats via typed KroutonFormatID")
+        h.lint(menuClusterText.contains("func selectBurnFormat(_ format: FormatID)") && !menuClusterText.contains("selectBurnFormat(\""), "KroutonMenuCommands must dispatch burn formats via typed FormatID")
 
         // Dynamically discover all Notification.Name.kroutonMenu* definitions and verify end-to-end Publisher + Subscriber wiring
         let notifRegex = try! NSRegularExpression(pattern: #"static\s+let\s+(kroutonMenu[A-Za-z0-9_]+)\s*=\s*Notification\.Name"#)

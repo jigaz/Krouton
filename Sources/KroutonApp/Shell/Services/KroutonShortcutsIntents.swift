@@ -34,8 +34,8 @@ enum KroutonShortcutDiscMedium: String, AppEnum, CaseIterable, Sendable {
         .bdxl128: "BDXL Quad-Layer (128 GB)"
     ]
 
-    var spanningMedium: KroutonSpanningDiscMedium {
-        KroutonSpanningDiscMedium(rawValue: rawValue) ?? .dvd5Single
+    var spanningMedium: SpanningDiscMedium {
+        SpanningDiscMedium(rawValue: rawValue) ?? .dvd5Single
     }
 }
 
@@ -125,7 +125,7 @@ struct KroutonPlanMultiDiscSpanIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let entries: [KroutonStagedFileEntry] = filePaths.compactMap { raw in
+        let entries: [StagedFileEntry] = filePaths.compactMap { raw in
             let path = (raw as NSString).expandingTildeInPath
             let url = URL(fileURLWithPath: path)
             guard FileManager.default.fileExists(atPath: url.path) else { return nil }

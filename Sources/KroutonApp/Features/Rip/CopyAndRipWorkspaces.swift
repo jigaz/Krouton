@@ -9,7 +9,7 @@ import os
 // MARK: - CopyAndRipWorkspaces
 
 /// Lets the Stop buttons cancel a rip that runs off the main actor: the whole rip, or single tracks.
-final class KroutonRipCancelToken: Sendable {
+final class RipCancelToken: Sendable {
     private struct State: Sendable {
         var isCancelled: Bool = false
         var cancelledTracks: Set<Int> = []
@@ -31,11 +31,11 @@ final class KroutonRipCancelToken: Sendable {
 
 /// The Copy workspace: Duplicate Disc, Rip Audio CD, Extract Video Disc and Rescue a Damaged
 /// Disc, chosen by `store.selectedCopyTaskID`.
-struct KroutonCopyAndRipWorkspaceView: View {
-    var store: KroutonStateStore
-    let primarySelectedDrive: KroutonOpticalDriveInfo?
+struct CopyAndRipWorkspaceView: View {
+    var store: StateStore
+    let primarySelectedDrive: OpticalDriveInfo?
 
-    @State var audioRipCodec: KroutonRipCodec = .flac
+    @State var audioRipCodec: RipCodec = .flac
     @State var audioRipGenerateCueLog: Bool = true
     // No error-correction switch: rips read the AIFF files macOS mounts for an audio CD, and
     // the drive's own error correction is all there is on that path.
@@ -46,18 +46,18 @@ struct KroutonCopyAndRipWorkspaceView: View {
     @State var copySourceOverrideLabel: String = ""
     @State var copyOutputFolderPath: String = "~/Music/Krouton Rips"
     @State var copyStatusBanner: String = ""
-    @State var audioRipTracks: [KroutonRipTrackItem] = []
-    @State var mountedCDSnapshot: KroutonMountedAudioCDSnapshot? = nil
+    @State var audioRipTracks: [RipTrackItem] = []
+    @State var mountedCDSnapshot: MountedAudioCDSnapshot? = nil
     @State var scannedVideoDisc: ScannedOpticalVideoDisc? = nil
     @State var isRippingCD: Bool = false
     @State var isScanningTOC: Bool = false
     @State var ripProgressFraction: Double = 0.0
     @State var activeRippingTrackNum: Int? = nil
     @State var perTrackProgress: [Int: Double] = [:]
-    @State var ripCancelToken = KroutonRipCancelToken()
+    @State var ripCancelToken = RipCancelToken()
     @State var showCDInfoPopover: Bool = false
     // These album fields, with the album title and artist and each track's name, are written
-    // into every ripped file after it is saved (`KroutonAudioTagWriter`: Vorbis comments in FLAC,
+    // into every ripped file after it is saved (`AudioTagWriter`: Vorbis comments in FLAC,
     // iTunes metadata in M4A, LIST/INFO in WAV, NAME/AUTH/ANNO in AIFF).
     @State var cdInfoComposer: String = ""
     @State var cdInfoGenre: String = ""
@@ -65,7 +65,7 @@ struct KroutonCopyAndRipWorkspaceView: View {
     @State var cdInfoDiscNumber: String = "1"
     @State var cdInfoDiscTotal: String = "1"
     @State var cdInfoIsCompilation: Bool = false
-    @State var videoExtractTitles: [KroutonVideoExtractTitleItem] = []
+    @State var videoExtractTitles: [VideoExtractTitleItem] = []
 
     var body: some View {
         let isShrinkTask = (store.selectedCopyTaskID == .duplicateDisc)
@@ -157,7 +157,7 @@ struct KroutonCopyAndRipWorkspaceView: View {
     func headerTitleBlock(isAudioRipTask: Bool, isShrinkTask: Bool, subtitle: String) -> some View {
         let isRescueTask = store.selectedCopyTaskID == .rescueDisc
         HStack(spacing: 8) {
-            KroutonStyledIconBadge(
+            StyledIconBadge(
                 sfSymbol: isRescueTask ? "lifepreserver.fill" : (isAudioRipTask ? "waveform.circle.fill" : (isShrinkTask ? "doc.on.doc.fill" : "film.stack.fill")),
                 tintColor: store.activeAccent, style: store.iconWidgetStyle, size: 28, symbolSize: 14
             )
@@ -245,7 +245,7 @@ struct KroutonCopyAndRipWorkspaceView: View {
 
     var videoDiscExtractWorkspaceDeck: some View {
         VStack(alignment: .leading, spacing: 10) {
-            KroutonMasteringDeckCard(store: store) {
+            MasteringDeckCard(store: store) {
                 HStack(spacing: 14) {
                     Picker(KroutonL10n.tr("Mode:"), selection: $videoExtractMode) {
                         Text("MKV, all audio and subtitles (needs ffmpeg)").tag("Lossless MKV Remux")
@@ -258,7 +258,7 @@ struct KroutonCopyAndRipWorkspaceView: View {
             }
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(videoExtractTitles.filter { $0.seconds >= videoExtractMinSeconds }) { (item: KroutonVideoExtractTitleItem) in
+                    ForEach(videoExtractTitles.filter { $0.seconds >= videoExtractMinSeconds }) { (item: VideoExtractTitleItem) in
                         HStack(spacing: 10) {
                             Toggle("", isOn: Binding(
                                 get: { videoExtractSelectedTitles.contains(item.id) },
@@ -283,7 +283,7 @@ struct KroutonCopyAndRipWorkspaceView: View {
         let sourceBytes = max(store.totalStagedBytes, scannedVideoDisc?.totalBytes ?? 0)
         let plan = VideoDiscPlanner.planDVD9ToDVD5Shrink(mainFeatureBytes: sourceBytes, menusAndExtrasBytes: 0, preserveMenusAndExtras: store.preserveMenusAndExtras)
         return VStack(alignment: .leading, spacing: 10) {
-            KroutonMasteringDeckCard(store: store) {
+            MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 14) {
                         Toggle(KroutonL10n.tr("Fit Dual-Layer DVD-9 (8.5 GB) onto Single-Layer DVD-5 (4.7 GB)"), isOn: Bindable(store).fitToDiscDVD9Shrink).toggleStyle(.checkbox).font(.caption.bold())
@@ -301,12 +301,12 @@ struct KroutonCopyAndRipWorkspaceView: View {
     /// volume; sector-level rescue of data discs is its own task (CopyAndRipWorkspaces+RescueUX).
     @ViewBuilder
     func unifiedOpticalRescueMapCard(showVideoHandoff: Bool) -> some View {
-        let outcomes = audioRipTracks.map { KroutonRipTrackOutcome(status: $0.arStatus) }
+        let outcomes = audioRipTracks.map { RipTrackOutcome(status: $0.arStatus) }
         let ripped = outcomes.filter { $0 == .ripped }.count
         let failed = outcomes.filter { $0 == .readError }.count
         let cancelled = outcomes.filter { $0 == .cancelled }.count
         let waiting = outcomes.filter { $0 == .notRipped }.count
-        KroutonMasteringDeckCard(store: store) {
+        MasteringDeckCard(store: store) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "lifepreserver.fill").foregroundStyle(store.activeAccent)
@@ -315,12 +315,12 @@ struct KroutonCopyAndRipWorkspaceView: View {
                     Spacer(minLength: 4)
                     Button(KroutonL10n.tr("Copy Results")) {
                         let lines = audioRipTracks.map { String(format: "Track %02d: %@", $0.num, $0.arStatus) }
-                        KroutonOSDesktopBridge.copyTextToClipboard(lines.joined(separator: "\n"))
+                        OSDesktopBridge.copyTextToClipboard(lines.joined(separator: "\n"))
                         copyStatusBanner = "Copied Track Rip Results to Clipboard"
                     }.buttonStyle(.bordered).controlSize(.mini).fixedSize().disabled(audioRipTracks.isEmpty)
                     if showVideoHandoff {
                         Button(KroutonL10n.tr("Send to Video Author ->")) {
-                            store.selectedTaskID = KroutonFormatID.dvdVideo.rawValue
+                            store.selectedTaskID = FormatID.dvdVideo.rawValue
                             copyStatusBanner = "Routed Extracted Stream to DVD/BDMV Authoring Deck"
                         }.buttonStyle(.borderedProminent).tint(store.uiSecondaryAccent).controlSize(.mini).fixedSize()
                     }
@@ -350,7 +350,7 @@ struct KroutonCopyAndRipWorkspaceView: View {
 }
 
 /// A track's rip outcome, read from the status text the ripper writes for it.
-enum KroutonRipTrackOutcome: Equatable {
+enum RipTrackOutcome: Equatable {
     case ripped
     case readError
     case cancelled

@@ -3,11 +3,11 @@ import OpticalCore
 
 // MARK: - Catalog Records
 
-extension KroutonHFSImageWriter {
+extension HFSImageWriter {
     /// Every catalog record, in catalog order: for each folder its record (under its parent)
     /// and its thread (under itself, with an empty name); for each file its record.
-    static func catalogRecords(_ items: [Item], stamp: UInt32, blockSize: UInt64) -> [KroutonHFSBTree.Record] {
-        var records: [KroutonHFSBTree.Record] = []
+    static func catalogRecords(_ items: [Item], stamp: UInt32, blockSize: UInt64) -> [HFSBTree.Record] {
+        var records: [HFSBTree.Record] = []
         for item in items {
             let parentID: UInt32 = item.cnid == 2 ? 1 : items[item.parent].cnid
             if item.isDir {
@@ -17,7 +17,7 @@ extension KroutonHFSImageWriter {
                 records.append(.init(parent: parentID, name: item.name, data: fileRecord(item, blockSize: blockSize)))
             }
         }
-        return records.sorted { KroutonHFSOrder.precedes(($0.parent, $0.name), ($1.parent, $1.name)) }
+        return records.sorted { HFSOrder.precedes(($0.parent, $0.name), ($1.parent, $1.name)) }
     }
 
     /// cdrDirRec, 70 bytes.

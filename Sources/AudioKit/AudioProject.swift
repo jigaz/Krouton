@@ -32,17 +32,17 @@ public struct AudioTrack: DiscBreakableItem, Identifiable, Equatable, Codable, S
     /// Length from the quick header probe, used for provisional spanning while `frameCount` is nil.
     public var probedFrameCount: Int64? = nil
     /// The boundary between this track and the next one. Ignored on the last track.
-    public var transitionToNext: KroutonTrackTransitionSpec
+    public var transitionToNext: TrackTransitionSpec
     /// Fields the user typed. A metadata rescan never overwrites these.
     public var userEdited: Set<Field>
     /// True when the user put a disc break before this track.
     public var startsNewDisc: Bool = false
     /// Disc metadata kept on the track that starts a manual disc, so adding an earlier break
     /// doesn't move this disc's title onto other music.
-    var manualDiscMetadata: KroutonDiscVolumeMetadata? = nil
+    var manualDiscMetadata: DiscVolumeMetadata? = nil
 
     public init(id: UUID = UUID(), source: URL, title: String = "", performer: String = "",
-                frameCount: Int64? = nil, transitionToNext: KroutonTrackTransitionSpec) {
+                frameCount: Int64? = nil, transitionToNext: TrackTransitionSpec) {
         self.id = id
         self.source = source
         self.title = title
@@ -117,20 +117,20 @@ public struct AudioProject: Equatable, Codable, Sendable {
     /// Writes CD-Text when burning.
     public var writeCDText: Bool
     /// Applied to tracks as they are added.
-    public var defaultTransition: KroutonTrackTransitionSpec
+    public var defaultTransition: TrackTransitionSpec
     /// The disc size the project is planned for.
-    public var targetDiscMedium: KroutonSpanningDiscMedium = .cd80Min700MB
+    public var targetDiscMedium: SpanningDiscMedium = .cd80Min700MB
     /// Per-disc metadata by disc number (from 1). Kept while a disc is briefly gone from the
     /// plan, so its names come back with it.
-    public var discMetadata: [Int: KroutonDiscVolumeMetadata] = [:]
+    public var discMetadata: [Int: DiscVolumeMetadata] = [:]
     /// Manual-break metadata anchored to the first track ID of that manual disc.
-    public var anchoredDiscMetadata: [UUID: KroutonDiscVolumeMetadata] = [:]
+    public var anchoredDiscMetadata: [UUID: DiscVolumeMetadata] = [:]
     /// The tracks, in disc order. Change them through the methods below.
     public private(set) var tracks: [AudioTrack]
 
     public init(albumTitle: String = "", albumPerformer: String = "", upc: String = "",
                 writeCDText: Bool = true,
-                defaultTransition: KroutonTrackTransitionSpec = KroutonTrackTransitionSpec()) {
+                defaultTransition: TrackTransitionSpec = TrackTransitionSpec()) {
         self.albumTitle = albumTitle
         self.albumPerformer = albumPerformer
         self.upc = upc
@@ -200,7 +200,7 @@ public struct AudioProject: Equatable, Codable, Sendable {
             let v = scalar.value
             return v >= 0x20 && !(0x7F...0x9F).contains(v)
         }
-        let clean = KroutonCDTextSanitizer.sanitize(String(String.UnicodeScalarView(strippedControls)))
+        let clean = CDTextSanitizer.sanitize(String(String.UnicodeScalarView(strippedControls)))
         return String(clean.prefix(maxLength))
     }
 
@@ -210,7 +210,7 @@ public struct AudioProject: Equatable, Codable, Sendable {
     }
 
     /// Batch-updates transitions on all tracks in `ids`.
-    public mutating func applyBatchTransition(_ ids: Set<UUID>, transform: (KroutonTrackTransitionSpec) -> KroutonTrackTransitionSpec) {
+    public mutating func applyBatchTransition(_ ids: Set<UUID>, transform: (TrackTransitionSpec) -> TrackTransitionSpec) {
         for i in tracks.indices where ids.contains(tracks[i].id) {
             var updated = transform(tracks[i].transitionToNext)
             updated.id = tracks[i].transitionToNext.id
@@ -316,7 +316,7 @@ public struct AudioProject: Equatable, Codable, Sendable {
 }
 
 // Status: the session saves `AudioProject`, and `compileCueSheet()` writes INDEX lines
-// from `AudioTrackLayout`. `KroutonRedBookTrack` is still derived for older APIs
+// from `AudioTrackLayout`. `RedBookTrack` is still derived for older APIs
 // (`derivedRedBookCubes`); delete it once nothing reads `store.redBookTracks`.
 //
 // Invariants worth unit tests (none checks them yet):
@@ -326,25 +326,25 @@ public struct AudioProject: Equatable, Codable, Sendable {
 //   - applyScanned never changes a field listed in userEdited
 
 extension AudioProject {
-    /// The tracks as `KroutonRedBookTrack`s, for older APIs that still expect them. Track i's
+    /// The tracks as `RedBookTrack`s, for older APIs that still expect them. Track i's
     /// pause comes from track i-1's `transitionToNext`.
-    public var derivedRedBookCubes: [KroutonRedBookTrack] {
+    public var derivedRedBookCubes: [RedBookTrack] {
         let computedLayout = layout().layout
         return tracks.enumerated().map { idx, track in
-            let prevSpec: KroutonTrackTransitionSpec? = idx > 0 ? tracks[idx - 1].transitionToNext : nil
+            let prevSpec: TrackTransitionSpec? = idx > 0 ? tracks[idx - 1].transitionToNext : nil
             let preGap: Double = {
                 guard let prev = prevSpec else { return 0.0 }
                 return prev.isCrossfading ? 0.0 : prev.preGapSeconds
             }()
             let xfade: Double = prevSpec?.isCrossfading == true ? (prevSpec?.overlapSeconds ?? 0.0) : 0.0
-            let style: KroutonTrackPregapStyle = {
+            let style: TrackPregapStyle = {
                 guard let prev = prevSpec else { return .gapless0s }
                 if prev.isCrossfading { return .jamCrossfade }
                 return prev.preGapSeconds <= 0.01 ? .gapless0s : .standard2s
             }()
             let frames = track.frameCount ?? computedLayout.flatMap { idx < $0.count ? $0[idx].index01 : nil } ?? 0
             let secs = frames > 0 ? (Double(frames) / 75.0) : 0.0
-            return KroutonRedBookTrack(
+            return RedBookTrack(
                 id: track.id,
                 url: track.source,
                 title: track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title,
@@ -402,16 +402,16 @@ extension RedBookAudio {
         masterBinFilename: String = "KROUTON_AUDIO_MASTER.BIN"
     ) -> String {
         var lines: [String] = []
-        let cleanMCN = KroutonCDTextSanitizer.sanitizeMCN(project.upc)
+        let cleanMCN = CDTextSanitizer.sanitizeMCN(project.upc)
         if cleanMCN.count == 13 {
             lines.append("CATALOG \(cleanMCN)")
         }
         if project.writeCDText {
             if !project.albumTitle.isEmpty {
-                lines.append("TITLE \"\(KroutonCDTextSanitizer.sanitize(project.albumTitle))\"")
+                lines.append("TITLE \"\(CDTextSanitizer.sanitize(project.albumTitle))\"")
             }
             if !project.albumPerformer.isEmpty {
-                lines.append("PERFORMER \"\(KroutonCDTextSanitizer.sanitize(project.albumPerformer))\"")
+                lines.append("PERFORMER \"\(CDTextSanitizer.sanitize(project.albumPerformer))\"")
             }
         }
         lines.append("FILE \"\(masterBinFilename)\" BINARY")
@@ -420,11 +420,11 @@ extension RedBookAudio {
             lines.append(String(format: "  TRACK %02d AUDIO", entry.number))
             let rawTitle = track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title
             if project.writeCDText, !rawTitle.isEmpty {
-                lines.append("    TITLE \"\(KroutonCDTextSanitizer.sanitize(rawTitle))\"")
+                lines.append("    TITLE \"\(CDTextSanitizer.sanitize(rawTitle))\"")
             }
             let rawPerf = track.performer.isEmpty ? project.albumPerformer : track.performer
             if project.writeCDText, !rawPerf.isEmpty {
-                lines.append("    PERFORMER \"\(KroutonCDTextSanitizer.sanitize(rawPerf))\"")
+                lines.append("    PERFORMER \"\(CDTextSanitizer.sanitize(rawPerf))\"")
             }
             if track.isrc.count == 12 {
                 lines.append("    ISRC \(track.isrc)")

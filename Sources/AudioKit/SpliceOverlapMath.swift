@@ -30,7 +30,7 @@ public enum SpliceOverlapMath {
     public static func peakUpperBound(
         outgoingTail: FramePeaks,
         incomingHead: FramePeaks,
-        spec: KroutonTrackTransitionSpec
+        spec: TrackTransitionSpec
     ) -> Double? {
         guard spec.isCrossfading else { return nil }
         let frames = Int(spec.overlapRedBookFrames)
@@ -116,7 +116,7 @@ public struct SpliceCanvasGeometry: Equatable, Sendable {
     public let rubberBandSpan: Double?
 
     /// Lays out the editor for `spec`.
-    public init(size: CGSize, spec: KroutonTrackTransitionSpec, horizontalZoom: Double = 1.0, rubberBandSpan: Double? = nil) {
+    public init(size: CGSize, spec: TrackTransitionSpec, horizontalZoom: Double = 1.0, rubberBandSpan: Double? = nil) {
         self.rubberBandSpan = rubberBandSpan
         let w = max(180, size.width), h = max(36, size.height)
         self.size = CGSize(width: w, height: h)
@@ -283,13 +283,13 @@ public struct SpliceDragSession: Equatable, Sendable {
     /// What the drag moves.
     public let target: SpliceDragTarget
     /// The transition when the drag started.
-    public let startSpec: KroutonTrackTransitionSpec
+    public let startSpec: TrackTransitionSpec
     let startGeometry: SpliceCanvasGeometry
     let grabOffsetX: CGFloat
     public private(set) var lockedAxis: Axis?
 
     /// Starts a drag at `start`; nil when nothing is there.
-    public init?(start: CGPoint, spec: KroutonTrackTransitionSpec, geometry: SpliceCanvasGeometry) {
+    public init?(start: CGPoint, spec: TrackTransitionSpec, geometry: SpliceCanvasGeometry) {
         guard let target = geometry.hitTest(start) else { return nil }
         self.target = target
         self.startSpec = spec
@@ -306,7 +306,7 @@ public struct SpliceDragSession: Equatable, Sendable {
     }
 
     /// The transition with the drag applied at `location`. `fine` makes the change smaller.
-    public mutating func spec(location: CGPoint, translation: CGSize, fine: Bool = false) -> KroutonTrackTransitionSpec {
+    public mutating func spec(location: CGPoint, translation: CGSize, fine: Bool = false) -> TrackTransitionSpec {
         var spec = startSpec
         let g = startGeometry
         let w = g.size.width, h = g.size.height

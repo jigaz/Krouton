@@ -7,7 +7,7 @@ import VideoKit
 
 // MARK: - Reading, Looking Up and Ripping an Audio CD
 
-extension KroutonCopyAndRipWorkspaceView {
+extension CopyAndRipWorkspaceView {
     func rescanOpticalDiscForCopyTask(isAudioRipTask: Bool, isShrinkTask: Bool, fetchMetadata: Bool = false) {
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         isScanningTOC = true
@@ -22,7 +22,7 @@ extension KroutonCopyAndRipWorkspaceView {
                     store.cdTextAlbumPerformer = liveCD.albumPerformer
                 }
                 audioRipTracks = liveCD.tracks.map { t in
-                    KroutonRipTrackItem(
+                    RipTrackItem(
                         num: t.trackNumber,
                         title: t.title,
                         performer: "LBA \(t.startBlockLBA) • \(ByteCountFormatter.string(fromByteCount: t.byteSize, countStyle: .file))",
@@ -65,7 +65,7 @@ extension KroutonCopyAndRipWorkspaceView {
         }
     }
 
-    func lookupMusicBrainzMetadata(for snap: KroutonMountedAudioCDSnapshot) {
+    func lookupMusicBrainzMetadata(for snap: MountedAudioCDSnapshot) {
         isScanningTOC = true
         copyStatusBanner = "Querying MusicBrainz for DiscID \(snap.musicBrainzDiscID)..."
         guard let url = URL(string: "https://musicbrainz.org/ws/2/discid/\(snap.musicBrainzDiscID)?inc=recordings+artists&fmt=json") else {
@@ -120,7 +120,7 @@ extension KroutonCopyAndRipWorkspaceView {
         }
         let selectedNums: Set<Int> = onlyTrackNumber != nil ? [onlyTrackNumber!] : audioRipSelectedTracks
         let editedTitles = Dictionary(uniqueKeysWithValues: audioRipTracks.map { ($0.num, $0.title) })
-        let selected: [KroutonMountedCDTrackDescriptor] = cd.tracks.compactMap { t in
+        let selected: [MountedCDTrackDescriptor] = cd.tracks.compactMap { t in
             guard selectedNums.contains(t.trackNumber) else { return nil }
             var copy = t
             if let customTitle = editedTitles[t.trackNumber], !customTitle.isEmpty { copy.title = customTitle }
@@ -138,7 +138,7 @@ extension KroutonCopyAndRipWorkspaceView {
         let writeCueLog = audioRipGenerateCueLog
         let albTitle = store.cdTextAlbumTitle
         let albPerf = store.cdTextAlbumPerformer
-        var baseTags = KroutonAudioTags()
+        var baseTags = AudioTags()
         baseTags.album = albTitle
         baseTags.albumArtist = albPerf
         baseTags.composer = cdInfoComposer
@@ -152,9 +152,9 @@ extension KroutonCopyAndRipWorkspaceView {
         let namingTokens = store.namingTokens
         let year = cdInfoYear
         let checkAccurateRip = store.verifyAccurateRip
-        let arDisc = KroutonAccurateRipDiscID(trackStarts: cd.tracks.map(\.startBlockLBA), leadout: cd.leadoutBlockLBA)
+        let arDisc = AccurateRipDiscID(trackStarts: cd.tracks.map(\.startBlockLBA), leadout: cd.leadoutBlockLBA)
         let discTrackNumbers = cd.tracks.map(\.trackNumber)
-        let token = KroutonRipCancelToken()
+        let token = RipCancelToken()
         ripCancelToken = token
         isRippingCD = true
         ripProgressFraction = 0.01
@@ -222,7 +222,7 @@ extension KroutonCopyAndRipWorkspaceView {
                     tags.title = trk.title
                     tags.artist = trk.performer.isEmpty ? albPerf : trk.performer
                     tags.trackNumber = trk.trackNumber
-                    let tagged = KroutonAudioTagWriter.writeBlocking(tags, to: res.outputURL)
+                    let tagged = AudioTagWriter.writeBlocking(tags, to: res.outputURL)
                     if !tagged { logLines.append("Track \(trk.trackNumber): audio saved, but the tags could not be written") }
                     let statusBadge = "CRC \(res.crc32Hex)"
                     logLines.append(String(format: "Track %02d : %@ | %lld bytes | CRC32: %@", trk.trackNumber, res.outputURL.lastPathComponent, res.bytesWritten, res.crc32Hex))
@@ -251,7 +251,7 @@ extension KroutonCopyAndRipWorkspaceView {
             if checkAccurateRip, discTrackNumbers.allSatisfy({ rippedURLs[$0] != nil }) {
                 DispatchQueue.main.async { copyStatusBanner = "Checking the rip against AccurateRip…" }
                 let files = discTrackNumbers.compactMap { rippedURLs[$0] }
-                switch KroutonAccurateRipVerifier.checkBlocking(files: files, disc: arDisc) {
+                switch AccurateRipVerifier.checkBlocking(files: files, disc: arDisc) {
                 case .checked(let report):
                     logLines.append("AccurateRip (v1): drive read offset \(report.driveOffset) samples")
                     for result in report.tracks {
@@ -297,8 +297,8 @@ extension KroutonCopyAndRipWorkspaceView {
                     store: store
                 )
                 if okCount > 0 {
-                    KroutonOSDesktopBridge.playAcousticCue()
-                    KroutonOSDesktopBridge.revealInFinder(url: outDir)
+                    OSDesktopBridge.playAcousticCue()
+                    OSDesktopBridge.revealInFinder(url: outDir)
                 }
             }
         }

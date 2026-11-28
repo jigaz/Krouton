@@ -8,7 +8,7 @@ import os
 @MainActor
 extension DriveController {
     /// Burns a self-booting Dreamcast `.cdi` as two sessions: the audio, then the data track,
-    /// read straight from the image. `KroutonDiscJugglerImage.audioDataPlan` has checked that
+    /// read straight from the image. `DiscJugglerImage.audioDataPlan` has checked that
     /// the data lands at the address the image was mastered for.
     ///
     /// Programmer's notes: a data track stored as 2,336-byte Mode 2 sectors (the usual case) is
@@ -17,7 +17,7 @@ extension DriveController {
     /// DiscRecording's Mode 2 block isn't 2,336 bytes, or the image keeps only 2,048 bytes a
     /// sector, the user data is written as Mode 2 Form 1 instead. Nothing here has been burned
     /// on real hardware yet.
-    func beginDiscJugglerBurn(_ session: KroutonActiveBurnSession, imageURL: URL) {
+    func beginDiscJugglerBurn(_ session: ActiveBurnSession, imageURL: URL) {
         let context = session.context
         func fail(_ title: String, _ summary: String, _ advice: String) {
             finishBurnSession(session, report: makeBurnReport(
@@ -28,9 +28,9 @@ extension DriveController {
                  "Nothing was written. Insert a blank CD-R (not CD-RW, which a Dreamcast reads poorly) and burn again.")
             return
         }
-        let plan: (audio: [KroutonDiscJugglerImage.Track], data: KroutonDiscJugglerImage.Track)
+        let plan: (audio: [DiscJugglerImage.Track], data: DiscJugglerImage.Track)
         do {
-            plan = try KroutonDiscJugglerImage.read(imageURL).audioDataPlan()
+            plan = try DiscJugglerImage.read(imageURL).audioDataPlan()
         } catch {
             fail("Can't Burn This Image", error.localizedDescription, "Nothing was written.")
             return
@@ -77,7 +77,7 @@ extension DriveController {
     /// DiscRecording headers have no named constant for it.
     static var dataTrackMode: Int { 4 }
 
-    static func dataLayout(for track: KroutonDiscJugglerImage.Track) -> SectorLayout {
+    static func dataLayout(for track: DiscJugglerImage.Track) -> SectorLayout {
         if track.mode == .mode1 {
             return SectorLayout(blockSize: Int(kDRBlockSizeMode1Data), blockType: Int(kDRBlockTypeMode1Data),
                                 dataForm: Int(kDRDataFormMode1Data), trackMode: Self.dataTrackMode,
@@ -93,9 +93,9 @@ extension DriveController {
                             sessionFormat: Int(kDRSessionFormatCDXA), offsetInSector: track.userDataOffset)
     }
 
-    private func makeTrack(_ session: KroutonActiveBurnSession, imageURL: URL,
-                           track: KroutonDiscJugglerImage.Track, layout: SectorLayout) -> DRTrack? {
-        guard let producer = KroutonSectorTrackProducer(
+    private func makeTrack(_ session: ActiveBurnSession, imageURL: URL,
+                           track: DiscJugglerImage.Track, layout: SectorLayout) -> DRTrack? {
+        guard let producer = SectorTrackProducer(
             url: imageURL, firstByte: track.fileOffset, stride: track.sectorSize,
             offsetInSector: layout.offsetInSector, blockSize: layout.blockSize, blocks: track.frames),
               let drTrack = DRTrack(producer: producer),
@@ -120,7 +120,7 @@ extension DriveController {
 
 /// Feeds one track from an image file: `blocks` blocks of `blockSize` bytes, each taken from
 /// `offsetInSector` within a `stride`-byte sector, starting at `firstByte`.
-final class KroutonSectorTrackProducer: NSObject, Sendable {
+final class SectorTrackProducer: NSObject, Sendable {
     private let descriptor: Int32
     private let firstByte: Int64
     private let stride: Int

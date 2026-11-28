@@ -230,7 +230,7 @@ extension RedBookAudio {
 // MARK: - Audio CD Ripping (from the volume macOS mounts)
 
 /// One track of an audio CD as macOS mounts it: an AIFF file per track, with its place on the disc.
-public struct KroutonMountedCDTrackDescriptor: Identifiable, Sendable, Equatable {
+public struct MountedCDTrackDescriptor: Identifiable, Sendable, Equatable {
     public var id: Int { trackNumber }
     public let trackNumber: Int
     /// The AIFF file macOS shows for the track.
@@ -248,7 +248,7 @@ public struct KroutonMountedCDTrackDescriptor: Identifiable, Sendable, Equatable
 }
 
 /// A mounted audio CD: its table of contents (from `.TOC.plist`) and tracks.
-public struct KroutonMountedAudioCDSnapshot: Sendable, Equatable {
+public struct MountedAudioCDSnapshot: Sendable, Equatable {
     public let mountPath: String
     public let volumeName: String
     public let firstTrack: Int
@@ -259,13 +259,13 @@ public struct KroutonMountedAudioCDSnapshot: Sendable, Equatable {
     public let musicBrainzDiscID: String
     public var albumTitle: String
     public var albumPerformer: String
-    public var tracks: [KroutonMountedCDTrackDescriptor]
+    public var tracks: [MountedCDTrackDescriptor]
     /// PCM bytes of every track together.
     public var totalPCMBytes: Int64 { tracks.reduce(0) { $0 + $1.byteSize } }
 }
 
 /// One ripped track: where it went, its CRC-32 and size.
-public struct KroutonRippedTrackResult: Sendable {
+public struct RippedTrackResult: Sendable {
     public let trackNumber: Int
     public let outputURL: URL
     /// CRC-32 of the track's PCM, as rip logs print it.
@@ -279,7 +279,7 @@ public struct KroutonRippedTrackResult: Sendable {
 public enum MountedAudioCDReader {
     /// The mounted audio CD, at `preferredMountPath` or the first found under /Volumes; nil when
     /// there is none.
-    public static func scanMountedAudioCD(preferredMountPath: String? = nil) -> KroutonMountedAudioCDSnapshot? {
+    public static func scanMountedAudioCD(preferredMountPath: String? = nil) -> MountedAudioCDSnapshot? {
         let fm = FileManager.default
         var mounts: [String] = []
         if let pref = preferredMountPath, !pref.isEmpty, fm.fileExists(atPath: (pref as NSString).appendingPathComponent(".TOC.plist")) {
@@ -314,7 +314,7 @@ public enum MountedAudioCDReader {
 
         var offsets99 = Array(repeating: 0, count: 100)
         offsets99[0] = leadoutLBA + 150
-        var descriptors: [KroutonMountedCDTrackDescriptor] = []
+        var descriptors: [MountedCDTrackDescriptor] = []
 
         for (idx, item) in trackArray.enumerated() {
             let tNum = item["Point"] as? Int ?? (idx + 1)
@@ -330,7 +330,7 @@ public enum MountedAudioCDReader {
             let cleanTitle = baseName.hasSuffix("Audio Track")
                 ? String(format: "Track %02d (LBA %d)", tNum, startLBA)
                 : baseName
-            descriptors.append(KroutonMountedCDTrackDescriptor(
+            descriptors.append(MountedCDTrackDescriptor(
                 trackNumber: tNum, sourceAIFFURL: aiffURL, startBlockLBA: startLBA,
                 frameCount75fps: frames, durationMMSSFF: RedBookAudio.formatFramesToMMSSFF(Int64(frames)),
                 byteSize: fSize, preEmphasis: preEmp, title: cleanTitle,
@@ -344,7 +344,7 @@ public enum MountedAudioCDReader {
         let mbDiscID = Data(digest).base64EncodedString()
             .replacingOccurrences(of: "+", with: ".").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "-")
 
-        return KroutonMountedAudioCDSnapshot(
+        return MountedAudioCDSnapshot(
             mountPath: mountPath, volumeName: volName, firstTrack: firstTrack, lastTrack: lastTrack,
             leadoutBlockLBA: leadoutLBA, musicBrainzDiscID: mbDiscID,
             albumTitle: volName == "Audio CD" ? "Audio CD (\(descriptors.count) Tracks)" : volName,
@@ -356,13 +356,13 @@ public enum MountedAudioCDReader {
 
     /// Rips one track to `codec` in `outputDirectory`, one track at a time across the app.
     public static func extractSingleTrack(
-        track: KroutonMountedCDTrackDescriptor,
-        codec: KroutonRipCodec,
+        track: MountedCDTrackDescriptor,
+        codec: RipCodec,
         outputDirectory: URL,
         fileStem: String? = nil,
         shouldCancel: (@Sendable () -> Bool)? = nil,
         onProgress: (@Sendable (Double, Int64) -> Void)? = nil
-    ) throws -> KroutonRippedTrackResult {
+    ) throws -> RippedTrackResult {
         opticalRipLock.lock()
         defer { opticalRipLock.unlock() }
 
@@ -458,10 +458,10 @@ public enum MountedAudioCDReader {
             let validBytes = Int(numFrames * 4)
             let bytePtr = rawBuffer.assumingMemoryBound(to: UInt8.self)
             for i in stride(from: 0, to: validBytes, by: 4) {
-                crc = KroutonCRC32.update(crc, bytePtr[i])
-                crc = KroutonCRC32.update(crc, bytePtr[i + 1])
-                crc = KroutonCRC32.update(crc, bytePtr[i + 2])
-                crc = KroutonCRC32.update(crc, bytePtr[i + 3])
+                crc = CRC32.update(crc, bytePtr[i])
+                crc = CRC32.update(crc, bytePtr[i + 1])
+                crc = CRC32.update(crc, bytePtr[i + 2])
+                crc = CRC32.update(crc, bytePtr[i + 3])
             }
 
             let writeErr = ExtAudioFileWrite(dstRef, numFrames, &bufList)
@@ -483,7 +483,7 @@ public enum MountedAudioCDReader {
 
         let finalSize = (try? fm.attributesOfItem(atPath: destURL.path)[.size] as? Int64) ?? bytesProcessed
         onProgress?(1.0, finalSize)
-        return KroutonRippedTrackResult(
+        return RippedTrackResult(
             trackNumber: track.trackNumber,
             outputURL: destURL,
             crc32Hex: String(format: "%08X", ~crc),

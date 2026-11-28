@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 enum AutoLabelStoreAdapter {
     @discardableResult
-    static func generateAndApply(to store: KroutonStateStore) async -> String {
+    static func generateAndApply(to store: StateStore) async -> String {
         let items: [AutoLabelInputItem] = {
             if !store.redBookTracks.isEmpty {
                 return store.redBookTracks.map {
@@ -34,8 +34,8 @@ enum AutoLabelStoreAdapter {
         // A title the person typed on the label is theirs, and stays.
         var tidied = false
         let typedByPerson = store.discVolumeTitle.isEmpty && !store.labelDiscTitle.isEmpty
-        if !typedByPerson, KroutonLabelSuggester.needsTidying(currentTitle),
-           let suggestion = await KroutonLabelSuggester.suggest(volumeName: currentTitle, performer: currentArtist,
+        if !typedByPerson, LabelSuggester.needsTidying(currentTitle),
+           let suggestion = await LabelSuggester.suggest(volumeName: currentTitle, performer: currentArtist,
                                                                 itemNames: items.map(\.title)) {
             if !suggestion.title.isEmpty { currentTitle = suggestion.title }
             if currentArtist.isEmpty { currentArtist = suggestion.subtitle }

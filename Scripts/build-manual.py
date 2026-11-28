@@ -7,7 +7,7 @@ Run it after editing a chapter:
     python3 Scripts/build-manual.py           # write docs/manual/
     python3 Scripts/build-manual.py --check   # fail if docs/manual/ is out of date (CI)
 
-The Markdown subset matches KroutonManualDocument.parse in the app: "# " title, "## " sections,
+The Markdown subset matches ManualDocument.parse in the app: "# " title, "## " sections,
 paragraphs, "- " bullets, "1. " steps, and inline **bold**, `code` and [links](url).
 Standard library only.
 """

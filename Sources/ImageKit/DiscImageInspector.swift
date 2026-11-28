@@ -11,10 +11,10 @@ public struct DiscImageInspectionReport: Sendable, Equatable {
     /// The size of the data file (the .bin for a .cue).
     public let byteSize: Int64
     /// File systems, boot format and suggested blank.
-    public let classification: KroutonDiscImageClassification
+    public let classification: DiscImageClassification
     let bootClassification: DiscImageBootClassification
     /// The cue sheet's tracks, when there is one.
-    public let cueTracks: [KroutonDiscImageCueTrack]
+    public let cueTracks: [DiscImageCueTrack]
     /// The .bin a .cue names, when it was found.
     public let resolvedBinURL: URL?
 }
@@ -28,7 +28,7 @@ public enum DiscImageInspector {
         let fm = FileManager.default
         let lowerExt = url.pathExtension.lowercased()
         var targetDataURL = url
-        var cueTracks: [KroutonDiscImageCueTrack] = []
+        var cueTracks: [DiscImageCueTrack] = []
         var resolvedBinURL: URL? = nil
 
         if lowerExt == "cue", let cueText = try? String(contentsOf: url, encoding: .utf8) {

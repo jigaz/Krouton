@@ -24,16 +24,16 @@ extension LabelGeometry {
     )
 
     private struct OpticalRenderCacheKey: Equatable {
-        let style: KroutonVectorBackgroundStyle
-        let seedPattern: KroutonGPUSeedPattern
-        let mirrorRig: KroutonKaleidoscopeMirrorRig
+        let style: VectorBackgroundStyle
+        let seedPattern: GPUSeedPattern
+        let mirrorRig: KaleidoscopeMirrorRig
         let chamberTumbleQuantized: Int
         let backdropLightnessQuantized: Int
         let primaryRGBA: [Int]
         let secondaryRGBA: [Int]
         let angleQuantized: Int
         let facetCount: Int
-        let adjustments: KroutonBackgroundAdjustments
+        let adjustments: BackgroundAdjustments
         let dimensionPixels: Int
     }
 
@@ -43,16 +43,16 @@ extension LabelGeometry {
     /// Renders the kaleidoscope background (or an adjusted gradient), caching the last few
     /// renders by their settings so dragging text over it doesn't render it again.
     public static func renderOpticalPlaygroundCGImage(
-        style: KroutonVectorBackgroundStyle,
-        seedPattern: KroutonGPUSeedPattern,
-        mirrorRig: KroutonKaleidoscopeMirrorRig,
+        style: VectorBackgroundStyle,
+        seedPattern: GPUSeedPattern,
+        mirrorRig: KaleidoscopeMirrorRig,
         chamberTumble: Double,
         backdropLightness: Double = 0.85,
-        primaryColor: KroutonRGBAColor,
-        secondaryColor: KroutonRGBAColor,
+        primaryColor: RGBAColor,
+        secondaryColor: RGBAColor,
         angleDegrees: Double,
         facetCount: Int = 8,
-        bgAdjustments: KroutonBackgroundAdjustments = KroutonBackgroundAdjustments(),
+        bgAdjustments: BackgroundAdjustments = BackgroundAdjustments(),
         dimensionPixels: Int = 460
     ) -> CGImage? {
         let dimInt = max(64, min(1440, dimensionPixels))
@@ -128,9 +128,9 @@ extension LabelGeometry {
     // MARK: - Pattern Dispatch
 
     static func makePhysicalObjectChamberCIImage(
-        pattern: KroutonGPUSeedPattern,
-        primaryColor: KroutonRGBAColor,
-        secondaryColor: KroutonRGBAColor,
+        pattern: GPUSeedPattern,
+        primaryColor: RGBAColor,
+        secondaryColor: RGBAColor,
         chamberTumble: Double,
         backdropLightness: Double = 0.85,
         dimension: CGFloat = 480.0
@@ -375,7 +375,7 @@ extension LabelGeometry {
     // MARK: - CoreImage Kaleidoscope Filter Stage
 
     private static func applyKaleidoscopeMirrorRig(
-        chamberCI: CIImage, mirrorRig: KroutonKaleidoscopeMirrorRig,
+        chamberCI: CIImage, mirrorRig: KaleidoscopeMirrorRig,
         chamberTumble: Double, facetCount: Int, angleRad: Float,
         center: CGPoint, rect: CGRect
     ) -> CIImage {

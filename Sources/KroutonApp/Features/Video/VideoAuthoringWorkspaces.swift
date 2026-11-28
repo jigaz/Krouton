@@ -3,9 +3,9 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct KroutonVideoAuthoringWorkspaceView: View {
-    var store: KroutonStateStore
-    let spec: KroutonOpticalWorkflowSpec
+struct VideoAuthoringWorkspaceView: View {
+    var store: StateStore
+    let spec: OpticalWorkflowSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -13,7 +13,7 @@ struct KroutonVideoAuthoringWorkspaceView: View {
     // These formats burn a folder that is already authored: VIDEO_TS for DVD-Video, BDMV for
     // Blu-ray (`burnSupport` .dataDisc / .bluRayVideo). Krouton doesn't author menus, change the
     // video standard, place a layer break or edit HDR metadata, so there are no controls for
-    // them; AVCHD has its own panel (`KroutonAVCHDPanelView`), which converts and authors.
+    // them; AVCHD has its own panel (`AVCHDPanelView`), which converts and authors.
 
     private var isVCDFormat: Bool {
         spec.id == "vcd-svcd" || spec.technicalName.contains("VCD")
@@ -31,7 +31,7 @@ struct KroutonVideoAuthoringWorkspaceView: View {
         let isBluRay = spec.technicalName.contains("BD") || spec.technicalName.contains("AVCHD")
 
         VStack(alignment: .leading, spacing: 10) {
-            KroutonMasteringDeckCard(store: store) {
+            MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "film.stack.fill").foregroundStyle(store.activeAccent)
@@ -46,7 +46,7 @@ struct KroutonVideoAuthoringWorkspaceView: View {
                         }
                         .buttonStyle(.bordered).controlSize(.small)
                         .popover(isPresented: $showVideoBitratePopover, arrowEdge: .bottom) {
-                            KroutonVideoBitratePopoverView(store: store, spec: spec, isBluRay: isBluRay, isDualLayer: isDualLayer)
+                            VideoBitratePopoverView(store: store, spec: spec, isBluRay: isBluRay, isDualLayer: isDualLayer)
                         }
                         .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectVideoBitrate)) { _ in showVideoBitratePopover = true }
                     }
@@ -63,7 +63,7 @@ struct KroutonVideoAuthoringWorkspaceView: View {
             }
 
             if spec.id == "bd-on-dvd" {
-                KroutonAVCHDPanelView(store: store)
+                AVCHDPanelView(store: store)
             }
             videoStagingDropZoneSection(isBluRay: isBluRay)
         }
@@ -84,7 +84,7 @@ struct KroutonVideoAuthoringWorkspaceView: View {
                 )
 
             if store.stagedFiles.isEmpty {
-                KroutonEmptyDropZoneView(
+                EmptyDropZoneView(
                     store: store,
                     isDropTargeted: isDropTargeted,
                     sfSymbol: "film.circle.fill",

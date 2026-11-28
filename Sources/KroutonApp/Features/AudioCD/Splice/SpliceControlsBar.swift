@@ -10,13 +10,13 @@ struct SpliceControlsBar: View {
     @Binding var showSum: Bool
     @Binding var highlightLoudFrames: Bool
     @Binding var rubberBandSpan: Double?
-    let onPreview: (KroutonTrackTransitionSpec) -> Void
-    let onCommit: (KroutonTrackTransitionSpec) -> Void
+    let onPreview: (TrackTransitionSpec) -> Void
+    let onCommit: (TrackTransitionSpec) -> Void
     let onAudition: () -> Void
 
     @State private var auditioner = SpliceAudioAuditioner.shared
     @State private var isSlidingXFade = false
-    private var spec: KroutonTrackTransitionSpec { snapshot.spec }
+    private var spec: TrackTransitionSpec { snapshot.spec }
 
     private var maxOverlapRange: Double {
         max(15.0, ceil(spec.overlapSeconds))
@@ -45,7 +45,7 @@ struct SpliceControlsBar: View {
         HStack(spacing: 10) {
             // POD 1: Canvas Display & Metering Overlays
             controlPod {
-                KroutonPillPicker(
+                PillPicker(
                     options: [
                         .init(value: true, title: "Overlap"),
                         .init(value: false, title: "Split Lanes")
@@ -55,7 +55,7 @@ struct SpliceControlsBar: View {
                 )
 
                 if snapshot.mode == .crossfade {
-                    KroutonTogglePill(title: "Sum", isOn: showSum) {
+                    TogglePill(title: "Sum", isOn: showSum) {
                         showSum.toggle()
                     }
                 }
@@ -76,7 +76,7 @@ struct SpliceControlsBar: View {
                         Text("Peaks")
                     }
                 }
-                .buttonStyle(KroutonPillButtonStyle(isOn: highlightLoudFrames))
+                .buttonStyle(PillButtonStyle(isOn: highlightLoudFrames))
                 .help("Highlight loudest frames with distinct colors for Outgoing (chartreuse-gold) and Incoming (amber-gold) tracks")
             }
 
@@ -85,8 +85,8 @@ struct SpliceControlsBar: View {
 
                 // POD 2: Curve Shape Family & Curve Tension
                 controlPod {
-                    KroutonPillPicker(
-                        options: KroutonCrossfadeCurve.allCases.map {
+                    PillPicker(
+                        options: CrossfadeCurve.allCases.map {
                             .init(value: $0, title: shortLabel(for: $0), systemImage: glyph(for: $0))
                         },
                         selection: spec.fadeOutCurve,
@@ -114,7 +114,7 @@ struct SpliceControlsBar: View {
                                 if !editing { onCommit(spec) }
                             }
                         )
-                        .tint(KroutonPillMetrics.activeFill)
+                        .tint(PillMetrics.activeFill)
                         .frame(minWidth: 78, idealWidth: 96, maxWidth: 115)
 
                         Text(String(format: "%+d%%", Int((spec.curveTension * 100).rounded())))
@@ -153,7 +153,7 @@ struct SpliceControlsBar: View {
                                 }
                             }
                         )
-                        .tint(isSlidingXFade ? Color.orange : KroutonPillMetrics.activeFill)
+                        .tint(isSlidingXFade ? Color.orange : PillMetrics.activeFill)
                         .frame(minWidth: 105, idealWidth: 135, maxWidth: 165)
 
                         Text(String(format: "%.2fs (%df)", spec.overlapSeconds, spec.overlapRedBookFrames))
@@ -188,7 +188,7 @@ struct SpliceControlsBar: View {
                                 if !editing { onCommit(spec) }
                             }
                         )
-                        .tint(KroutonPillMetrics.activeFill)
+                        .tint(PillMetrics.activeFill)
                         .frame(minWidth: 110, idealWidth: 130, maxWidth: 155)
 
                         Text(String(format: "%.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames))
@@ -203,7 +203,7 @@ struct SpliceControlsBar: View {
             // POD 4: Audition Pre/Post-Roll & Preview Transport
             controlPod {
                 ViewThatFits(in: .horizontal) {
-                    KroutonPillPicker(
+                    PillPicker(
                         options: [
                             .init(value: 1.0, title: "±1s"),
                             .init(value: 2.0, title: "±2s"),
@@ -213,7 +213,7 @@ struct SpliceControlsBar: View {
                         selection: auditioner.leadLagSeconds,
                         onSelect: { auditioner.leadLagSeconds = $0 }
                     )
-                    KroutonPillPicker(
+                    PillPicker(
                         options: [
                             .init(value: 1.0, title: "±1s"),
                             .init(value: 2.0, title: "±2s"),
@@ -231,7 +231,7 @@ struct SpliceControlsBar: View {
                         Text(auditioner.isPlaying ? "Stop" : "Preview")
                     }
                 }
-                .buttonStyle(KroutonPillButtonStyle(isOn: true))
+                .buttonStyle(PillButtonStyle(isOn: true))
             }
         }
     }
@@ -253,7 +253,7 @@ struct SpliceControlsBar: View {
         )
     }
 
-    private func glyph(for curve: KroutonCrossfadeCurve) -> String {
+    private func glyph(for curve: CrossfadeCurve) -> String {
         switch curve {
         case .equalPower: return "waveform.path"
         case .sCurveHermite: return "point.topleft.down.curvedto.point.bottomright.up"
@@ -262,7 +262,7 @@ struct SpliceControlsBar: View {
         }
     }
 
-    private func shortLabel(for curve: KroutonCrossfadeCurve) -> String {
+    private func shortLabel(for curve: CrossfadeCurve) -> String {
         switch curve {
         case .equalPower: return "Equal-Power"
         case .sCurveHermite: return "S-Curve"

@@ -16,7 +16,7 @@ public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < 
 
 final class ImageKitTests: XCTestCase {
     func testHybridDataLBAPlanner() {
-        let entry = KroutonStagedFileEntry(
+        let entry = StagedFileEntry(
             url: URL(fileURLWithPath: "/tmp/readme.txt"),
             name: "readme.txt",
             isDirectory: false,
@@ -25,7 +25,7 @@ final class ImageKitTests: XCTestCase {
             posixPermissions: "rw-r--r--",
             modifiedDate: Date()
         )
-        let plan = KroutonHybridImagePlanner.planHybridDataLayout(
+        let plan = HybridImagePlanner.planHybridDataLayout(
             volumeLabel: "KROUTON_DATA",
             entries: [entry],
             isElToritoBootable: false

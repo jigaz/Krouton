@@ -5,7 +5,7 @@ import OpticalCore
 // MARK: - DiscRecording Drive
 //
 // The real drive behind BurnSetScheduler. It contains no DiscRecording calls of its
-// own: DriveKit's KroutonDiscImageBurner does the hardware work, so DriveKit stays
+// own: DriveKit's DiscImageBurner does the hardware work, so DriveKit stays
 // the only module that imports DiscRecording.
 //
 // Using it:
@@ -21,11 +21,11 @@ import OpticalCore
 
 /// A drive of this Mac as an `OpticalDrive`, for burn sets.
 public actor DiscRecordingOpticalDrive: OpticalDrive {
-    /// The drive's identifier, as `KroutonDiscImageBurner` reports it.
+    /// The drive's identifier, as `DiscImageBurner` reports it.
     public nonisolated let id: DriveID
     /// The drive's name.
     public nonisolated let displayName: String
-    private nonisolated let abortSwitch = KroutonBurnAbortSwitch()
+    private nonisolated let abortSwitch = BurnAbortSwitch()
     private let onStatus: (@MainActor @Sendable (DriveID, String) -> Void)?
     private var imageBeingBurned: URL?
 
@@ -45,7 +45,7 @@ public actor DiscRecordingOpticalDrive: OpticalDrive {
     public static func connectedDrives(
         onStatus: (@MainActor @Sendable (DriveID, String) -> Void)? = nil
     ) async -> [DiscRecordingOpticalDrive] {
-        await KroutonDiscImageBurner.connectedDrives().map {
+        await DiscImageBurner.connectedDrives().map {
             DiscRecordingOpticalDrive(driveID: $0.id, displayName: $0.displayName, onStatus: onStatus)
         }
     }
@@ -71,7 +71,7 @@ public actor DiscRecordingOpticalDrive: OpticalDrive {
         let abort = abortSwitch
         do {
             let disc = try await withTaskCancellationHandler {
-                try await KroutonDiscImageBurner.waitForBlank(driveID: driveID.raw, abort: abort, onStatus: forward)
+                try await DiscImageBurner.waitForBlank(driveID: driveID.raw, abort: abort, onStatus: forward)
             } onCancel: {
                 abort.request()
             }
@@ -82,11 +82,11 @@ public actor DiscRecordingOpticalDrive: OpticalDrive {
         }
     }
 
-    /// Burns the image through `KroutonDiscImageBurner`, and remembers it for `verify`.
+    /// Burns the image through `DiscImageBurner`, and remembers it for `verify`.
     public func write(image: URL, onPhase: @Sendable (BurnPhase) async -> Void) async throws(BurnFailure) {
         imageBeingBurned = image
         do {
-            try await KroutonDiscImageBurner.burn(imageURL: image, driveID: id.raw, abort: abortSwitch, onPhase: onPhase)
+            try await DiscImageBurner.burn(imageURL: image, driveID: id.raw, abort: abortSwitch, onPhase: onPhase)
         } catch {
             throw Self.burnFailure(from: error)
         }
@@ -98,7 +98,7 @@ public actor DiscRecordingOpticalDrive: OpticalDrive {
             throw BurnFailure.writeError(sense: "verify was called before write.")
         }
         do {
-            try await KroutonDiscImageBurner.verify(
+            try await DiscImageBurner.verify(
                 imageURL: image, driveID: id.raw, expectedSHA256: digest, byteCount: byteCount, abort: abortSwitch
             )
         } catch {
@@ -108,7 +108,7 @@ public actor DiscRecordingOpticalDrive: OpticalDrive {
 
     /// Ejects the disc.
     public func eject() async {
-        await KroutonDiscImageBurner.eject(driveID: id.raw)
+        await DiscImageBurner.eject(driveID: id.raw)
     }
 
     private static func burnFailure(from error: any Error) -> BurnFailure {

@@ -35,7 +35,7 @@ extension VerifyHarness {
                 }
             }
 
-            let tracks = try KroutonAudioDiscRenderer.render(project: project, into: dir.appendingPathComponent("render"))
+            let tracks = try AudioDiscRenderer.render(project: project, into: dir.appendingPathComponent("render"))
             h.check(tracks.count == 3, "Audio CD: one rendered track per project track")
             h.check(tracks.map(\.pregapFrames) == [150, 150, 0],
                     "Audio CD: 2 s before track 1, the chosen 2 s pause before track 2, none into a crossfade")
@@ -52,12 +52,12 @@ extension VerifyHarness {
                 h.check(peak > 1_000, "Audio CD: the rendered track holds the tone, not silence")
             }
             let toneBytes = try Data(contentsOf: urls[0]).subdata(in: 44..<(44 + 375 * 2352))
-            h.check(KroutonAudioDiscRenderer.isRedBookWAV(urls[0]) && (try? Data(contentsOf: tracks[0].pcm)) == toneBytes,
+            h.check(AudioDiscRenderer.isRedBookWAV(urls[0]) && (try? Data(contentsOf: tracks[0].pcm)) == toneBytes,
                     "Audio CD: a CD-format WAV with no fade is burned bit for bit (what DTS-CD relies on)")
             h.check(tracks[0].isrc == "USK7R2600001" && tracks[1].title == "Tone 2", "Audio CD: titles and ISRCs carried per track")
 
             let cue = dir.appendingPathComponent("disc.cue")
-            try KroutonAudioDiscRenderer.writeBinCue(tracks, project: project, cueURL: cue)
+            try AudioDiscRenderer.writeBinCue(tracks, project: project, cueURL: cue)
             let text = (try? String(contentsOf: cue, encoding: .utf8)) ?? ""
             h.check(text.contains("CATALOG 0012345678905") && text.contains("ISRC USK7R2600001"),
                     "Audio CD image: UPC-A becomes the 13-digit catalog number; the ISRC is written")
@@ -70,8 +70,8 @@ extension VerifyHarness {
             var tooShort = project
             tooShort.update(added[2].id) { $0.frameCount = 100 }
             var refused = false
-            do { _ = try KroutonAudioDiscRenderer.render(project: tooShort, into: dir.appendingPathComponent("short")) } catch {
-                if case .blocked? = error as? KroutonAudioRenderError { refused = true }
+            do { _ = try AudioDiscRenderer.render(project: tooShort, into: dir.appendingPathComponent("short")) } catch {
+                if case .blocked? = error as? AudioRenderError { refused = true }
             }
             h.check(refused, "Audio CD: a track under 4 s stops the render with an explanation")
             try Self.verifyCarMP3Preparer(&h, dir: dir, tones: urls)
@@ -83,17 +83,17 @@ extension VerifyHarness {
     /// The MP3 CD folder: names in play order, Joliet-safe, the playlist, no hidden files, and
     /// the encoder settings each switch stands for.
     private static func verifyCarMP3Preparer(_ h: inout VerifyHarness, dir: URL, tones: [URL]) throws {
-        var options = KroutonCarAudioOptions()
+        var options = CarAudioOptions()
         let odd = URL(fileURLWithPath: "/tmp/AC/DC: Back?In*Black.flac")
-        h.check(KroutonCarAudioDiscPreparer.discName(for: odd, index: 6, options: options) == "007 - DC_ Back_In_Black.mp3",
+        h.check(CarAudioDiscPreparer.discName(for: odd, index: 6, options: options) == "007 - DC_ Back_In_Black.mp3",
                 "MP3 CD: zero-padded play order, characters Joliet refuses replaced")
-        let args = KroutonCarAudioDiscPreparer.ffmpegArguments(input: odd, output: URL(fileURLWithPath: "/tmp/o.mp3"), options: options)
+        let args = CarAudioDiscPreparer.ffmpegArguments(input: odd, output: URL(fileURLWithPath: "/tmp/o.mp3"), options: options)
         h.check(args.contains("320k") && args.contains("-joint_stereo") && args.contains("19000") && args.contains("-write_id3v1")
                 && !args.contains("attached_pic"), "MP3 CD: 320k CBR, joint stereo, 19 kHz low-pass, ID3v2.3 + v1, art dropped")
         options.profile = .vbrLong
         options.stripArtwork = false
         options.enforceID3v23 = false
-        let vbr = KroutonCarAudioDiscPreparer.ffmpegArguments(input: odd, output: URL(fileURLWithPath: "/tmp/o.mp3"), options: options)
+        let vbr = CarAudioDiscPreparer.ffmpegArguments(input: odd, output: URL(fileURLWithPath: "/tmp/o.mp3"), options: options)
         h.check(vbr.contains("-q:a") && vbr.contains("attached_pic") && vbr.contains("4"), "MP3 CD: VBR, art kept, ID3v2.4 when asked")
 
         let album = dir.appendingPathComponent("Album", isDirectory: true)
@@ -102,24 +102,24 @@ extension VerifyHarness {
         try FileManager.default.copyItem(at: tones[2], to: album.appendingPathComponent("01 a.wav"))
         try Data("x".utf8).write(to: album.appendingPathComponent("._01 a.wav"))
         try Data("x".utf8).write(to: album.appendingPathComponent("cover.jpg"))
-        var copy = KroutonCarAudioOptions()
+        var copy = CarAudioOptions()
         copy.profile = .passthrough
-        let out = try KroutonCarAudioDiscPreparer.prepare(sources: [tones[0], album], options: copy,
+        let out = try CarAudioDiscPreparer.prepare(sources: [tones[0], album], options: copy,
                                                           into: dir.appendingPathComponent("car"), ffmpeg: nil)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: out.path).sorted()) ?? []
         h.check(names == ["001 - tone1.wav", "002 - 01 a.wav", "003 - 02 b.wav", "PLAYLIST.M3U"],
                 "MP3 CD: deck order, folders opened by name, no hidden or non-audio files, a playlist")
-        var mp3 = KroutonCarAudioOptions()
+        var mp3 = CarAudioOptions()
         mp3.profile = .cbr192
         var missing = false
-        do { _ = try KroutonCarAudioDiscPreparer.prepare(sources: [tones[0]], options: mp3, into: dir.appendingPathComponent("car2"), ffmpeg: nil) }
-        catch { missing = (error as? KroutonCarAudioError) == .ffmpegMissing }
+        do { _ = try CarAudioDiscPreparer.prepare(sources: [tones[0]], options: mp3, into: dir.appendingPathComponent("car2"), ffmpeg: nil) }
+        catch { missing = (error as? CarAudioError) == .ffmpegMissing }
         h.check(missing, "MP3 CD: converting without ffmpeg stops with advice")
     }
 
     /// Tags go into each container's own place, and the audio bytes are left alone.
     private static func verifyTagWriter(_ h: inout VerifyHarness, dir: URL, tone: URL) throws {
-        var tags = KroutonAudioTags()
+        var tags = AudioTags()
         tags.title = "Solar Echoes"
         tags.artist = "Krouton"
         tags.album = "Verify"
@@ -128,7 +128,7 @@ extension VerifyHarness {
         let wav = dir.appendingPathComponent("tagged.wav")
         try FileManager.default.copyItem(at: tone, to: wav)
         let before = try Data(contentsOf: wav)
-        h.check(KroutonAudioTagWriter.writeBlocking(tags, to: wav), "Tags: WAV written")
+        h.check(AudioTagWriter.writeBlocking(tags, to: wav), "Tags: WAV written")
         let after = try Data(contentsOf: wav)
         let riff = after.subdata(in: 4..<8).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
         h.check(after.subdata(in: 8..<before.count) == before.subdata(in: 8..<before.count) && UInt32(littleEndian: riff) == UInt32(after.count - 8)
@@ -142,7 +142,7 @@ extension VerifyHarness {
         flac += [0xFF, 0xF8, 1, 2, 3]
         let flacURL = dir.appendingPathComponent("tagged.flac")
         try Data(flac).write(to: flacURL)
-        h.check(KroutonAudioTagWriter.writeBlocking(tags, to: flacURL), "Tags: FLAC written")
+        h.check(AudioTagWriter.writeBlocking(tags, to: flacURL), "Tags: FLAC written")
         let out = [UInt8]((try? Data(contentsOf: flacURL)) ?? Data())
         let text = String(decoding: out, as: UTF8.self)
         h.check(out.count > 42 && out[4] == 0x00 && out[42] == 0x84 && text.contains("TITLE=Solar Echoes")
@@ -194,18 +194,18 @@ extension VerifyHarness {
             withUnsafeBytes(of: truth(t).littleEndian) { db.append(contentsOf: $0) }
             db.append(contentsOf: [0, 0, 0, 0])
         }
-        let report = try KroutonAccurateRipVerifier.verify(files: files, database: db)
+        let report = try AccurateRipVerifier.verify(files: files, database: db)
         h.check(report.driveOffset == offset && report.allAccurate && report.tracks.map(\.confidence) == [7, 8, 9],
                 "AccurateRip: the drive's read offset is found and every track matches at it")
 
         var damaged = disc
         damaged[lengths[0] + 500] ^= 1
         try wav(damaged[lengths[0]..<(lengths[0] + lengths[1])], files[1])
-        let bad = try KroutonAccurateRipVerifier.verify(files: files, database: db)
+        let bad = try AccurateRipVerifier.verify(files: files, database: db)
         h.check(bad.tracks[1].confidence == 0 && bad.tracks[1].bestConfidence == 8 && bad.tracks[0].confidence == 7,
                 "AccurateRip: one changed sample makes that track inaccurate and leaves the others matched")
 
-        let id = KroutonAccurateRipDiscID(trackStarts: [0, 13_000, 27_000], leadout: 40_000)
+        let id = AccurateRipDiscID(trackStarts: [0, 13_000, 27_000], leadout: 40_000)
         h.check(id.id1 == 80_000 && id.id2 == 1 + 26_000 + 81_000 + 160_000
                 && id.url.absoluteString.hasPrefix("http://www.accuraterip.com/accuraterip/0/8/8/dBAR-003-00013880-"),
                 "AccurateRip: disc IDs and the entry's address follow the published scheme")

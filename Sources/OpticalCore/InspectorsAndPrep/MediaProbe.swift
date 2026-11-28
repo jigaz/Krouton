@@ -101,7 +101,7 @@ public enum MediaProbe {
 
 // MARK: - .bin and .iso Conversion Labels
 
-extension KroutonStagedFileEntry {
+extension StagedFileEntry {
     /// The convert button's title for a staged .bin (to .iso) or .iso (to .bin/.cue).
     public var conversionTargetLabel: String {
         let ext = url.pathExtension.lowercased()

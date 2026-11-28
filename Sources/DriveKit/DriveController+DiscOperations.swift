@@ -12,7 +12,7 @@ import SwiftUI
 
 @MainActor
 extension DriveController {
-    public func telemetryForDrive(_ driveID: String) -> KroutonDrivePhaseScopeTelemetry? {
+    public func telemetryForDrive(_ driveID: String) -> DrivePhaseScopeTelemetry? {
         if let existing = driveTelemetry[driveID] {
             return existing
         }
@@ -28,7 +28,7 @@ extension DriveController {
             driveTelemetry[driveID] = tel
         } else {
             let name = driveForID(driveID)?.displayName ?? "Optical Drive"
-            driveTelemetry[driveID] = KroutonDrivePhaseScopeTelemetry(id: driveID, driveName: name, isManuallyPinnedInline: !isOpen && keepInlineVisible, isFloatingWindowOpen: isOpen)
+            driveTelemetry[driveID] = DrivePhaseScopeTelemetry(id: driveID, driveName: name, isManuallyPinnedInline: !isOpen && keepInlineVisible, isFloatingWindowOpen: isOpen)
         }
     }
 
@@ -38,7 +38,7 @@ extension DriveController {
             driveTelemetry[driveID] = tel
         } else {
             let name = driveForID(driveID)?.displayName ?? "Optical Drive"
-            driveTelemetry[driveID] = KroutonDrivePhaseScopeTelemetry(id: driveID, driveName: name, isManuallyPinnedInline: isPinned)
+            driveTelemetry[driveID] = DrivePhaseScopeTelemetry(id: driveID, driveName: name, isManuallyPinnedInline: isPinned)
         }
     }
 
@@ -59,7 +59,7 @@ extension DriveController {
         let totalSectors: Int64 = max(0, resolved?.freeSectorsLBA ?? 0)
         let laserStr = mediaType.contains("BD") ? "405 nm Violet" : (mediaType.contains("DVD") ? "650 nm Red" : (mediaType.contains("CD") ? "780 nm IR" : "—"))
 
-        driveTelemetry[targetID] = KroutonDrivePhaseScopeTelemetry(
+        driveTelemetry[targetID] = DrivePhaseScopeTelemetry(
             id: targetID,
             driveName: driveName,
             isActive: false,
@@ -83,7 +83,7 @@ extension DriveController {
         )
     }
 
-    public func driveForID(_ id: String) -> KroutonOpticalDriveInfo? {
+    public func driveForID(_ id: String) -> OpticalDriveInfo? {
         if let match = availableDrives.first(where: { $0.id == id }) {
             return match
         }
@@ -97,14 +97,14 @@ extension DriveController {
         var registryPaths: [String] = []
         for dev in devices {
             let info = dev.info() as? [String: Any] ?? [:]
-            baseIDs.append(KroutonDriveIdentity.baseID(
+            baseIDs.append(DriveIdentity.baseID(
                 vendor: (info[DRDeviceVendorNameKey] as? String ?? "").trimmingCharacters(in: .whitespaces),
                 product: (info[DRDeviceProductNameKey] as? String ?? "Optical Drive").trimmingCharacters(in: .whitespaces),
                 firmware: (info[DRDeviceFirmwareRevisionKey] as? String ?? "—").trimmingCharacters(in: .whitespaces)
             ))
             registryPaths.append(info[DRDeviceIORegistryEntryPathKey] as? String ?? "")
         }
-        let ids = KroutonDriveIdentity.uniqueIDs(baseIDs: baseIDs, registryPaths: registryPaths)
+        let ids = DriveIdentity.uniqueIDs(baseIDs: baseIDs, registryPaths: registryPaths)
         return zip(devices, ids).map { (device: $0, id: $1) }
     }
 
@@ -139,14 +139,14 @@ extension DriveController {
     /// (HFS+ + ISO + Joliet + UDF) for .iso/.cdr paths, `create` (an HFS+ .dmg) for anything else.
     ///
     /// NOTE(status, 2026-11): format-agnostic. Formats with their own image are handled before
-    /// this: audio CDs become .cue/.bin (`KroutonAudioDiscRenderer.writeBinCue`) and Blu-ray
-    /// video a UDF 2.50 image (`KroutonUDFImageWriter`); `burnRefusal(for:)` stops the rest.
+    /// this: audio CDs become .cue/.bin (`AudioDiscRenderer.writeBinCue`) and Blu-ray
+    /// video a UDF 2.50 image (`UDFImageWriter`); `burnRefusal(for:)` stops the rest.
     public func createDiscImageFile(
-        stagedFiles: [KroutonStagedFileEntry],
+        stagedFiles: [StagedFileEntry],
         volumeTitle: String,
         outputPathString: String,
         compressImage: Bool
-    ) async -> KroutonBurnSessionReport {
+    ) async -> BurnSessionReport {
         isExecutingQueue = true
         jobStartTime = Date()
         speedSamples = []
@@ -161,9 +161,9 @@ extension DriveController {
 
         do {
             // Copy off the main actor; duplicate names and missing files come back as a message.
-            let items = stagedFiles.map { KroutonBurnStageItem(source: $0.url, name: $0.name) }
+            let items = stagedFiles.map { BurnStageItem(source: $0.url, name: $0.name) }
             if let stagingError = await BurnFolderStager.stage(items, into: tempRoot) {
-                throw KroutonDiscImageError.staging(stagingError)
+                throw DiscImageError.staging(stagingError)
             }
             activeJobProgress = 0.5
 
@@ -178,7 +178,7 @@ extension DriveController {
             activeJobProgress = 0.65
             activeJobDetail = expandedPath
 
-            let args = KroutonDiscImageArguments.make(
+            let args = DiscImageArguments.make(
                 outputPath: expandedPath, sourcePath: tempRoot.path, volumeTitle: volumeTitle, compress: compressImage
             )
 
@@ -202,7 +202,7 @@ extension DriveController {
                 activeJobDetail = expandedPath
                 isExecutingQueue = false
                 /* Acoustic cue handled by KroutonApp UI layer */
-                let report = KroutonBurnSessionReport(
+                let report = BurnSessionReport(
                     isSuccess: true,
                     title: "Disc Image Mastered Successfully",
                     summary: "Created a mountable hybrid disc image containing \(stagedFiles.count) items at \(expandedPath).",
@@ -222,7 +222,7 @@ extension DriveController {
             } else {
                 isExecutingQueue = false
                 activeJobPhase = "Image Creation Failed (Code \(status))"
-                let report = KroutonBurnSessionReport(
+                let report = BurnSessionReport(
                     isSuccess: false,
                     title: "Disc Image Creation Failed",
                     summary: "The macOS hdiutil imaging engine exited with status code \(status).",
@@ -244,7 +244,7 @@ extension DriveController {
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
             isExecutingQueue = false
             activeJobPhase = "Error: \(error.localizedDescription)"
-            let report = KroutonBurnSessionReport(
+            let report = BurnSessionReport(
                 isSuccess: false,
                 title: "Disc Image Mastering Error",
                 summary: error.localizedDescription,

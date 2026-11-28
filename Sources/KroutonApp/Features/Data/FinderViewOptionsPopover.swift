@@ -4,9 +4,9 @@ import UniformTypeIdentifiers
 
 // MARK: - FinderViewOptionsPopover
 
-struct KroutonFinderViewOptionsPopover: View {
-    var store: KroutonStateStore
-    @Binding var blueprint: KroutonFinderLayoutBlueprint
+struct FinderViewOptionsPopover: View {
+    var store: StateStore
+    @Binding var blueprint: FinderLayoutBlueprint
     let onResetPositions: () -> Void
     @State private var showBackgroundImporter: Bool = false
 
@@ -83,7 +83,7 @@ struct KroutonFinderViewOptionsPopover: View {
                 HStack {
                     Text("Group By:").font(.caption.bold()).frame(width: 68, alignment: .trailing)
                     Picker("", selection: $blueprint.groupBy) {
-                        ForEach(KroutonFinderGroupKey.allCases, id: \.self) { key in
+                        ForEach(FinderGroupKey.allCases, id: \.self) { key in
                             Text(key.rawValue).tag(key)
                         }
                     }
@@ -94,7 +94,7 @@ struct KroutonFinderViewOptionsPopover: View {
             HStack {
                 Text("Sort By:").font(.caption.bold()).frame(width: 68, alignment: .trailing)
                 Picker("", selection: $blueprint.sortBy) {
-                    ForEach(KroutonFinderSortKey.allCases, id: \.self) { key in
+                    ForEach(FinderSortKey.allCases, id: \.self) { key in
                         Text(key.rawValue).tag(key)
                     }
                 }
@@ -154,7 +154,7 @@ struct KroutonFinderViewOptionsPopover: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Label position:").font(.caption.bold())
                 Picker("", selection: $blueprint.labelPosition) {
-                    ForEach(KroutonFinderLabelPosition.allCases, id: \.self) { pos in
+                    ForEach(FinderLabelPosition.allCases, id: \.self) { pos in
                         Text(pos.rawValue).tag(pos)
                     }
                 }
@@ -230,9 +230,9 @@ struct KroutonFinderViewOptionsPopover: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Thumbnail size:").font(.caption.bold())
             Picker("", selection: $blueprint.galleryThumbnailSize) {
-                Text("Small").tag(KroutonFinderGalleryThumbSize.small)
-                Text("Medium").tag(KroutonFinderGalleryThumbSize.medium)
-                Text("Large").tag(KroutonFinderGalleryThumbSize.large)
+                Text("Small").tag(FinderGalleryThumbSize.small)
+                Text("Medium").tag(FinderGalleryThumbSize.medium)
+                Text("Large").tag(FinderGalleryThumbSize.large)
             }
             .pickerStyle(.segmented)
             .labelsHidden()

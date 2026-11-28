@@ -3,7 +3,7 @@ import Foundation
 // MARK: - What Burning Each Format Actually Produces
 
 /// What pressing Burn does for a format today. This is the one place that says so: the burn
-/// path (`KroutonStateStore.runTargetDestination`) refuses `.notYet` formats instead of quietly
+/// path (`StateStore.runTargetDestination`) refuses `.notYet` formats instead of quietly
 /// writing a data disc, the manual's "still being built" list follows it, and the status sheet
 /// (formats × functionality × UI) was drawn from it.
 ///
@@ -13,16 +13,16 @@ import Foundation
 ///   or, when exactly one burnable image is staged, that image sector for sector.
 ///   There is no Mode 2 Form 2 writer, so the formats that
 ///   need one are `.notYet`.
-/// - Audio CDs (`.audioCD`, since 2026-11): `KroutonAudioDiscRenderer` (AudioKit) renders the
+/// - Audio CDs (`.audioCD`, since 2026-11): `AudioDiscRenderer` (AudioKit) renders the
 ///   Audio CD editor's project — pauses, crossfades, trims — to one PCM file per track, and
 ///   `startPhysicalDataBurn(audioDisc:)` writes them session-at-once with ISRCs, the catalog
 ///   number and CD-Text. The burned disc is the editor's project, not the deck's file list.
-public enum KroutonBurnSupport: Sendable, Equatable {
+public enum BurnSupport: Sendable, Equatable {
     /// The staged files become a data disc.
     case dataDisc
     /// One staged disc image is written as it is (and nothing else is accepted).
     case discImage
-    /// A BDMV folder is written as a UDF 2.50 image (`KroutonUDFImageWriter`), then burned.
+    /// A BDMV folder is written as a UDF 2.50 image (`UDFImageWriter`), then burned.
     case bluRayVideo
     /// The Audio CD editor's project is rendered and burned as Red Book audio tracks.
     case audioCD
@@ -42,21 +42,21 @@ public enum KroutonBurnSupport: Sendable, Equatable {
     }
 }
 
-extension KroutonFormatID {
+extension FormatID {
     /// What burning this format does today. The comments on each case record what the burn really
     /// writes.
-    public var burnSupport: KroutonBurnSupport {
+    public var burnSupport: BurnSupport {
         switch self {
         // Data discs. Some promise more than DiscRecording gives them; see each note.
         case .dataHybrid, .dvdRAM:
             return .dataDisc
         case .mp3CD:
-            // A data disc of the folder `KroutonCarAudioDiscPreparer` (VideoKit) builds: converted
+            // A data disc of the folder `CarAudioDiscPreparer` (VideoKit) builds: converted
             // with ffmpeg's LAME, renamed in play order, with PLAYLIST.M3U.
             return .dataDisc
         case .dataUDFModern:
-            // The staged files as one UDF 2.50 image (`KroutonUDFImageWriter`), burned as an
-            // image: files of any size, no ISO 9660 side (`KroutonStateStore.burnInputFiles`).
+            // The staged files as one UDF 2.50 image (`UDFImageWriter`), burned as an
+            // image: files of any size, no ISO 9660 side (`StateStore.burnInputFiles`).
             return .dataDisc
         case .dataAppleAPFS:
             // The hybrid disc (HFS+ beside ISO/Joliet/UDF); there is no APFS on optical media.
@@ -71,7 +71,7 @@ extension KroutonFormatID {
             return .dataDisc
         case .dvdVideo:
             // VIDEO_TS as ISO 9660 level 1 + UDF 1.02 with the files in player order, by
-            // `KroutonUDFImageWriter` (.dvdVideo) here and by Krouton Server's own writer remotely.
+            // `UDFImageWriter` (.dvdVideo) here and by Krouton Server's own writer remotely.
             return .dataDisc
 
         case .imageBurn, .consoleWii, .consoleGC, .consolePS2, .consolePS1, .consoleXbox,
@@ -98,7 +98,7 @@ extension KroutonFormatID {
             // and Windows read Mode 1 the same. Local drives only.
             return .audioCD
         case .dtsCD:
-            // The audio path, held to bit-exact input: `KroutonStateStore.burnRefusal` accepts only
+            // The audio path, held to bit-exact input: `StateStore.burnRefusal` accepts only
             // CD-format WAV files and no crossfades, so every sample is copied unchanged.
             return .audioCD
         case .dvdAudio:
@@ -109,7 +109,7 @@ extension KroutonFormatID {
             return .notYet("Kodak Photo CD discs can't be made. Nothing was written.")
         case .macos9HFS:
             // A classic HFS volume in an Apple Partition Map with resource forks and Finder info
-            // (`KroutonHFSImageWriter`), burned as a .cdr image.
+            // (`HFSImageWriter`), burned as a .cdr image.
             return .dataDisc
         }
     }

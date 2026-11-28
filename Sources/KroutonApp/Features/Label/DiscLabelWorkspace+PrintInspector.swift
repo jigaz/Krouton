@@ -5,14 +5,14 @@ import SwiftUI
 
 /// Settings for printing straight onto a printable disc in an inkjet tray (or onto a sheet):
 /// resolution, bleed, tray offsets and ink, plus the alignment test and the exports.
-extension KroutonDiscLabelWorkspaceView {
+extension DiscLabelWorkspaceView {
     func printToolInspector() -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Print Setup", systemImage: "printer")
                 .font(.subheadline.bold())
 
             Picker(KroutonL10n.tr("Print On"), selection: Bindable(store).labelPrint.target) {
-                ForEach(KroutonLabelPrintSettings.Target.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(LabelPrintSettings.Target.allCases) { Text($0.rawValue).tag($0) }
             }
             .font(.caption)
             Text(store.labelPrint.target == .discTray

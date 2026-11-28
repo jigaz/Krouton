@@ -47,7 +47,7 @@ extension VerifyHarness {
             try Data("hidden".utf8).write(to: tree.appendingPathComponent(".DS_Store"))
 
             let image = base.appendingPathComponent("disc.cdr")
-            let built = try KroutonHFSImageWriter.build(folder: tree, output: image, label: "Krouton Classic",
+            let built = try HFSImageWriter.build(folder: tree, output: image, label: "Krouton Classic",
                                                          now: Date(timeIntervalSince1970: 1_795_000_000),
                                                          timeZone: TimeZone(identifier: "UTC")!)
             h.check(built.files == 7 && built.folders == 2, "HFS: 7 files in 2 folders (hidden files left out)")

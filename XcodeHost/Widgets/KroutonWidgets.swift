@@ -17,7 +17,7 @@ struct KroutonWidgets: WidgetBundle {
 
 struct KroutonStatusEntry: TimelineEntry {
     let date: Date
-    let snapshot: KroutonWidgetSnapshot?
+    let snapshot: WidgetSnapshot?
 }
 
 struct KroutonStatusProvider: TimelineProvider {
@@ -26,20 +26,20 @@ struct KroutonStatusProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (KroutonStatusEntry) -> Void) {
-        completion(KroutonStatusEntry(date: Date(), snapshot: context.isPreview ? .sample : KroutonWidgetSnapshot.read()))
+        completion(KroutonStatusEntry(date: Date(), snapshot: context.isPreview ? .sample : WidgetSnapshot.read()))
     }
 
     /// The app reloads the widget on every change, so the timeline only needs a slow refresh
     /// for the "2 hours ago" text.
     func getTimeline(in context: Context, completion: @escaping (Timeline<KroutonStatusEntry>) -> Void) {
-        let entry = KroutonStatusEntry(date: Date(), snapshot: KroutonWidgetSnapshot.read())
+        let entry = KroutonStatusEntry(date: Date(), snapshot: WidgetSnapshot.read())
         completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(15 * 60))))
     }
 }
 
 struct KroutonStatusWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: KroutonWidgetSnapshot.widgetKind, provider: KroutonStatusProvider()) { entry in
+        StaticConfiguration(kind: WidgetSnapshot.widgetKind, provider: KroutonStatusProvider()) { entry in
             KroutonStatusWidgetView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
@@ -92,9 +92,9 @@ struct KroutonStatusWidgetView: View {
     }
 }
 
-extension KroutonWidgetSnapshot {
-    static var sample: KroutonWidgetSnapshot {
-        KroutonWidgetSnapshot(tasks: [Task(title: "Writing", detail: "Holiday Photos", fraction: 0.42, symbol: "opticaldisc")],
+extension WidgetSnapshot {
+    static var sample: WidgetSnapshot {
+        WidgetSnapshot(tasks: [Task(title: "Writing", detail: "Holiday Photos", fraction: 0.42, symbol: "opticaldisc")],
                               lastFinished: nil, lastFinishedAt: nil)
     }
 }

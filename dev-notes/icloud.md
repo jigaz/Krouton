@@ -6,8 +6,8 @@ Written 2026-11-28. **Status:** the code is done. It turns on in builds signed w
 
 | What | How | Where in code |
 | --- | --- | --- |
-| Settings on all your Macs (opt-in) | iCloud key-value store: appearance, units, notifications and their sounds, disc label sizes (`labelPresets`), Auto-Label tidying, menu bar choice | `Shell/Services/KroutonCloudSettings.swift`, Settings › General › iCloud |
-| Projects in iCloud Drive (opt-in) | Container `iCloud.app.krouton`, shown as **Krouton** in iCloud Drive. Open and Save Project start there (macOS 15+). | `Shell/Services/KroutonCloudDocuments.swift` |
+| Settings on all your Macs (opt-in) | iCloud key-value store: appearance, units, notifications and their sounds, disc label sizes (`labelPresets`), Auto-Label tidying, menu bar choice | `Shell/Services/CloudSettings.swift`, Settings › General › iCloud |
+| Projects in iCloud Drive (opt-in) | Container `iCloud.app.krouton`, shown as **Krouton** in iCloud Drive. Open and Save Project start there (macOS 15+). | `Shell/Services/CloudDocuments.swift` |
 
 Deliberately left on each Mac:
 - the app's language

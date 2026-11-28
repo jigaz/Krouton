@@ -19,7 +19,7 @@ public struct KroutonStatusIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let manager = WindowRouter.shared
-        let items = KroutonLiveStatus.items(store: manager.store, driveController: manager.driveController)
+        let items = LiveStatus.items(store: manager.store, driveController: manager.driveController)
         let text: String
         if items.isEmpty {
             text = KroutonL10n.tr("Krouton isn't burning, copying or downloading anything.")
@@ -66,7 +66,7 @@ public struct KroutonOpenIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult {
-        KroutonOSDesktopBridge.bringKroutonForward()
+        OSDesktopBridge.bringKroutonForward()
         return .result()
     }
 }

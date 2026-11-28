@@ -13,7 +13,7 @@ import OpticalCore
 // while it is still erasing.
 
 @MainActor
-final class KroutonActiveEraseSession {
+final class ActiveEraseSession {
     let erase: DRErase
     let device: DRDevice
     let driveKey: String
@@ -21,7 +21,7 @@ final class KroutonActiveEraseSession {
     let firmware: String
     let mediaType: String
     let fullErase: Bool
-    var completion: (@MainActor (KroutonBurnSessionReport) -> Void)?
+    var completion: (@MainActor (BurnSessionReport) -> Void)?
 
     init(
         erase: DRErase,
@@ -31,7 +31,7 @@ final class KroutonActiveEraseSession {
         firmware: String,
         mediaType: String,
         fullErase: Bool,
-        completion: @escaping @MainActor (KroutonBurnSessionReport) -> Void
+        completion: @escaping @MainActor (BurnSessionReport) -> Void
     ) {
         self.erase = erase
         self.device = device
@@ -52,7 +52,7 @@ extension DriveController {
     public func eraseRewritableDisc(
         driveID: String? = nil,
         fullErase: Bool,
-        onCompletion: @escaping @MainActor (KroutonBurnSessionReport) -> Void
+        onCompletion: @escaping @MainActor (BurnSessionReport) -> Void
     ) {
         let requestedID = driveID ?? selectedDrive?.id
         let resolvedMeta = driveForID(requestedID ?? "")
@@ -60,7 +60,7 @@ extension DriveController {
         let fwRev = resolvedMeta?.firmware ?? "—"
 
         func refuse(title: String, summary: String, media: String, advice: String) {
-            let report = KroutonBurnSessionReport(
+            let report = BurnSessionReport(
                 isSuccess: false, title: title, summary: summary, driveModel: driveName, firmwareRevision: fwRev,
                 mediaFormattedName: media, volumeName: "Erase Operation", sectorsWrittenLBA: 0, bytesWritten: 0,
                 averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice
@@ -101,7 +101,7 @@ extension DriveController {
 
         device.acquireMediaReservation()
         erase.setEraseType(fullErase ? DREraseTypeComplete : DREraseTypeQuick)
-        let session = KroutonActiveEraseSession(
+        let session = ActiveEraseSession(
             erase: erase, device: device, driveKey: resolvedMeta?.id ?? (driveID ?? ""), driveName: driveName,
             firmware: fwRev, mediaType: mType, fullErase: fullErase, completion: onCompletion
         )
@@ -192,13 +192,13 @@ extension DriveController {
 
     /// DiscRecording reports erase progress only. The Phase Scope gets that fraction and the
     /// elapsed time; speed and spindle figures are left at zero instead of being estimated.
-    private func updateEraseScope(_ session: KroutonActiveEraseSession, fraction: Double, rawState: String) {
+    private func updateEraseScope(_ session: ActiveEraseSession, fraction: Double, rawState: String) {
         currentSpeedX = 0.0
         currentSpeedKBs = 0.0
         currentSpindleRPM = 0
         currentSectorLBA = Int64(Double(totalTargetSectorsLBA) * fraction)
         guard !session.driveKey.isEmpty else { return }
-        var dTel = driveTelemetry[session.driveKey] ?? KroutonDrivePhaseScopeTelemetry(id: session.driveKey, driveName: session.driveName)
+        var dTel = driveTelemetry[session.driveKey] ?? DrivePhaseScopeTelemetry(id: session.driveKey, driveName: session.driveName)
         dTel.isActive = (rawState != DRStatusStateDone && rawState != DRStatusStateFailed)
         dTel.phaseTitle = activeJobPhase
         dTel.progressFraction = fraction
@@ -215,7 +215,7 @@ extension DriveController {
     }
 
     /// The single exit for every erase. Only the first call for a session acts.
-    private func finishEraseSession(_ session: KroutonActiveEraseSession, report: KroutonBurnSessionReport) {
+    private func finishEraseSession(_ session: ActiveEraseSession, report: BurnSessionReport) {
         guard activeEraseSession === session else { return }
         activeEraseSession = nil
         eraseMonitorTimer?.invalidate()
@@ -235,15 +235,15 @@ extension DriveController {
     }
 
     private func makeEraseReport(
-        _ session: KroutonActiveEraseSession,
+        _ session: ActiveEraseSession,
         isSuccess: Bool,
         title: String,
         summary: String,
         media: String,
         advice: String
-    ) -> KroutonBurnSessionReport {
+    ) -> BurnSessionReport {
         let elapsed = max(0, Int(Date().timeIntervalSince(jobStartTime)))
-        return KroutonBurnSessionReport(
+        return BurnSessionReport(
             isSuccess: isSuccess,
             title: title,
             summary: summary,

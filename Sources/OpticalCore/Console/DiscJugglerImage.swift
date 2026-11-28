@@ -12,7 +12,7 @@ import Foundation
 /// the file name, pregap and length, mode (0 audio, 1 Mode 1, 2 Mode 2), start address, total
 /// length and sector size code (0: 2,048, 1: 2,336, 2: 2,352).
 /// Track data lies in the file in order from byte 0, each track's pregap first.
-public struct KroutonDiscJugglerImage: Sendable, Equatable {
+public struct DiscJugglerImage: Sendable, Equatable {
     /// The track's mode as the image stores it.
     public enum Mode: UInt32, Sendable { case audio = 0, mode1 = 1, mode2 = 2 }
 

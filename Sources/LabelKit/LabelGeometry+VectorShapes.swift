@@ -12,12 +12,12 @@ extension LabelGeometry {
     /// to round becomes a circle (or a hub ring), one with 4 to 6 corners a rectangle, otherwise a
     /// simplified polygon; an open stroke becomes a smoothed curve.
     public static func recognizeAndVectorizeDrawnStroke(
-        rawPoints: [KroutonNormalizedPoint],
+        rawPoints: [NormalizedPoint],
         autoSnapGeometry: Bool = true,
-        strokeColor: KroutonRGBAColor = KroutonRGBAColor(r: 0.25, g: 0.88, b: 0.96, a: 1.0)
-    ) -> KroutonVectorShapeLayer {
+        strokeColor: RGBAColor = RGBAColor(r: 0.25, g: 0.88, b: 0.96, a: 1.0)
+    ) -> VectorShapeLayer {
         guard rawPoints.count >= 3 else {
-            return KroutonVectorShapeLayer(name: "Vector Line", kind: .smoothBezier, points: rawPoints, isClosed: false, strokeColor: strokeColor)
+            return VectorShapeLayer(name: "Vector Line", kind: .smoothBezier, points: rawPoints, isClosed: false, strokeColor: strokeColor)
         }
 
         let xs = rawPoints.map(\.nx)
@@ -42,51 +42,51 @@ extension LabelGeometry {
             let aspect = min(width, height) / max(width, height)
 
             if meanRadialError < 0.22 && aspect > 0.72 {
-                let circlePts = (0..<36).map { i -> KroutonNormalizedPoint in
+                let circlePts = (0..<36).map { i -> NormalizedPoint in
                     let ang = Double(i) * (2.0 * Double.pi / 36.0)
-                    return KroutonNormalizedPoint(nx: cx + cos(ang) * avgR, ny: cy + sin(ang) * avgR)
+                    return NormalizedPoint(nx: cx + cos(ang) * avgR, ny: cy + sin(ang) * avgR)
                 }
                 let isHubRing = hypot(cx, cy) < 0.14
-                return KroutonVectorShapeLayer(
+                return VectorShapeLayer(
                     name: isHubRing ? "Concentric Ring" : "Snapped Circle",
                     kind: isHubRing ? .concentricRing : .circle,
                     points: circlePts,
                     isClosed: true,
                     strokeColor: strokeColor,
-                    fillColor: KroutonRGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.14)
+                    fillColor: RGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.14)
                 )
             }
 
             let simplified = simplifyPointsRDP(rawPoints, epsilon: diag * 0.065)
             if simplified.count >= 4 && simplified.count <= 6 {
                 let rectPts = [
-                    KroutonNormalizedPoint(nx: minX, ny: minY),
-                    KroutonNormalizedPoint(nx: maxX, ny: minY),
-                    KroutonNormalizedPoint(nx: maxX, ny: maxY),
-                    KroutonNormalizedPoint(nx: minX, ny: maxY)
+                    NormalizedPoint(nx: minX, ny: minY),
+                    NormalizedPoint(nx: maxX, ny: minY),
+                    NormalizedPoint(nx: maxX, ny: maxY),
+                    NormalizedPoint(nx: minX, ny: maxY)
                 ]
-                return KroutonVectorShapeLayer(
+                return VectorShapeLayer(
                     name: "Snapped Rectangle",
                     kind: .rectangle,
                     points: rectPts,
                     isClosed: true,
                     strokeColor: strokeColor,
-                    fillColor: KroutonRGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.14)
+                    fillColor: RGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.14)
                 )
             }
 
-            return KroutonVectorShapeLayer(
+            return VectorShapeLayer(
                 name: "Vector Polygon (\(simplified.count) pts)",
                 kind: .polygon,
                 points: simplified,
                 isClosed: true,
                 strokeColor: strokeColor,
-                fillColor: KroutonRGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.12)
+                fillColor: RGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.12)
             )
         }
 
         let smoothed = simplifyPointsRDP(rawPoints, epsilon: max(0.008, diag * 0.025))
-        return KroutonVectorShapeLayer(
+        return VectorShapeLayer(
             name: "Freehand Vector Curve",
             kind: .smoothBezier,
             points: smoothed,
@@ -98,128 +98,128 @@ extension LabelGeometry {
     /// A shape layer of `kind`, centred at (`centerX`, `centerY`) with `radius`, in label
     /// coordinates.
     public static func makeParametricVectorShape(
-        kind: KroutonVectorShapeKind,
+        kind: VectorShapeKind,
         centerX: Double = 0.0,
         centerY: Double = -0.42,
         radius: Double = 0.16,
-        strokeColor: KroutonRGBAColor = KroutonRGBAColor(r: 0.98, g: 0.78, b: 0.18, a: 1.0)
-    ) -> KroutonVectorShapeLayer {
-        let softFill = KroutonRGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.20)
+        strokeColor: RGBAColor = RGBAColor(r: 0.98, g: 0.78, b: 0.18, a: 1.0)
+    ) -> VectorShapeLayer {
+        let softFill = RGBAColor(r: strokeColor.r, g: strokeColor.g, b: strokeColor.b, a: 0.20)
         switch kind {
         case .line:
             let pts = [
-                KroutonNormalizedPoint(nx: centerX - radius, ny: centerY + radius),
-                KroutonNormalizedPoint(nx: centerX + radius, ny: centerY - radius)
+                NormalizedPoint(nx: centerX - radius, ny: centerY + radius),
+                NormalizedPoint(nx: centerX + radius, ny: centerY - radius)
             ]
-            return KroutonVectorShapeLayer(name: "Vector Line", kind: .line, points: pts, strokeWidthPoints: 2.6, isClosed: false, strokeColor: strokeColor)
+            return VectorShapeLayer(name: "Vector Line", kind: .line, points: pts, strokeWidthPoints: 2.6, isClosed: false, strokeColor: strokeColor)
         case .curveArc:
-            let pts = (0...20).map { i -> KroutonNormalizedPoint in
+            let pts = (0...20).map { i -> NormalizedPoint in
                 let t = Double(i) / 20.0
                 let ang = -Double.pi * 0.85 + t * (Double.pi * 0.70)
-                return KroutonNormalizedPoint(nx: cos(ang) * 0.54, ny: sin(ang) * 0.54)
+                return NormalizedPoint(nx: cos(ang) * 0.54, ny: sin(ang) * 0.54)
             }
-            return KroutonVectorShapeLayer(name: "Polar Curve Arc", kind: .curveArc, points: pts, strokeWidthPoints: 2.6, isClosed: false, strokeColor: strokeColor)
+            return VectorShapeLayer(name: "Polar Curve Arc", kind: .curveArc, points: pts, strokeWidthPoints: 2.6, isClosed: false, strokeColor: strokeColor)
         case .circle:
-            let pts = (0..<36).map { i -> KroutonNormalizedPoint in
+            let pts = (0..<36).map { i -> NormalizedPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 36.0)
-                return KroutonNormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
-            return KroutonVectorShapeLayer(name: "Circle", kind: .circle, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Circle", kind: .circle, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .triangle:
-            let pts = (0..<3).map { i -> KroutonNormalizedPoint in
+            let pts = (0..<3).map { i -> NormalizedPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 3.0) - (Double.pi / 2.0)
-                return KroutonNormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
-            return KroutonVectorShapeLayer(name: "Triangle", kind: .triangle, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Triangle", kind: .triangle, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .pentagon:
-            let pts = (0..<5).map { i -> KroutonNormalizedPoint in
+            let pts = (0..<5).map { i -> NormalizedPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 5.0) - (Double.pi / 2.0)
-                return KroutonNormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
-            return KroutonVectorShapeLayer(name: "Pentagon", kind: .pentagon, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Pentagon", kind: .pentagon, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .diamond:
             let pts = [
-                KroutonNormalizedPoint(nx: centerX, ny: centerY - radius),
-                KroutonNormalizedPoint(nx: centerX + radius * 0.82, ny: centerY),
-                KroutonNormalizedPoint(nx: centerX, ny: centerY + radius),
-                KroutonNormalizedPoint(nx: centerX - radius * 0.82, ny: centerY)
+                NormalizedPoint(nx: centerX, ny: centerY - radius),
+                NormalizedPoint(nx: centerX + radius * 0.82, ny: centerY),
+                NormalizedPoint(nx: centerX, ny: centerY + radius),
+                NormalizedPoint(nx: centerX - radius * 0.82, ny: centerY)
             ]
-            return KroutonVectorShapeLayer(name: "Diamond", kind: .diamond, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Diamond", kind: .diamond, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .rectangle, .roundedRect:
             let r = radius * 0.82
             let pts = [
-                KroutonNormalizedPoint(nx: centerX - r, ny: centerY - r),
-                KroutonNormalizedPoint(nx: centerX + r, ny: centerY - r),
-                KroutonNormalizedPoint(nx: centerX + r, ny: centerY + r),
-                KroutonNormalizedPoint(nx: centerX - r, ny: centerY + r)
+                NormalizedPoint(nx: centerX - r, ny: centerY - r),
+                NormalizedPoint(nx: centerX + r, ny: centerY - r),
+                NormalizedPoint(nx: centerX + r, ny: centerY + r),
+                NormalizedPoint(nx: centerX - r, ny: centerY + r)
             ]
-            return KroutonVectorShapeLayer(name: kind == .roundedRect ? "Rounded Square" : "Square", kind: kind, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: kind == .roundedRect ? "Rounded Square" : "Square", kind: kind, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .capsule:
-            var pts: [KroutonNormalizedPoint] = []
+            var pts: [NormalizedPoint] = []
             let w = radius * 0.95, h = radius * 0.48
             for i in 0...12 {
                 let ang = -Double.pi / 2.0 + Double(i) * (Double.pi / 12.0)
-                pts.append(KroutonNormalizedPoint(nx: centerX + w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
+                pts.append(NormalizedPoint(nx: centerX + w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
             }
             for i in 0...12 {
                 let ang = Double.pi / 2.0 + Double(i) * (Double.pi / 12.0)
-                pts.append(KroutonNormalizedPoint(nx: centerX - w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
+                pts.append(NormalizedPoint(nx: centerX - w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
             }
-            return KroutonVectorShapeLayer(name: "Capsule Badge", kind: .capsule, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Capsule Badge", kind: .capsule, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .parallelogram:
             let w = radius * 0.95, h = radius * 0.62, skew = radius * 0.32
             let pts = [
-                KroutonNormalizedPoint(nx: centerX - w + skew, ny: centerY - h),
-                KroutonNormalizedPoint(nx: centerX + w + skew, ny: centerY - h),
-                KroutonNormalizedPoint(nx: centerX + w - skew, ny: centerY + h),
-                KroutonNormalizedPoint(nx: centerX - w - skew, ny: centerY + h)
+                NormalizedPoint(nx: centerX - w + skew, ny: centerY - h),
+                NormalizedPoint(nx: centerX + w + skew, ny: centerY - h),
+                NormalizedPoint(nx: centerX + w - skew, ny: centerY + h),
+                NormalizedPoint(nx: centerX - w - skew, ny: centerY + h)
             ]
-            return KroutonVectorShapeLayer(name: "Parallelogram", kind: .parallelogram, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Parallelogram", kind: .parallelogram, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .arrow:
             let r = radius
             let pts = [
-                KroutonNormalizedPoint(nx: centerX - r, ny: centerY - r * 0.35),
-                KroutonNormalizedPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.35),
-                KroutonNormalizedPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.80),
-                KroutonNormalizedPoint(nx: centerX + r, ny: centerY),
-                KroutonNormalizedPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.80),
-                KroutonNormalizedPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.35),
-                KroutonNormalizedPoint(nx: centerX - r, ny: centerY + r * 0.35)
+                NormalizedPoint(nx: centerX - r, ny: centerY - r * 0.35),
+                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.35),
+                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.80),
+                NormalizedPoint(nx: centerX + r, ny: centerY),
+                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.80),
+                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.35),
+                NormalizedPoint(nx: centerX - r, ny: centerY + r * 0.35)
             ]
-            return KroutonVectorShapeLayer(name: "Arrow", kind: .arrow, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Arrow", kind: .arrow, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .star:
-            var pts: [KroutonNormalizedPoint] = []
+            var pts: [NormalizedPoint] = []
             for i in 0..<10 {
                 let r = (i % 2 == 0) ? radius : (radius * 0.42)
                 let ang = (Double(i) * Double.pi / 5.0) - (Double.pi / 2.0)
-                pts.append(KroutonNormalizedPoint(nx: centerX + cos(ang) * r, ny: centerY + sin(ang) * r))
+                pts.append(NormalizedPoint(nx: centerX + cos(ang) * r, ny: centerY + sin(ang) * r))
             }
-            return KroutonVectorShapeLayer(name: "5-Point Star", kind: .star, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "5-Point Star", kind: .star, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .concentricRing:
-            let pts = (0..<48).map { i -> KroutonNormalizedPoint in
+            let pts = (0..<48).map { i -> NormalizedPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 48.0)
-                return KroutonNormalizedPoint(nx: cos(ang) * 0.62, ny: sin(ang) * 0.62)
+                return NormalizedPoint(nx: cos(ang) * 0.62, ny: sin(ang) * 0.62)
             }
-            return KroutonVectorShapeLayer(name: "Concentric Ring", kind: .concentricRing, points: pts, strokeWidthPoints: 2.0, isClosed: true, strokeColor: strokeColor)
+            return VectorShapeLayer(name: "Concentric Ring", kind: .concentricRing, points: pts, strokeWidthPoints: 2.0, isClosed: true, strokeColor: strokeColor)
         default:
-            let pts = (0..<6).map { i -> KroutonNormalizedPoint in
+            let pts = (0..<6).map { i -> NormalizedPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 6.0) - (Double.pi / 2.0)
-                return KroutonNormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
-            return KroutonVectorShapeLayer(name: "Hexagon", kind: .polygon, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
+            return VectorShapeLayer(name: "Hexagon", kind: .polygon, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         }
     }
 
-    /// Scales, rotates, or flips a KroutonVectorShapeLayer around its local centroid (Apple Pages Arrange tab)
+    /// Scales, rotates, or flips a VectorShapeLayer around its local centroid (Apple Pages Arrange tab)
     public static func transformVectorShape(
-        _ shape: KroutonVectorShapeLayer,
+        _ shape: VectorShapeLayer,
         scaleFactor: Double = 1.0,
         rotateDegrees: Double = 0.0,
         translateX: Double = 0.0,
         translateY: Double = 0.0,
         flipHorizontal: Bool = false,
         flipVertical: Bool = false
-    ) -> KroutonVectorShapeLayer {
+    ) -> VectorShapeLayer {
         guard !shape.points.isEmpty else { return shape }
         let cx = shape.points.map(\.nx).reduce(0.0, +) / Double(shape.points.count)
         let cy = shape.points.map(\.ny).reduce(0.0, +) / Double(shape.points.count)
@@ -234,7 +234,7 @@ extension LabelGeometry {
             let dy = (pt.ny - cy) * sy
             let rx = dx * cosT - dy * sinT
             let ry = dx * sinT + dy * cosT
-            return KroutonNormalizedPoint(
+            return NormalizedPoint(
                 nx: max(-0.98, min(0.98, cx + rx + translateX)),
                 ny: max(-0.98, min(0.98, cy + ry + translateY))
             )
@@ -244,7 +244,7 @@ extension LabelGeometry {
 
     /// Returns the ID of the vector shape closest to (normalizedX, normalizedY) in [-1, 1] disc coordinates.
     public static func nearestVectorShapeID(
-        in shapes: [KroutonVectorShapeLayer],
+        in shapes: [VectorShapeLayer],
         normalizedX nx: Double,
         normalizedY ny: Double
     ) -> UUID? {
@@ -254,7 +254,7 @@ extension LabelGeometry {
         }?.id
     }
 
-    private static func shapeHitDistance(_ shape: KroutonVectorShapeLayer, nx: Double, ny: Double) -> Double {
+    private static func shapeHitDistance(_ shape: VectorShapeLayer, nx: Double, ny: Double) -> Double {
         guard !shape.points.isEmpty else { return 999.0 }
         let cx = shape.points.map(\.nx).reduce(0.0, +) / Double(shape.points.count)
         let cy = shape.points.map(\.ny).reduce(0.0, +) / Double(shape.points.count)
@@ -265,10 +265,10 @@ extension LabelGeometry {
 
     /// Translates a vector shape so its centroid moves to (toNormalizedX, normalizedY) while staying within the disc rim.
     public static func recenterVectorShape(
-        _ shape: KroutonVectorShapeLayer,
+        _ shape: VectorShapeLayer,
         toNormalizedX targetNX: Double,
         normalizedY targetNY: Double
-    ) -> KroutonVectorShapeLayer {
+    ) -> VectorShapeLayer {
         guard !shape.points.isEmpty else { return shape }
         let cx = shape.points.map(\.nx).reduce(0.0, +) / Double(shape.points.count)
         let cy = shape.points.map(\.ny).reduce(0.0, +) / Double(shape.points.count)

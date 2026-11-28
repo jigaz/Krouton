@@ -4,7 +4,7 @@ import OpticalCore
 // MARK: - VerifyHarness — Suite 39: Window Layout
 
 /// The main window's columns switch to short labels when they get narrow. Until 2026-11-27 that
-/// was five flags passed through initializers; now it is one `KroutonWindowLayout` in the
+/// was five flags passed through initializers; now it is one `WindowLayout` in the
 /// SwiftUI environment. This suite checks that the switch happens at exactly the widths it did
 /// before (the short labels were sized for them), that every label whose text depends on it is
 /// held to one line, and that no view goes back to taking a flag through its initializer.
@@ -19,7 +19,7 @@ extension VerifyHarness {
 
     // MARK: - The Flags Before 2026-11-27
 
-    /// The old flag logic, copied from `KroutonMainWorkspaceView` as it was: a first value on
+    /// The old flag logic, copied from `MainWorkspaceView` as it was: a first value on
     /// appear, then a change only past the far side of the gap.
     private struct OldFlag {
         let appearBelow: Double
@@ -49,37 +49,37 @@ extension VerifyHarness {
             var sidebar = OldFlag(appearBelow: 215, narrowBelow: 215, regularAbove: 228)
             var workspace = OldFlag(appearBelow: 520, narrowBelow: 510, regularAbove: 535)
             var queue = OldFlag(appearBelow: 355, narrowBelow: 355, regularAbove: 368)
-            var layout: KroutonWindowLayout? = nil
+            var layout: WindowLayout? = nil
             for _ in 0..<40 {
                 let (s, w, q) = (nextWidth(in: 182...340), nextWidth(in: 345...900), nextWidth(in: 262...440))
-                let next = KroutonWindowLayout.forWidths(sidebar: s, workspace: w, queue: q, previous: layout)
+                let next = WindowLayout.forWidths(sidebar: s, workspace: w, queue: q, previous: layout)
                 let old = (sidebar.update(s), workspace.update(w), queue.update(q))
                 if (next.sidebar == .narrow, next.workspace == .narrow, next.queue == .narrow) != old { mismatches += 1 }
                 layout = next
             }
         }
-        h.check(mismatches == 0, "KroutonWindowLayout must switch at the widths the old flags did (\(mismatches) of 16,000 steps differ)")
-        h.check(KroutonWindowLayout.workspaceBreakpoint == KroutonColumnBreakpoint(narrowBelow: 510, regularAbove: 535, startsNarrowBelow: 520)
-                && KroutonWindowLayout.sidebarBreakpoint == KroutonColumnBreakpoint(narrowBelow: 215, regularAbove: 228, startsNarrowBelow: 215)
-                && KroutonWindowLayout.queueBreakpoint == KroutonColumnBreakpoint(narrowBelow: 355, regularAbove: 368, startsNarrowBelow: 355),
+        h.check(mismatches == 0, "WindowLayout must switch at the widths the old flags did (\(mismatches) of 16,000 steps differ)")
+        h.check(WindowLayout.workspaceBreakpoint == ColumnBreakpoint(narrowBelow: 510, regularAbove: 535, startsNarrowBelow: 520)
+                && WindowLayout.sidebarBreakpoint == ColumnBreakpoint(narrowBelow: 215, regularAbove: 228, startsNarrowBelow: 215)
+                && WindowLayout.queueBreakpoint == ColumnBreakpoint(narrowBelow: 355, regularAbove: 368, startsNarrowBelow: 355),
                 "The breakpoints the short labels were sized for must not move without the labels")
     }
 
     /// Dragging a splitter slowly across a breakpoint and back changes the size once each way.
     private static func checkNoFlicker(_ h: inout VerifyHarness) {
-        var layout: KroutonWindowLayout? = nil
+        var layout: WindowLayout? = nil
         var changes = 0
         let down = stride(from: 700.0, through: 345.0, by: -0.5)
         let up = stride(from: 345.0, through: 700.0, by: 0.5)
         for width in Array(down) + Array(up) {
-            let next = KroutonWindowLayout.forWidths(sidebar: 300, workspace: width, queue: 400, previous: layout)
+            let next = WindowLayout.forWidths(sidebar: 300, workspace: width, queue: 400, previous: layout)
             if let layout, layout.workspace != next.workspace { changes += 1 }
             layout = next
         }
         h.check(changes == 2, "A slow drag across the workspace breakpoint and back must switch twice, not \(changes) times")
         let jitter = [512.0, 509.0, 511.0, 509.5, 520.0, 534.0, 530.0, 535.0]
-        var sizes: [KroutonColumnSize] = []
-        var current: KroutonWindowLayout? = .forWidths(sidebar: 300, workspace: 540, queue: 400, previous: nil)
+        var sizes: [ColumnSize] = []
+        var current: WindowLayout? = .forWidths(sidebar: 300, workspace: 540, queue: 400, previous: nil)
         for width in jitter {
             current = .forWidths(sidebar: 300, workspace: width, queue: 400, previous: current)
             sizes.append(current!.workspace)
@@ -114,7 +114,7 @@ extension VerifyHarness {
                 if !label.isHeldToOneLine { unheld.append("\(name):\(label.line) \(label.text)") }
             }
         }
-        h.lint(publishes, "KroutonMainWorkspaceView must publish the window layout with .environment(\\.kroutonLayout, …)")
+        h.lint(publishes, "MainWorkspaceView must publish the window layout with .environment(\\.kroutonLayout, …)")
         h.lint(passedAsArgument.isEmpty, "Views read the window layout from the environment, not through initializers: \(passedAsArgument.joined(separator: ", "))")
         h.lint(labels >= 15, "Expected the layout-dependent labels (found \(labels)); has the scan stopped matching the views?")
         h.lint(unheld.isEmpty, "A label whose text depends on the window layout needs .lineLimit(1) or .fixedSize(), or it can wrap: \(unheld.joined(separator: "; "))")

@@ -23,25 +23,25 @@ extension VerifyHarness {
     }
 
     private static func verifyMasteringDomainPartA(_ h: inout VerifyHarness) throws {
-    h.check(KroutonRipTrackItem.defaultRedBookTOC.isEmpty, "Default Red Book TOC must be empty (no fake tracks)")
-    h.check(KroutonRipTrackItem.musicBrainzMatchedTOC.isEmpty, "MusicBrainz fallback TOC must be empty")
-    h.check(KroutonVideoExtractTitleItem.defaultVideoTitles.isEmpty, "Default Video Titles must be empty")
-    let sampleTrack = KroutonRipTrackItem(num: 1, title: "Track 01", performer: "", duration: "04:34:23", arStatus: "Ready")
+    h.check(RipTrackItem.defaultRedBookTOC.isEmpty, "Default Red Book TOC must be empty (no fake tracks)")
+    h.check(RipTrackItem.musicBrainzMatchedTOC.isEmpty, "MusicBrainz fallback TOC must be empty")
+    h.check(VideoExtractTitleItem.defaultVideoTitles.isEmpty, "Default Video Titles must be empty")
+    let sampleTrack = RipTrackItem(num: 1, title: "Track 01", performer: "", duration: "04:34:23", arStatus: "Ready")
     h.check(sampleTrack.id == 1, "Track ID must match track number")
 
-    let consoleCfg = KroutonConsoleMasteringConfig()
+    let consoleCfg = ConsoleMasteringConfig()
     let data = try JSONEncoder().encode(consoleCfg)
-    let decoded = try JSONDecoder().decode(KroutonConsoleMasteringConfig.self, from: data)
-    h.check(decoded == consoleCfg, "KroutonConsoleMasteringConfig Codable round-trip must match")
+    let decoded = try JSONDecoder().decode(ConsoleMasteringConfig.self, from: data)
+    h.check(decoded == consoleCfg, "ConsoleMasteringConfig Codable round-trip must match")
 
-    // Verify krouton.app Web Endpoints, Unified KroutonKrutCoreSpec Wire Ticket, Cross-FS Guard & ChaCha20-Poly1305
-    h.check(KroutonWebEndpoints.homeURLString == "https://krouton.app", "Home URL must be https://krouton.app")
+    // Verify krouton.app Web Endpoints, Unified KrutCoreSpec Wire Ticket, Cross-FS Guard & ChaCha20-Poly1305
+    h.check(WebEndpoints.homeURLString == "https://krouton.app", "Home URL must be https://krouton.app")
     h.check(KrutSecurity.isSafeRelativePath("Audio/Track01.wav"), "Relative child path must be allowed")
     h.check(!KrutSecurity.isSafeRelativePath("../../etc/passwd"), "Path traversal '..' must be blocked")
     let winPath = KrutSecurity.normalizeCrossFilesystemPath("Subfolder\\Track_01.flac")
     h.check(winPath == "Subfolder/Track_01.flac", "Windows backslash path must normalize to POSIX forward slash")
 
-    let coreSpec = KroutonKrutCoreSpec(
+    let coreSpec = KrutCoreSpec(
         formatID: "dvd-video",
         volumeTitle: "KROUTON_DVD9",
         sectorSizeBytes: 2048,
@@ -52,8 +52,8 @@ extension VerifyHarness {
         ephemeralAutoPurgeOnComplete: true
     )
     let coreData = try JSONEncoder().encode(coreSpec)
-    let coreDecoded = try JSONDecoder().decode(KroutonKrutCoreSpec.self, from: coreData)
-    h.check(coreDecoded == coreSpec && coreDecoded.ephemeralAutoPurgeOnComplete, "KroutonKrutCoreSpec wire round-trip & ephemeral auto-purge")
+    let coreDecoded = try JSONDecoder().decode(KrutCoreSpec.self, from: coreData)
+    h.check(coreDecoded == coreSpec && coreDecoded.ephemeralAutoPurgeOnComplete, "KrutCoreSpec wire round-trip & ephemeral auto-purge")
 
     let sampleKrut = Data("{\"schemaVersion\":\"1.0\",\"discVolumeTitle\":\"KROUTON_VAULT\"}".utf8)
     let salt = Data("krouton-2026-krut-salt-32bytes!!".utf8)
@@ -61,8 +61,8 @@ extension VerifyHarness {
     h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "correct-horse-battery", salt: salt) == sampleKrut, "ChaCha20-Poly1305 decrypt")
     h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "wrong-pass", salt: salt) == nil, "ChaCha20-Poly1305 wrong password reject")
 
-    // Verify First-Class KroutonEmbeddedLabelSpec & Freehand Drawn Stroke -> Crisp Vector Circle Recognition
-    var embeddedLabel = KroutonEmbeddedLabelSpec(
+    // Verify First-Class EmbeddedLabelSpec & Freehand Drawn Stroke -> Crisp Vector Circle Recognition
+    var embeddedLabel = EmbeddedLabelSpec(
         primaryArcTitle: "DARK SIDE OF THE MOON",
         bottomSubtitle: "50TH ANNIVERSARY RED BOOK MASTER",
         performer: "Pink Floyd",
@@ -76,17 +76,17 @@ extension VerifyHarness {
         showTracklistOnDisc: true,
         stampedTracklistLines: ["01. Speak to Me", "02. Breathe (In the Air)", "03. Time"]
     )
-    let roughCirclePts = (0..<24).map { i -> KroutonNormalizedPoint in
+    let roughCirclePts = (0..<24).map { i -> NormalizedPoint in
         let ang = Double(i) * (2.0 * Double.pi / 24.0)
-        return KroutonNormalizedPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
+        return NormalizedPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
     }
     let snappedCircle = LabelGeometry.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
     h.check(snappedCircle.kind == .circle && snappedCircle.isClosed && snappedCircle.points.count == 36, "Freehand circular stroke must auto-snap to 36-vertex vector circle")
     embeddedLabel.vectorShapeLayers = [snappedCircle]
     embeddedLabel.backgroundStyle = .linearGradient
     let lblData = try JSONEncoder().encode(embeddedLabel)
-    let lblDecoded = try JSONDecoder().decode(KroutonEmbeddedLabelSpec.self, from: lblData)
-    h.check(lblDecoded == embeddedLabel && lblDecoded.vectorShapeLayers.count == 1, "KroutonEmbeddedLabelSpec round-trip with editable vector shapes & gradient")
+    let lblDecoded = try JSONDecoder().decode(EmbeddedLabelSpec.self, from: lblData)
+    h.check(lblDecoded == embeddedLabel && lblDecoded.vectorShapeLayers.count == 1, "EmbeddedLabelSpec round-trip with editable vector shapes & gradient")
 
     // Verify Metal GPU Kaleidoscope Workspace, 360° Tiny Planet Globe & 8x Polar Mandala Symmetry
     let sym8 = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: snappedCircle, symmetryCount: 8)
@@ -95,8 +95,8 @@ extension VerifyHarness {
     let kalImg = LabelGeometry.renderGPUKaleidoscopeCGImage(
         style: .gpuKaleidoscope,
         seedPattern: .neonLaserPrism,
-        primaryColor: KroutonRGBAColor(r: 0.12, g: 0.25, b: 0.85),
-        secondaryColor: KroutonRGBAColor(r: 0.95, g: 0.30, b: 0.65),
+        primaryColor: RGBAColor(r: 0.12, g: 0.25, b: 0.85),
+        secondaryColor: RGBAColor(r: 0.95, g: 0.30, b: 0.65),
         angleDegrees: 45.0,
         facetCount: 10,
         dimensionPixels: 256
@@ -129,7 +129,7 @@ extension VerifyHarness {
         h.check(masteredAudio.cueSheetText.contains("TRACK 01 AUDIO") && masteredAudio.cueSheetText.contains("INDEX 01 00:00:00"), "AudioKit .CUE sheet must contain Red Book track & index descriptors")
 
         // Phase B Verification: 32-Step Value-Type Undo/Redo Engine & Galette Sub-Store
-        var snapA = KroutonEmbeddedLabelSpec()
+        var snapA = EmbeddedLabelSpec()
         snapA.topArcRadiusMM = 44.0
         var snapB = snapA
         snapB.topArcRadiusMM = 51.5
@@ -143,7 +143,7 @@ extension VerifyHarness {
         let added = proj.append([u1, u2, u3])
         h.check(added.count == 3 && proj.tracks.count == 3, "AudioProject.append must add 3 distinct tracks")
         for trk in proj.tracks {
-            var g = KroutonTrackTransitionSpec()
+            var g = TrackTransitionSpec()
             g.overlapSeconds = 0
             g.preGapSeconds = 2.0
             proj.update(trk.id) { $0.frameCount = 450; $0.transitionToNext = g }
@@ -169,7 +169,7 @@ extension VerifyHarness {
 
     private static func verifyMasteringDomainPartB(_ h: inout VerifyHarness) throws {
         // Verify SpliceOverlapMath Invariants
-        var xSpec = KroutonTrackTransitionSpec()
+        var xSpec = TrackTransitionSpec()
         xSpec.overlapSeconds = 2.0
         xSpec.preGapSeconds = 0.0
         xSpec.fadeOutCurve = .equalPower
@@ -195,13 +195,13 @@ extension VerifyHarness {
         cueProj.update(c1) {
             $0.title = "Second Hand News"
             $0.frameCount = 450
-            $0.transitionToNext = KroutonTrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 2.0)
+            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 2.0)
         }
         // Track 2 (600 frames = 00:08:00) followed by a 2.0s (150 frames) crossfade into Track 3 (50% splice ratio)
         cueProj.update(c2) {
             $0.title = "Dreams"
             $0.frameCount = 600
-            $0.transitionToNext = KroutonTrackTransitionSpec(overlapSeconds: 2.0, preGapSeconds: 0.0, spliceIndex01Ratio: 0.50)
+            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 2.0, preGapSeconds: 0.0, spliceIndex01Ratio: 0.50)
         }
         cueProj.update(c3) {
             $0.title = "Never Going Back Again"
@@ -215,18 +215,18 @@ extension VerifyHarness {
         h.check(compiledCue.contains("  TRACK 03 AUDIO\n    TITLE \"Never Going Back Again\"\n    PERFORMER \"FLEETWOOD MAC\"\n    INDEX 01 00:15:00"), "Track 2's 2s crossfade (50% ratio) must place TRACK 03 INDEX 01 at 00:15:00 with no INDEX 00")
 
         // Verify Track Montage Editor: 30s Crossfade Clamping, 1x/3x Zoom Geometry & Track-Aware INDEX 02..99 .CUE Emission
-        let maxFadeSpec = KroutonTrackTransitionSpec(
+        let maxFadeSpec = TrackTransitionSpec(
             overlapSeconds: 45.0,
             preGapSeconds: 0.0,
             subIndexRatios: [0.75, 0.25, 1.40, 0.01]
         )
         h.check(maxFadeSpec.overlapSeconds == 30.0 && maxFadeSpec.overlapRedBookFrames == 2250,
-                "KroutonTrackTransitionSpec must clamp overlapSeconds ceiling to 30.0s (2,250 Red Book frames)")
+                "TrackTransitionSpec must clamp overlapSeconds ceiling to 30.0s (2,250 Red Book frames)")
         h.check(maxFadeSpec.subIndexRatios == [0.05, 0.25, 0.75, 0.95],
                 "subIndexRatios must clamp to [0.05, 0.95] and sort ascending")
 
         let canvasSize = CGSize(width: 600, height: 174)
-        let fade4s = KroutonTrackTransitionSpec(
+        let fade4s = TrackTransitionSpec(
             overlapSeconds: 4.0,
             preGapSeconds: 0.0,
             spliceIndex01Ratio: 0.50,
@@ -260,7 +260,7 @@ extension VerifyHarness {
         subCueProj.update(t1ID) {
             $0.title = "Overture"
             $0.frameCount = 900
-            $0.transitionToNext = KroutonTrackTransitionSpec(
+            $0.transitionToNext = TrackTransitionSpec(
                 overlapSeconds: 0.0,
                 preGapSeconds: 0.0,
                 spliceIndex01Ratio: 0.50,
@@ -304,7 +304,7 @@ extension VerifyHarness {
 
 
         // Verify On-Demand Mid-Curve Handles (Hidden by default -> Click to Spawn -> Drag -> Double-Click to Remove)
-        var midSpec = KroutonTrackTransitionSpec(overlapSeconds: 6.0, preGapSeconds: 0.0)
+        var midSpec = TrackTransitionSpec(overlapSeconds: 6.0, preGapSeconds: 0.0)
         h.check(midSpec.fadeOutMidTrim == nil && midSpec.fadeInMidTrim == nil,
                 "Mid-curve handles must be nil (hidden) by default")
         let geomBefore = SpliceCanvasGeometry(size: CGSize(width: 600, height: 174), spec: midSpec, horizontalZoom: 3.0)

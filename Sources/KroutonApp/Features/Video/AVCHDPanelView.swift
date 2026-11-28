@@ -3,14 +3,14 @@ import SwiftUI
 
 // MARK: - AVCHD Panel
 
-/// Makes a high-definition disc image from the staged video files (see `KroutonAVCHDController`).
-struct KroutonAVCHDPanelView: View {
-    var store: KroutonStateStore
+/// Makes a high-definition disc image from the staged video files (see `AVCHDController`).
+struct AVCHDPanelView: View {
+    var store: StateStore
 
     var body: some View {
         let avchd = store.avchd
         let sources = store.stagedFiles.filter { !$0.isDirectory }.map(\.url)
-        KroutonMasteringDeckCard(store: store) {
+        MasteringDeckCard(store: store) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles.tv.fill").foregroundStyle(store.activeAccent)

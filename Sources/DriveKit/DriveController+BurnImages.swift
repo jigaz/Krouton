@@ -18,7 +18,7 @@ extension DriveController {
     ]
 
     /// The disc image to burn as an image, when the staged items are exactly one such file.
-    public static func soleDiscImage(in stagedFiles: [KroutonStagedFileEntry]) -> URL? {
+    public static func soleDiscImage(in stagedFiles: [StagedFileEntry]) -> URL? {
         guard stagedFiles.count == 1, let only = stagedFiles.first, !only.isDirectory,
               burnableImageExtensions.contains(only.url.pathExtension.lowercased()) else { return nil }
         return only.url

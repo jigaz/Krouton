@@ -52,7 +52,7 @@ public final class SpoolRemoteNodeClient {
     var acceptWaiters: [String: CheckedContinuation<Void, Error>] = [:]
     var uploadWaiter: CheckedContinuation<SpoolUploadSender.Phase, Error>?
     var pairingDecision: CheckedContinuation<Bool, Never>?
-    var telemetryTarget: (store: any KroutonDriveTelemetryStore, key: String, job: String)?
+    var telemetryTarget: (store: any DriveTelemetryStore, key: String, job: String)?
     var lastTelemetry: [String: (SpoolTelemetryPhase, Double)] = [:]
 
     /// Servers outside private ranges are refused; Tailscale/ZeroTier (100.64/10) is allowed

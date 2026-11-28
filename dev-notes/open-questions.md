@@ -66,7 +66,7 @@ without that Mac can still open a PR and let CI check it.
 ### 2. Does a Dreamcast .cdi land at the sector it was mastered for?
 - **Status:** open.
 - **Needs:** a CD burner, a CD-R or CD-RW, an audio/data .cdi image; a Dreamcast to test booting.
-- **Known:** `KroutonDiscJugglerImage.audioDataPlan` refuses an image unless its data starts at last audio frame + 6,750 + 4,500 + pregap (11,702 for the usual 302-frame audio track). That assumes the drive writes standard lead-out and lead-in lengths, and that track-at-once writing adds no run-out blocks.
+- **Known:** `DiscJugglerImage.audioDataPlan` refuses an image unless its data starts at last audio frame + 6,750 + 4,500 + pregap (11,702 for the usual 302-frame audio track). That assumes the drive writes standard lead-out and lead-in lengths, and that track-at-once writing adds no run-out blocks.
 - **Answer by:** Burn one audio/data .cdi, read the TOC back (READ TOC format 2), and compare the data track's start with the image's. Then try booting it on a Dreamcast.
 - **If it's off:** Pin the write strategy (session-at-once) or adjust the arithmetic in `audioDataPlan`.
 - **Who decides:** Contributor. A fix backed by a TOC read-back can go straight to review.
@@ -107,14 +107,14 @@ without that Mac can still open a PR and let CI check it.
 
 ### 7. Do projects saved by earlier versions still open?
 - **Status:** **settled** by PR #10 (commit 2be1bb7, "Open projects and sessions saved by another version").
-- **What was done:** A project or session that `JSONDecoder` refuses is read a second time with repairs (`OpticalCore/Codable/PersistedDecoder.swift`): a missing field takes the value a new project starts with (`KroutonPersistedDefault`), an unknown choice falls back to the plainest one, and an unreadable list element is left out. Repairs are counted in the banner and listed in the log. Tests: `Tests/OpticalCoreTests/PersistedJSONTests.swift`, `AudioProjectPersistenceTests.swift`.
+- **What was done:** A project or session that `JSONDecoder` refuses is read a second time with repairs (`OpticalCore/Codable/PersistedDecoder.swift`): a missing field takes the value a new project starts with (`PersistedDefault`), an unknown choice falls back to the plainest one, and an unreadable list element is left out. Repairs are counted in the banner and listed in the log. Tests: `Tests/OpticalCoreTests/PersistedJSONTests.swift`, `AudioProjectPersistenceTests.swift`.
 - **Left:** nothing tracked here. Delete this entry once a release ships with it.
 
 ### 8. Destination cards that say one thing and do another
 - **Status:** mostly settled by PR #5 (`fix/honest-destination-cards`); item 4 below settled since.
 - **Needs:** a Mac with Xcode 27.2 for items 1–3 and 5; a CD drive to test item 1.
 - **Fixed in PR #5:**
-  - Rip cards use a typed `KroutonRipCodec` (FLAC, ALAC, WAV, AIFF), shown and chosen on the card. The "MP3" card that wrote AIFF is gone, and so is the AIFF-into-"Apple Lossless" switch.
+  - Rip cards use a typed `RipCodec` (FLAC, ALAC, WAV, AIFF), shown and chosen on the card. The "MP3" card that wrote AIFF is gone, and so is the AIFF-into-"Apple Lossless" switch.
   - Rip Audio CD and Extract Video Disc no longer offer a disc-image card: it imaged the burn deck, not the disc, while claiming ".BIN + .CUE" and "Decrypted". A saved one refuses and points to Duplicate Disc. There's no HEVC extract card any more.
   - Label cards save into their own folder (Downloads for new cards); Vector PDF Label writes only the PDF.
   - An unknown kind in a saved project is dropped instead of becoming a disc burner. Cards saved earlier are repaired on restore (`repairingLegacyPresets`).
@@ -134,11 +134,11 @@ without that Mac can still open a PR and let CI check it.
   - `preserveMenus`: the Settings toggle now works. A DVD copy without menus plays every title in order (PR #11, commit d13cd22).
   - Capability bits: the client now checks what a server's drive writes, the disc in the tray and its free space before uploading (PR #9, commit de28227, `SpoolControlMessages+DriveFit.swift`).
   - The notification service now uses `driveName` to give each drive its own sound (PR #14). It still ignores `progress` and `speedLabel`.
-  - `KroutonViewportTier` was replaced by `KroutonWindowLayout` (PR #7, see #14).
+  - `KroutonViewportTier` was replaced by `WindowLayout` (PR #7, see #14).
 - **Still open:**
   - **Auto-Label** (`LabelKit/AutoLabelComposer.swift`) harvests artwork, frames it around the hole with Vision, extracts a palette, and builds a tracklist and rim banner. `AutoLabelStoreAdapter` applies only the title and subtitle, yet the summary says "embedded/folder artwork + Vision center-hole framing". PR #17 added title tidying with the on-device model, but the rest is still unused. Since PR #32 the summary says only that the title (and subtitle) were set, and the rim no longer gets "MASTERED WITH KROUTON". Whether to wire in the artwork, palette, tracklist and rim, or delete them: **owner decides.**
   - Head and tail loudness (`AudioAnalysisService`, `headLUFS`/`tailLUFS`) are measured for every track and never read.
-  - `KroutonDomainIdentity.spoolDefaultPort` exists, while 7420 is still written out in `SpoolRemoteNodeClient+Pairing.swift`, `SpoolServerDirectory.swift` and `KroutonSettingsWindow+BurnServersCard.swift`.
+  - `KroutonDomainIdentity.spoolDefaultPort` exists, while 7420 is still written out in `SpoolRemoteNodeClient+Pairing.swift`, `SpoolServerDirectory.swift` and `SettingsWindow+BurnServersCard.swift`.
   - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageClassifier.swift`, the LabelKit wrappers around RescueKit (#6), and `BurnPoolSnapshot` (see `PENDING_INTEGRATION.md`).
   - The 120 write-only properties are mostly harmless: fields of hashable cache keys (`LabelGeometry+OpticalPlayground.swift`, 11), file-identity snapshots compared whole (`BurnSetStager`, 6), and result fields. Leave them, or mark them with `// periphery:ignore` once checked.
   - The 56 needlessly public declarations: making them internal also shrinks Suite 28's surface. Do it module by module, with the iOS build of the portable libraries in the loop.
@@ -165,13 +165,13 @@ without that Mac can still open a PR and let CI check it.
 ### 11. A burn coordinator outside the UI store
 - **Status:** partly settled by PR #8 (commit 2f9580b, "One burn coordinator for the queue and multi-disc sets").
 - **Needs:** a Mac with Xcode 27.2; a burner to test each step after the first.
-- **What was done:** `KroutonBurnCoordinator` (`BurnKit/BurnCoordinator.swift`) now starts every burn on this Mac. Queue burns and multi-disc sets can no longer take the drives from each other. What follows a burn is one decision (`stepAfterBurn`). The queue's burn pool moved out of `KroutonStateStore` into `BurnPool`, with unit tests. Suite 40 keeps every burn going through the coordinator. The hardware calls are unchanged.
+- **What was done:** `BurnCoordinator` (`BurnKit/BurnCoordinator.swift`) now starts every burn on this Mac. Queue burns and multi-disc sets can no longer take the drives from each other. What follows a burn is one decision (`stepAfterBurn`). The queue's burn pool moved out of `StateStore` into `BurnPool`, with unit tests. Suite 40 keeps every burn going through the coordinator. The hardware calls are unchanged.
 - **Still open:** the coordinator chooses between two burn paths; it doesn't merge them.
   - Multi-disc sets go `BurnSetScheduler` → `DiscRecordingOpticalDrive`. The scheduler's `OpticalDrive` protocol only has `write(image:)`, so audio tracks, CD-Extra's two sessions, `.cdi` sector layouts and folder burns can't use it yet.
   - Queue burns go through the drive bank (`DriveController.beginBurn…`, DriveKit). OpticalCore's `BurnClaimLedger` is still mostly unused.
   - `DriveController+BurnSession.swift` is at 499 of the 500-line limit.
 - **Proposal for the rest:**
-  1. Generalize the payload: `enum BurnPayload { image(URL), dataFolder(…), audio(KroutonAudioBurnDisc), sectors(SectorLayout) }`, and `OpticalDrive.write(_ payload:)`. The drive bank's sessions become one `OpticalDrive` implementation; `DiscRecordingOpticalDrive` merges into it.
+  1. Generalize the payload: `enum BurnPayload { image(URL), dataFolder(…), audio(AudioBurnDisc), sectors(SectorLayout) }`, and `OpticalDrive.write(_ payload:)`. The drive bank's sessions become one `OpticalDrive` implementation; `DiscRecordingOpticalDrive` merges into it.
   2. Run the queue and the pool on top of `BurnClaimLedger`, and publish progress as an `AsyncStream` that a small `@Observable` adaptor in the app mirrors.
   3. The app keeps only what needs AudioKit, VideoKit or NetworkSpool, behind two protocols: preparing a payload (render audio, master an image), and a remote burner (implemented over `SpoolRemoteNodeClient`).
   4. Order: after the first hardware test burns (#1–#3), so a regression can be told apart from a format problem. Move one destination kind at a time: disc image first, then physical, network, audio and CD-Extra.
@@ -196,7 +196,7 @@ without that Mac can still open a PR and let CI check it.
 - **Known:** four kinds of text stayed English.
   1. **Settled.** Interpolated SwiftUI literals such as `Text("STEP \(n) OF \(count)")`. `extract-strings.py` now writes the format key SwiftUI looks up (`STEP %lld OF %lld`), and CI's `string-catalog-format-keys` job compares it with what the compiler looks up.
   2. **133 `Text(someString)` calls.** A `String` variable is shown verbatim, never localized. Among them are tutorial step headlines and bodies, chapter titles and preset names. Fix: make those model fields `LocalizedStringResource` (or pass them through `tr`), and mark data that is really data (drive names, file names) with `Text(verbatim:)` so it is clear.
-  3. **Enum raw values.** 14 `Text(x.rawValue)` calls (still 14 on 2026-11-28), plus 30 `tr(nonLiteral)` calls whose keys the script can't see. On 2026-11-26, `KroutonSettingsCategory` had 1 of its 9 raw values in the catalog, `KroutonPoolDispatchMode` 0 of 2, and 6 of the 7 destination `title`s were missing. Fix: a `title: LocalizedStringResource` on each enum, and stop showing `rawValue`.
+  3. **Enum raw values.** 14 `Text(x.rawValue)` calls (still 14 on 2026-11-28), plus 30 `tr(nonLiteral)` calls whose keys the script can't see. On 2026-11-26, `SettingsCategory` had 1 of its 9 raw values in the catalog, `PoolDispatchMode` 0 of 2, and 6 of the 7 destination `title`s were missing. Fix: a `title: LocalizedStringResource` on each enum, and stop showing `rawValue`.
   4. **`tr()` with interpolation**, 3 calls (still 3 on 2026-11-28), such as `tr("Pair with \(name)")`. They look up the finished sentence, so they can never match. Fix: `String(localized: "Pair with \(name)")`.
   Also, 37 `Text(String(format:))` labels are mostly numbers and units; they need `.formatted()` or `Measurement` so decimals and units follow the locale.
 - **Answer by:** 4 is mechanical, so start there; then 3, then 2. Extend `--check` so a new `Text(variable)` without `verbatim:` fails CI.
@@ -204,7 +204,7 @@ without that Mac can still open a PR and let CI check it.
 
 ### 14. The shared workspace parameters
 - **Status:** **settled** by PR #7 (commit d3d9668, "One window layout from the SwiftUI environment").
-- **What was done:** the five layout flags, the `isCenterWorkspaceNarrow` parameter passed through eight initializers, and the unused `KroutonViewportTier` became one `KroutonWindowLayout` (OpticalCore), published as `\.kroutonLayout`. Breakpoints and hysteresis carried over exactly; Suite 39 replays the old logic and fails if a view takes a layout flag through its initializer again. Tests: `Tests/OpticalCoreTests/WindowLayoutTests.swift`.
+- **What was done:** the five layout flags, the `isCenterWorkspaceNarrow` parameter passed through eight initializers, and the unused `KroutonViewportTier` became one `WindowLayout` (OpticalCore), published as `\.kroutonLayout`. Breakpoints and hysteresis carried over exactly; Suite 39 replays the old logic and fails if a view takes a layout flag through its initializer again. Tests: `Tests/OpticalCoreTests/WindowLayoutTests.swift`.
 - **Left:** nothing. Delete this entry once a release ships with it.
 
 ### 15. Checks that need a person: VoiceOver and performance
@@ -256,6 +256,6 @@ without that Mac can still open a PR and let CI check it.
 
 ### 21. Queue burns write no crash journal, and nothing shows interrupted burns
 - **Status:** open (found 2026-11-28).
-- **Known:** `KroutonCrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `SessionSnapshot.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `KroutonBurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
-- **Proposal:** record a start and an end around `KroutonBurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
+- **Known:** `CrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `SessionSnapshot.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `BurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
+- **Proposal:** record a start and an end around `BurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
 - **Who decides:** Owner, whether this waits for the single burn path (open question 11).

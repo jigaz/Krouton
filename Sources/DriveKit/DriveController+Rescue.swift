@@ -8,7 +8,7 @@ import OpticalCore
 extension DriveController {
     /// Opens a drive for sector-by-sector reading: unmounts its disc, then takes exclusive access
     /// through IOKit's MMC interface. Close the session when done, then eject the disc.
-    public func openDriveForRescue(driveID: String?) async throws(MMCTransportError) -> KroutonMMCDeviceSession {
+    public func openDriveForRescue(driveID: String?) async throws(MMCTransportError) -> MMCDeviceSession {
         guard let device = resolveDRDevice(id: driveID ?? selectedDrive?.id ?? "") else {
             throw .unavailable("The drive is not connected")
         }
@@ -23,11 +23,11 @@ extension DriveController {
         if let bsdName = media[DRDeviceMediaBSDNameKey] as? String, !bsdName.isEmpty {
             try await DiscUnmounter.unmount(bsdName: bsdName)
         }
-        let drives = KroutonMMCDirectAccess.authoringDrives()
+        let drives = MMCDirectAccess.authoringDrives()
         let match = drives.first { $0.vendor == vendor && $0.product == product } ?? (drives.count == 1 ? drives.first : nil)
         guard let match else {
             throw .unavailable("Couldn't find \(product.isEmpty ? "the drive" : product) for direct access")
         }
-        return try KroutonMMCDeviceSession(registryID: match.id)
+        return try MMCDeviceSession(registryID: match.id)
     }
 }

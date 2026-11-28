@@ -1,0 +1,56 @@
+import AudioKit
+import Combine
+import Foundation
+import ImageKit
+import OpticalCore
+import SwiftUI
+import VideoKit
+
+// MARK: - StateStore — Calls Into the Audio, Image and Video Modules
+extension StateStore {
+    func compileLiveAudioCueSheet(
+        albumTitle: String = "",
+        albumPerformer: String = "",
+        mcnCatalog: String = "",
+        tracks: [RedBookTrack] = []
+    ) -> String {
+        audioController.project.compileCueSheet() ?? RedBookAudio.compileRedBookCueSheet(
+            albumTitle: albumTitle,
+            albumPerformer: albumPerformer,
+            mcnCatalog: mcnCatalog,
+            tracks: tracks
+        )
+    }
+
+    func planLiveHybridDataLayout(
+        volumeLabel: String = "",
+        entries: [StagedFileEntry] = [],
+        isElToritoBootable: Bool = false
+    ) -> HybridLayoutPlan {
+        HybridImagePlanner.planHybridDataLayout(
+            volumeLabel: volumeLabel,
+            entries: entries,
+            isElToritoBootable: isElToritoBootable
+        )
+    }
+
+    func computeLiveVideoBitrateBudget(
+        durationSeconds: Double = 5400.0,
+        audioKbps: Int = 448,
+        medium: VideoTargetMedium = .dvd5SingleLayer
+    ) -> VideoBitrateBudget {
+        VideoDiscPlanner.computeBitrateBudget(
+            durationSeconds: max(60.0, durationSeconds),
+            audioKbps: audioKbps,
+            medium: medium
+        )
+    }
+
+    func stampProjectTracklistOrManifestOnDisc(albumTitle: String = "", performer: String = "") {
+        if !albumTitle.isEmpty { discVolumeTitle = albumTitle }
+        if !performer.isEmpty { discPerformer = performer }
+        Task { @MainActor in
+            _ = await AutoLabelStoreAdapter.generateAndApply(to: self)
+        }
+    }
+}

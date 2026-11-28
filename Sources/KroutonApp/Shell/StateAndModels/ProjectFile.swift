@@ -15,7 +15,7 @@ extension UTType {
     }
 }
 
-struct KroutonProjectSourceRecord: Codable, Hashable, Sendable {
+struct ProjectSourceRecord: Codable, Hashable, Sendable {
     var absolutePath: String
     var relativePath: String?
     var bookmarkData: Data?
@@ -39,7 +39,7 @@ struct KroutonProjectSourceRecord: Codable, Hashable, Sendable {
         return normalized
     }
 
-    init(from entry: KroutonStagedFileEntry, relativeTo projectURL: URL? = nil) {
+    init(from entry: StagedFileEntry, relativeTo projectURL: URL? = nil) {
         self.absolutePath = Self.redactHomePath(entry.url.path)
         if let baseDir = projectURL?.deletingLastPathComponent().path,
            entry.url.path.hasPrefix(baseDir + "/") {
@@ -90,7 +90,7 @@ struct KroutonProjectSourceRecord: Codable, Hashable, Sendable {
     }
 }
 
-struct KroutonSavedDestinationRecord: Codable, Hashable, Sendable {
+struct SavedDestinationRecord: Codable, Hashable, Sendable {
     var kindRawValue: String
     var targetDriveID: String
     var hardwareOrPath: String
@@ -128,27 +128,27 @@ struct KroutonSavedDestinationRecord: Codable, Hashable, Sendable {
     }
 }
 
-struct KroutonProjectManifest: Codable, Hashable, Sendable {
-    var schemaURL: String = KroutonWebEndpoints.krutSchemaURLString
-    var generatorURL: String = KroutonWebEndpoints.homeURLString
+struct ProjectManifest: Codable, Hashable, Sendable {
+    var schemaURL: String = WebEndpoints.krutSchemaURLString
+    var generatorURL: String = WebEndpoints.homeURLString
     var schemaVersion: String = "1.0"
     var savedAtISO8601: String
     var isSidecarFile: Bool = false
-    var coreSpec: KroutonKrutCoreSpec
+    var coreSpec: KrutCoreSpec
     var selectedCategoryRaw: String
     var selectedTaskID: String
     var discVolumeTitle: String
     var discPerformer: String
     var discMCNBarcode: String
-    var discLabel: KroutonEmbeddedLabelSpec = KroutonEmbeddedLabelSpec()
+    var discLabel: EmbeddedLabelSpec = EmbeddedLabelSpec()
     var labelDiscTitle: String
     var labelSubtitle: String
     var labelTemplateRaw: String
     var labelPresetIndex: Int
     var labelShowTracklistOnDisc: Bool
-    var stagedSources: [KroutonProjectSourceRecord]
-    var activeQueue: [KroutonSavedDestinationRecord]
-    var savedQueuesByDomain: [String: [KroutonSavedDestinationRecord]]
+    var stagedSources: [ProjectSourceRecord]
+    var activeQueue: [SavedDestinationRecord]
+    var savedQueuesByDomain: [String: [SavedDestinationRecord]]
 
     static let maxAllowedKrutBytes: Int = 16 * 1024 * 1024
 
@@ -159,16 +159,16 @@ struct KroutonProjectManifest: Codable, Hashable, Sendable {
     }
 
     /// Reads a project saved by this or another version; what an older or newer file lacks is
-    /// filled in from `persistedDefault` and listed in `repairs` (see `KroutonPersistedJSON`).
-    static func decode(from data: Data) throws -> KroutonPersistedJSON.Result<KroutonProjectManifest> {
+    /// filled in from `persistedDefault` and listed in `repairs` (see `PersistedJSON`).
+    static func decode(from data: Data) throws -> PersistedJSON.Result<ProjectManifest> {
         guard data.count <= maxAllowedKrutBytes else {
             throw CocoaError(.fileReadTooLarge)
         }
-        return try KroutonPersistedJSON.decode(KroutonProjectManifest.self, from: data)
+        return try PersistedJSON.decode(ProjectManifest.self, from: data)
     }
 }
 
-struct KroutonProjectFileDocument: FileDocument {
+struct ProjectFileDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.kroutonProject, .json] }
     var jsonData: Data
 
@@ -187,30 +187,30 @@ struct KroutonProjectFileDocument: FileDocument {
 
 @Observable
 @MainActor
-final class KroutonProjectDialogBridge {
-    static let shared = KroutonProjectDialogBridge()
+final class ProjectDialogBridge {
+    static let shared = ProjectDialogBridge()
     var isShowingExporter: Bool = false
     var isShowingImporter: Bool = false
-    var exportDocument: KroutonProjectFileDocument = KroutonProjectFileDocument()
+    var exportDocument: ProjectFileDocument = ProjectFileDocument()
     var defaultFilename: String = "Krouton_Master.krut"
 }
 
 @MainActor
-extension KroutonStateStore {
+extension StateStore {
     func buildProjectManifest(
         relativeTo projectURL: URL? = nil,
         isSidecar: Bool = false,
         verifiedSHA256: String = "",
         writeMethod: String = "DAO / SAO Sector-Exact"
-    ) -> KroutonProjectManifest {
+    ) -> ProjectManifest {
         snapshotCurrentDestinationQueue()
-        var domainMap: [String: [KroutonSavedDestinationRecord]] = [:]
+        var domainMap: [String: [SavedDestinationRecord]] = [:]
         for (k, v) in savedQueuesByDomain {
-            domainMap[k] = v.map { KroutonSavedDestinationRecord(from: $0) }
+            domainMap[k] = v.map { SavedDestinationRecord(from: $0) }
         }
         let spec = activeFormatSpec()
         let sectorSize = (spec.workspaceKind == .redBookAudio || spec.id == "console-ps1") ? 2352 : 2048
-        let core = KroutonKrutCoreSpec(
+        let core = KrutCoreSpec(
             formatID: selectedTaskID,
             volumeTitle: discVolumeTitle,
             sectorSizeBytes: sectorSize,
@@ -233,7 +233,7 @@ extension KroutonStateStore {
 
         let (r1, g1, b1, a1) = ColorMath.extractSRGB(self.labelBgPrimaryColor)
         let (r2, g2, b2, a2) = ColorMath.extractSRGB(self.labelBgSecondaryColor)
-        var embeddedLabel = KroutonEmbeddedLabelSpec(
+        var embeddedLabel = EmbeddedLabelSpec(
             primaryArcTitle: effectiveLabelTitle,
             bottomSubtitle: self.labelSubtitle,
             performer: discPerformer,
@@ -251,8 +251,8 @@ extension KroutonStateStore {
             autoSearchQuery: self.autoLabelSearchQuery
         )
         embeddedLabel.backgroundStyle = self.labelBackgroundStyle
-        embeddedLabel.backgroundPrimaryColor = KroutonRGBAColor(r: Double(r1), g: Double(g1), b: Double(b1), a: Double(a1))
-        embeddedLabel.backgroundSecondaryColor = KroutonRGBAColor(r: Double(r2), g: Double(g2), b: Double(b2), a: Double(a2))
+        embeddedLabel.backgroundPrimaryColor = RGBAColor(r: Double(r1), g: Double(g1), b: Double(b1), a: Double(a1))
+        embeddedLabel.backgroundSecondaryColor = RGBAColor(r: Double(r2), g: Double(g2), b: Double(b2), a: Double(a2))
         embeddedLabel.gradientAngleDegrees = self.labelGradientAngle
         embeddedLabel.topArcRadiusMM = self.labelTopArcRadiusMM
         embeddedLabel.bottomArcRadiusMM = self.labelBottomArcRadiusMM
@@ -270,7 +270,7 @@ extension KroutonStateStore {
         embeddedLabel.printSettings = self.labelPrint
         embeddedLabel.useVisionForegroundCutout = self.labelUseVisionForeground
 
-        return KroutonProjectManifest(
+        return ProjectManifest(
             savedAtISO8601: ISO8601DateFormatter().string(from: Date()),
             isSidecarFile: isSidecar,
             coreSpec: core,
@@ -285,13 +285,13 @@ extension KroutonStateStore {
             labelTemplateRaw: self.selectedLabelTemplate.rawValue,
             labelPresetIndex: self.selectedLabelPresetIndex,
             labelShowTracklistOnDisc: self.labelShowTracklistOnDisc,
-            stagedSources: stagedFiles.map { KroutonProjectSourceRecord(from: $0, relativeTo: projectURL) },
-            activeQueue: destinationQueue.map { KroutonSavedDestinationRecord(from: $0) },
+            stagedSources: stagedFiles.map { ProjectSourceRecord(from: $0, relativeTo: projectURL) },
+            activeQueue: destinationQueue.map { SavedDestinationRecord(from: $0) },
             savedQueuesByDomain: domainMap
         )
     }
 
-    func applyProjectManifest(_ manifest: KroutonProjectManifest, projectURL: URL? = nil, driveController: DriveController? = nil) {
+    func applyProjectManifest(_ manifest: ProjectManifest, projectURL: URL? = nil, driveController: DriveController? = nil) {
         if let cat = SidebarGroup(rawValue: manifest.selectedCategoryRaw) {
             selectedCategory = cat
         }
@@ -322,8 +322,8 @@ extension KroutonStateStore {
         self.labelKaleidoscopeFacets = lbl.kaleidoscopeFacetCount
         self.labelKaleidoscopeRig = lbl.kaleidoscopeMirrorRig
         self.labelChamberTumble = lbl.kaleidoscopeChamberTumble
-        self.labelPlanet = lbl.planet ?? KroutonPlanetSettings()
-        self.labelPrint = lbl.printSettings ?? KroutonLabelPrintSettings()
+        self.labelPlanet = lbl.planet ?? PlanetSettings()
+        self.labelPrint = lbl.printSettings ?? LabelPrintSettings()
         if let path = lbl.planetPhotoPath { loadPlanetPhoto(URL(fileURLWithPath: path)) }
         self.labelUseVisionForeground = lbl.useVisionForegroundCutout
         if let breakLBA = manifest.coreSpec.dualLayerBreakSectorLBA {
@@ -342,13 +342,13 @@ extension KroutonStateStore {
         }
 
         var missingNames: [String] = []
-        var restoredFiles: [KroutonStagedFileEntry] = []
+        var restoredFiles: [StagedFileEntry] = []
         for src in manifest.stagedSources {
             let (resolvedURL, isMissing) = src.resolveURL(relativeTo: projectURL)
             if isMissing {
                 missingNames.append(src.name)
             }
-            let entry = KroutonStagedFileEntry(
+            let entry = StagedFileEntry(
                 url: resolvedURL,
                 name: src.name,
                 isDirectory: src.isDirectory,
@@ -380,12 +380,12 @@ extension KroutonStateStore {
         let cleanTitle = discVolumeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "Krouton_Master"
             : discVolumeTitle.replacingOccurrences(of: " ", with: "_")
-        KroutonProjectDialogBridge.shared.exportDocument = KroutonProjectFileDocument(jsonData: data)
-        KroutonProjectDialogBridge.shared.defaultFilename = "\(cleanTitle).krut"
-        KroutonProjectDialogBridge.shared.isShowingExporter = true
+        ProjectDialogBridge.shared.exportDocument = ProjectFileDocument(jsonData: data)
+        ProjectDialogBridge.shared.defaultFilename = "\(cleanTitle).krut"
+        ProjectDialogBridge.shared.isShowingExporter = true
     }
 
     func presentOpenKrutProjectSheet() {
-        KroutonProjectDialogBridge.shared.isShowingImporter = true
+        ProjectDialogBridge.shared.isShowingImporter = true
     }
 }

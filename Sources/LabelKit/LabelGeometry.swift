@@ -8,7 +8,7 @@ import Vision
 
 /// Printable disc sizes: the print diameter and the hub left clear. Not used by the label canvas
 /// yet (see PENDING_INTEGRATION.md).
-public enum KroutonDiscHubGeometry: String, Codable, Sendable, CaseIterable {
+public enum DiscHubGeometry: String, Codable, Sendable, CaseIterable {
     case standard120mmHub41mm     = "Standard 120mm Disc (41mm Clear Hub)"
     case fullFace120mmHub22mm     = "Full-Face Inkjet 120mm (22mm Micro Hub)"
     case miniDisc80mmHub22mm      = "Mini Optical 80mm Disc (22mm Hub)"
@@ -34,7 +34,7 @@ public enum KroutonDiscHubGeometry: String, Codable, Sendable, CaseIterable {
 }
 
 /// Where one character of curved text goes.
-public struct KroutonPolarArcGlyphPlacement: Sendable, Equatable, Identifiable {
+public struct PolarArcGlyphPlacement: Sendable, Equatable, Identifiable {
     /// The character's index in the text.
     public let id: Int
     /// The character.
@@ -61,9 +61,9 @@ public struct LabelGeometry {
         normalSpeedX: Int = 16,
         sectorSizeBytes: Int = 2048,
         fastSkipStepLBA: Int64 = 16
-    ) -> KroutonSectorRescueDecision {
+    ) -> SectorRescueDecision {
         if c2ErrorCount <= 0 {
-            return KroutonSectorRescueDecision(
+            return SectorRescueDecision(
                 lba: lba,
                 action: .readCleanFullSpeed,
                 recommendedSpindleSpeedX: normalSpeedX,
@@ -73,7 +73,7 @@ public struct LabelGeometry {
         }
 
         if retryAttempt < maxRetries {
-            return KroutonSectorRescueDecision(
+            return SectorRescueDecision(
                 lba: lba,
                 action: .downshiftRetry2xCLV,
                 recommendedSpindleSpeedX: 2,
@@ -84,7 +84,7 @@ public struct LabelGeometry {
 
         // Out of retries: substitute zeros so every later sector keeps its offset, and skip ahead.
         let step = max(1, fastSkipStepLBA)
-        return KroutonSectorRescueDecision(
+        return SectorRescueDecision(
             lba: lba,
             action: .substituteZeroSector,
             recommendedSpindleSpeedX: 2,
@@ -102,7 +102,7 @@ public struct LabelGeometry {
         radiusPoints: Double,
         centerAngleRadians: Double = -.pi / 2.0, // Top 12-o'clock crown
         arcSpanRadians: Double = .pi * 0.65
-    ) -> [KroutonPolarArcGlyphPlacement] {
+    ) -> [PolarArcGlyphPlacement] {
         let chars = Array(text)
         guard !chars.isEmpty else { return [] }
 
@@ -110,7 +110,7 @@ public struct LabelGeometry {
             let x = centerX + radiusPoints * cos(centerAngleRadians)
             let y = centerY + radiusPoints * sin(centerAngleRadians)
             return [
-                KroutonPolarArcGlyphPlacement(
+                PolarArcGlyphPlacement(
                     id: 0,
                     character: String(chars[0]),
                     xPoints: x,
@@ -128,7 +128,7 @@ public struct LabelGeometry {
             let theta = startAngle + Double(idx) * step
             let x = centerX + radiusPoints * cos(theta)
             let y = centerY + radiusPoints * sin(theta)
-            return KroutonPolarArcGlyphPlacement(
+            return PolarArcGlyphPlacement(
                 id: idx,
                 character: String(ch),
                 xPoints: x,
@@ -149,7 +149,7 @@ extension LabelGeometry {
     public static func buildOpticalRescueMap(
         totalSectorsLBA: Int64 = 333_000,
         scratchSeverity: Int = 0
-    ) -> KroutonOpticalRescueMapSnapshot {
+    ) -> OpticalRescueMapSnapshot {
         RescuePolicy.buildOpticalRescueMap(
             totalSectorsLBA: totalSectorsLBA,
             scratchSeverity: scratchSeverity
@@ -165,7 +165,7 @@ extension LabelGeometry {
         c1Rate: Double? = nil,
         c2Count: Int? = nil,
         jitterPercent: Double? = nil
-    ) -> KroutonArchivalQualityCertificate {
+    ) -> ArchivalQualityCertificate {
         RescuePolicy.evaluateArchivalDiscGrade(
             driveModel: driveModel,
             mediaType: mediaType,

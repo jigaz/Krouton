@@ -33,7 +33,7 @@ extension SpoolRemoteNodeClient {
         driveID: String?,
         needs: SpoolNodeCapabilities? = nil,
         options: SpoolBurnOptions,
-        telemetry store: any KroutonDriveTelemetryStore,
+        telemetry store: any DriveTelemetryStore,
         telemetryKey: String
     ) async -> SpoolRemoteBurnOutcome {
         await burnUpload(of: image, content: .image, label: label, serverID: serverID, driveID: driveID,
@@ -52,7 +52,7 @@ extension SpoolRemoteNodeClient {
         driveID: String?,
         needs: SpoolNodeCapabilities? = nil,
         options: SpoolBurnOptions,
-        telemetry store: any KroutonDriveTelemetryStore,
+        telemetry store: any DriveTelemetryStore,
         telemetryKey: String
     ) async -> SpoolRemoteBurnOutcome {
         guard server(withID: serverID) ?? pairedServers.first != nil else {
@@ -89,7 +89,7 @@ extension SpoolRemoteNodeClient {
         driveID: String?,
         needs: SpoolNodeCapabilities?,
         options: SpoolBurnOptions,
-        telemetry store: any KroutonDriveTelemetryStore,
+        telemetry store: any DriveTelemetryStore,
         telemetryKey: String
     ) async -> SpoolRemoteBurnOutcome {
         guard let server = server(withID: serverID) ?? pairedServers.first else {

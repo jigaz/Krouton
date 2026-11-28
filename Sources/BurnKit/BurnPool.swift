@@ -13,9 +13,9 @@ public protocol BurnPoolCard {
     /// The drive the card burns on.
     var targetDriveID: String { get }
     /// The ticket the card burns next.
-    var assignedPoolTicket: KroutonPoolBurnTicket? { get set }
+    var assignedPoolTicket: PoolBurnTicket? { get set }
     /// A ticket offered to the card, waiting for the user.
-    var pendingApprovalTicket: KroutonPoolBurnTicket? { get set }
+    var pendingApprovalTicket: PoolBurnTicket? { get set }
     /// Which disc of a span the card burns, when the queue spans discs.
     var spannedDiscNumber: Int? { get set }
     /// How many copies the card finished.
@@ -24,17 +24,17 @@ public protocol BurnPoolCard {
 
 /// The burn pool of the destination queue: each burner card holds the ticket it burns next
 /// (or one waiting for the operator's approval), and the rest wait below the divider. It lives
-/// in BurnKit so it can be tested, and so `KroutonBurnCoordinator` decides what follows a burn
+/// in BurnKit so it can be tested, and so `BurnCoordinator` decides what follows a burn
 /// in one place.
 public struct BurnPool<Card: BurnPoolCard> {
     /// The destination queue's cards, in order.
     public var cards: [Card]
     /// Tickets not given to a card yet, in order.
-    public var waiting: [KroutonPoolBurnTicket]
+    public var waiting: [PoolBurnTicket]
     /// Tickets finished since the pool was last filled.
     public var completedTicketCount: Int
 
-    public init(cards: [Card], waiting: [KroutonPoolBurnTicket], completedTicketCount: Int) {
+    public init(cards: [Card], waiting: [PoolBurnTicket], completedTicketCount: Int) {
         self.cards = cards
         self.waiting = waiting
         self.completedTicketCount = completedTicketCount
@@ -46,7 +46,7 @@ public struct BurnPool<Card: BurnPoolCard> {
 
     /// Gives each burner card, in the cards' order, the next ticket; the rest wait. Clears
     /// pending approvals and the finished count.
-    public mutating func fill(with tickets: [KroutonPoolBurnTicket]) {
+    public mutating func fill(with tickets: [PoolBurnTicket]) {
         completedTicketCount = 0
         var remaining = tickets
         for index in burnerIndices {
@@ -109,7 +109,7 @@ public struct BurnPool<Card: BurnPoolCard> {
     /// pinned to its drive first). With `.askOperator` the ticket waits for approval instead.
     /// Returns the ticket the card got, if any.
     @discardableResult
-    public mutating func advanceAfterBurn(cardID: UUID, mode: KroutonPoolDispatchMode) -> KroutonPoolBurnTicket? {
+    public mutating func advanceAfterBurn(cardID: UUID, mode: PoolDispatchMode) -> PoolBurnTicket? {
         guard let index = cards.firstIndex(where: { $0.id == cardID }) else { return nil }
         if cards[index].assignedPoolTicket != nil {
             completedTicketCount += 1
@@ -155,7 +155,7 @@ public struct BurnPool<Card: BurnPoolCard> {
 
     // MARK: - Helpers
 
-    private mutating func assign(_ ticket: KroutonPoolBurnTicket, to index: Int) {
+    private mutating func assign(_ ticket: PoolBurnTicket, to index: Int) {
         cards[index].assignedPoolTicket = ticket
         cards[index].spannedDiscNumber = ticket.totalSpannedDiscs > 1 ? ticket.spannedDiscNumber : nil
     }

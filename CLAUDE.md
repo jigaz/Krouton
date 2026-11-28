@@ -27,7 +27,7 @@ Krouton is a native macOS optical disc mastering, extraction, bad-sector rescue,
 1. `OpticalCore` — Pure domain models, `KroutonDomainIdentity`, 28 optical format recipes, `BurnClaimLedger`, `SpanManifest`. Zero external dependencies.
 2. `DriveKit` — Optical hardware discovery & low-level I/O. **Strictly isolated:** never import UI or networking frameworks here.
 3. `BurnKit` — `BurnSetScheduler`, `BusArbitrationState`, `BurnPowerAndBandwidthArbiter`, APFS CoW staging.
-4. `ImageKit` — Hybrid ISO-9660 / Joliet / UDF / El Torito LBA planner (PVD LBA 16, El Torito LBA 17, UDF LBA 256), `.cue/.bin` parser, SHA-256 sector inspector, `KroutonUDFImageWriter` (UDF 2.50 for Blu-ray/AVCHD and large-file data; ISO 9660 + UDF 1.02 in player order for DVD-Video), `KroutonHFSImageWriter` (classic HFS for Mac OS 9).
+4. `ImageKit` — Hybrid ISO-9660 / Joliet / UDF / El Torito LBA planner (PVD LBA 16, El Torito LBA 17, UDF LBA 256), `.cue/.bin` parser, SHA-256 sector inspector, `UDFImageWriter` (UDF 2.50 for Blu-ray/AVCHD and large-file data; ISO 9660 + UDF 1.02 in player order for DVD-Video), `HFSImageWriter` (classic HFS for Mac OS 9).
 5. `AudioKit` — Red Book CD-DA 75 fps (2352 B/frame) engine, lock-free `CrossfadeParameterMailbox`, `SpliceOverlapMath`, CD-Text CRC-16, CUE compiler.
 6. `VideoKit` — DVD-5/DVD-9/BD-25/BD-50 bitrate budgeting, menu-preserving DVD-9 -> DVD-5 shrink & `.IFO` relinking, AVCHD authoring (M2TS analysis, BDMV/MPLS/CLPI writers).
 7. `RescueKit` — Bad-sector optical rescue copy engine & archival disc quality grading.
@@ -44,7 +44,7 @@ All code written or proposed for Krouton is automatically linted by **Suite 1, S
 - **Pure-SwiftUI Gate (`Sources/KroutonApp/Features/` and `Sources/KroutonApp/Shell/`):**
   - Files under `Features/` and `Shell/` must use **100% Pure SwiftUI**.
   - **Strictly banned there:** `import AppKit`, `import Cocoa`, `NSColor`, `NSView`, `NSImage`, `NSViewRepresentable`, `NSApplication.shared`, `NSWorkspace`, `NSPasteboard`, and looking AppKit up at runtime (`NSClassFromString`, `NSSelectorFromString`).
-  - **The one exception** is `Shell/App/KroutonAppKitBridge.swift`, for what SwiftUI on macOS has no API for (blocking Quit mid-burn, the Dock icon and badge, the clipboard, selecting files in Finder, activation). Add to it only when SwiftUI can't do the job, and call it through `KroutonOSDesktopBridge`. Emptying it is an open goal: see `dev-notes/pure-swiftui-shell.md` for what each part needs and what to check with each new SDK.
+  - **The one exception** is `Shell/App/AppKitBridge.swift`, for what SwiftUI on macOS has no API for (blocking Quit mid-burn, the Dock icon and badge, the clipboard, selecting files in Finder, activation). Add to it only when SwiftUI can't do the job, and call it through `OSDesktopBridge`. Emptying it is an open goal: see `dev-notes/pure-swiftui-shell.md` for what each part needs and what to check with each new SDK.
   - Use `Color.resolve(in: EnvironmentValues())` for color math and `ImageIO` (`CGImageSource`) + `Image(decorative:scale:)` for file thumbnails.
 - **Strict File & Function Size Ceilings:**
   - SwiftUI View files (`*View*.swift`, `*Bar.swift`, `*Canvas.swift`): **<= 400 LOC**

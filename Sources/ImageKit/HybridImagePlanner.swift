@@ -5,7 +5,7 @@ import OpticalCore
 // MARK: - Hybrid Image Planner (size preview)
 
 /// One entry's place in a planned hybrid layout.
-public struct KroutonHybridExtent: Sendable, Equatable, Identifiable {
+public struct HybridExtent: Sendable, Equatable, Identifiable {
     public let id: UUID
     let originalName: String
     /// The entry's ISO 9660 name.
@@ -26,7 +26,7 @@ public struct KroutonHybridExtent: Sendable, Equatable, Identifiable {
 }
 
 /// A planned hybrid layout, for previews (see `planHybridDataLayout`).
-public struct KroutonHybridLayoutPlan: Sendable, Equatable {
+public struct HybridLayoutPlan: Sendable, Equatable {
     /// The cleaned ISO 9660 volume identifier.
     public let volumeIdentifier: String
     /// The primary volume descriptor's sector: always 16.
@@ -44,13 +44,13 @@ public struct KroutonHybridLayoutPlan: Sendable, Equatable {
     /// The planned image size in bytes.
     public let totalBytes: Int64
     /// Every planned entry, in order.
-    public let sharedHybridExtents: [KroutonHybridExtent]
+    public let sharedHybridExtents: [HybridExtent]
     /// Names and sizes that won't fit some file system, for the user.
     public let warnings: [String]
 }
 
 /// Plans hybrid layouts for size previews and cleans names for ISO 9660.
-public struct KroutonHybridImagePlanner {
+public struct HybridImagePlanner {
     /// The module version krouton-verify checks.
     public static let version = "0.1.0-alpha.1"
     /// The data sector size.
@@ -106,9 +106,9 @@ public struct KroutonHybridImagePlanner {
     /// to estimate size.
     public static func planHybridDataLayout(
         volumeLabel: String,
-        entries: [KroutonStagedFileEntry],
+        entries: [StagedFileEntry],
         isElToritoBootable: Bool = false
-    ) -> KroutonHybridLayoutPlan {
+    ) -> HybridLayoutPlan {
         let cleanVol = sanitizeVolumeIdentifier(volumeLabel)
         let pvdLBA: Int64 = 16
         let bootLBA: Int64? = isElToritoBootable ? 17 : nil
@@ -116,7 +116,7 @@ public struct KroutonHybridImagePlanner {
         let udfAnchorLBA: Int64 = 256
         var cursorLBA: Int64 = 288
 
-        var extents: [KroutonHybridExtent] = []
+        var extents: [HybridExtent] = []
         var warnings: [String] = []
 
         for entry in entries {
@@ -136,7 +136,7 @@ public struct KroutonHybridImagePlanner {
             }
 
             extents.append(
-                KroutonHybridExtent(
+                HybridExtent(
                     id: entry.id,
                     originalName: entry.name,
                     iso9660Name: isoName,
@@ -154,7 +154,7 @@ public struct KroutonHybridImagePlanner {
 
         // 16 sectors at the end for the second UDF anchor and padding.
         let totalSectors = cursorLBA + 16
-        return KroutonHybridLayoutPlan(
+        return HybridLayoutPlan(
             volumeIdentifier: cleanVol,
             pvdSectorLBA: pvdLBA,
             elToritoBootRecordLBA: bootLBA,

@@ -7,14 +7,14 @@ import OpticalCore
 // `AudioTrack` has none on purpose: a track can't be guessed without its file, so a track that
 // can't be read is left out of the list and the rest open.
 
-extension AudioProject: KroutonPersistedDefault {
+extension AudioProject: PersistedDefault {
     public static var persistedDefault: Self { Self() }
 }
 
-extension KroutonTrackTransitionSpec: KroutonPersistedDefault {
+extension TrackTransitionSpec: PersistedDefault {
     public static var persistedDefault: Self { Self() }
 }
 
-extension KroutonCrossfadeCurve: KroutonPersistedDefault {
+extension CrossfadeCurve: PersistedDefault {
     public static var persistedDefault: Self { .equalPower }
 }

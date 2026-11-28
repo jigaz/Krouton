@@ -7,7 +7,7 @@ import SwiftUI
 // MARK: - Staged files
 
 /// A file or folder staged for a data disc, with what the deck shows about it and where it goes.
-public struct KroutonStagedFileEntry: Identifiable, Hashable, Sendable {
+public struct StagedFileEntry: Identifiable, Hashable, Sendable {
     public let id: UUID
     /// The source on this Mac.
     public let url: URL
@@ -87,7 +87,7 @@ public struct KroutonStagedFileEntry: Identifiable, Hashable, Sendable {
 // MARK: - Burn telemetry
 
 /// One point of a burn's speed graph.
-public struct KroutonBurnTelemetrySample: Identifiable, Hashable, Sendable {
+public struct BurnTelemetrySample: Identifiable, Hashable, Sendable {
     public let id: UUID
     /// How far the burn was, 0 to 1.
     public let progressFraction: Double
@@ -114,7 +114,7 @@ public struct KroutonBurnTelemetrySample: Identifiable, Hashable, Sendable {
 }
 
 /// One drive's progress through a run of copies of the same disc.
-public struct KroutonBatchBurnState: Identifiable, Hashable, Sendable {
+public struct BatchBurnState: Identifiable, Hashable, Sendable {
     /// The drive's ID.
     public let id: String
     /// The drive's display name.
@@ -157,7 +157,7 @@ public struct KroutonBatchBurnState: Identifiable, Hashable, Sendable {
 
 /// Live state of one drive for the burn graph ("phase scope"): progress, speeds and the graph's
 /// samples.
-public struct KroutonDrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
+public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
     /// The drive's ID.
     public let id: String
     /// The drive's display name.
@@ -197,7 +197,7 @@ public struct KroutonDrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable 
     /// Seconds since the job started.
     public var elapsedSeconds: Int
     /// The graph's points, in order of progress.
-    public var samples: [KroutonBurnTelemetrySample]
+    public var samples: [BurnTelemetrySample]
 
     public init(
         id: String,
@@ -219,7 +219,7 @@ public struct KroutonDrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable 
         laserWavelengthText: String = "780 nm IR",
         writeStrategyText: String = "P-CAV",
         elapsedSeconds: Int = 0,
-        samples: [KroutonBurnTelemetrySample] = []
+        samples: [BurnTelemetrySample] = []
     ) {
         self.id = id
         self.driveName = driveName
@@ -264,7 +264,7 @@ public struct KroutonDrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable 
                 samples.removeAll()
                 peakSpeedX = speedX
             } else if abs(clamped - last.progressFraction) < 0.003 {
-                samples[samples.count - 1] = KroutonBurnTelemetrySample(
+                samples[samples.count - 1] = BurnTelemetrySample(
                     progressFraction: last.progressFraction,
                     speedMultiplierX: speedX,
                     spindleRPM: Double(rpm),
@@ -278,7 +278,7 @@ public struct KroutonDrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable 
         }
         let monotonicFrac = max(samples.last?.progressFraction ?? 0.0, clamped)
         progressFraction = monotonicFrac
-        samples.append(KroutonBurnTelemetrySample(
+        samples.append(BurnTelemetrySample(
             progressFraction: monotonicFrac,
             speedMultiplierX: speedX,
             spindleRPM: Double(rpm),
@@ -292,7 +292,7 @@ public struct KroutonDrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable 
 // MARK: - Burn reports
 
 /// The summary shown after a burn: what was written, how fast, and what to do if it failed.
-public struct KroutonBurnSessionReport: Identifiable, Hashable, Sendable {
+public struct BurnSessionReport: Identifiable, Hashable, Sendable {
     public let id: UUID
     /// True when the burn finished without error.
     public let isSuccess: Bool
@@ -345,7 +345,7 @@ public struct KroutonBurnSessionReport: Identifiable, Hashable, Sendable {
 
 /// Something that holds live drive telemetry keyed by drive ID (the drive bank).
 @MainActor
-public protocol KroutonDriveTelemetryStore: AnyObject, Sendable {
+public protocol DriveTelemetryStore: AnyObject, Sendable {
     /// Telemetry per drive ID.
-    var driveTelemetry: [String: KroutonDrivePhaseScopeTelemetry] { get set }
+    var driveTelemetry: [String: DrivePhaseScopeTelemetry] { get set }
 }

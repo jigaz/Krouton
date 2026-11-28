@@ -24,7 +24,7 @@ extension DriveController {
     /// unchanged; every sector is treated as data (Mode 1 or Mode 2 Form 1), so audio tracks
     /// come out as noise; and an .iso becomes a .bin with zeros where each sector's EDC and ECC
     /// belong, which drives and emulators that check them will reject.
-    public func convertBinAndIsoSectorImage(sourceURL: URL) async -> (outputURL: URL?, report: KroutonBurnSessionReport) {
+    public func convertBinAndIsoSectorImage(sourceURL: URL) async -> (outputURL: URL?, report: BurnSessionReport) {
         let lower = sourceURL.lastPathComponent.lowercased()
         let isBinToIso = lower.hasSuffix(".bin") || lower.hasSuffix(".cue")
 
@@ -48,7 +48,7 @@ extension DriveController {
     /// The conversion itself, with no bank state: safe to run on any thread.
     nonisolated static func convertSectorImage(
         sourceURL: URL, startTime: Date
-    ) -> (outputURL: URL?, report: KroutonBurnSessionReport) {
+    ) -> (outputURL: URL?, report: BurnSessionReport) {
         let lower = sourceURL.lastPathComponent.lowercased()
         let baseName = sourceURL.deletingPathExtension().lastPathComponent
         let parentDir = sourceURL.deletingLastPathComponent()
@@ -101,7 +101,7 @@ extension DriveController {
                 try FileManager.default.moveItem(at: tempISO, to: outISO)
 
                 let secs = max(1, Int(Date().timeIntervalSince(startTime)))
-                let rep = KroutonBurnSessionReport(
+                let rep = BurnSessionReport(
                     isSuccess: true,
                     title: ".BIN → .ISO Sector Conversion Complete",
                     summary: "Extracted 2,048-byte user payloads from 2,352-byte raw sectors into \(outISO.path).",
@@ -176,7 +176,7 @@ extension DriveController {
                 try cueText.write(to: outCUE, atomically: true, encoding: .utf8)
 
                 let secs = max(1, Int(Date().timeIntervalSince(startTime)))
-                let rep = KroutonBurnSessionReport(
+                let rep = BurnSessionReport(
                     isSuccess: true,
                     title: ".ISO → .BIN/.CUE Conversion Complete",
                     summary: "Synthesized 2,352-byte Mode 1 raw sectors + companion .CUE descriptor at \(outCUE.path).",
@@ -194,7 +194,7 @@ extension DriveController {
                 return (outCUE, rep)
             }
         } catch {
-            let rep = KroutonBurnSessionReport(
+            let rep = BurnSessionReport(
                 isSuccess: false,
                 title: "Sector Conversion Error",
                 summary: error.localizedDescription,
@@ -216,7 +216,7 @@ extension DriveController {
     /// A staged entry for a file or folder: its size (a folder's visible files added up), item
     /// count, octal permissions and date. Windows executables and `autorun.inf` start hidden on
     /// the Mac side; `.DS_Store` and `.localized` start hidden on the PC side.
-    public static func inspectFileOrFolder(url: URL) -> KroutonStagedFileEntry {
+    public static func inspectFileOrFolder(url: URL) -> StagedFileEntry {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         _ = fm.fileExists(atPath: url.path, isDirectory: &isDir)
@@ -258,7 +258,7 @@ extension DriveController {
         let defaultMac = !(lowerName == "autorun.inf" || lowerName.hasSuffix(".exe") || lowerName.hasSuffix(".msi") || lowerName.hasSuffix(".bat"))
         let defaultPC = !(lowerName == ".ds_store" || lowerName == ".localized")
 
-        return KroutonStagedFileEntry(
+        return StagedFileEntry(
             url: url,
             name: url.lastPathComponent,
             isDirectory: isDir.boolValue,

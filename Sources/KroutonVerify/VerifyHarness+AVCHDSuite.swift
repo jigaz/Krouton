@@ -14,9 +14,9 @@ extension VerifyHarness {
                 source: URL(fileURLWithPath: "/in.mov"), output: URL(fileURLWithPath: "/out.m2ts"),
                 format: .pal, videoKbps: 15_000).contains { $0.contains("fake-interlaced=1") },
                 "25 fps material must be encoded as fake-interlaced 1080i, the only 25 fps 1080 format Blu-ray allows")
-            h.check(KroutonBDMVVideoFormat.nearest(framesPerSecond: 30) == .ntsc
-                    && KroutonBDMVVideoFormat.nearest(framesPerSecond: 23.976) == .film
-                    && KroutonBDMVVideoFormat.nearest(framesPerSecond: 60) == .hd60,
+            h.check(BDMVVideoFormat.nearest(framesPerSecond: 30) == .ntsc
+                    && BDMVVideoFormat.nearest(framesPerSecond: 23.976) == .film
+                    && BDMVVideoFormat.nearest(framesPerSecond: 60) == .hd60,
                     "Source frame rates must map to the nearest Blu-ray format")
             h.check((try? AVCHDAuthoring.fittingBitrate(seconds: 3600, capacityBytes: 4_700_000_000)) ?? 0 > 4_000
                     && (try? AVCHDAuthoring.fittingBitrate(seconds: 600, capacityBytes: 4_700_000_000)) == 18_000,
@@ -46,7 +46,7 @@ extension VerifyHarness {
                       + "format \(clip.format.formatCode)/\(clip.format.rateCode), audio type \(clip.analysis.audioPresentation)")
             }
             let image = URL(fileURLWithPath: out).appendingPathComponent("disc.iso")
-            let built = try KroutonUDFImageWriter.build(folder: folder, output: image, label: "AVCHD sample")
+            let built = try UDFImageWriter.build(folder: folder, output: image, label: "AVCHD sample")
             h.check(built.sectors > 300, "The sample disc image must be written")
         } catch {
             h.check(false, "The AVCHD sample must author and image: \(error.localizedDescription)")
@@ -97,7 +97,7 @@ extension VerifyHarness {
 
     private static func verifyStreamAnalysis(_ h: inout VerifyHarness) {
         let bytes = syntheticM2TS(frames: 48, start: 900_000, keyEvery: 24)
-        var analyzer = KroutonM2TSAnalyzer()
+        var analyzer = M2TSAnalyzer()
         let analysis = (try? analyzer.feed(bytes)).flatMap { try? analyzer.finish() }
         h.check(analysis?.videoPID == 0x1011 && analysis?.audioPID == 0x1100 && analysis?.pcrPID == 0x1011,
                 "The analyzer must find the video, audio and PCR PIDs in the PMT")
@@ -107,7 +107,7 @@ extension VerifyHarness {
         h.check(analysis?.firstPTS == 900_000 && analysis?.endPTS == 900_000 + 48 * 3_754,
                 "Presentation runs from the first frame to the end of the last one")
         h.check(analysis?.audioPresentation == 6, "An AC-3 stream in 3/2 mode is multi-channel")
-        var broken = KroutonM2TSAnalyzer()
+        var broken = M2TSAnalyzer()
         h.check((try? broken.feed([UInt8](repeating: 0, count: 384))) == nil, "A file without TS sync bytes is refused")
     }
 
@@ -116,7 +116,7 @@ extension VerifyHarness {
     }
 
     private static func verifyNavigationFiles(_ h: inout VerifyHarness) {
-        var analysis = KroutonM2TSAnalysis()
+        var analysis = M2TSAnalysis()
         analysis.videoPID = 0x1011
         analysis.videoCoding = 0x1B
         analysis.pcrPID = 0x1011
@@ -128,16 +128,16 @@ extension VerifyHarness {
         // over many times, so the EP map needs many coarse entries.
         analysis.entryPoints = (0..<1500).map { .init(pts: 54_000 + UInt64($0) * 90_000, sourcePacket: UInt32($0) * 6_000) }
         analysis.endPTS = 54_000 + 1500 * 90_000
-        let clip = KroutonBDMVClip(name: "00000", analysis: analysis, format: .film, recordingRate: 2_500_000)
+        let clip = BDMVClip(name: "00000", analysis: analysis, format: .film, recordingRate: 2_500_000)
 
-        let index = [UInt8](KroutonBDMVWriter.index(format: .film))
+        let index = [UInt8](BDMVWriter.index(format: .film))
         h.check(String(decoding: index[0..<8], as: UTF8.self) == "INDX0200" && be32(index, 8) == 78 && index[45] == 0x61,
                 "index.bdmv: INDX0200, indexes at 78, 1080p at 23.976")
-        let mobj = [UInt8](KroutonBDMVWriter.movieObject())
+        let mobj = [UInt8](BDMVWriter.movieObject())
         h.check(String(decoding: mobj[0..<8], as: UTF8.self) == "MOBJ0200" && be32(mobj, 54) == 0x2280_0000,
                 "MovieObject.bdmv: PlayPL with an immediate playlist number")
 
-        let mpls = [UInt8](KroutonBDMVWriter.playlist(clips: [clip, clip]))
+        let mpls = [UInt8](BDMVWriter.playlist(clips: [clip, clip]))
         let list = Int(be32(mpls, 8)), marks = Int(be32(mpls, 12))
         let item = list + 10
         h.check(list == 58 && mpls[list + 7] == 2 && String(decoding: mpls[item + 2..<item + 11], as: UTF8.self) == "00000M2TS"
@@ -147,7 +147,7 @@ extension VerifyHarness {
         h.check(markCount == 2 * 5 && mpls.count == marks + 6 + 14 * markCount,
                 "00000.mpls: a chapter at each clip and every five minutes within it")
 
-        let clpi = [UInt8](KroutonBDMVWriter.clipInfo(clip))
+        let clpi = [UInt8](BDMVWriter.clipInfo(clip))
         h.check(String(decoding: clpi[0..<8], as: UTF8.self) == "HDMV0200" && be32(clpi, 8) == 40 + 4 + 176
                 && be32(clpi, 40 + 4 + 12) == 9_000_000,
                 "00000.clpi: ClipInfo with the source-packet count, then the sequence info")
@@ -155,7 +155,7 @@ extension VerifyHarness {
     }
 
     /// Decodes the EP map the way libbluray's `clpi_parse.c` does and compares with `points`.
-    private static func entryPointsRoundTrip(_ c: [UInt8], _ points: [KroutonM2TSAnalysis.EntryPoint]) -> Bool {
+    private static func entryPointsRoundTrip(_ c: [UInt8], _ points: [M2TSAnalysis.EntryPoint]) -> Bool {
         let cpi = Int(be32(c, 16))
         let map = cpi + 6
         guard c[map + 1] == 1 else { return false }
@@ -204,8 +204,8 @@ extension VerifyHarness {
                 try fm.setAttributes(stamp, ofItemAtPath: tree.appendingPathComponent(path).path)
             }
             let image = base.appendingPathComponent("disc.iso")
-            let built = try KroutonUDFImageWriter.build(folder: tree, output: image, label: "Krouton vector", now: 1_795_000_000)
-            let (hex, bytes) = try KroutonHybridImageBuilder.sha256(ofFileAt: image)
+            let built = try UDFImageWriter.build(folder: tree, output: image, label: "Krouton vector", now: 1_795_000_000)
+            let (hex, bytes) = try HybridImageBuilder.sha256(ofFileAt: image)
             let vector = (try? String(contentsOf: Self.repositoryRoot.appendingPathComponent("Vectors/udf-bd-v1.sha256"), encoding: .utf8)) ?? ""
             h.check(vector == "\(hex)  udf-bd-v1: \(bytes) bytes\n",
                     "The Swift UDF 2.50 writer must match Vectors/udf-bd-v1.sha256 (got \(hex), \(bytes) bytes)")
@@ -240,8 +240,8 @@ extension VerifyHarness {
                 try fm.setAttributes(stamp, ofItemAtPath: tree.appendingPathComponent(path).path)
             }
             let image = base.appendingPathComponent("disc.iso")
-            _ = try KroutonUDFImageWriter.build(folder: tree, output: image, label: "Krouton vector", profile: .dvdVideo, now: 1_795_000_000)
-            let (hex, bytes) = try KroutonHybridImageBuilder.sha256(ofFileAt: image)
+            _ = try UDFImageWriter.build(folder: tree, output: image, label: "Krouton vector", profile: .dvdVideo, now: 1_795_000_000)
+            let (hex, bytes) = try HybridImageBuilder.sha256(ofFileAt: image)
             let vector = (try? String(contentsOf: Self.repositoryRoot.appendingPathComponent("Vectors/udf-dvd-v1.sha256"), encoding: .utf8)) ?? ""
             h.check(vector == "\(hex)  udf-dvd-v1: \(bytes) bytes\n",
                     "The Swift DVD-Video writer must match Vectors/udf-dvd-v1.sha256 (got \(hex), \(bytes) bytes)")

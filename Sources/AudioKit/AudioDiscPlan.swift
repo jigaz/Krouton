@@ -18,7 +18,7 @@ public struct AudioDisc: Identifiable, Sendable, Equatable {
     /// The disc's number, from 1.
     public let number: Int
     /// Its title, performer, UPC and volume label.
-    public let metadata: KroutonDiscVolumeMetadata
+    public let metadata: DiscVolumeMetadata
     /// Its tracks, in order.
     public let tracks: [AudioTrack]
     /// Nil while lengths are provisional. Never guessed.
@@ -113,7 +113,7 @@ extension AudioProject {
 
     /// Manual discs own their metadata, anchored to their first track, so it
     /// travels with the music. Automatic discs fall back to the ordinal memory.
-    private func metadata(for disc: PlannedDisc<AudioTrack>) -> KroutonDiscVolumeMetadata {
+    private func metadata(for disc: PlannedDisc<AudioTrack>) -> DiscVolumeMetadata {
         if disc.startedBecause == .manual, let firstTrack = disc.items.first {
             if var anchored = anchoredDiscMetadata[firstTrack.id] {
                 anchored.discNumber = disc.number
@@ -128,7 +128,7 @@ extension AudioProject {
     }
 
     /// Neither track may give up more than half its length to one crossfade.
-    static func usableOverlap(_ transition: KroutonTrackTransitionSpec, _ previous: Int64, _ next: Int64) -> Int64 {
+    static func usableOverlap(_ transition: TrackTransitionSpec, _ previous: Int64, _ next: Int64) -> Int64 {
         max(0, min(transition.overlapRedBookFrames, previous / 2, next / 2))
     }
 
@@ -185,9 +185,9 @@ extension AudioProject {
 extension AudioProject {
     /// The metadata for disc `discNumber`: the album's for disc 1, a manual break's own, the saved
     /// metadata for that number, or the album title with "(Disc N)".
-    public func metadata(forDisc discNumber: Int, firstTrack: AudioTrack? = nil, totalDiscs: Int = 2) -> KroutonDiscVolumeMetadata {
+    public func metadata(forDisc discNumber: Int, firstTrack: AudioTrack? = nil, totalDiscs: Int = 2) -> DiscVolumeMetadata {
         if discNumber <= 1 {
-            return KroutonDiscVolumeMetadata(
+            return DiscVolumeMetadata(
                 discNumber: 1,
                 title: albumTitle,
                 performer: albumPerformer,
@@ -227,7 +227,7 @@ extension AudioProject {
             return copy
         }
         let defaultTitle = albumTitle.isEmpty ? "" : "\(albumTitle) (Disc \(discNumber))"
-        return KroutonDiscVolumeMetadata(
+        return DiscVolumeMetadata(
             discNumber: discNumber,
             title: defaultTitle,
             performer: albumPerformer,
@@ -239,10 +239,10 @@ extension AudioProject {
 
     /// Saves metadata for disc `discNumber`: on the manual break that starts it when there is one,
     /// otherwise by number.
-    public mutating func setMetadata(_ meta: KroutonDiscVolumeMetadata, forDisc discNumber: Int) {
+    public mutating func setMetadata(_ meta: DiscVolumeMetadata, forDisc discNumber: Int) {
         let plan = discPlan()
         let totalDiscs = max(2, plan.discs.count)
-        let cleaned = KroutonDiscVolumeMetadata(
+        let cleaned = DiscVolumeMetadata(
             discNumber: max(1, discNumber),
             title: Self.sanitizeCDTextField(meta.title),
             performer: Self.sanitizeCDTextField(meta.performer),

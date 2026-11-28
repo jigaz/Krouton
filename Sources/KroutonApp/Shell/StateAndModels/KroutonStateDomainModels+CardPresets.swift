@@ -13,7 +13,7 @@ extension DestinationCard {
     static let labelExportFolder = "~/Downloads"
     static let burnSpeedAuto = "Max Safe (Auto)"
 
-    static func ripFolder(for codec: KroutonRipCodec) -> String {
+    static func ripFolder(for codec: RipCodec) -> String {
         "\(ripRootFolder)/\(codec.defaultFolderName)"
     }
 
@@ -21,26 +21,26 @@ extension DestinationCard {
 
     /// The rip card's format, stored in `speedOrCodec`. Text that names no format Krouton
     /// writes reads as FLAC, which is what the card then shows.
-    var ripCodec: KroutonRipCodec {
-        KroutonRipCodec(savedLabel: speedOrCodec) ?? .flac
+    var ripCodec: RipCodec {
+        RipCodec(savedLabel: speedOrCodec) ?? .flac
     }
 
     /// Changes the format, and moves the folder along with it while it is still a suggested one.
-    mutating func setRipCodec(_ codec: KroutonRipCodec) {
+    mutating func setRipCodec(_ codec: RipCodec) {
         if Self.isSuggestedRipFolder(hardwareOrPath) {
             hardwareOrPath = Self.ripFolder(for: codec)
         }
         speedOrCodec = codec.rawValue
     }
 
-    static func audioRip(_ codec: KroutonRipCodec) -> DestinationCard {
+    static func audioRip(_ codec: RipCodec) -> DestinationCard {
         var card = DestinationCard(kind: .audioRip, hardwareOrPath: "", speedOrCodec: "",
                                         simulationMode: false, verifyAfterBurn: false, compressAfterCreation: false)
         card.becomeAudioRip(codec)
         return card
     }
 
-    mutating func becomeAudioRip(_ codec: KroutonRipCodec = .flac) {
+    mutating func becomeAudioRip(_ codec: RipCodec = .flac) {
         kind = .audioRip
         targetDriveID = ""
         hardwareOrPath = Self.ripFolder(for: codec)
@@ -51,7 +51,7 @@ extension DestinationCard {
     private static func isSuggestedRipFolder(_ path: String) -> Bool {
         let legacy = ["FLAC Lossless", "MP3 320kbps"].map { "\(ripRootFolder)/\($0)" }
         return path.isEmpty || path == ripRootFolder || legacy.contains(path)
-            || KroutonRipCodec.allCases.contains { ripFolder(for: $0) == path }
+            || RipCodec.allCases.contains { ripFolder(for: $0) == path }
     }
 
     // MARK: - Other Cards

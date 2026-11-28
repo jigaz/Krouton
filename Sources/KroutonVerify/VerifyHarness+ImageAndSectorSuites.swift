@@ -20,7 +20,7 @@ extension VerifyHarness {
     self.runSuite("4. ISO-9660 / Joliet / UDF File Entry Limits & 2048-Byte LBA Math") { h in
     let fiveGiB: Int64 = 5 * 1024 * 1024 * 1024
     let longName = String(repeating: "K", count: 70) + ".iso"
-    let entry = KroutonStagedFileEntry(
+    let entry = StagedFileEntry(
         url: URL(fileURLWithPath: "/tmp/\(longName)"),
         name: longName,
         isDirectory: false,
@@ -37,15 +37,15 @@ extension VerifyHarness {
     }
 
     self.runSuite("5. ImageKit Hybrid Data LBA Planner (PVD LBA 16, El Torito LBA 17, UDF LBA 256 & Deduplication)") { h in
-    let vol = KroutonHybridImagePlanner.sanitizeVolumeIdentifier("Krouton Master 2026! (v1.0)")
+    let vol = HybridImagePlanner.sanitizeVolumeIdentifier("Krouton Master 2026! (v1.0)")
     h.check(vol == "KROUTON_MASTER_2026___V1_0", "ECMA-119 d-character volume label sanitization")
 
-    let isoFile = KroutonHybridImagePlanner.sanitizeISO9660FileIdentifier("my-super-archive-2026.tar.gz")
+    let isoFile = HybridImagePlanner.sanitizeISO9660FileIdentifier("my-super-archive-2026.tar.gz")
     h.check(isoFile.hasSuffix(".GZ;1") && isoFile.count <= 31, "ISO-9660 Level 2 filename + ;1 version")
 
     let fiveGiB: Int64 = 5 * 1024 * 1024 * 1024
     let entries = [
-        KroutonStagedFileEntry(
+        StagedFileEntry(
             url: URL(fileURLWithPath: "/tmp/SharedInstaller.pkg"),
             name: "SharedInstaller.pkg",
             isDirectory: false,
@@ -56,7 +56,7 @@ extension VerifyHarness {
             showOnMac: true,
             showOnPC: true
         ),
-        KroutonStagedFileEntry(
+        StagedFileEntry(
             url: URL(fileURLWithPath: "/tmp/Giant4KMaster.mov"),
             name: "Giant4KMaster.mov",
             isDirectory: false,
@@ -69,7 +69,7 @@ extension VerifyHarness {
         )
     ]
 
-    let plan = KroutonHybridImagePlanner.planHybridDataLayout(
+    let plan = HybridImagePlanner.planHybridDataLayout(
         volumeLabel: "Krouton Boot Hybrid",
         entries: entries,
         isElToritoBootable: true

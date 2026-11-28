@@ -4,10 +4,10 @@ import SwiftUI
 /// Reusable disc boundary header banner for Data & Archival multi-disc spanning,
 /// mirroring Audio CD's `AudioDiscHeaderBannerView` visual language.
 struct DataDiscHeaderBannerView: View {
-    var store: KroutonStateStore
-    let disc: PlannedDisc<KroutonStagedFileEntry>
+    var store: StateStore
+    let disc: PlannedDisc<StagedFileEntry>
     let totalDiscs: Int
-    let medium: KroutonSpanningDiscMedium
+    let medium: SpanningDiscMedium
     let hasOversizeItem: Bool
 
     var body: some View {
@@ -42,7 +42,7 @@ struct DataDiscHeaderBannerView: View {
                     Button("Merge Into Disc \(dNum - 1)") {
                         store.toggleDataManualDiscBreak(before: firstItem.id)
                     }
-                    .buttonStyle(KroutonPillButtonStyle(isOn: false))
+                    .buttonStyle(PillButtonStyle(isOn: false))
                 } else if dNum > 1 {
                     Text("Auto-Spanned (Disc \(dNum - 1) Full)")
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
@@ -68,7 +68,7 @@ struct DataDiscHeaderBannerView: View {
                         Label("Insert Disc Break", systemImage: "scissors")
                             .font(.system(size: 10, weight: .semibold))
                     }
-                    .buttonStyle(KroutonPillButtonStyle(isOn: false))
+                    .buttonStyle(PillButtonStyle(isOn: false))
                     .help("Split subsequent staged items onto Disc 2")
                 }
             }

@@ -4,7 +4,7 @@ import Foundation
 
 /// The formats Krouton writes ripped CD tracks in. All four keep every sample: Krouton has
 /// no lossy encoder, so there is no MP3 or AAC here.
-public enum KroutonRipCodec: String, CaseIterable, Codable, Sendable, Identifiable {
+public enum RipCodec: String, CaseIterable, Codable, Sendable, Identifiable {
     case flac
     case alac
     case wav
@@ -48,7 +48,7 @@ public enum KroutonRipCodec: String, CaseIterable, Codable, Sendable, Identifiab
     /// from before 2026-11-27 such as "FLAC (Lossless) + AccurateRip". Returns nil when the
     /// text names none of the four, such as "MP3 (320 kbps CBR)" or a burn speed.
     public init?(savedLabel: String) {
-        if let exact = KroutonRipCodec(rawValue: savedLabel) {
+        if let exact = RipCodec(rawValue: savedLabel) {
             self = exact
             return
         }

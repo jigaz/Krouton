@@ -3,7 +3,7 @@ import Foundation
 // MARK: - VerifyHarness — Suite 40: Burn Coordinator
 
 /// Krouton has two ways to burn on this Mac, the destination queue and multi-disc sets. Each
-/// used to take the drives without asking the other. `KroutonBurnCoordinator` now starts every
+/// used to take the drives without asking the other. `BurnCoordinator` now starts every
 /// burn, so neither can start on drives the other is using. This suite keeps every burn going
 /// through it; BurnKitTests (BurnCoordinatorTests) test what it decides.
 extension VerifyHarness {
@@ -25,13 +25,13 @@ extension VerifyHarness {
             let source = try String(contentsOf: url, encoding: .utf8)
             if path.hasPrefix("DriveKit/") || path.hasPrefix("KroutonVerify/") { continue }
             if source.contains(".startPhysicalDataBurn(") { bankCallers.append(path) }
-            if source.contains("KroutonDiscImageBurner.burn(") && !path.hasPrefix("BurnKit/") { imageBurnerCallers.append(path) }
-            if path.hasSuffix("KroutonBurnSetController.swift") { setController = source }
+            if source.contains("DiscImageBurner.burn(") && !path.hasPrefix("BurnKit/") { imageBurnerCallers.append(path) }
+            if path.hasSuffix("BurnSetController.swift") { setController = source }
         }
         h.lint(bankCallers == ["BurnKit/BurnCoordinator.swift"],
-               "Only KroutonBurnCoordinator may start a drive bank burn; also called from: \(bankCallers.filter { !$0.hasPrefix("BurnKit/") })")
+               "Only BurnCoordinator may start a drive bank burn; also called from: \(bankCallers.filter { !$0.hasPrefix("BurnKit/") })")
         h.lint(imageBurnerCallers.isEmpty, "Only BurnKit's set scheduler may burn images directly: \(imageBurnerCallers)")
         h.lint(setController.contains("beginSet(") && setController.contains("endSet()"),
-               "KroutonBurnSetController must claim the drives from KroutonBurnCoordinator before a set and give them back after")
+               "BurnSetController must claim the drives from BurnCoordinator before a set and give them back after")
     }
 }

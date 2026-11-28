@@ -22,12 +22,12 @@ final class AudioProjectPersistenceTests: XCTestCase {
         saved.removeValue(forKey: "targetDiscMedium")
         saved.removeValue(forKey: "anchoredDiscMetadata")
 
-        let read = try KroutonPersistedJSON.decode(AudioProject.self, from: JSONSerialization.data(withJSONObject: saved))
+        let read = try PersistedJSON.decode(AudioProject.self, from: JSONSerialization.data(withJSONObject: saved))
         XCTAssertEqual(read.value.albumTitle, "Night Drive")
         XCTAssertFalse(read.value.writeCDText)
         XCTAssertEqual(read.value.targetDiscMedium, .cd80Min700MB)
         XCTAssertEqual(read.value.tracks.map(\.source.lastPathComponent), ["one.flac", "three.flac"])
-        XCTAssertEqual(read.value.tracks[1].transitionToNext.preGapSeconds, KroutonTrackTransitionSpec().preGapSeconds)
+        XCTAssertEqual(read.value.tracks[1].transitionToNext.preGapSeconds, TrackTransitionSpec().preGapSeconds)
         // A field the user typed that this version doesn't know is dropped; the rest stay.
         XCTAssertEqual(read.value.tracks[1].userEdited, [.title])
         XCTAssertFalse(read.repairs.isEmpty)

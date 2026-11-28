@@ -5,14 +5,14 @@ import SwiftUI
 
 // MARK: - Window Manager
 
-/// Owns the one `KroutonStateStore` and `DriveController` the whole app uses, and opens
+/// Owns the one `StateStore` and `DriveController` the whole app uses, and opens
 /// the app's windows by id from anywhere (menus, App Intents, the guided tours). The
-/// `openWindow` action comes from the first scene that appears (`KroutonSceneActionBinder`).
+/// `openWindow` action comes from the first scene that appears (`SceneActionBinder`).
 @Observable
 @MainActor
 final class WindowRouter {
     static let shared = WindowRouter()
-    let store = KroutonStateStore()
+    let store = StateStore()
     let driveController = DriveController()
     var openWindowAction: OpenWindowAction?
     var dismissWindowAction: DismissWindowAction?
@@ -39,22 +39,22 @@ final class WindowRouter {
     func openTrackMontageWindow() {
         SpliceWindowState.shared.isFloatingWindowOpen = true
         openWindowAction?(id: "track-montage")
-        KroutonAppKitBridge.activate()
+        AppKitBridge.activate()
     }
 
-    func openSettingsWindow(store: KroutonStateStore, driveController: DriveController, pane: KroutonSettingsCategory? = nil) {
+    func openSettingsWindow(store: StateStore, driveController: DriveController, pane: SettingsCategory? = nil) {
         if let p = pane { store.selectedSettingsPane = p }
         openWindowAction?(id: "settings")
     }
 
     func openUserManualWindow() {
         openWindowAction?(id: "user-manual")
-        KroutonAppKitBridge.activate()
+        AppKitBridge.activate()
     }
 
-    func startGuidedTutorialOnMainWorkspace(_ tutorial: KroutonGuidedTutorialID) {
+    func startGuidedTutorialOnMainWorkspace(_ tutorial: GuidedTutorialID) {
         openMainWindow()
-        KroutonAppKitBridge.activate()
+        AppKitBridge.activate()
         TutorialController.shared.start(tutorial, store: store, driveController: driveController)
     }
 }
@@ -63,23 +63,23 @@ final class WindowRouter {
 
 /// Applied to every window: hands the window actions to `WindowRouter`, reads Reduce
 /// Motion, and on first appearance checks whether the last session ended in a crash.
-struct KroutonSceneActionBinder: ViewModifier {
+struct SceneActionBinder: ViewModifier {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content
-            .modifier(KroutonReduceMotionReader())
+            .modifier(ReduceMotionReader())
             .onAppear {
-                KroutonAppKitBridge.becomeRegularApp()
-                KroutonAppKitBridge.activate()
+                AppKitBridge.becomeRegularApp()
+                AppKitBridge.activate()
                 WindowRouter.shared.bindSceneActions(openWindow: openWindow, dismissWindow: dismissWindow)
-                KroutonCrashRecoveryController.shared.evaluateLaunchStateAndHydrateIfClean(store: WindowRouter.shared.store)
+                CrashRecoveryController.shared.evaluateLaunchStateAndHydrateIfClean(store: WindowRouter.shared.store)
             }
             .onChange(of: scenePhase) { _, phase in
                 let active = (phase == .active)
-                NotificationCenter.default.post(name: active ? KroutonOSDesktopBridge.didBecomeActiveNotification : KroutonOSDesktopBridge.didResignActiveNotification, object: nil)
+                NotificationCenter.default.post(name: active ? OSDesktopBridge.didBecomeActiveNotification : OSDesktopBridge.didResignActiveNotification, object: nil)
             }
     }
 }

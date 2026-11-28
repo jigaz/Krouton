@@ -6,8 +6,8 @@ import os
 // MARK: - Audio CD burn input
 
 /// One track of an audio CD: raw 16-bit little-endian stereo PCM at 44.1 kHz, a whole number of
-/// 2,352-byte frames, as `KroutonAudioDiscRenderer` (AudioKit) writes it.
-public struct KroutonAudioBurnTrack: Sendable, Equatable {
+/// 2,352-byte frames, as `AudioDiscRenderer` (AudioKit) writes it.
+public struct AudioBurnTrack: Sendable, Equatable {
     /// The track's PCM file.
     public let pcm: URL
     /// The track's length in frames, without the pregap.
@@ -32,9 +32,9 @@ public struct KroutonAudioBurnTrack: Sendable, Equatable {
 }
 
 /// A whole audio CD: its tracks in order, plus the disc-level CD-Text and catalog number.
-public struct KroutonAudioBurnDisc: Sendable, Equatable {
+public struct AudioBurnDisc: Sendable, Equatable {
     /// The tracks, in order.
-    public let tracks: [KroutonAudioBurnTrack]
+    public let tracks: [AudioBurnTrack]
     /// CD-Text album title.
     public let albumTitle: String
     /// CD-Text album performer.
@@ -49,7 +49,7 @@ public struct KroutonAudioBurnDisc: Sendable, Equatable {
     /// The data session's volume name.
     public let dataVolumeName: String
 
-    public init(tracks: [KroutonAudioBurnTrack], albumTitle: String, albumPerformer: String,
+    public init(tracks: [AudioBurnTrack], albumTitle: String, albumPerformer: String,
                 mediaCatalogNumber: String, writeCDText: Bool,
                 dataSessionFiles: [URL] = [], dataVolumeName: String = "") {
         self.tracks = tracks
@@ -70,7 +70,7 @@ public struct KroutonAudioBurnDisc: Sendable, Equatable {
 @MainActor
 extension DriveController {
     /// Burns the disc session-at-once, so the pauses are written exactly and crossfaded tracks
-    /// join with no gap. Every track is a DRTrack fed by `KroutonPCMTrackProducer`.
+    /// join with no gap. Every track is a DRTrack fed by `PCMTrackProducer`.
     ///
     /// Programmer's notes: the property values are the Mt. Fuji (INF-8090) audio codes Apple's
     /// AudioBurn sample uses — block size 2352, block type 0, data form 0, session format 0,
@@ -78,7 +78,7 @@ extension DriveController {
     /// silence by calling `producePreGap`, and puts CD-Text in the lead-in when `DRCDTextKey`
     /// is set; a drive that can't write CD-Text fails the burn with kDRDeviceCantWriteCDTextErr
     /// rather than leaving it out silently.
-    func beginAudioBurn(_ session: KroutonActiveBurnSession, disc: KroutonAudioBurnDisc) {
+    func beginAudioBurn(_ session: ActiveBurnSession, disc: AudioBurnDisc) {
         let context = session.context
         func fail(_ title: String, _ summary: String, _ advice: String) {
             finishBurnSession(session, report: makeBurnReport(
@@ -91,7 +91,7 @@ extension DriveController {
         }
         var tracks: [DRTrack] = []
         for item in disc.tracks {
-            guard let producer = KroutonPCMTrackProducer(url: item.pcm, frames: item.frames) else {
+            guard let producer = PCMTrackProducer(url: item.pcm, frames: item.frames) else {
                 fail("Could Not Prepare Burn", "Krouton couldn't open the rendered audio for \(item.title).",
                      "Nothing was written. Try the burn again.")
                 return
@@ -145,7 +145,7 @@ extension DriveController {
 
     /// The CD-Extra data session: the files in place (DiscRecording reads them while it
     /// burns), under ISO 9660 + Joliet + HFS+, with the Blue Book's CDPLUS folder at the root.
-    static func cdExtraDataTrack(for disc: KroutonAudioBurnDisc) -> DRTrack? {
+    static func cdExtraDataTrack(for disc: AudioBurnDisc) -> DRTrack? {
         let name = disc.dataVolumeName.isEmpty ? "CD-Extra" : disc.dataVolumeName
         guard let root = DRFolder(name: name) as DRFolder? else { return nil }
         root.setExplicitFilesystemMask(DRFilesystemMask(UInt32(
@@ -169,18 +169,18 @@ extension DriveController {
     }
 
     /// Index 0 of the track dictionaries is the disc; 1...n are the tracks.
-    static func cdTextBlock(for disc: KroutonAudioBurnDisc) -> DRCDTextBlock? {
+    static func cdTextBlock(for disc: AudioBurnDisc) -> DRCDTextBlock? {
         let encoding = UInt(DRCDTextEncodingISOLatin1Modified)
         guard let block = DRCDTextBlock(language: "en", encoding: encoding) else { return nil }
         var dictionaries: [[String: Any]] = [[
-            DRCDTextTitleKey: KroutonCDTextSanitizer.sanitize(disc.albumTitle),
-            DRCDTextPerformerKey: KroutonCDTextSanitizer.sanitize(disc.albumPerformer),
+            DRCDTextTitleKey: CDTextSanitizer.sanitize(disc.albumTitle),
+            DRCDTextPerformerKey: CDTextSanitizer.sanitize(disc.albumPerformer),
         ]]
         // Plain ASCII, as the sanitizer gives it, so older car stereos show it correctly.
         for track in disc.tracks {
             dictionaries.append([
-                DRCDTextTitleKey: KroutonCDTextSanitizer.sanitize(track.title),
-                DRCDTextPerformerKey: KroutonCDTextSanitizer.sanitize(track.performer),
+                DRCDTextTitleKey: CDTextSanitizer.sanitize(track.title),
+                DRCDTextPerformerKey: CDTextSanitizer.sanitize(track.performer),
             ])
         }
         block.setTrackDictionaries(dictionaries)
@@ -196,7 +196,7 @@ extension DriveController {
 /// an `id`), so each one is named with `@objc(...)` exactly as `DRTrackDataProduction` declares
 /// it. DiscRecording asks for data in order, so a locked running offset is enough; a short read
 /// at the end is padded with silence to fill the last frame.
-final class KroutonPCMTrackProducer: NSObject, Sendable {
+final class PCMTrackProducer: NSObject, Sendable {
     private let descriptor: Int32
     private let frames: Int64
     private let offset = OSAllocatedUnfairLock(initialState: Int64(0))
