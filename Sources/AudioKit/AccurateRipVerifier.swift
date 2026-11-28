@@ -82,7 +82,8 @@ public struct AccurateRipReport: Sendable, Equatable {
 /// after the last), as a corrected rip would hold them. AccurateRip v1 sums each 32-bit stereo
 /// sample times its 1-based position, leaving out the first five frames of the first track and
 /// the last five of the last; that sum slides one sample in constant time, so all offsets cost
-/// one pass. Only v1 is compared: v2 sums can't slide, and most database entries carry v1.
+/// one pass, streamed through a small ring buffer (`SlidingCRCAccumulator`). Only v1 is
+/// compared: v2 sums can't slide, and most database entries carry v1.
 public enum AccurateRipVerifier {
     /// The widest drive read offset searched, in samples (five CD frames).
     public static let offsetRange = 2_940
@@ -115,81 +116,26 @@ public enum AccurateRipVerifier {
         return result
     }
 
-    /// Reads a ripped file's samples (16-bit stereo, one UInt32 per sample frame).
-    static func readSamples(_ url: URL) throws -> [UInt32] {
-        var ref: ExtAudioFileRef?
-        guard ExtAudioFileOpenURL(url as CFURL, &ref) == noErr, let file = ref else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        defer { ExtAudioFileDispose(file) }
-        var format = AudioStreamBasicDescription(
-            mSampleRate: 44_100, mFormatID: kAudioFormatLinearPCM,
-            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
-            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2,
-            mBitsPerChannel: 16, mReserved: 0)
-        guard ExtAudioFileSetProperty(file, kExtAudioFileProperty_ClientDataFormat,
-                                      UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &format) == noErr else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        var samples: [UInt32] = []
-        var chunk = [UInt32](repeating: 0, count: 44_100)
-        while true {
-            var frames = UInt32(chunk.count)
-            let status = chunk.withUnsafeMutableBytes { raw -> OSStatus in
-                var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(
-                    mNumberChannels: 2, mDataByteSize: UInt32(raw.count), mData: raw.baseAddress))
-                return ExtAudioFileRead(file, &frames, &list)
-            }
-            guard status == noErr else { throw CocoaError(.fileReadCorruptFile) }
-            if frames == 0 { break }
-            samples += chunk[0..<Int(frames)].map { UInt32(littleEndian: $0) }
-        }
-        return samples
-    }
-
-    /// v1 checksums of one track at every offset in -range...range. `padded` holds `range`
-    /// samples before the track and `range` after it.
-    static func slidingCRCs(padded: [UInt32], count: Int, isFirst: Bool, isLast: Bool, range: Int) -> [UInt32] {
-        let lo = isFirst ? skip - 1 : 0
-        let hi = isLast ? count - skip : count      // positions lo..<hi, 0-based within the track
-        guard hi > lo else { return Array(repeating: 0, count: 2 * range + 1) }
-        // At offset o, position i reads padded[range + o + i] and is weighted (i + 1).
-        var crc: UInt32 = 0, window: UInt32 = 0
-        let base = 0   // at offset -range, position i reads padded[i]
-        for i in lo..<hi {
-            let s = padded[base + i]
-            crc &+= s &* UInt32(i + 1)
-            window &+= s
-        }
-        var out = [crc]
-        out.reserveCapacity(2 * range + 1)
-        for step in 0..<(2 * range) {
-            // Move one sample later: every weight drops by one, the first sample leaves,
-            // and the next sample comes in with the last weight.
-            let leaving = padded[base + step + lo]
-            let entering = padded[base + step + hi]
-            crc = crc &- window &- leaving &* UInt32(lo) &+ entering &* UInt32(hi)
-            window = window &- leaving &+ entering
-            out.append(crc)
-        }
-        return out
-    }
-
     /// Compares ripped tracks (in disc order, every track of the disc) with an entry.
     public static func verify(files: [URL], database: Data) throws -> AccurateRipReport {
         let range = offsetRange
         let entries = parse(database, trackCount: files.count)
+        // Each track is streamed once, between the end of the one before and the start of the
+        // one after; nothing holds a whole track.
         var crcs: [[UInt32]] = []
-        var next = try readSamples(files[0])
         var before: [UInt32] = []
         for t in 0..<files.count {
-            let track = next
-            next = t + 1 < files.count ? try readSamples(files[t + 1]) : []
-            let after = Array(next.prefix(range))
-            let padded = [UInt32](repeating: 0, count: range - before.count) + before
-                + track + after + [UInt32](repeating: 0, count: range - after.count)
-            crcs.append(slidingCRCs(padded: padded, count: track.count, isFirst: t == 0, isLast: t == files.count - 1, range: range))
-            before = Array(track.suffix(range))
+            var sums = SlidingCRCAccumulator(isFirst: t == 0, isLast: t == files.count - 1, range: range)
+            for _ in 0..<(range - before.count) { sums.push(0) }
+            for sample in before { sums.push(sample) }
+            try forEachSampleChunk(files[t]) { chunk in
+                for sample in chunk { sums.push(sample) }
+            }
+            before = sums.lastPushed(min(range, sums.position - range))
+            let after = t + 1 < files.count ? try readSamples(files[t + 1], limit: range) : []
+            for sample in after { sums.push(sample) }
+            for _ in 0..<(range - after.count) { sums.push(0) }
+            crcs.append(sums.finish())
         }
         // The offset where most tracks match wins; offset 0 wins ties.
         var bestOffset = 0, bestScore = -1
