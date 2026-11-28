@@ -46,6 +46,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
+| 22 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #PRNUM); 2 follow-ups | No hardware | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -259,3 +260,20 @@ without that Mac can still open a PR and let CI check it.
 - **Known:** `CrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `SessionSnapshot.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `BurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
 - **Proposal:** record a start and an end around `BurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
 - **Who decides:** Owner, whether this waits for the single burn path (open question 11).
+
+### 22. Krouton Server robustness: job ids, the submit race, the RNG
+- **Status:** settled (PR #PRNUM, 2026-11-28), with two follow-ups below.
+- **Found:** job directories are `spool_dir.join(job_id)`, so on APFS and NTFS `ABC` and `abc` were one directory while the job table held two jobs: another paired Mac that knew an id could make `StagedImage::open` discard that job's staged files. `is_safe_identifier` let Windows device names through (`NUL.iso` opens the null device there). `begin_upload` checked the job's state, released the lock and then opened staging, so two submissions of one id could run `StagedImage::open` at the same time, and the free-space check came after a first `open` had already created and sized `image.part`. `RingCrypto::random16` returned zeros when the OS RNG failed. `pair --minutes` clamped silently and options without values were ignored.
+- **Done:**
+  - `krsp::control::is_safe_identifier` refuses `CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9` in any case and with any extension, and a trailing dot. The wire format is unchanged; the Swift app sends UUIDs, which pass.
+  - `JobManager::begin_upload` refuses an id that matches another job case-insensitively (`UnknownJob` for another Mac's, `AlreadySubmitted` for the same Mac's), and reserves the job directory (`State::busy_dirs`) under the lock from its checks until the job is registered; `prune` reserves what it deletes. Directory names keep their case, so spools from earlier versions still load.
+  - The free-space check reads what is already staged with `store::committed_extents`, which creates nothing.
+  - `NodeCrypto::random16` returns `Option`; the session closes a pairing attempt when it is `None`.
+  - CLI: `--minutes` must be 1 to 60, an option without a value and stray arguments are errors; tests for option parsing and `default_home` with `KROUTON_SERVER_HOME`.
+  - Config: tests for `#` inside a value and for the starter file's commented lines (now including `spool_dir`, `keep_incomplete_hours`, `max_connections`); doc comments in `config.rs` and `backend/master.rs`.
+  - CI: each release package is tarred, unpacked, checked against `SHA256SUMS`, and its installer run with a dry run (`KROUTON_INSTALL_DRY_RUN=1`, `-DryRun` on Windows) that finds the binary and stops; `version` runs where the runner can run the binary.
+- **Left:**
+  - The reservation covers `begin_upload` only. Once it returns, the connection holds a `StagedImage` for the upload's lifetime, and a second connection of the same Mac resuming the same job (say, after a reconnect the server hasn't noticed yet) can still open it alongside, and discard it if its manifest differs. Holding the reservation for the upload's lifetime would make a stale connection block the resume until it times out, so it needs a takeover rule (the newest connection wins and the old upload is dropped).
+  - CI uploads the packages with `actions/upload-artifact`, whose zip drops the executable bit. The Linux installer now copes (`install -m 0755`), but someone running the binary straight from the zip has to `chmod +x` it. Publishing releases as `.tar.gz` would keep it.
+- **Who decides:** Contributor for the follow-ups.
+

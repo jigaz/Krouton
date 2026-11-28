@@ -48,6 +48,9 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Labels: disc label sizes were lost at every quit. They now persist and sync with settings in iCloud; Reset Settings restores the built-in four. (#18)
 - Discs: **Burn Disc Image** burned the image as a file on a data disc. A single .iso, .cdr, .dmg, .cue or .toc on the deck is now burned sector for sector; .cdi, .gdi, .wbfs, .rvz and .chd are refused with a reason.
 - App: the Shortcuts action **Open Krouton Mastering Format** defaults to a format that exists (`data-hybrid`).
+- Krouton Server: a job id that differs from another only in letter case is refused (on APFS and NTFS both are one folder, so another Mac could have discarded that job's upload), and so are Windows device names (`CON`, `NUL`, `COM1`…) as ids. Two submissions of one job can no longer open its staging files at once, and a submission refused for lack of space leaves nothing on disk.
+- Krouton Server: pairing fails if the system's random number generator does, instead of using a nonce of zeros.
+- Krouton Server: `pair --minutes` outside 1 to 60, an option given without a value and unknown arguments are errors instead of being clamped or ignored. The starter `server.conf` lists `spool_dir`, `keep_incomplete_hours` and `max_connections`.
 
 ### Removed
 - Depot: the made-up catalogue and placeholder images.
