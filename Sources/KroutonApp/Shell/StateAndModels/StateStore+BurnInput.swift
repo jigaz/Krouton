@@ -87,9 +87,9 @@ extension StateStore {
         let label = discVolumeTitle
         do {
             try Self.ensureScratchSpace(for: input.files.reduce(Int64(0)) { $0 + $1.byteSize })
-            _ = try await Task.detached(priority: .userInitiated) {
-                try HFSImageWriter.build(folder: tree, output: image, label: label)
-            }.value
+            try await Self.cancellableDetached {
+                _ = try HFSImageWriter.build(folder: tree, output: image, label: label)
+            }
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
@@ -137,9 +137,9 @@ extension StateStore {
         }
         let label = discVolumeTitle
         do {
-            _ = try await Task.detached(priority: .userInitiated) {
-                try UDFImageWriter.build(folder: tree, output: image, label: label, profile: profile)
-            }.value
+            try await Self.cancellableDetached {
+                _ = try UDFImageWriter.build(folder: tree, output: image, label: label, profile: profile)
+            }
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
@@ -194,6 +194,18 @@ extension StateStore {
 }
 
 extension StateStore {
+    /// Runs `work` on a background thread. Cancelling the calling task (Abort, through
+    /// `DriveController.cancelOnAbort`) cancels the worker too, so Krouton's image writers,
+    /// which check `Task.isCancelled`, stop part-way and remove their partial image.
+    nonisolated static func cancellableDetached(_ work: @escaping @Sendable () throws -> Void) async throws {
+        let worker = Task.detached(priority: .userInitiated) { try work() }
+        try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+    }
+
     /// Stops before building an image the temporary folder's disk can't hold: a 100 GB UHD
     /// Blu-ray needs 100 GB free while it is written, and running out halfway fails late.
     nonisolated static func ensureScratchSpace(for bytes: Int64) throws {

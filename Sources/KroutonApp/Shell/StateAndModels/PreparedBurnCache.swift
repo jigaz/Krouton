@@ -9,7 +9,7 @@ import VideoKit
 
 /// What `preparePhysicalBurn` built. `temporaryFolder` is removed after the burn, or kept in
 /// `PreparedBurnCache` for the card's next Auto-Load copy.
-struct PreparedPhysicalBurn {
+struct PreparedPhysicalBurn: Sendable {
     var files: [StagedFileEntry]
     var audioDisc: AudioBurnDisc?
     var temporaryFolder: URL?

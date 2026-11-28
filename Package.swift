@@ -32,7 +32,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "OpticalCore", swiftSettings: strictSwiftSettings),
-        .target(name: "DriveKit", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
+        .target(name: "DriveKit", dependencies: ["OpticalCore", "ImageKit"], swiftSettings: strictSwiftSettings),
         .target(name: "BurnKit", dependencies: ["OpticalCore", "DriveKit", "ImageKit"], swiftSettings: strictSwiftSettings),
         .target(name: "AudioKit", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
         .target(name: "ImageKit", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),

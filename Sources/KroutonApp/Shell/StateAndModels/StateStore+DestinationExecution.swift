@@ -152,19 +152,27 @@ extension StateStore {
                 let path = NSString(string: target.hardwareOrPath).expandingTildeInPath
                 let output = URL(fileURLWithPath: path).pathExtension.lowercased() == "iso"
                     ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension("iso")
-                do {
-                    let image = try await buildBluRayImage(root: root, output: output)
+                let built = await buildingImage(driveController) { [self] in
+                    try await self.buildBluRayImage(root: root, output: output)
+                }
+                switch built {
+                case nil: return
+                case .success(let image)?:
                     driveController.completionReport = refusalReport(
                         "Wrote \(image.lastPathComponent): UDF 2.50, ready to burn to a BD-R.", title: "Blu-ray Image Saved", ok: true)
-                } catch {
+                case .failure(let error)?:
                     driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Build the Blu-ray Image")
                 }
                 return
             }
+            let built = await buildingImage(driveController, discard: { made in
+                if let folder = made.folder { try? FileManager.default.removeItem(at: folder) }
+            }) { [self] in try await self.burnInputFiles() }
             let input: (files: [StagedFileEntry], folder: URL?)
-            do {
-                input = try await burnInputFiles()
-            } catch {
+            switch built {
+            case nil: return
+            case .success(let value)?: input = value
+            case .failure(let error)?:
                 driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
                 return
             }
@@ -213,6 +221,32 @@ extension StateStore {
                 "Insert an audio CD, choose Rip Audio CD under Copy, then rip again. Nothing was written.",
                 title: "No Audio CD to Rip")
         }
+    }
+
+    // MARK: - Building a Disc Image File
+
+    /// Builds what a Disc Image File card saves while the bank shows it as busy. Abort cancels the
+    /// build part-way (Krouton's writers remove their partial image); then the report says so
+    /// and this returns nil. When the build finished just as Abort came, `discard` gets what it
+    /// made and this returns nil too, unless there is no `discard`: then the result is kept.
+    private func buildingImage<T: Sendable>(
+        _ driveController: DriveController,
+        discard: ((T) -> Void)? = nil,
+        _ work: @escaping @MainActor @Sendable () async throws -> T
+    ) async -> Result<T, any Error>? {
+        let abortCount = driveController.beginBankWork("Preparing \(discVolumeTitle) for the Image...")
+        let result: Result<T, any Error> = await driveController.cancelOnAbort {
+            do { return .success(try await work()) } catch { return .failure(error) }
+        }
+        driveController.endBankWork(since: abortCount)
+        guard driveController.abortRequestCount != abortCount else { return result }
+        if case .success(let made) = result {
+            guard let discard else { return result }
+            discard(made)
+        }
+        driveController.completionReport = refusalReport(
+            "Abort stopped the image while it was being built. The unfinished image was deleted.", title: "Burn Aborted")
+        return nil
     }
 
     // MARK: - Ripping From the Queue

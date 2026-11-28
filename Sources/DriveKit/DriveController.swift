@@ -36,6 +36,9 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
     /// Work holding the bank that Abort can't stop at once (`beginBankWork`): an image being
     /// built, a sector image converted, tracks ripped.
     var bankWorkCount = 0
+    /// What Abort calls to stop bank work part-way (`cancelOnAbort`): a running `hdiutil`, or
+    /// the task building a disc image.
+    var abortHandlers: [UUID: @MainActor () -> Void] = [:]
     /// Per drive, `abortRequestCount` when an Auto-Load copy started waiting for the bank.
     var batchWaitAbortCounts: [String: Int] = [:]
     /// Per drive, what to call when its multi-copy run ends without its next copy starting.

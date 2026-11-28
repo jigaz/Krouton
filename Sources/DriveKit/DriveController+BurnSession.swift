@@ -432,8 +432,9 @@ extension DriveController {
                 return
             }
             if bankWorkCount > 0 {
-                // An image being built, a conversion or a rip can't be stopped part-way: the bank
-                // stays busy until it ends, and work in steps stops at its next step.
+                // `abortActiveBurn` has already stopped what can stop part-way (`hdiutil`, an
+                // image being built). A conversion or a rip stops at its next step; the bank stays
+                // busy until the work ends.
                 activeJobPhase = "Stopping — Waiting for the Current Step to Finish..."
                 activeJobDetail = "Nothing more starts after it."
                 return
