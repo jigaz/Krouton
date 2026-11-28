@@ -26,11 +26,10 @@ struct ProjectSourceRecord: Codable, Hashable, Sendable {
     var posixPermissions: String
     var showOnMac: Bool
     var showOnPC: Bool
-    /// A manual disc break before this source. Optional so files saved before it existed read
-    /// as they are (no break) instead of being reported as repaired.
-    var startsNewDisc: Bool?
-    /// A folder's sectors with each file rounded up (`StagedFileEntry.measuredSectors`); nil in
-    /// files saved before it existed, and for files.
+    /// A manual disc break before this source.
+    var startsNewDisc: Bool
+    /// A folder's sectors with each file rounded up (`StagedFileEntry.measuredSectors`); nil for
+    /// a file, and for a folder known only by its total size.
     var measuredSectors: Int64?
 
     static func redactHomePath(_ rawPath: String) -> String {
@@ -222,7 +221,6 @@ extension StateStore {
             payloadSHA256Hex: verifiedSHA256,
             writeMethod: writeMethod,
             dualLayerBreakSectorLBA: dualLayerBreakSectorLBA,
-            forceDVDROMBookType: false,
             performOPCBeforeWrite: true,
             ephemeralAutoPurgeOnComplete: true
         )

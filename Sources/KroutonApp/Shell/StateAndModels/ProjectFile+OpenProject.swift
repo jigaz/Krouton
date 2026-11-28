@@ -63,7 +63,7 @@ extension StateStore {
                 modifiedDate: Date(),
                 showOnMac: src.showOnMac,
                 showOnPC: src.showOnPC,
-                startsNewDisc: src.startsNewDisc ?? false,
+                startsNewDisc: src.startsNewDisc,
                 measuredSectors: src.measuredSectors
             ))
         }
@@ -113,8 +113,8 @@ extension StateStore {
         self.labelKaleidoscopeFacets = lbl.kaleidoscopeFacetCount
         self.labelKaleidoscopeRig = lbl.kaleidoscopeMirrorRig
         self.labelChamberTumble = lbl.kaleidoscopeChamberTumble
-        self.labelPlanet = lbl.planet ?? PlanetSettings()
-        self.labelPrint = lbl.printSettings ?? LabelPrintSettings()
+        self.labelPlanet = lbl.planet
+        self.labelPrint = lbl.printSettings
         self.labelUseVisionForeground = lbl.useVisionForegroundCutout
         if let breakLBA = manifest.coreSpec.dualLayerBreakSectorLBA {
             dualLayerBreakSectorLBA = breakLBA
