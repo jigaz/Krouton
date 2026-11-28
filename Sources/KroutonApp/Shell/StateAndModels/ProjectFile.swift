@@ -115,10 +115,9 @@ struct SavedDestinationRecord: Codable, Hashable, Sendable {
         self.copiesToBurn = item.copiesToBurn
     }
 
-    /// The card, or nil when its kind is one this version doesn't know. Before 2026-11-27 an
-    /// unknown kind came back as a disc burner, so a rip card could return as a burn.
+    /// The card, or nil when its kind is one Krouton doesn't know (never a disc burner in its place).
     func toBatchItem() -> DestinationCard? {
-        guard let resolvedKind = DestinationKind(storedValue: kindRawValue) else { return nil }
+        guard let resolvedKind = DestinationKind(rawValue: kindRawValue) else { return nil }
         return DestinationCard(
             kind: resolvedKind,
             targetDriveID: targetDriveID,
@@ -128,7 +127,7 @@ struct SavedDestinationRecord: Codable, Hashable, Sendable {
             verifyAfterBurn: verifyAfterBurn,
             compressAfterCreation: compressAfterCreation,
             copiesToBurn: copiesToBurn
-        ).repairingLegacyPresets()
+        )
     }
 }
 

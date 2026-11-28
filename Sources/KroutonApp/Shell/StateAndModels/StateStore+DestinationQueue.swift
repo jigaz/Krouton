@@ -234,7 +234,7 @@ extension StateStore {
             return []
         }()
         if !candidateQueue.isEmpty {
-            var restored = candidateQueue.filter { allowed.contains($0.kind) }.map { $0.repairingLegacyPresets() }
+            var restored = candidateQueue.filter { allowed.contains($0.kind) }
             // Update any .discImage card's file extension (.cue vs .iso vs .dmg) to match the new format!
             let imgTarget = defaultDiscImageTarget
             for i in restored.indices where restored[i].kind == .discImage {

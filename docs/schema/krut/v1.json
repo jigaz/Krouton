@@ -212,7 +212,16 @@
       "properties": {
         "kindRawValue": {
           "type": "string",
-          "description": "Physical Burner, Network Server Burner, Disc Image File, and so on."
+          "enum": [
+            "physical-burner",
+            "krouton-server",
+            "disc-image",
+            "audio-rip",
+            "video-extract",
+            "label-print-sheet",
+            "label-pdf"
+          ],
+          "description": "What the card does: a burner on this Mac, a Krouton Server, a disc image file, an audio rip, a video extract, a label print sheet or a vector PDF label."
         },
         "targetDriveID": {
           "type": "string"
