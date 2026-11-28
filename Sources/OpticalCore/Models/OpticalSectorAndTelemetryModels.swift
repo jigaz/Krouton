@@ -61,9 +61,10 @@ public struct KroutonStagedFileEntry: Identifiable, Hashable, Sendable {
         max(1, (byteSize + 2047) / 2048)
     }
 
-    /// True when the file is too large for one ISO 9660 extent.
+    /// ISO 9660 records a file extent's size in 32 bits, so one extent holds up to 2^32 - 1
+    /// bytes (4,294,967,295). A file of exactly that size still fits; one byte more doesn't.
     public var exceedsISO9660FourGiBLimit: Bool {
-        byteSize >= 4_294_967_295
+        byteSize > Int64(UInt32.max)
     }
 
     /// True when the name is longer than Joliet's 64 characters.

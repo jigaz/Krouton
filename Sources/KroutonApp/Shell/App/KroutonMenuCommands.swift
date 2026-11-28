@@ -28,6 +28,18 @@ struct KroutonWorkspaceCommands: Commands {
         self.wm = wm
     }
 
+    /// The certificate for the disc in the first drive. Krouton passes no error-scan figures yet,
+    /// so this is always "NOT MEASURED" and the menu item stays off.
+    var archivalCertificate: KroutonArchivalQualityCertificate {
+        let drv = wm.driveManager.availableDrives.first
+        let lba = max(150, Int64((drv?.usedBytes ?? wm.store.totalStagedBytes) / 2048))
+        return KroutonLabelGeometryEngine.evaluateArchivalDiscGrade(
+            driveModel: drv?.displayName ?? "Optical Drive",
+            mediaType: drv?.mediaType ?? "Optical Media",
+            sectorsWrittenLBA: lba
+        )
+    }
+
     var body: some Commands {
         appSettingsCommands
         fileMenuCommands
@@ -168,14 +180,13 @@ struct KroutonWorkspaceCommands: Commands {
     var discMenuCommands: some Commands {
         CommandMenu(KroutonL10n.tr("Disc")) {
             Button(KroutonL10n.tr("Run Destination Queue")) {
-                let primaryDrive = wm.driveManager.availableDrives.first
-                for item in wm.store.destinationQueue {
-                    wm.store.executeSingleDestination(
-                        item,
-                        driveManager: wm.driveManager,
-                        primarySelectedDrive: primaryDrive
-                    )
-                }
+                // The same run as the BURN button: one card after another, and Abort ends it all.
+                // The drive matches the main window's: the first burner card's, else the selected one.
+                let dm = wm.driveManager
+                let firstBurner = wm.store.destinationQueue.first(where: { $0.kind == .physicalBurner })
+                let primaryDrive = firstBurner.flatMap { dm.driveForID($0.targetDriveID) }
+                    ?? dm.selectedDrive ?? dm.availableDrives.first
+                wm.store.executeDestinationQueue(driveManager: dm, primarySelectedDrive: primaryDrive)
             }
             .keyboardShortcut("b", modifiers: .command)
             .disabled(wm.driveManager.isExecutingQueue || wm.store.destinationQueue.isEmpty)
@@ -225,16 +236,11 @@ struct KroutonWorkspaceCommands: Commands {
             Toggle(KroutonL10n.tr("Leave Disc Open for More Sessions"), isOn: Bindable(wm.store).leaveDiscOpenForMoreSessions)
 
             Button(KroutonL10n.tr("Copy Archival Quality Certificate")) {
-                let drv = wm.driveManager.availableDrives.first
-                let lba = max(150, Int64((drv?.usedBytes ?? wm.store.totalStagedBytes) / 2048))
-                let cert = KroutonLabelGeometryEngine.evaluateArchivalDiscGrade(
-                    driveModel: drv?.displayName ?? "Optical Drive",
-                    mediaType: drv?.mediaType ?? "Optical Media",
-                    sectorsWrittenLBA: lba
-                )
-                KroutonOSDesktopBridge.copyTextToClipboard(cert.certificateText)
+                KroutonOSDesktopBridge.copyTextToClipboard(archivalCertificate.certificateText)
             }
             .keyboardShortcut("c", modifiers: [.command, .option])
+            // No C1/C2/jitter scan exists yet, so there is no grade to copy (open question 6).
+            .disabled(archivalCertificate.gradeBadge == "NOT MEASURED")
 
             Divider()
 

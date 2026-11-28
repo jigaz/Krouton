@@ -117,7 +117,8 @@ enum KroutonCLIRunner {
             }
             let rep = DiscImageDepotOperations.inspectImageFile(at: url)
             let c = rep.classification
-            let sha = rest.contains("--sha256") ? KroutonElToritoBootInspector.computeSHA256Hex(url: url) : ""
+            let digest: String? = rest.contains("--sha256") ? KroutonElToritoBootInspector.computeSHA256Hex(url: url) : ""
+            guard let sha = digest else { return (1, "Error: couldn't read \(url.path) to compute its SHA-256") }
             if wantsJSON {
                 var dict: [String: Any] = [
                     "path": url.path,
