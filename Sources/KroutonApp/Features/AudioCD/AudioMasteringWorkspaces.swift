@@ -30,6 +30,8 @@ struct RedBookAudioWorkspaceView: View {
     @State var invalidISRCTrackIDs: Set<UUID> = []
     @State var showISRCBatchPopover: Bool = false
     @State var batchISRCSeed: String = ""
+    @State var isTidyingTitles: Bool = false
+    @State var tidiedTitleCount: Int? = nil
 
     var controller: AudioProjectController { store.audioController }
     var project: AudioProject { controller.project }
@@ -84,6 +86,35 @@ struct RedBookAudioWorkspaceView: View {
                 store.cdTextAlbumPerformer = newValue
                 store.discPerformer = newValue
             }
+        }
+    }
+
+    // MARK: - Tidy Titles
+
+    /// Turns titles that are still file names into CD-Text titles; see `TrackTitleTidier`.
+    @ViewBuilder
+    var tidyTitlesButton: some View {
+        Button {
+            isTidyingTitles = true
+            Task { @MainActor in
+                tidiedTitleCount = await TrackTitleTidier.tidyTitles(in: controller)
+                isTidyingTitles = false
+            }
+        } label: {
+            if isTidyingTitles {
+                Label("Tidying…", systemImage: "wand.and.stars").font(.caption.bold())
+            } else {
+                Label("Tidy Titles", systemImage: "wand.and.stars").font(.caption.bold())
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .disabled(isTidyingTitles || !project.writeCDText || TrackTitleTidier.candidates(in: controller).isEmpty)
+        .help("Turn track titles that are still file names, such as 01 - artist - song_name, into titles, and fill in an empty album artist and title when every file name shares them. With Apple Intelligence on, capitalization is fixed on this Mac too. Undo reverts it")
+        if let count = tidiedTitleCount {
+            Text("\(count) titles tidied")
+                .kroutonReadout()
+                .onChange(of: project.tracks.map(\.id)) { _, _ in tidiedTitleCount = nil }
         }
     }
 
@@ -151,6 +182,8 @@ struct RedBookAudioWorkspaceView: View {
                             .toggleStyle(.checkbox)
                             .font(.caption.bold())
                             .fixedSize()
+
+                        tidyTitlesButton
 
                         Spacer(minLength: 0)
                     }
