@@ -327,7 +327,7 @@ public enum OpticalDiscVolumeScanner {
             defer { try? inHandle.close() }
             while true {
                 if shouldCancel() {
-                    throw NSError(domain: "OpticalDiscVolumeScanner", code: -999, userInfo: [NSLocalizedDescriptionKey: "Cancelled by user"])
+                    throw NSError(domain: "OpticalDiscVolumeScanner", code: -999, userInfo: [NSLocalizedDescriptionKey: "Canceled by user"])
                 }
                 guard let chunk = try inHandle.read(upToCount: chunkSize), !chunk.isEmpty else { break }
                 try outHandle.write(contentsOf: chunk)

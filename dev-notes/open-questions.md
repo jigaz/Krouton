@@ -37,7 +37,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
 | 12 | Can we drop `--build-system native`? | Partly settled (PR #16) | Mac with Xcode 27.2 | Contributor |
-| 13 | Text the String Catalog can't see yet | Partly settled (PR #6) | No hardware | Contributor; Owner for languages |
+| 13 | Text the String Catalog can't see yet | Partly settled (PR #6, agent/ui-tidy) | No hardware | Contributor; Owner for languages |
 | 14 | The shared workspace parameters | **Settled** (PR #7) | — | — |
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
@@ -46,7 +46,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
-| 22 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
+| 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
+| 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -200,7 +201,11 @@ without that Mac can still open a PR and let CI check it.
   3. **Enum raw values.** 14 `Text(x.rawValue)` calls (still 14 on 2026-11-28), plus 30 `tr(nonLiteral)` calls whose keys the script can't see. On 2026-11-26, `SettingsCategory` had 1 of its 9 raw values in the catalog, `PoolDispatchMode` 0 of 2, and 6 of the 7 destination `title`s were missing. Fix: a `title: LocalizedStringResource` on each enum, and stop showing `rawValue`.
   4. **`tr()` with interpolation**, 3 calls (still 3 on 2026-11-28), such as `tr("Pair with \(name)")`. They look up the finished sentence, so they can never match. Fix: `String(localized: "Pair with \(name)")`.
   Also, 37 `Text(String(format:))` labels are mostly numbers and units; they need `.formatted()` or `Measurement` so decimals and units follow the locale.
-- **Answer by:** 4 is mechanical, so start there; then 3, then 2. Extend `--check` so a new `Text(variable)` without `verbatim:` fails CI.
+- **2026-11-28 (branch `agent/ui-tidy`):**
+  - Part 4 **settled**: the last two interpolated `tr()` calls use `String(format: tr("… %@ …"), x)`, and `extract-strings.py --check` now fails on any `KroutonL10n.tr("…\(x)…")`.
+  - Part 3 mostly done: `AppearanceMode`, `IconStyle`, `TrackIconSizeMode`, `StageFolderColorMode`, `AppLanguage`, `SettingsCategory`, `LiveStatus.MenuBarMode`, `LabelTool`, `PoolDispatchMode`, `WorkflowFilterGroup` and `SpanningDiscMedium` (in the data disc banner only) have a `title` built from literal `tr` keys, and the views show it; raw values (saved) are unchanged. `LabelTemplate` and `SidebarGroup` are never shown, so they need none. `settingsCard` and `pillToggleButton` take a `LocalizedStringKey` (the script collects their first argument); `pillToggleButton(verbatim:)` is for text already localized or data. Format Chooser rows and the guided tours (titles, subtitles, every step's text) pass literal `tr` keys.
+  - Left: 9 `Text(x.rawValue)` (Finder view options, planet projection/seam, print target, kaleidoscope rig, disc image track modes; `SpanningDiscMedium` in `BurnWorkspaceView`, `BurnSetSheetView` and `CapacityBarView`, left alone because the burn path was being edited) and 15 `tr(variable)` (notification rows, destination card kinds, `SharedWorkspaceComponents`, Depot hero text, format catalog status). Burn-format names from `OpticalWorkflowCatalog` are shown untranslated on purpose for now.
+- **Answer by:** 3, then 2. Extend `--check` so a new `Text(variable)` without `verbatim:` fails CI.
 - **Who decides:** Contributor for the code. Owner for which languages to commission, and who reviews them.
 
 ### 14. The shared workspace parameters
@@ -261,7 +266,13 @@ without that Mac can still open a PR and let CI check it.
 - **Proposal:** record a start and an end around `BurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
 - **Who decides:** Owner, whether this waits for the single burn path (open question 11).
 
-### 22. Krouton Server robustness: job ids, the submit race, the RNG
+### 22. DriveKit and KroutonApp had no unit tests
+- **Status:** partly settled (PR #44, found 2026-11-28).
+- **Done:** `Tests/DriveKitTests` and `Tests/KroutonAppTests` are new test targets (24 targets now; Suite 1 counts them). The DriveKit tests that lived in `BurnKitTests` (`DiscImageArguments`, `DriveIdentity`, `BurnMediaPolicy`, `BurnFolderStager`, `DiscReadbackVerifier`) moved to `DriveKitTests`, joined by .iso ⇄ .bin/.cue conversion (sector layout, BCD addresses, the cue text, Mode 2 Form 1, the 99:59:74 limit), media names, staged-file inspection and `soleDiscImage`. `KroutonAppTests` covers Storage & Reset's leftover folders, newest change and sizes, notification sounds saved by earlier versions and each drive's interval, the menu bar label, `LabelSuggester.needsTidying`, which settings travel to iCloud, and `DestinationKind(storedValue:)`. None needs a drive, a window or iCloud, and none reads or writes `UserDefaults`.
+- **Fixed:** `DriveController.formatHumanMediaType` checked "CDR", "DVDR" and "BDR" before the ROM names that contain them, so pressed CDs, DVDs and Blu-rays read as recordable. ROM is now checked first in each family, with tests.
+- **Left:** `Defaults` always uses `UserDefaults.standard`, and `CloudSettings` always uses `NSUbiquitousKeyValueStore.default`, so the saved-notification merge (`Defaults.notificationEvents`) and iCloud mirroring (`didChange`, `pushAll`, `pull`) can't be tested without touching real stores. A store the tests can swap in (passed in, not a `nonisolated(unsafe)` global, which Suite 1 bans) would open both. `LiveStatus.items` needs a `StateStore` and a `DriveController`, whose `init`s read preferences and poll drives; testing it wants the inputs passed as values.
+
+### 23. Krouton Server robustness: job ids, the submit race, the RNG
 - **Status:** settled (PR #46, 2026-11-28), with two follow-ups below.
 - **Found:** job directories are `spool_dir.join(job_id)`, so on APFS and NTFS `ABC` and `abc` were one directory while the job table held two jobs: another paired Mac that knew an id could make `StagedImage::open` discard that job's staged files. `is_safe_identifier` let Windows device names through (`NUL.iso` opens the null device there). `begin_upload` checked the job's state, released the lock and then opened staging, so two submissions of one id could run `StagedImage::open` at the same time, and the free-space check came after a first `open` had already created and sized `image.part`. `RingCrypto::random16` returned zeros when the OS RNG failed. `pair --minutes` clamped silently and options without values were ignored.
 - **Done:**
@@ -276,4 +287,3 @@ without that Mac can still open a PR and let CI check it.
   - The reservation covers `begin_upload` only. Once it returns, the connection holds a `StagedImage` for the upload's lifetime, and a second connection of the same Mac resuming the same job (say, after a reconnect the server hasn't noticed yet) can still open it alongside, and discard it if its manifest differs. Holding the reservation for the upload's lifetime would make a stale connection block the resume until it times out, so it needs a takeover rule (the newest connection wins and the old upload is dropped).
   - CI uploads the packages with `actions/upload-artifact`, whose zip drops the executable bit. The Linux installer now copes (`install -m 0755`), but someone running the binary straight from the zip has to `chmod +x` it. Publishing releases as `.tar.gz` would keep it.
 - **Who decides:** Contributor for the follow-ups.
-

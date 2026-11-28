@@ -132,7 +132,7 @@ struct KroutonPlanMultiDiscSpanIntent: AppIntent {
             return DriveController.inspectFileOrFolder(url: url)
         }
         let medium = targetDiscSize.spanningMedium
-        let plan = ManualDiscBreaks.planDataDiscs(entries, medium: medium)
+        let plan = DiscPlanner<StagedFileEntry>(dataMedium: medium).plan(entries)
         let totalBytes = entries.reduce(Int64(0)) { $0 + $1.byteSize }
         let totalStr = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
         let capStr = ByteCountFormatter.string(fromByteCount: medium.maxPayloadBytes, countStyle: .file)

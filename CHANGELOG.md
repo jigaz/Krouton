@@ -27,10 +27,12 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Krouton Server: installers and services for Linux (systemd), macOS (LaunchAgent) and Windows (a startup task running as SYSTEM); `krouton-server check` diagnoses drives, tools, space and keys.
 - Websites: krouton.app (the project site, Krouton Server guide, drive reports, privacy page, security.txt and the manual) and archive.krouton.app (an open catalogue of optical-disc standards, drivers, tools and longevity research, with mirrored copies of what may be redistributed).
 - Verification: Suite 27 (client wire format and folder bundles), Suite 29 (KRSP golden vectors shared with Rust), Suite 30 (burn-set scheduler with scripted drives), Suite 31 (portable core), Suite 32 (MMC command layer against a scripted drive).
+- Tests: `DriveKitTests` and `KroutonAppTests`: sector image conversion, burn media policy, staging, drive identifiers, Storage & Reset, notification sounds, the menu bar label, label tidying, iCloud settings and saved destination kinds, all without a drive or a window.
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
 - Code: type and file names say what things are. The baking theme is gone (`DestinationCard`, `DriveController`, `LabelTemplate`, `AppearanceMode`, `IconStyle`, `SidebarGroup`, …), types inside a module drop the `Krouton` prefix, and crowded files are split into files named for what they hold. Saved settings and project files are unaffected. See `dev-notes/naming-and-structure.md`. (#31, #34–#39)
+- Code: multi-disc spanning has one helper per job. `ManualDiscBreaks` is gone: the data workspace plans with `DiscPlanner(dataMedium:)`, manual breaks are `canToggleManualDiscBreak(before:)` and `toggleManualDiscBreak(before:)` on the item list, and the workspace's disc labels come from `DiscVolumeMetadata.resolvedVolumeLabel`. `ARCHITECTURE.md` has a glossary of the spanning types; the two stagers stay, with doc comments saying which to use.
 - CI: the macOS jobs build and check with Xcode 27.2 and Swift 6.4 on the `xcode-27` runner image (`Scripts/ci-select-xcode.sh`), with warnings as errors. (#16)
 - Package: `KroutonApp` is now a library. `swift run Krouton` starts it through the new `KroutonMain` target, and the Xcode project's app target through `XcodeHost/App`. (#17)
 - Packaging: `bundle-app.sh` embeds `Packaging/Krouton.provisionprofile` and signs with the iCloud entitlements only when that file exists; other builds keep the old entitlements, and the app says it isn't signed for iCloud. (#15)
@@ -44,6 +46,8 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: **View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the sector map in a sheet; it used to copy a one-line summary to the clipboard without saying so.
+- App: Settings, the sidebar, the guided tours and the waiting pool show names from the String Catalog instead of saved raw values, so they can be translated; the interface text and the manual use US English.
 - App: every notification played the failure buzzer, so a finished burn sounded like a failed one, and notification choices were lost at every launch. (#14)
 - Labels: disc label sizes were lost at every quit. They now persist and sync with settings in iCloud; Reset Settings restores the built-in four. (#18)
 - Discs: **Burn Disc Image** burned the image as a file on a data disc. A single .iso, .cdr, .dmg, .cue or .toc on the deck is now burned sector for sector; .cdi, .gdi, .wbfs, .rvz and .chd are refused with a reason.
@@ -53,6 +57,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Krouton Server: `pair --minutes` outside 1 to 60, an option given without a value and unknown arguments are errors instead of being clamped or ignored. The starter `server.conf` lists `spool_dir`, `keep_incomplete_hours` and `max_connections`.
 
 ### Removed
+- App: the Sound Lab card (each notification's sound picker already plays and shapes the same sounds), the second language picker in Settings › General, the second Settings scene, and settings-search words for features Krouton doesn't have. **Show the Restore Prompt** is in debug builds only.
 - Depot: the made-up catalogue and placeholder images.
 - Consoles: the console toggles that did nothing.
 - Video: the old AVCHD code, which guessed durations from file sizes and wrote no EP map.

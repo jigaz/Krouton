@@ -66,41 +66,41 @@ struct FormatChooserColumnView: View {
                         taskRowButton(
                             id: "depot-all",
                             category: .depot,
-                            title: "Everything in the Depot",
-                            shortTitle: "Everything",
-                            colloquial: "Disc images from depot.krouton.app",
+                            title: KroutonL10n.tr("Everything in the Depot"),
+                            shortTitle: KroutonL10n.tr("Everything"),
+                            colloquial: KroutonL10n.tr("Disc images from depot.krouton.app"),
                             sfSymbol: "square.grid.2x2.fill"
                         )
                         taskRowButton(
                             id: "depot-shelf",
                             category: .depot,
-                            title: "The Shelf, 1998–2010",
-                            shortTitle: "The Shelf",
-                            colloquial: "Warty, Knoppix, DSL, FreeDOS, Haiku",
+                            title: KroutonL10n.tr("The Shelf, 1998–2010"),
+                            shortTitle: KroutonL10n.tr("The Shelf"),
+                            colloquial: KroutonL10n.tr("Warty, Knoppix, DSL, FreeDOS, Haiku"),
                             sfSymbol: "opticaldisc.fill"
                         )
                         taskRowButton(
                             id: "depot-odd",
                             category: .depot,
-                            title: "Strange and Wonderful",
-                            shortTitle: "Strange",
-                            colloquial: "Puppy multisession, KolibriOS, Tiny Core",
+                            title: KroutonL10n.tr("Strange and Wonderful"),
+                            shortTitle: KroutonL10n.tr("Strange"),
+                            colloquial: KroutonL10n.tr("Puppy multisession, KolibriOS, Tiny Core"),
                             sfSymbol: "sparkles"
                         )
                         taskRowButton(
                             id: "depot-rescue",
                             category: .depot,
-                            title: "Fix-It Discs",
-                            shortTitle: "Fix-It",
-                            colloquial: "SystemRescue, GParted, Memtest86+, ShredOS",
+                            title: KroutonL10n.tr("Fix-It Discs"),
+                            shortTitle: KroutonL10n.tr("Fix-It"),
+                            colloquial: KroutonL10n.tr("SystemRescue, GParted, Memtest86+, ShredOS"),
                             sfSymbol: "cross.case.fill"
                         )
                         taskRowButton(
                             id: "depot-homebrew",
                             category: .depot,
-                            title: "Console Homebrew",
-                            shortTitle: "Homebrew",
-                            colloquial: "Swiss, Unirom, DreamShell, CleanRip",
+                            title: KroutonL10n.tr("Console Homebrew"),
+                            shortTitle: KroutonL10n.tr("Homebrew"),
+                            colloquial: KroutonL10n.tr("Swiss, Unirom, DreamShell, CleanRip"),
                             sfSymbol: "gamecontroller.fill"
                         )
                     }
@@ -116,36 +116,36 @@ struct FormatChooserColumnView: View {
                         taskRowButton(
                             id: "copy-duplicate",
                             category: .copy,
-                            title: "Duplicate Disc",
-                            shortTitle: "Duplicate",
-                            colloquial: "1:1 copy, or a DVD-9 shrunk to fit a DVD-5",
+                            title: KroutonL10n.tr("Duplicate Disc"),
+                            shortTitle: KroutonL10n.tr("Duplicate"),
+                            colloquial: KroutonL10n.tr("1:1 copy, or a DVD-9 shrunk to fit a DVD-5"),
                             badge: "1:1 / Fit",
                             sfSymbol: "doc.on.doc.fill"
                         )
                         taskRowButton(
                             id: "copy-rip-audio",
                             category: .copy,
-                            title: "Rip Audio CD",
-                            shortTitle: "Rip Audio",
-                            colloquial: "FLAC, ALAC, WAV or AIFF, checked with AccurateRip",
+                            title: KroutonL10n.tr("Rip Audio CD"),
+                            shortTitle: KroutonL10n.tr("Rip Audio"),
+                            colloquial: KroutonL10n.tr("FLAC, ALAC, WAV or AIFF, checked with AccurateRip"),
                             badge: "Extract",
                             sfSymbol: "waveform.badge.plus"
                         )
                         taskRowButton(
                             id: "copy-rip-video",
                             category: .copy,
-                            title: "Extract Video Disc",
-                            shortTitle: "Rip Video",
-                            colloquial: "Titles to MKV or MPEG, without re-encoding",
+                            title: KroutonL10n.tr("Extract Video Disc"),
+                            shortTitle: KroutonL10n.tr("Rip Video"),
+                            colloquial: KroutonL10n.tr("Titles to MKV or MPEG, without re-encoding"),
                             badge: "MKV",
                             sfSymbol: "film.stack"
                         )
                         taskRowButton(
                             id: "copy-rescue",
                             category: .copy,
-                            title: "Rescue a Damaged Disc",
-                            shortTitle: "Rescue",
-                            colloquial: "Copy what reads, retry the rest",
+                            title: KroutonL10n.tr("Rescue a Damaged Disc"),
+                            shortTitle: KroutonL10n.tr("Rescue"),
+                            colloquial: KroutonL10n.tr("Copy what reads, retry the rest"),
                             badge: "ddrescue",
                             sfSymbol: "lifepreserver.fill"
                         )
@@ -160,18 +160,18 @@ struct FormatChooserColumnView: View {
                         taskRowButton(
                             id: "label-auto",
                             category: .label,
-                            title: "Automatic Disc Label",
-                            shortTitle: "Auto Label",
-                            colloquial: "Title and artist filled in for you",
+                            title: KroutonL10n.tr("Automatic Disc Label"),
+                            shortTitle: KroutonL10n.tr("Auto Label"),
+                            colloquial: KroutonL10n.tr("Title and artist filled in for you"),
                             badge: "120mm",
                             sfSymbol: "wand.and.stars"
                         )
                         taskRowButton(
                             id: "label-manual",
                             category: .label,
-                            title: "Manual Disc Label",
-                            shortTitle: "Manual Label",
-                            colloquial: "Design the label yourself",
+                            title: KroutonL10n.tr("Manual Disc Label"),
+                            shortTitle: KroutonL10n.tr("Manual Label"),
+                            colloquial: KroutonL10n.tr("Design the label yourself"),
                             badge: "Custom",
                             sfSymbol: "printer.dotmatrix.fill"
                         )
@@ -185,6 +185,10 @@ struct FormatChooserColumnView: View {
     }
 
     // MARK: - Task Rows
+
+    /// One row of the chooser. `title`, `shortTitle` and `colloquial` are shown as given, so
+    /// callers pass interface text through `KroutonL10n.tr`; a burn format's catalog names are
+    /// passed as they are.
 
     func taskRowButton(id: String, category: SidebarGroup, title: String,
         shortTitle: String? = nil, colloquial: String, badge: String = "", sfSymbol: String) -> some View {
@@ -211,19 +215,19 @@ struct FormatChooserColumnView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     ViewThatFits(in: .horizontal) {
-                        Text(KroutonL10n.tr(title))
+                        Text(verbatim: title)
                             .font(.system(size: store.sidebarIconSize.titleFontSize, weight: .semibold))
                             .foregroundStyle(isSelected ? store.activeOnAccentText : .primary)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
 
-                        Text(KroutonL10n.tr(shortTitle ?? title))
+                        Text(verbatim: shortTitle ?? title)
                             .font(.system(size: store.sidebarIconSize.titleFontSize, weight: .semibold))
                             .foregroundStyle(isSelected ? store.activeOnAccentText : .primary)
                             .lineLimit(1)
                     }
                     if !isLeftSidebarUltraSkinny {
-                        Text(KroutonL10n.tr(colloquial))
+                        Text(verbatim: colloquial)
                             .font(.system(size: max(9.5, store.sidebarIconSize.titleFontSize - 2.0)))
                             .foregroundStyle(isSelected ? store.activeOnAccentText.opacity(0.82) : .secondary)
                             .lineLimit(1)
@@ -243,7 +247,7 @@ struct FormatChooserColumnView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(title), \(colloquial)")
         .contextMenu {
-            Button(KroutonL10n.tr("Open \(title) Workspace")) {
+            Button(String(format: KroutonL10n.tr("Open %@ Workspace"), title)) {
                 store.snapshotCurrentDestinationQueue()
                 store.selectedCategory = category
                 store.selectedTaskID = id

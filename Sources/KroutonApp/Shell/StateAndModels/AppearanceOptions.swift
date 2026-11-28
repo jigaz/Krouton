@@ -49,12 +49,20 @@ struct AccentColorPreset: Identifiable, Hashable, Sendable {
     ]
 }
 
-/// Light, dark, or following the system. The raw values are saved, and shown as the labels.
+/// Light, dark, or following the system. The raw values are saved; `title` is what is shown.
 enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
     case auto = "Auto"
     case dark = "Dark"
     case light = "Light"
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: return KroutonL10n.tr("Auto")
+        case .dark: return KroutonL10n.tr("Dark")
+        case .light: return KroutonL10n.tr("Light")
+        }
+    }
 
     var sfSymbol: String {
         switch self {
@@ -74,21 +82,40 @@ enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// How icons are drawn (Settings › General › Icon & widget style), matching macOS's icon
-/// styles. Also picks the Dock icon variant. The raw values are saved, and shown as the labels.
+/// styles. Also picks the Dock icon variant. The raw values are saved (and name the Dock icon
+/// files); `title` is what is shown.
 enum IconStyle: String, CaseIterable, Identifiable, Sendable {
     case defaultStyle = "Default"
     case dark = "Dark"
     case clear = "Clear"
     case tinted = "Tinted"
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .defaultStyle: return KroutonL10n.tr("Default")
+        case .dark: return KroutonL10n.tr("Dark")
+        case .clear: return KroutonL10n.tr("Clear")
+        case .tinted: return KroutonL10n.tr("Tinted")
+        }
+    }
 }
 
-/// The Format Chooser's row size (Settings › General › Sidebar icon size).
+/// The Format Chooser's row size (Settings › General › Sidebar icon size). The raw values are
+/// saved; `title` is what is shown.
 enum TrackIconSizeMode: String, CaseIterable, Identifiable, Sendable {
     case small = "Small"
     case medium = "Medium"
     case large = "Large"
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .small: return KroutonL10n.tr("Small")
+        case .medium: return KroutonL10n.tr("Medium")
+        case .large: return KroutonL10n.tr("Large")
+        }
+    }
 
     var iconFontSize: CGFloat {
         switch self {
@@ -115,7 +142,8 @@ enum TrackIconSizeMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The colour of folder icons on the deck (Settings › General › Folder color).
+/// The color of folder icons on the deck (Settings › General › Folder color). The raw values
+/// are saved; `title` is what is shown.
 enum StageFolderColorMode: String, CaseIterable, Identifiable, Sendable {
     case automatic = "Automatic"
     case classicAqua = "Classic Aqua Blue"
@@ -124,6 +152,17 @@ enum StageFolderColorMode: String, CaseIterable, Identifiable, Sendable {
     case amberGold = "Amber Gold"
     case graphite = "Space Gray"
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: return KroutonL10n.tr("Automatic")
+        case .classicAqua: return KroutonL10n.tr("Classic Aqua Blue")
+        case .accentTinted: return KroutonL10n.tr("Theme Accent")
+        case .secondaryHarmony: return KroutonL10n.tr("Second Accent Color")
+        case .amberGold: return KroutonL10n.tr("Amber Gold")
+        case .graphite: return KroutonL10n.tr("Space Gray")
+        }
+    }
 
     @MainActor
     func resolvedFolderColor(accent: Color) -> Color {
@@ -148,7 +187,8 @@ enum StageFolderColorMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The disc label's background template. The raw values are saved in preferences and projects.
+/// The disc label's background template. The raw values are saved in preferences and projects,
+/// and never shown: no control lists the templates by name.
 enum LabelTemplate: String, CaseIterable, Identifiable, Sendable {
     case synthGrid     = "Synth Technical Grid"
     case vinylGrooves  = "Concentric Workspace Rings"
@@ -157,7 +197,9 @@ enum LabelTemplate: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 }
 
-/// The languages offered in Settings. The raw values are saved, and shown in the picker.
+/// The languages offered in Settings › Accessibility & Language. The raw values are saved;
+/// `title` is what the picker shows: each language's own name, then its name in the interface
+/// language.
 enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case system = "System Default (Auto)"
     case english = "English (US)"
@@ -171,6 +213,22 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case chineseSimplified = "简体中文 (Chinese)"
     case korean = "한국어 (Korean)"
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return KroutonL10n.tr("System Default")
+        case .english: return "English (" + KroutonL10n.tr("US") + ")"
+        case .japanese: return "日本語 (" + KroutonL10n.tr("Japanese") + ")"
+        case .german: return "Deutsch (" + KroutonL10n.tr("German") + ")"
+        case .french: return "Français (" + KroutonL10n.tr("French") + ")"
+        case .spanish: return "Español (" + KroutonL10n.tr("Spanish") + ")"
+        case .italian: return "Italiano (" + KroutonL10n.tr("Italian") + ")"
+        case .portuguese: return "Português (" + KroutonL10n.tr("Brazil") + ")"
+        case .dutch: return "Nederlands (" + KroutonL10n.tr("Dutch") + ")"
+        case .chineseSimplified: return "简体中文 (" + KroutonL10n.tr("Chinese") + ")"
+        case .korean: return "한국어 (" + KroutonL10n.tr("Korean") + ")"
+        }
+    }
 
     var isoCode: String {
         switch self {

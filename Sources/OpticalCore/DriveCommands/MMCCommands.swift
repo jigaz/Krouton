@@ -156,14 +156,14 @@ public struct MMCConfiguration: Sendable, Equatable {
     /// Parses a GET CONFIGURATION reply; nil when it is shorter than the 8-byte header.
     public init?(_ data: [UInt8]) {
         guard data.count >= 8 else { return nil }
-        let length = Int(MMCBytes.u32(data, 0))
+        let length = Int(ByteOrder.readBE32(data, 0))
         let end = min(data.count, length + 4)
-        currentProfile = MMCProfile(MMCBytes.u16(data, 6))
+        currentProfile = MMCProfile(ByteOrder.readBE16(data, 6))
         var profiles: [MMCProfile] = []
         var features: [UInt16] = []
         var offset = 8
         while offset + 4 <= end {
-            let code = MMCBytes.u16(data, offset)
+            let code = ByteOrder.readBE16(data, offset)
             let additional = Int(data[offset + 3])
             let body = offset + 4
             guard body + additional <= end else { break }
@@ -171,7 +171,7 @@ public struct MMCConfiguration: Sendable, Equatable {
             if code == 0x0000 {
                 var p = body
                 while p + 4 <= body + additional {
-                    profiles.append(MMCProfile(MMCBytes.u16(data, p)))
+                    profiles.append(MMCProfile(ByteOrder.readBE16(data, p)))
                     p += 4
                 }
             }
@@ -253,11 +253,6 @@ public struct MMCSense: Sendable, Equatable, CustomStringConvertible {
         default: "Sense key \(key)"
         }
     }
-}
-
-enum MMCBytes {
-    static func u16(_ d: [UInt8], _ i: Int) -> UInt16 { ByteOrder.readBE16(d, i) }
-    static func u32(_ d: [UInt8], _ i: Int) -> UInt32 { ByteOrder.readBE32(d, i) }
 }
 
 // MARK: - Transport

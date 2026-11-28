@@ -13,6 +13,15 @@ enum LiveStatus {
         case always = "Always"
         case never = "Never"
         var id: String { rawValue }
+
+        /// What Settings › Notifications shows; the raw values are saved.
+        var title: String {
+            switch self {
+            case .whileWorking: return KroutonL10n.tr("While Krouton is working")
+            case .always: return KroutonL10n.tr("Always")
+            case .never: return KroutonL10n.tr("Never")
+            }
+        }
     }
 
     struct Item: Identifiable, Equatable {

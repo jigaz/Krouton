@@ -43,7 +43,7 @@ extension VerifyHarness {
             h.lint(packageSwiftText.contains(".swiftLanguageMode(.v6)") && packageSwiftText.contains("-warnings-as-errors"), "Package.swift must enforce .swiftLanguageMode(.v6) and -warnings-as-errors")
             let targetDeclCount = packageSwiftText.components(separatedBy: "Target(").count - 1 + (packageSwiftText.components(separatedBy: ".target(").count - 1)
             let settingsUsageCount = packageSwiftText.components(separatedBy: "swiftSettings: strictSwiftSettings").count - 1
-            h.lint(targetDeclCount == 22 && settingsUsageCount == 22, "All 22 targets in Package.swift must adopt strictSwiftSettings")
+            h.lint(targetDeclCount == 24 && settingsUsageCount == 24, "All 24 targets in Package.swift must adopt strictSwiftSettings")
 
             let culinaryTypeRegex = try! NSRegularExpression(
                 pattern: #"\b(?:struct|enum|class|actor|protocol|typealias)\s+[A-Za-z0-9_]*(?:Toaster|Toast|Loaf|AudioCube|Cube|Recipe|Bakery|Pantry|Crustini|Krustini|Crust|Slice|Dough|Oven|Marmalade|Tartine|Galette|Krumb|Crumb|Baguette|Brioche)[A-Za-z0-9_]*"#,
@@ -337,7 +337,8 @@ extension VerifyHarness {
             guard let r = Range(match.range(at: 1), in: menuClusterText) else { return nil }
             return String(menuClusterText[r])
         }
-        h.lint(discoveredNotifs.count >= 6, "Expected at least 6 canonical kroutonMenu* Notification.Name definitions in WorkspaceCommands")
+        // Five since View › Inspect Hybrid ISO/UDF LBA Layout opens a sheet through WindowRouter.
+        h.lint(discoveredNotifs.count >= 5, "Expected at least 5 canonical kroutonMenu* Notification.Name definitions in WorkspaceCommands")
 
         let nonMenuAppText = allSwiftFiles
             .filter { $0.path.contains("/KroutonApp/") && !$0.lastPathComponent.hasPrefix("WorkspaceCommands") }

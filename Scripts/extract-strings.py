@@ -3,7 +3,8 @@
 
 Collects the interface text in Sources/KroutonApp: string literals passed to KroutonL10n.tr
 and to SwiftUI's localizable initialisers and modifiers (Text, Button, Label, Toggle, .help,
-.accessibilityLabel and the like).
+.accessibilityLabel and the like), and to Krouton's own helpers that take a LocalizedStringKey
+first (settingsCard, pillToggleButton).
 
 A SwiftUI literal with interpolation, such as Text("STEP \\(n) OF \\(count)"), is looked up
 under a format key: "STEP %lld OF %lld". The specifier depends on the value's type (%lld for
@@ -34,7 +35,9 @@ CATALOG = SOURCES / "Resources" / "Localizable.xcstrings"
 
 CALLS = (r"KroutonL10n\.tr|Text|Button|Label|Toggle|Picker|Section|Menu|ColorPicker|Stepper|"
          r"DisclosureGroup|TextField|SecureField|LabeledContent|GroupBox|Link|LocalizedStringResource|IntentDescription|"
-         r"\.help|\.navigationTitle|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.badge")
+         r"\.help|\.navigationTitle|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.badge|"
+         # Krouton's own views whose first argument is a LocalizedStringKey.
+         r"settingsCard|pillToggleButton")
 CALL_START = re.compile(r"(?<![\w.])(" + CALLS + r")\(")
 SPECIFIER = re.compile(r"%(?:\d+\$)?[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|L|q|j|z|t)?[@dDiuUxXoOfFeEgGcCsSpaA]")
 LITERAL = re.compile(r"\"((?:[^\"\\\n]|\\.)*)\"")
@@ -292,6 +295,20 @@ def first_argument_literals(text, open_paren):
     return literals
 
 
+INTERPOLATED_TR = re.compile(r'KroutonL10n\.tr\("(?:[^"\\\n]|\\[^(])*\\\(')
+
+
+def interpolated_tr_calls():
+    """KroutonL10n.tr("… \\(x) …") looks up the finished sentence, which is never a key. Use
+    String(format: KroutonL10n.tr("… %@ …"), x) instead."""
+    hits = []
+    for path in sorted(SOURCES.rglob("*.swift")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if INTERPOLATED_TR.search(line):
+                hits.append(f"{path.relative_to(ROOT).as_posix()}:{n}")
+    return hits
+
+
 def strings_in_code():
     found = {}
     file_types = declared_types()
@@ -375,6 +392,13 @@ def main():
             for key in missing[:10]:
                 print(f"  {key!r}  ({found[key]})")
             print("Run python3 Scripts/extract-strings.py and commit the catalog.")
+            sys.exit(1)
+        interpolated = interpolated_tr_calls()
+        if interpolated:
+            print(f"{len(interpolated)} KroutonL10n.tr calls interpolate into the key, so they never match one:")
+            for where in interpolated:
+                print(f"  {where}")
+            print('Use String(format: KroutonL10n.tr("… %@ …"), value) instead.')
             sys.exit(1)
         print(f"Localizable.xcstrings has all {len(found)} interface strings")
         if "--compiler-strings" in sys.argv:

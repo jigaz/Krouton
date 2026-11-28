@@ -293,7 +293,7 @@ final class AudioProjectController {
     }
 
     func toggleManualDiscBreak(before trackID: UUID) {
-        guard ManualDiscBreaks.canToggleManualDiscBreak(before: trackID, in: project.tracks) else { return }
+        guard project.tracks.canToggleManualDiscBreak(before: trackID) else { return }
         edit("Toggle Disc Break") {
             $0.update(trackID) { $0.startsNewDisc.toggle() }
         }

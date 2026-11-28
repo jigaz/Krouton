@@ -156,7 +156,7 @@ extension CopyAndRipWorkspaceView {
             Spacer(minLength: 6)
 
             if store.verifyAccurateRip {
-                let badgeColor: Color = item.arStatus.contains("Cancelled") || item.arStatus.contains("Error") || item.arStatus.contains("✗")
+                let badgeColor: Color = item.arStatus.contains("Canceled") || item.arStatus.contains("Error") || item.arStatus.contains("✗")
                     ? .red
                     : (item.arStatus.contains("CRC") ? .cyan : .green)
                 Text(item.arStatus)

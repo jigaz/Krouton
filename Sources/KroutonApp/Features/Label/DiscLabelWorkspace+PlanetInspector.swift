@@ -246,7 +246,7 @@ extension DiscLabelWorkspaceView {
             Text("Edges").font(.caption2.bold()).foregroundStyle(.secondary)
             adjustmentSliderRow(title: "Fade at the Rim", valueText: "\(Int((store.labelPlanet.rimFade * 100).rounded()))%",
                                 value: planet.rimFade, range: 0...0.4, defaultValue: 0)
-            adjustmentSliderRow(title: "Fade at the Centre", valueText: "\(Int((store.labelPlanet.centerFade * 100).rounded()))%",
+            adjustmentSliderRow(title: "Fade at the Center", valueText: "\(Int((store.labelPlanet.centerFade * 100).rounded()))%",
                                 value: planet.centerFade, range: 0...0.6, defaultValue: 0)
             if store.labelPlanet.rimFade > 0 || store.labelPlanet.centerFade > 0 {
                 ColorPicker(KroutonL10n.tr("Fade To"), selection: fadeColor, supportsOpacity: false)
@@ -258,8 +258,8 @@ extension DiscLabelWorkspaceView {
                 Text("Finest").tag(3)
             }
             .pickerStyle(.segmented)
-            .help("Samples per pixel: Smooth removes jagged edges near the centre; Finest is slower")
-            Text("Colour, contrast and blur are in Adjust; they apply to the planet too.")
+            .help("Samples per pixel: Smooth removes jagged edges near the center; Finest is slower")
+            Text("Color, contrast and blur are in Adjust; they apply to the planet too.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

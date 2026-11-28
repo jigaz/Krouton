@@ -336,11 +336,11 @@ struct CopyAndRipWorkspaceView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Track rip results")
-                    .accessibilityValue("\(ripped) ripped, \(failed) read errors, \(cancelled) cancelled, \(waiting) not ripped")
+                    .accessibilityValue("\(ripped) ripped, \(failed) read errors, \(cancelled) canceled, \(waiting) not ripped")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], spacing: 4) {
                         Label("Ripped: \(ripped)/\(outcomes.count)", systemImage: "checkmark.circle.fill").foregroundStyle(.green).lineLimit(1)
                         Label("Read Errors: \(failed)", systemImage: "exclamationmark.octagon.fill").foregroundStyle(.red).lineLimit(1)
-                        Label("Cancelled: \(cancelled)", systemImage: "xmark.circle").foregroundStyle(.orange).lineLimit(1)
+                        Label("Canceled: \(cancelled)", systemImage: "xmark.circle").foregroundStyle(.orange).lineLimit(1)
                         Label("Not Ripped: \(waiting)", systemImage: "circle").foregroundStyle(.secondary).lineLimit(1)
                     }.font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                 }
@@ -359,7 +359,7 @@ enum RipTrackOutcome: Equatable {
     init(status: String) {
         if status.contains("Read Error") {
             self = .readError
-        } else if status.contains("Cancelled") {
+        } else if status.contains("Canceled") {
             self = .cancelled
         } else if status.hasPrefix("CRC ") {
             self = .ripped

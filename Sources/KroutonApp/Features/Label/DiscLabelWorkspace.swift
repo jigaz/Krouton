@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Disc Label Workspace
 
-/// The label workspace's tools, one per button on the tool rail. The raw values are the
-/// tools' names as shown.
+/// The label workspace's tools, one per button on the tool rail. `title` is the tool's name
+/// (the button's help tag and VoiceOver label), `railLabel` the short word under its icon.
 enum LabelTool: String, CaseIterable, Identifiable {
     case select     = "Select"
     case text       = "Text Tool"
@@ -31,16 +31,29 @@ enum LabelTool: String, CaseIterable, Identifiable {
         }
     }
 
+    var title: String {
+        switch self {
+        case .select:     return KroutonL10n.tr("Select")
+        case .text:       return KroutonL10n.tr("Text Tool")
+        case .shapes:     return KroutonL10n.tr("Vector Shapes")
+        case .background: return KroutonL10n.tr("Background")
+        case .planet:     return KroutonL10n.tr("Panorama Planet")
+        case .adjust:     return KroutonL10n.tr("Adjust FX")
+        case .discSize:   return KroutonL10n.tr("Disc Size")
+        case .print:      return KroutonL10n.tr("Print Setup")
+        }
+    }
+
     var railLabel: String {
         switch self {
-        case .select:     return "Move"
-        case .text:       return "Text"
-        case .shapes:     return "Shapes"
-        case .background: return "Bg"
-        case .planet:     return "Planet"
-        case .adjust:     return "Adjust"
-        case .discSize:   return "Size"
-        case .print:      return "Print"
+        case .select:     return KroutonL10n.tr("Move")
+        case .text:       return KroutonL10n.tr("Text")
+        case .shapes:     return KroutonL10n.tr("Shapes")
+        case .background: return KroutonL10n.tr("Bg")
+        case .planet:     return KroutonL10n.tr("Planet")
+        case .adjust:     return KroutonL10n.tr("Adjust")
+        case .discSize:   return KroutonL10n.tr("Size")
+        case .print:      return KroutonL10n.tr("Print")
         }
     }
 }

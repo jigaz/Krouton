@@ -49,7 +49,7 @@ extension SettingsWindowView {
                 HStack(spacing: 8) {
                     ForEach(WorkflowFilterGroup.allCases) { group in
                         pillToggleButton(
-                            title: group.rawValue,
+                            verbatim: group.title,
                             sfSymbol: "line.3.horizontal.decrease.circle",
                             isSelected: formatFilter == group
                         ) {
@@ -144,6 +144,23 @@ extension SettingsWindowView {
             .tableStyle(.inset(alternatesRowBackgrounds: true))
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.30) : Color.primary.opacity(0.08), lineWidth: 1))
+        }
+    }
+}
+
+// MARK: - Filter Names
+
+extension WorkflowFilterGroup {
+    /// The filter's name as the Format Chooser pane shows it.
+    var title: String {
+        switch self {
+        case .all: return KroutonL10n.tr("All Formats")
+        case .enabled: return KroutonL10n.tr("Enabled Only")
+        case .audio: return KroutonL10n.tr("Audio")
+        case .video: return KroutonL10n.tr("Video & BD")
+        case .data: return KroutonL10n.tr("Data & Archival")
+        case .console: return KroutonL10n.tr("Console ROMs")
+        case .legacy: return KroutonL10n.tr("Obsolete / Niche")
         }
     }
 }
