@@ -71,12 +71,13 @@ final class SpliceAudioAuditioner {
         let maxOverlapWindowSec = 30.0
         let sampleRate = 44_100.0
 
+        // Core Audio converts each window to 44.1 kHz, so a 48 kHz file plays at its own pitch.
         let outgoingPCM = outgoingURL.flatMap {
-            try? Self.loadTailPCM(from: $0, tailSeconds: preRollSec + maxOverlapWindowSec, targetSampleRate: sampleRate)
+            try? StereoPCM.window(of: $0, seconds: preRollSec + maxOverlapWindowSec, fromEnd: true)
         } ?? StereoPCM(left: [], right: [])
 
         let incomingPCM = incomingURL.flatMap {
-            try? Self.loadHeadPCM(from: $0, headSeconds: maxOverlapWindowSec + postRollSec, targetSampleRate: sampleRate)
+            try? StereoPCM.window(of: $0, seconds: maxOverlapWindowSec + postRollSec, fromEnd: false)
         } ?? StereoPCM(left: [], right: [])
 
         guard outgoingPCM.frameCount > 0 || incomingPCM.frameCount > 0 else { return }
@@ -131,9 +132,11 @@ final class SpliceAudioAuditioner {
                 self.playheadProgress = min(1.0, max(0.0, Double(currentFrame) / Double(totalFrames)))
             }
         }
+        // The playhead only moves a line: let the system batch its wakeups with others.
+        displayTimer?.tolerance = 1.0 / 240.0
     }
 
-    // MARK: - Render Block and Decoding
+    // MARK: - Render Block
 
     /// Declared `nonisolated static` so Swift 6 never infers `@MainActor` isolation on the CoreAudio render callback.
     private nonisolated static func makeSourceNode(
@@ -171,42 +174,5 @@ final class SpliceAudioAuditioner {
             cursorLock.withLock { $0 = updatedCursor }
             return noErr
         }
-    }
-
-    nonisolated static func loadTailPCM(from url: URL, tailSeconds: Double, targetSampleRate: Double) throws -> StereoPCM {
-        let file = try AVAudioFile(forReading: url)
-        let srcFormat = file.processingFormat
-        let totalFrames = file.length
-        let wantedSrcFrames = AVAudioFramePosition((max(0.5, tailSeconds) * srcFormat.sampleRate).rounded())
-        let startFrame = max(0, totalFrames - wantedSrcFrames)
-        let readCount = AVAudioFrameCount(max(0, totalFrames - startFrame))
-        file.framePosition = startFrame
-        return try readStereoWindow(file: file, frameCount: readCount)
-    }
-
-    nonisolated static func loadHeadPCM(from url: URL, headSeconds: Double, targetSampleRate: Double) throws -> StereoPCM {
-        let file = try AVAudioFile(forReading: url)
-        let srcFormat = file.processingFormat
-        let wantedSrcFrames = AVAudioFramePosition((max(0.5, headSeconds) * srcFormat.sampleRate).rounded())
-        let readCount = AVAudioFrameCount(min(file.length, wantedSrcFrames))
-        file.framePosition = 0
-        return try readStereoWindow(file: file, frameCount: readCount)
-    }
-
-    private nonisolated static func readStereoWindow(file: AVAudioFile, frameCount: AVAudioFrameCount) throws -> StereoPCM {
-        let format = file.processingFormat
-        guard frameCount > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else {
-            return StereoPCM(left: [], right: [])
-        }
-        try file.read(into: buffer, frameCount: frameCount)
-        guard let channelData = buffer.floatChannelData else {
-            return StereoPCM(left: [], right: [])
-        }
-        let n = Int(buffer.frameLength)
-        let left = Array(UnsafeBufferPointer(start: channelData[0], count: n))
-        let right = format.channelCount > 1
-            ? Array(UnsafeBufferPointer(start: channelData[1], count: n))
-            : left
-        return StereoPCM(left: left, right: right)
     }
 }
