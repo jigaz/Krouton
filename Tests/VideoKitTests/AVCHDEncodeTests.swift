@@ -96,10 +96,11 @@ final class AVCHDEncodeTests: XCTestCase {
         XCTAssertEqual(analysis.videoCoding, 0x1B)
         XCTAssertGreaterThanOrEqual(analysis.entryPoints.count, 3)
         let bytes = [UInt8](try Data(contentsOf: stream))
-        let sps = try XCTUnwrap(Self.find([0, 0, 1, 0x67], in: bytes))
+        // NAL types by their low five bits: VideoToolbox writes nal_ref_idc 1 (0x27 for an SPS).
+        let sps = try XCTUnwrap(Self.findNAL(type: 7, in: bytes), "a sequence parameter set")
         XCTAssertEqual(bytes[sps + 4], 100, "High profile")
         XCTAssertEqual(bytes[sps + 6], 41, "level 4.1")
-        XCTAssertNotNil(Self.find([0, 0, 1, 0x09], in: bytes), "access-unit delimiters")
+        XCTAssertNotNil(Self.findNAL(type: 9, in: bytes), "access-unit delimiters")
     }
 
     /// The whole pipeline on a short 23.976 clip, on whichever engine this Mac picks.
@@ -114,9 +115,11 @@ final class AVCHDEncodeTests: XCTestCase {
         XCTAssertGreaterThan(disc.clips.first?.analysis.entryPoints.count ?? 0, 1)
     }
 
-    private static func find(_ needle: [UInt8], in bytes: [UInt8]) -> Int? {
-        guard bytes.count >= needle.count else { return nil }
-        for i in 0...(bytes.count - needle.count) where bytes[i] == needle[0] && bytes[i..<i + needle.count].elementsEqual(needle) {
+    /// Where the first NAL unit of `type` starts (at its 00 00 01 start code).
+    private static func findNAL(type: UInt8, in bytes: [UInt8]) -> Int? {
+        guard bytes.count > 7 else { return nil }
+        for i in 0..<(bytes.count - 7) where bytes[i] == 0 && bytes[i + 1] == 0 && bytes[i + 2] == 1
+            && bytes[i + 3] & 0x80 == 0 && bytes[i + 3] & 0x1F == type {
             return i
         }
         return nil
