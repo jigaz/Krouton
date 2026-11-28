@@ -91,7 +91,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `AccurateRipReport` — `AccurateRipVerifier` · returned
 - `AccurateRipTrackResult` — `AccurateRipReport` · its tracks
 - `AfterBurnStep` — `BurnCoordinator` · what `stepAfterBurn` returns
-- `AudioRenderError` — `AudioDiscRenderer` · thrown
 - `AudioTagError` — `AudioTagWriter` · thrown
 - `BlankDiscInfo` — `DiscImageBurner` · returned
 - `BuiltDiscImage` — `HybridImageBuilder` · returned
