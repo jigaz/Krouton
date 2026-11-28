@@ -23,6 +23,10 @@ public struct StagedFileEntry: Identifiable, Hashable, Sendable {
     public var showOnPC: Bool
     /// True when the user put a disc break before this entry.
     public var startsNewDisc: Bool
+    /// 2,048-byte sectors a folder's contents were measured to take (see
+    /// `sectors(forFileSizes:directoryCount:)`); nil for a file, and for a folder known only by
+    /// its total size, such as one read back from an older project.
+    public var measuredSectors: Int64?
 
     public init(
         id: UUID = UUID(),
@@ -35,7 +39,8 @@ public struct StagedFileEntry: Identifiable, Hashable, Sendable {
         modifiedDate: Date,
         showOnMac: Bool = true,
         showOnPC: Bool = true,
-        startsNewDisc: Bool = false
+        startsNewDisc: Bool = false,
+        measuredSectors: Int64? = nil
     ) {
         self.id = id
         self.url = url
@@ -48,11 +53,27 @@ public struct StagedFileEntry: Identifiable, Hashable, Sendable {
         self.showOnMac = showOnMac
         self.showOnPC = showOnPC
         self.startsNewDisc = startsNewDisc
+        self.measuredSectors = measuredSectors
     }
 
-    /// 2,048-byte sectors the entry needs, at least one. Directory records are not counted.
+    /// 2,048-byte sectors the entry needs, at least one. Each file is rounded up to whole
+    /// sectors on its own, as a disc stores it. A measured folder counts one sector for each
+    /// of its directories' records; one known only by its total allows a part-full last sector
+    /// for each file (`itemCount`) and one directory sector, so the estimate never comes out
+    /// smaller than the folder. Path tables and the Joliet, HFS+ and UDF copies of the
+    /// directories are not counted.
     public var sectorsLBA: Int64 {
-        max(1, (byteSize + 2047) / 2048)
+        let wholeTotal = max(1, (byteSize + 2047) / 2048)
+        if let measuredSectors { return max(1, measuredSectors) }
+        guard isDirectory else { return wholeTotal }
+        return max(wholeTotal, byteSize / 2048 + Int64(max(0, itemCount)) + 1)
+    }
+
+    /// The sectors a folder takes: each file rounded up to whole 2,048-byte sectors (an empty
+    /// file takes none), plus one sector for each directory's record (`directoryCount`, the
+    /// folder itself included).
+    public static func sectors(forFileSizes sizes: some Sequence<Int64>, directoryCount: Int) -> Int64 {
+        sizes.reduce(Int64(max(0, directoryCount))) { $0 + (max(0, $1) + 2047) / 2048 }
     }
 
     /// ISO 9660 records a file extent's size in 32 bits, so one extent holds up to 2^32 - 1

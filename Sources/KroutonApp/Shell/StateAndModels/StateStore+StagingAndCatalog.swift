@@ -9,6 +9,14 @@ import UniformTypeIdentifiers
 
 // MARK: - StateStore — Staging and the Format Catalogue
 
+/// What a batch of added files turned out to be: what the workspace takes (audio folders
+/// opened up into their tracks), each read as a staged entry, and the names it refused.
+struct StagedURLScan: Sendable {
+    var compatibleURLs: [URL] = []
+    var entries: [StagedFileEntry] = []
+    var rejectedNames: [String] = []
+}
+
 @MainActor
 extension StateStore {
     func toggleFormatVisibility(id: String) {
@@ -21,7 +29,11 @@ extension StateStore {
         discFormats.first(where: { $0.id == selectedTaskID }) ?? discFormats[0]
     }
 
-    func expandAudioFilesInDirectory(_ dirURL: URL, allowedExtensions: Set<String>) -> [URL] {
+    // MARK: - Reading What Was Added
+
+    /// The files with `allowedExtensions` (any, when empty) in `dirURL` and below, files before
+    /// subfolders, each level in Finder's name order.
+    nonisolated static func expandAudioFilesInDirectory(_ dirURL: URL, allowedExtensions: Set<String>) -> [URL] {
         guard let children = try? FileManager.default.contentsOfDirectory(
             at: dirURL,
             includingPropertiesForKeys: [.isDirectoryKey],
@@ -50,7 +62,20 @@ extension StateStore {
         return result
     }
 
-    func isURLCompatible(_ url: URL, for spec: OpticalWorkflowSpec) -> Bool {
+    /// True when `dirURL` or a folder below it holds a visible file with one of
+    /// `allowedExtensions`; stops at the first one.
+    nonisolated static func folderContainsFile(_ dirURL: URL, allowedExtensions: Set<String>) -> Bool {
+        guard let walk = FileManager.default.enumerator(at: dirURL, includingPropertiesForKeys: [.isDirectoryKey],
+                                                        options: [.skipsHiddenFiles]) else { return false }
+        for case let child as URL in walk where allowedExtensions.contains(child.pathExtension.lowercased()) {
+            if (try? child.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true { return true }
+        }
+        return false
+    }
+
+    /// Whether `spec`'s workspace takes `url`. Reads the disk (an audio folder is searched for
+    /// audio files), so call it off the main actor.
+    nonisolated static func isURLCompatible(_ url: URL, for spec: OpticalWorkflowSpec) -> Bool {
         var isDir: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
         let ext = url.pathExtension.lowercased()
@@ -60,7 +85,7 @@ extension StateStore {
         }
         if isDir.boolValue && exists {
             if spec.filterGroup == .audio {
-                return !expandAudioFilesInDirectory(url, allowedExtensions: Set(allowed)).isEmpty
+                return folderContainsFile(url, allowedExtensions: Set(allowed))
             }
             if !spec.allowsDirectorySelection { return false }
             let dirName = url.lastPathComponent.uppercased()
@@ -80,61 +105,108 @@ extension StateStore {
         return allowed.contains(ext)
     }
 
-    func purgeIncompatibleStagedFilesForCurrentTask() {
-        guard selectedCategory == .burn else { return }
-        let spec = activeFormatSpec()
-        guard !spec.allowedFileExtensions.isEmpty else { return }
-        let beforeCount = stagedFiles.count
-        stagedFiles.removeAll { !isURLCompatible($0.url, for: spec) }
-        if stagedFiles.count < beforeCount {
-            self.stagedDepotItemID = nil
-        }
-    }
-
-    func addStagedURLs(_ urls: [URL]) {
-        let spec = activeFormatSpec()
+    /// Sorts `urls` by name, checks each against `spec` when `checksFormat` (the Burn tab), and
+    /// reads every one it takes. Walks folders, so it runs off the main actor.
+    nonisolated static func scanForStaging(_ urls: [URL], spec: OpticalWorkflowSpec, checksFormat: Bool) -> StagedURLScan {
+        var scan = StagedURLScan()
         let allowedSet = Set(spec.allowedFileExtensions)
-        var compatibleURLs: [URL] = []
-        var rejectedNames: [String] = []
         let sortedInput = urls.sorted {
             $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
         }
         for u in sortedInput {
             var isDir: ObjCBool = false
             let exists = FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir)
-            if selectedCategory == .burn && spec.filterGroup == .audio && exists && isDir.boolValue {
+            if checksFormat && spec.filterGroup == .audio && exists && isDir.boolValue {
                 let expanded = expandAudioFilesInDirectory(u, allowedExtensions: allowedSet)
                 if expanded.isEmpty {
-                    rejectedNames.append(u.lastPathComponent)
+                    scan.rejectedNames.append(u.lastPathComponent)
                 } else {
-                    compatibleURLs.append(contentsOf: expanded)
+                    scan.compatibleURLs.append(contentsOf: expanded)
                 }
-            } else if selectedCategory == .burn && !isURLCompatible(u, for: spec) {
-                rejectedNames.append(u.lastPathComponent)
+            } else if checksFormat && !isURLCompatible(u, for: spec) {
+                scan.rejectedNames.append(u.lastPathComponent)
             } else {
-                compatibleURLs.append(u)
+                scan.compatibleURLs.append(u)
             }
         }
-        if !rejectedNames.isEmpty {
-            let joined = rejectedNames.prefix(2).joined(separator: ", ")
+        var read: [URL: StagedFileEntry] = [:]
+        scan.entries = scan.compatibleURLs.map { url in
+            if let entry = read[url] { return entry }
+            let entry = DriveController.inspectFileOrFolder(url: url)
+            read[url] = entry
+            return entry
+        }
+        return scan
+    }
+
+    // MARK: - Staging and Purging
+
+    /// Removes the staged files the chosen Burn task can't take. The check reads the disk (an
+    /// audio folder is searched for tracks), so it runs off the main actor, after any files
+    /// still being added.
+    func purgeIncompatibleStagedFilesForCurrentTask() {
+        guard selectedCategory == .burn else { return }
+        let spec = activeFormatSpec()
+        guard !spec.allowedFileExtensions.isEmpty else { return }
+        let taskID = selectedTaskID
+        let previous = stagingTask
+        stagingTask = Task { @MainActor [weak self] in
+            if let previous { await previous.value }
+            guard let candidates = self?.stagedFiles.map(\.url), !candidates.isEmpty else { return }
+            let incompatible = await Task.detached(priority: .userInitiated) {
+                Set(candidates.filter { !StateStore.isURLCompatible($0, for: spec) })
+            }.value
+            // A later task switch purges for its own task.
+            guard let self, !incompatible.isEmpty, self.selectedCategory == .burn, self.selectedTaskID == taskID else { return }
+            let beforeCount = self.stagedFiles.count
+            self.stagedFiles.removeAll { incompatible.contains($0.url) }
+            if self.stagedFiles.count < beforeCount {
+                self.stagedDepotItemID = nil
+            }
+        }
+    }
+
+    /// Stages dropped or chosen files. Folders are read off the main actor; the files land in
+    /// the order they were added, after any batch still being read. Await the returned task to
+    /// act on the result (`rejectedDropNotice`, `stagedFiles`).
+    @discardableResult
+    func addStagedURLs(_ urls: [URL]) -> Task<Void, Never> {
+        let spec = activeFormatSpec()
+        let taskID = selectedTaskID
+        let checksFormat = selectedCategory == .burn
+        let previous = stagingTask
+        let task = Task { @MainActor [weak self] in
+            if let previous { await previous.value }
+            let scan = await Task.detached(priority: .userInitiated) {
+                StateStore.scanForStaging(urls, spec: spec, checksFormat: checksFormat)
+            }.value
+            self?.applyStagedURLScan(scan, spec: spec, addedForTaskID: taskID)
+        }
+        stagingTask = task
+        return task
+    }
+
+    private func applyStagedURLScan(_ scan: StagedURLScan, spec: OpticalWorkflowSpec, addedForTaskID taskID: String) {
+        if !scan.rejectedNames.isEmpty {
+            let joined = scan.rejectedNames.prefix(2).joined(separator: ", ")
             rejectedDropNotice = "Rejected \(joined): \(spec.technicalName) only accepts \(spec.expectedMediaDescription)."
             OSDesktopBridge.playAcousticCue()
             announceForVoiceOver(rejectedDropNotice ?? "Incompatible file rejected")
         } else {
             rejectedDropNotice = nil
         }
-        guard !compatibleURLs.isEmpty else { return }
-        if spec.id == "image-burn" || spec.filterGroup == .console {
-            stagedFiles.removeAll()
+        guard !scan.compatibleURLs.isEmpty else { return }
+        var staged = (spec.id == "image-burn" || spec.filterGroup == .console) ? [] : stagedFiles
+        for entry in scan.entries where !staged.contains(where: { $0.url == entry.url }) {
+            staged.append(entry)
         }
-        for url in compatibleURLs {
-            if !stagedFiles.contains(where: { $0.url == url }) {
-                let entry = DriveController.inspectFileOrFolder(url: url)
-                stagedFiles.append(entry)
-            }
-        }
+        stagedFiles = staged
         if spec.filterGroup == .audio {
-            audioController.add(compatibleURLs)
+            audioController.add(scan.compatibleURLs)
+        }
+        // The task changed while the files were read: keep only what the new one takes.
+        if selectedTaskID != taskID {
+            purgeIncompatibleStagedFilesForCurrentTask()
         }
     }
 

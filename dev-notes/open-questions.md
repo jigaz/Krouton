@@ -48,6 +48,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
+| 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -287,3 +288,21 @@ without that Mac can still open a PR and let CI check it.
   - The reservation covers `begin_upload` only. Once it returns, the connection holds a `StagedImage` for the upload's lifetime, and a second connection of the same Mac resuming the same job (say, after a reconnect the server hasn't noticed yet) can still open it alongside, and discard it if its manifest differs. Holding the reservation for the upload's lifetime would make a stale connection block the resume until it times out, so it needs a takeover rule (the newest connection wins and the old upload is dropped).
   - CI uploads the packages with `actions/upload-artifact`, whose zip drops the executable bit. The Linux installer now copes (`install -m 0755`), but someone running the binary straight from the zip has to `chmod +x` it. Publishing releases as `.tar.gz` would keep it.
 - **Who decides:** Contributor for the follow-ups.
+
+### 24. App state: session saves and main-thread disk reads
+- **Status:** mostly settled (PR #47, found by the 2026-11-28 app-state review).
+- **Done:**
+  - `stagedFiles`, `discVolumeTitle` and `destinationQueue` schedule a debounced session save (`StateStore.scheduleSessionSave()`: 0.6 s after changes stop, at least every 5 s while they go on). The task switch and the Audio CD project go through it too.
+  - `CrashRecoveryController.saveCurrentState` no longer makes a bookmark per staged file on the main actor: `FileReferenceCache` (Persistence) keeps one per file and makes new ones on its own actor; saves are chained so they reach `SessionStore` in order. A restore in progress isn't saved over.
+  - The session keeps each staged file's `showOnMac`, `showOnPC` and `startsNewDisc` (`stagedFileFlags`, optional, decoded with `decodeIfPresent`), so older sessions still load.
+  - Folder walks moved off the main actor: `addStagedURLs` (returns its task; batches land in order), `purgeIncompatibleStagedFilesForCurrentTask` (an audio folder is checked with an early-exit search instead of being expanded), the session restore's `inspectFileOrFolder` (now `nonisolated`), and `applyProjectManifest` (bookmarks and the planet photo's preview decode).
+  - The queue column and the capacity bar read `StateStore.mountedAudioCD`, scanned when the drives' mounted volumes change, instead of scanning `/Volumes` on every draw.
+  - `.krut` save writes the file again from the exporter's completion with `relativePath` filled in, and an empty label title is saved empty.
+  - `StagedFileEntry.sectorsLBA` rounds each file of a folder up (`measuredSectors`, filled by `inspectFileOrFolder`, saved in `.krut`) and counts a sector per directory; a folder known only by its total gets an upper bound (`itemCount` is a folder's visible files, not its subfolders).
+- **Left:**
+  - Other callers still read the disk on the main actor: `AppKitBridge.application(_:open:)`, the Depot staging (`StateStore+DepotFeed.swift`), `StateStore+BurnInput.swift` and the burn path (`+DestinationExecution`, `+PhysicalBurn`, left alone while the burn-path work is open), and the Shortcuts intent.
+  - The planet photo's 720-pixel thumbnail is still made on the main actor (only the full preview moved), because `CGImage` crossing actors needs a check on the SDK in use.
+  - The bookmarks are not security-scoped (`FileReference`'s note): a sandboxed build needs `.withSecurityScope` on both sides.
+  - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
+- **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
+

@@ -48,7 +48,7 @@ final class StateStore {
         didSet {
             guard !isHydratingPreferences, self.rememberLastTaskOnLaunch else { return }
             Defaults.set(selectedTaskID, for: .lastTaskID)
-            CrashRecoveryController.shared.saveCurrentState(from: self)
+            scheduleSessionSave()
         }
     }
     var selectedFormatID: FormatID? { FormatID(rawValue: selectedTaskID) }
@@ -56,7 +56,9 @@ final class StateStore {
     var autoLoadNextDiscBatchMode: Bool = true
     var autoLoadCountdownSeconds: Int = 5
 
-    var stagedFiles: [StagedFileEntry] = []
+    var stagedFiles: [StagedFileEntry] = [] {
+        didSet { scheduleSessionSave() }
+    }
     /// CD-Extra: the files for the data session after the audio (the tracks are the Audio CD
     /// editor's project, as on an audio CD).
     var cdExtraDataFiles: [StagedFileEntry] = []
@@ -64,7 +66,7 @@ final class StateStore {
 
     @ObservationIgnored lazy var audioController = AudioProjectController { [weak self] _ in
         guard let self else { return }
-        CrashRecoveryController.shared.saveCurrentState(from: self)
+        self.scheduleSessionSave()
     }
 
     var redBookTracks: [RedBookTrack] {
@@ -80,7 +82,9 @@ final class StateStore {
     var preserveMenusAndExtras: Bool = true
     var cdTextAlbumTitle: String = ""
     var cdTextAlbumPerformer: String = ""
-    var discVolumeTitle: String = ""
+    var discVolumeTitle: String = "" {
+        didSet { if discVolumeTitle != oldValue { scheduleSessionSave() } }
+    }
     /// The MP3 CD workspace's switches; `burnInputFiles()` applies them before every MP3 CD burn.
     var carAudioOptions = CarAudioOptions()
     /// M-DISC recovery data as a percentage of the files (0 = none); see `burnInputFiles()`.
@@ -111,7 +115,23 @@ final class StateStore {
     var waitingBurnPool: [PoolBurnTicket] = []
     var completedPoolTicketCount: Int = 0
 
-    var destinationQueue: [DestinationCard] = StateStore.defaultDestinationQueue
+    var destinationQueue: [DestinationCard] = StateStore.defaultDestinationQueue {
+        didSet { if destinationQueue != oldValue { scheduleSessionSave() } }
+    }
+
+    // MARK: - Background Work
+    /// The pending debounced session save (`scheduleSessionSave()`), and when the first change
+    /// it covers was made.
+    @ObservationIgnored var sessionSaveTask: Task<Void, Never>?
+    @ObservationIgnored var sessionSaveFirstChange: ContinuousClock.Instant?
+    /// The last batch of dropped or chosen files being read (`addStagedURLs`); the next batch
+    /// waits for it, so files land in the order they were added.
+    @ObservationIgnored var stagingTask: Task<Void, Never>?
+    /// The audio CD macOS has mounted, read when the mounted volumes change
+    /// (`refreshMountedAudioCD(drives:)`) rather than each time a view asks.
+    var mountedAudioCD: MountedAudioCDSnapshot?
+    @ObservationIgnored var mountedAudioCDVolumeKey: [String]?
+    @ObservationIgnored var mountedAudioCDScan: Task<Void, Never>?
 
     // MARK: - Colour Scheme and Accent
     func refreshOpticalDrives() { WindowRouter.shared.driveController.refreshDrives() }
@@ -167,6 +187,25 @@ final class StateStore {
     var activeLocale: Locale { appearance.activeLocale }
     var totalStagedBytes: Int64 { stagedFiles.reduce(0) { $0 + $1.byteSize } }
     var totalStagedSectorsLBA: Int64 { stagedFiles.reduce(0) { $0 + $1.sectorsLBA } }
+
+    // MARK: - Session Saving
+
+    /// Saves the session once changes stop for 0.6 s, or at least every 5 s while they go on,
+    /// so a crash right after staging files, renaming the disc or editing the queue keeps them.
+    func scheduleSessionSave() {
+        guard !isHydratingPreferences else { return }
+        let now = ContinuousClock.now
+        let firstChange = sessionSaveFirstChange ?? now
+        sessionSaveFirstChange = firstChange
+        let delay: Duration = now - firstChange >= .seconds(5) ? .zero : .milliseconds(600)
+        sessionSaveTask?.cancel()
+        sessionSaveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            self.sessionSaveFirstChange = nil
+            CrashRecoveryController.shared.saveCurrentState(from: self)
+        }
+    }
 
     init() {
         Self.shared = self

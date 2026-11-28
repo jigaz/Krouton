@@ -508,6 +508,7 @@
     "Copy Telemetry Log": {},
     "Copy what reads, retry the rest": {},
     "Copy, Rip & Rescue": {},
+    "Couldn't finish saving %@: %@": {},
     "Couldn't open %@: %@": {},
     "CUE SHEET TRACK TABLE (%lld TRACKS)": {},
     "Cue sheet unavailable until all tracks have finished audio analysis.": {},

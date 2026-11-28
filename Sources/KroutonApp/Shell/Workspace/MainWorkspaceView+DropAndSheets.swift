@@ -60,9 +60,12 @@ extension MainWorkspaceView {
         }
         group.notify(queue: .main) {
             let beforeReject = store.rejectedDropNotice
-            store.addStagedURLs(collectedURLs.withLock { $0 })
-            if store.rejectedDropNotice != nil && store.rejectedDropNotice != beforeReject {
-                triggerDropRejectShake()
+            let staging = store.addStagedURLs(collectedURLs.withLock { $0 })
+            Task { @MainActor in
+                await staging.value
+                if store.rejectedDropNotice != nil && store.rejectedDropNotice != beforeReject {
+                    triggerDropRejectShake()
+                }
             }
         }
         return true
@@ -211,7 +214,11 @@ struct ProjectSheetModifier: ViewModifier {
                 document: bridge.exportDocument,
                 contentType: .kroutonProject,
                 defaultFilename: bridge.defaultFilename
-            ) { _ in }
+            ) { result in
+                if case .success(let url) = result {
+                    store.finishSavingProject(at: url)
+                }
+            }
             .fileImporter(
                 isPresented: Bindable(bridge).isShowingImporter,
                 allowedContentTypes: [.kroutonProject, .json],
