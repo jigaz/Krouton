@@ -42,10 +42,10 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
 | 17 | Ship Krouton.app from the Xcode project | Open | Developer ID certificate | Owner |
-| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Partly settled (PR on `agent/dvd-shrink`); player checks left | A DVD-9 with chapters; a player | Owner |
+| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Partly settled (PR #51; label removed on `agent/alpha-followups`); player checks left | A DVD-9 with chapters; a player | Owner |
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
-| 21 | Queue burns write no crash journal | Partly settled (PR #49); check on a drive | A drive to test | Contributor |
+| 21 | Queue burns write no crash journal | Partly settled (PR #49, `agent/alpha-followups`); check on a drive | A drive to test | Contributor |
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
@@ -240,7 +240,7 @@ without that Mac can still open a PR and let CI check it.
 ## Found by the 2026-11-28 reviews
 
 ### 18. DVD-9 → DVD-5 shrink: chapters, memory, and no fit check
-- **Status:** partly settled (branch `agent/dvd-shrink`, 2026-11-28). The code is rebuilt and unit-tested on synthetic IFO/VOB data, and CI's `avchd-real-encode` job shrinks a real two-chapter title made with ffmpeg; nobody has played a shrunk commercial DVD-9 yet. The shrink stays labelled **Experimental** in the Duplicate Disc deck and the manual.
+- **Status:** partly settled (PR #51, 2026-11-28). The code is rebuilt and unit-tested on synthetic IFO/VOB data, and CI's `avchd-real-encode` job shrinks a real two-chapter title made with ffmpeg; nobody has played a shrunk commercial DVD-9 yet. The owner decided (2026-11-28, branch `agent/alpha-followups`) that nothing is labelled Experimental while Krouton is in alpha with beta testers: the Duplicate Disc deck and the manual now state the limits as plain help text (a player may pause briefly between chapters, multi-angle titles can't be shrunk, play the image before burning a stack).
 - **Found (2026-11-28):**
   - The whole re-encoded title was read with `Data(contentsOf:)` and copied twice (about 12 GB at peak).
   - ffmpeg's `-f dvd` writes empty NV_PCKs, so every VOBU read as VOB 1 / cell 1; the one cell made from that left the other cells' playback entries at DVD-9 sector addresses past the end of the new VOB, `VTS_C_ADT` and the cell tables disagreed, and `VTS_TMAPTI` wasn't touched. Chapters were lost.
@@ -257,7 +257,7 @@ without that Mac can still open a PR and let CI check it.
   - **Streams:** an audio or subpicture stream that ffmpeg doesn't find in a cell's first 30 seconds is renumbered or dropped in that cell, out of step with the IFO's stream attributes. Interlaced sources are encoded as progressive frames (no `+ildct+ilme`). ffmpeg older than 5.1 has no `-fps_mode` and fails.
   - **Time:** reading the source once more to count audio packs adds a full pass over the disc before the encode; there's no progress or cancel inside the shrink.
 - **Answer by:** shrink a DVD-9 with chapters and check memory in Instruments, then chapter skipping, time search and audio/subtitle tracks in VLC and a hardware player.
-- **Who decides:** Owner: whether the brief pause between chapters is acceptable for now, or seamless cells are needed before the Experimental label goes.
+- **Who decides:** Owner: whether the brief pause between chapters is acceptable for the release, or seamless cells are needed first. (There is no Experimental label to remove any more.)
 
 ### 19. Pairing doesn't prove the identity key or bind the TLS session
 - **Status:** open (found 2026-11-28).
@@ -281,9 +281,12 @@ without that Mac can still open a PR and let CI check it.
 - **Left:**
   - Check on a drive: kill Krouton mid-burn (and pull the power on a USB drive), relaunch, and see the banner; check that an aborted and a failed burn don't show.
   - Multi-disc sets still journal only in `BurnEventJournal`; the banner doesn't show a set disc cut short. Showing both from one place belongs with the single burn path (question 11).
-  - `hdiutil` (Disc Image File cards) and Krouton's own image writers can't be stopped part-way; Abort waits for them. Terminating the `hdiutil` process on Abort would make it immediate.
-  - The Disc Image File card's own UDF/HFS builds (`burnInputFiles` in `runTargetDestination`) don't hold the bank yet.
-  - A prepared image kept between Auto-Load copies stays in the temporary folder if Krouton quits during the wait (macOS clears it later). With Run All, the next card can take the blank meant for a waiting copy when both use the same drive.
+  - A prepared image kept between Auto-Load copies stays in the temporary folder if Krouton quits during the wait (macOS clears it later).
+  - Abort still waits for: a sector image conversion, `par2` (M-DISC recovery files), ffmpeg building an MP3 CD's folder, `hdiutil convert` and `attach` from the deck and Disc Image Inspector (not bank work), and a multi-disc set's `hdiutil` while the set is still being staged (`BurnSetController` cancels `workTask`, but the detached staging task doesn't see it). `ImageToolProcess` is the way to make each stoppable.
+  - Check on a Mac: Abort during a long `makehybrid`/`create` and a UDF/HFS build (image deleted, "Burn Aborted"); Run All with two cards on one drive and Auto-Load copies (the second waits), and with the second card set to any drive and two burners (it takes the other).
+- **Done on `agent/alpha-followups` (2026-11-28):**
+  - Abort stops `hdiutil` and Krouton's image writers part-way. ImageKit's `ImageToolProcess` runs a tool with an explicit executable and argument array; `ImageBuildCancellation` sends SIGTERM, then SIGKILL after 3 s. DriveKit (now depending on ImageKit for this) keeps Abort handlers (`addAbortHandler`, `cancelOnAbort`) that `abortActiveBurn` calls first. The Disc Image File card's `hdiutil` deletes its partial output and reports "Burn Aborted"; a local burn's preparation and the Disc Image File card's own UDF/HFS/Blu-ray builds (which now hold the bank) run in a task Abort cancels, and `UDFImageWriter`/`HFSImageWriter` check `Task.isCancelled` per file and megabyte by default. ImageKitTests cover termination, SIGKILL after the grace period and both writers.
+  - Run All no longer takes a drive with an Auto-Load copy run (`DriveController.copyRunDriveIDs`, `isInCopyRun`, `endCopyRun`): the card waits for the run to end, or, set to any drive, takes another drive with no copy run (a blank one first). It also waits while another job has the bank.
 - **Who decides:** Contributor, for the drive check.
 
 ### 22. DriveKit and KroutonApp had no unit tests

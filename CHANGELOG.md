@@ -37,7 +37,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Package: `KroutonApp` is now a library. `swift run Krouton` starts it through the new `KroutonMain` target, and the Xcode project's app target through `XcodeHost/App`. (#17)
 - Packaging: `bundle-app.sh` embeds `Packaging/Krouton.provisionprofile` and signs with the iCloud entitlements only when that file exists; other builds keep the old entitlements, and the app says it isn't signed for iCloud. (#15)
 - Depot: lists real, downloadable discs from the feed at depot.krouton.app (checked monthly, SHA-256 verified, unpacked from .zip/.7z on download).
-- Video: **DVD-9 shrink** writes real DVD navigation packs (ffmpeg's dvd muxer); still needs checking on players.
+- Video: **DVD-9 shrink** writes real DVD navigation packs (ffmpeg's dvd muxer). It is no longer labelled Experimental: Krouton is in alpha, so nothing is; the Duplicate Disc deck and the manual keep its limits (a player may pause briefly between chapters; multi-angle titles can't be shrunk).
 - Video: **AVCHD / Blu-ray on DVD**: video files are converted with ffmpeg to Blu-ray H.264 + AC-3, each stream is analyzed for its real times and key frames, and Krouton writes `index.bdmv`, `MovieObject.bdmv`, the playlist (chapters at each clip and every five minutes) and clip files with EP maps, then a UDF 2.50 image (Swift port of Krouton Server's writer, byte-identical via `Vectors/udf-bd-v1.sha256`). CI opens the result with libbluray and seeks through it.
 - Manual: rewritten from scratch: eleven chapters covering data discs, audio CDs, burners, Krouton Server, labels, the command line, keyboard shortcuts and troubleshooting, with a clear list of what works today. The app reads it from Markdown in its bundle, and the same files are published at krouton.app/manual.
 - App: the Help menu links to the online manual, **Report a Drive** and **Report a Problem**.
@@ -63,6 +63,8 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Burning: with Auto-Load, a copy whose countdown ended while another job had the drives (Run All with copies) was dropped without a word. It now waits for that job and then starts.
 - Burning: each Auto-Load copy built its disc image (UDF, HFS, Blu-ray) again. A card's copies now share one image while their files and settings are unchanged.
 - Burning: Abort while a disc image was being built or a sector image converted marked the drives free while the work went on. They stay busy until it ends, and a queue card's audio CD rip stops after the track being read.
+- Burning: Abort waited for a disc image being built to finish. It now stops `hdiutil` (SIGTERM, then SIGKILL after 3 seconds) and Krouton's UDF and HFS writers part-way, deletes the unfinished image and reports **Burn Aborted**, for local burns and Disc Image File cards. A Disc Image File card's own UDF, HFS and Blu-ray builds now hold the drives while they run.
+- Burning: with Run All, a later card on the same drive could burn on the blank an Auto-Load copy was waiting for. It now waits for that card's copies to finish; a card set to any drive uses another drive.
 
 ### Removed
 - App: the Sound Lab card (each notification's sound picker already plays and shapes the same sounds), the second language picker in Settings › General, the second Settings scene, and settings-search words for features Krouton doesn't have. **Show the Restore Prompt** is in debug builds only.
