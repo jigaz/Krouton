@@ -9,7 +9,7 @@ extension VerifyHarness {
         // Sessions and projects saved before 2026-11-27 store these destination kinds; they
         // must keep decoding, and must not come back as raw values.
         let modelsURL = VerifyHarness.repositoryRoot
-            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/KroutonStateDomainModels.swift")
+            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/DestinationCard.swift")
         let modelsSrc = (try? String(contentsOf: modelsURL, encoding: .utf8)) ?? ""
         let savedBefore = ["Physical Burner", "Network Server Burner", "Disc Image File", "Audio Rip (ALAC / AAC / FLAC)",
                            "Video Transcode (H.265 / HEVC)", "Disc Printer (Epson ET-8550)", "Vector PDF Label"]
