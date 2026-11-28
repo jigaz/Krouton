@@ -214,9 +214,12 @@ extension DriveController {
     }
 
     /// A staged entry for a file or folder: its size (a folder's visible files added up), item
-    /// count, octal permissions and date. Windows executables and `autorun.inf` start hidden on
-    /// the Mac side; `.DS_Store` and `.localized` start hidden on the PC side.
-    public static func inspectFileOrFolder(url: URL) -> StagedFileEntry {
+    /// count (a folder's visible files, not its subfolders), the sectors a folder takes with
+    /// each file rounded up on its own, octal permissions and date. Windows executables and
+    /// `autorun.inf` start hidden on the Mac side; `.DS_Store` and `.localized` start hidden on
+    /// the PC side. It walks the whole folder, so call it off the main actor for anything
+    /// a person dropped.
+    public nonisolated static func inspectFileOrFolder(url: URL) -> StagedFileEntry {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         _ = fm.fileExists(atPath: url.path, isDirectory: &isDir)
@@ -236,8 +239,11 @@ extension DriveController {
             }
         }
 
+        var measuredSectors: Int64? = nil
         if isDir.boolValue {
             count = 0
+            var fileSectors: Int64 = 0
+            var directoryCount = 1
             if let enumerator = fm.enumerator(
                 at: url,
                 includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey],
@@ -246,12 +252,17 @@ extension DriveController {
                 for case let childURL as URL in enumerator {
                     if let vals = try? childURL.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey]) {
                         if vals.isDirectory != true {
-                            totalBytes += Int64(vals.fileSize ?? 0)
+                            let size = Int64(vals.fileSize ?? 0)
+                            totalBytes += size
+                            fileSectors += StagedFileEntry.sectors(forFileSizes: CollectionOfOne(size), directoryCount: 0)
                             count += 1
+                        } else {
+                            directoryCount += 1
                         }
                     }
                 }
             }
+            measuredSectors = fileSectors + Int64(directoryCount)
         }
 
         let lowerName = url.lastPathComponent.lowercased()
@@ -267,7 +278,8 @@ extension DriveController {
             posixPermissions: permsString,
             modifiedDate: modDate,
             showOnMac: defaultMac,
-            showOnPC: defaultPC
+            showOnPC: defaultPC,
+            measuredSectors: measuredSectors
         )
     }
 }
