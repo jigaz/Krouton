@@ -41,9 +41,9 @@ These need a device or a listening test before they are wired in.
 - `DiscRepacker` — project owner · 2027-01-31 · add "Repack to use fewer discs", for data spans only (OpticalCore/Spanning/DiscPlanner.swift)
 - `ConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Models/OpticalMasteringDomainModels.swift)
 - `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
-- `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/RedBookAudio.swift)
-- `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/RedBookAudio.swift)
-- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/TrackMetadata.swift)
+- `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/TrackAutoIdentifier.swift)
+- `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/TrackAutoIdentifier.swift)
+- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/PeakPyramid.swift)
 
 ## Decided 2026-11-25
 
