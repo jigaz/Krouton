@@ -16,6 +16,9 @@ extension VerifyHarness {
             h.check(vectors.count >= 30, "Golden vector file loads from \(url.path)")
             Self.verifyGoldenFramesAndManifest(&h, vectors)
             Self.verifyGoldenIdentityAndPairing(&h, vectors)
+            let v11 = Self.goldenVectors(at: Self.repositoryRoot.appendingPathComponent("Vectors/krsp-pairing-v1.1.txt"))
+            h.check(v11.count >= 16, "Pairing v1.1 vector file loads")
+            Self.verifyGoldenPairingV11(&h, v11)
         }
     }
 
@@ -74,13 +77,6 @@ extension VerifyHarness {
         h.check(Self.goldenHex(Array(helloA.encoded)) == v["pairing.hello_alice"] && Self.goldenHex(Array(helloB.encoded)) == v["pairing.hello_bob"],
                 "Pairing hellos match")
         h.check(Self.goldenHex(Array(SpoolPairing.commitment(to: helloB))) == v["pairing.commitment_bob"], "Commitment matches")
-        let atA = try? SpoolPairing.complete(isInitiator: true, ownHello: helloA, ownEphemeral: aliceEph,
-                                             peerHello: helloB, peerCommitment: SpoolPairing.commitment(to: helloB))
-        let atB = try? SpoolPairing.complete(isInitiator: false, ownHello: helloB, ownEphemeral: bobEph,
-                                             peerHello: helloA, peerCommitment: nil)
-        h.check(atA?.shortAuthenticationCode == v["pairing.code"] && atB?.shortAuthenticationCode == v["pairing.code"],
-                "Both ends show the reference 6-digit code")
-        h.check(atA.map { Self.goldenHex(Array($0.pairingKey.withUnsafeBytes { Data($0) })) } == v["pairing.key"], "Pairing key matches")
 
         let exporter = Data(Self.goldenBytes(v["session.exporter"]))
         let signature = Data(Self.goldenBytes(v["session.signature_bob_node"]))
@@ -88,6 +84,46 @@ extension VerifyHarness {
                 "Reference session proof verifies against the pinned key")
         h.check(!SpoolSessionProof.verify(signature, exporter: exporter, role: "workstation", pinnedKey: bob.publicKey),
                 "Session proof is bound to its role")
+    }
+
+    // MARK: - Pairing v1.1 (Vectors/krsp-pairing-v1.1.txt, signed by the Rust server's ring)
+
+    static func verifyGoldenPairingV11(_ h: inout VerifyHarness, _ v: [String: String]) {
+        let key = { (name: String) in Data(Self.goldenBytes(v[name])) }
+        guard let alice = try? Curve25519.Signing.PrivateKey(rawRepresentation: key("alice_seed")),
+              let bob = try? Curve25519.Signing.PrivateKey(rawRepresentation: key("bob_seed")),
+              let aliceEph = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: key("alice_ephemeral_secret")),
+              let bobEph = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: key("bob_ephemeral_secret")) else {
+            h.check(false, "Pairing v1.1 keys must load")
+            return
+        }
+        let helloA = SpoolPairing.makeHello(identity: alice.publicKey, ephemeral: aliceEph, nonce: Data(repeating: 1, count: 16))
+        let helloB = SpoolPairing.makeHello(identity: bob.publicKey, ephemeral: bobEph, nonce: Data(repeating: 2, count: 16))
+        h.check(Self.goldenHex(Array(helloA.encoded)) == v["hello_alice"] && Self.goldenHex(Array(helloB.encoded)) == v["hello_bob"],
+                "Pairing v1.1 hellos match")
+        let exporter = key("exporter")
+        let atA = try? SpoolPairing.complete(isInitiator: true, ownHello: helloA, ownEphemeral: aliceEph, peerHello: helloB,
+                                             peerCommitment: key("commitment_bob"), exporter: exporter)
+        let atB = try? SpoolPairing.complete(isInitiator: false, ownHello: helloB, ownEphemeral: bobEph, peerHello: helloA,
+                                             peerCommitment: nil, exporter: exporter)
+        h.check(atA.map { Self.goldenHex(Array($0.transcript)) } == v["transcript"] && atB?.transcript == atA?.transcript,
+                "The transcript over the TLS exporter matches the server's")
+        h.check(atA?.shortAuthenticationCode == v["code"] && atB?.shortAuthenticationCode == v["code"],
+                "Both ends show the reference 6-digit code")
+        h.check(atA.map { Self.goldenHex(Array($0.pairingKey.withUnsafeBytes { Data($0) })) } == v["key"], "Pairing key matches")
+        let transcript = atA?.transcript ?? Data()
+        h.check(Self.goldenHex(Array(SpoolPairing.signedMessage(transcript: transcript, role: SpoolPairing.serverRole))) == v["message_node"]
+                && Self.goldenHex(Array(SpoolPairing.signedMessage(transcript: transcript, role: SpoolPairing.clientRole)))
+                == v["message_workstation"],
+                "What each side signs matches the server's layout")
+        h.check(SpoolPairing.verifyTranscript(key("signature_bob_node"), transcript: transcript, role: SpoolPairing.serverRole,
+                                              key: bob.publicKey),
+                "The server's reference transcript signature verifies here")
+        h.check(SpoolPairing.verifyTranscript(key("signature_alice_workstation"), transcript: transcript,
+                                              role: SpoolPairing.clientRole, key: alice.publicKey)
+                && !SpoolPairing.verifyTranscript(key("signature_alice_workstation"), transcript: transcript,
+                                                  role: SpoolPairing.clientRole, key: bob.publicKey),
+                "The Mac's reference signature verifies for its key only")
     }
 
     // MARK: - Parsing Helpers

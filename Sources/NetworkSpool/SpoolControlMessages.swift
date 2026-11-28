@@ -168,12 +168,15 @@ public enum SpoolControl: Sendable, Equatable {
     case cancel(job: String)
     /// Client: ejects a drive.
     case eject(drive: String)
-    /// Client: starts pairing.
-    case pairStart(deviceName: String)
-    /// Client: its pairing hello (identity key, ephemeral key and nonce, 80 bytes).
-    case pairHello(Data)
-    /// Client: whether the user confirmed the code.
-    case pairConfirm(accepted: Bool)
+    /// Client: starts pairing; `version` is `SpoolPairing.protocolVersion` (nil: pairing v1).
+    case pairStart(deviceName: String, version: String?)
+    /// Either side: its pairing hello (identity key, ephemeral key and nonce, 80 bytes). The
+    /// server's carries its Ed25519 signature over the transcript (pairing v1.1); the client's
+    /// has none.
+    case pairHello(Data, signature: Data?)
+    /// Client: whether the user confirmed the code, with this Mac's Ed25519 signature over the
+    /// transcript when it did.
+    case pairConfirm(accepted: Bool, signature: Data?)
     /// Server: after authentication.
     case welcome(SpoolServerWelcome)
     /// Server: the drives.
@@ -184,8 +187,8 @@ public enum SpoolControl: Sendable, Equatable {
     case job(SpoolJobInfo)
     /// Server: every job.
     case jobs([SpoolJobInfo])
-    /// Server: its commitment, before the reveal.
-    case pairCommit(Data)
+    /// Server: its commitment, before the reveal; `version` as in `pairStart`.
+    case pairCommit(Data, version: String?)
     /// Server: how pairing ended.
     case pairResult(accepted: Bool, nodeID: String, serverName: String)
 
@@ -209,9 +212,12 @@ public enum SpoolControl: Sendable, Equatable {
         case .watch(let job): ["type": "watch", "job": job]
         case .cancel(let job): ["type": "cancel", "job": job]
         case .eject(let drive): ["type": "eject", "drive": drive]
-        case .pairStart(let device): ["type": "pairStart", "deviceName": device]
-        case .pairHello(let hello): ["type": "pairHello", "hello": SpoolHex.encode(hello)]
-        case .pairConfirm(let accepted): ["type": "pairConfirm", "accepted": accepted]
+        case .pairStart(let device, let version):
+            Self.adding(["type": "pairStart", "deviceName": device], "version", version)
+        case .pairHello(let hello, let signature):
+            Self.adding(["type": "pairHello", "hello": SpoolHex.encode(hello)], "signature", signature.map(SpoolHex.encode))
+        case .pairConfirm(let accepted, let signature):
+            Self.adding(["type": "pairConfirm", "accepted": accepted], "signature", signature.map(SpoolHex.encode))
         case .welcome(let w):
             ["type": "welcome", "serverName": w.serverName, "nodeId": w.nodeID, "version": w.version,
              "maxImageBytes": w.maxImageBytes, "freeBytes": w.freeBytes, "fileSystems": w.fileSystems,
@@ -220,7 +226,8 @@ public enum SpoolControl: Sendable, Equatable {
         case .accepted(let job): ["type": "accepted", "job": job]
         case .job(let info): Self.jobObject(info).merging(["type": "job"]) { _, new in new }
         case .jobs(let jobs): ["type": "jobs", "jobs": jobs.map(Self.jobObject)]
-        case .pairCommit(let c): ["type": "pairCommit", "commitment": SpoolHex.encode(c)]
+        case .pairCommit(let c, let version):
+            Self.adding(["type": "pairCommit", "commitment": SpoolHex.encode(c)], "version", version)
         case .pairResult(let accepted, let node, let server):
             ["type": "pairResult", "accepted": accepted, "nodeId": node, "serverName": server]
         }
@@ -230,6 +237,12 @@ public enum SpoolControl: Sendable, Equatable {
     public func frame() -> SpoolFrame {
         let json = (try? JSONSerialization.data(withJSONObject: jsonObject(), options: [.sortedKeys])) ?? Data("{}".utf8)
         return SpoolFrame(header: SpoolFrameHeader(kind: .control), payload: [UInt8](json))
+    }
+
+    /// `object` with `key` set when `value` is known; a missing key means absent, as in Rust.
+    static func adding(_ object: [String: Any], _ key: String, _ value: String?) -> [String: Any] {
+        guard let value else { return object }
+        return object.merging([key: value]) { _, new in new }
     }
 
     static func driveObject(_ d: SpoolDriveInfo) -> [String: Any] {
@@ -293,9 +306,15 @@ extension SpoolControl {
         case "watch": guard let j = s("job") else { return nil }; self = .watch(job: j)
         case "cancel": guard let j = s("job") else { return nil }; self = .cancel(job: j)
         case "eject": guard let d = s("drive") else { return nil }; self = .eject(drive: d)
-        case "pairStart": guard let d = s("deviceName") else { return nil }; self = .pairStart(deviceName: d)
-        case "pairHello": guard let h = hex("hello"), h.count == 80 else { return nil }; self = .pairHello(h)
-        case "pairConfirm": guard let a = b("accepted") else { return nil }; self = .pairConfirm(accepted: a)
+        case "pairStart":
+            guard let d = s("deviceName"), let version = Self.optionalText(o, "version") else { return nil }
+            self = .pairStart(deviceName: d, version: version)
+        case "pairHello":
+            guard let h = hex("hello"), h.count == 80, let signature = Self.optionalSignature(o) else { return nil }
+            self = .pairHello(h, signature: signature)
+        case "pairConfirm":
+            guard let a = b("accepted"), let signature = Self.optionalSignature(o) else { return nil }
+            self = .pairConfirm(accepted: a, signature: signature)
         case "welcome":
             guard let name = s("serverName"), let node = s("nodeId"), let version = s("version"),
                   let max = n("maxImageBytes"), let free = n("freeBytes"), let drives = Self.drives(o["drives"]) else { return nil }
@@ -317,13 +336,30 @@ extension SpoolControl {
             let jobs = list.compactMap(Self.job)
             guard jobs.count == list.count else { return nil }
             self = .jobs(jobs)
-        case "pairCommit": guard let c = hex("commitment"), c.count == 32 else { return nil }; self = .pairCommit(c)
+        case "pairCommit":
+            guard let c = hex("commitment"), c.count == 32, let version = Self.optionalText(o, "version") else { return nil }
+            self = .pairCommit(c, version: version)
         case "pairResult":
             guard let a = b("accepted"), let node = s("nodeId"), let server = s("serverName") else { return nil }
             self = .pairResult(accepted: a, nodeID: node, serverName: server)
         default:
             return nil
         }
+    }
+
+    /// `.some(nil)` when `key` is absent, `.some(text)` when it is a string, nil when it is anything else.
+    static func optionalText(_ o: [String: Any], _ key: String) -> String?? {
+        guard let value = o[key] else { return .some(nil) }
+        guard let text = value as? String, text.count <= 256 else { return nil }
+        return .some(text)
+    }
+
+    /// The optional 64-byte `signature`, read like `optionalText`.
+    static func optionalSignature(_ o: [String: Any]) -> Data?? {
+        guard let field = optionalText(o, "signature") else { return nil }
+        guard let hexText = field else { return .some(nil) }
+        guard let signature = SpoolHex.decode(hexText), signature.count == 64 else { return nil }
+        return .some(signature)
     }
 
     static func drives(_ value: Any?) -> [SpoolDriveInfo]? {

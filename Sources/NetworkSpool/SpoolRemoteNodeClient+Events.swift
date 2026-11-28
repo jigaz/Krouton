@@ -123,7 +123,12 @@ extension SpoolRemoteNodeClient {
         case SpoolServerConnection.Failure.protocolError(let why): return why
         case let identity as SpoolClientIdentityError: return "this Mac's keys are unavailable (\(identity))"
         case let pairing as SpoolPairingError:
-            return pairing == .commitmentMismatch ? "the server changed its key mid-pairing (possible interception)" : "the server's pairing message was malformed"
+            switch pairing {
+            case .commitmentMismatch: return "the server changed its key mid-pairing (possible interception)"
+            case .identityProofFailed: return "the server could not prove its identity over this connection (possible interception)"
+            case .unsupportedVersion: return "this Krouton Server is too old to pair securely; update krouton-server, then pair again"
+            case .malformedHello: return "the server's pairing message was malformed"
+            }
         default: return error.localizedDescription
         }
     }
