@@ -203,6 +203,29 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
         let sumX = samples.reduce(0.0) { $0 + $1.speedMultiplierX }
         averageSpeedX = sumX / Double(max(1, samples.count))
     }
+
+    /// The most graph points `appendBoundedSample` keeps: the graph is a few hundred points wide.
+    public static let maxBoundedSamples = 400
+
+    /// Adds a graph point from a source that reports progress as it is (Krouton Server's
+    /// telemetry), keeping the graph a few kilobytes however long the burn runs and however often
+    /// it reports: a point within 0.3 % of the last one replaces it, and past `maxBoundedSamples`
+    /// every second older point is dropped (the newest is always kept).
+    public mutating func appendBoundedSample(_ sample: BurnTelemetrySample) {
+        if let last = samples.last, abs(sample.progressFraction - last.progressFraction) < 0.003 {
+            samples[samples.count - 1] = sample
+            return
+        }
+        samples.append(sample)
+        guard samples.count > Self.maxBoundedSamples else { return }
+        let lastIndex = samples.count - 1
+        var thinned: [BurnTelemetrySample] = []
+        thinned.reserveCapacity(samples.count / 2 + 1)
+        for (offset, kept) in samples.enumerated() where offset % 2 == 0 || offset == lastIndex {
+            thinned.append(kept)
+        }
+        samples = thinned
+    }
 }
 
 // MARK: - Burn reports

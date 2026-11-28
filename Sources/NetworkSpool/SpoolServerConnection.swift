@@ -184,8 +184,17 @@ public actor SpoolServerConnection {
     /// Sends frames in one write.
     public func send(frames: [SpoolFrame]) async throws {
         guard !frames.isEmpty else { return }
+        // One buffer sized up front, header and payload appended straight in: `flatMap` over
+        // `encoded()` copied each 4 MiB extent into a header+payload array, then into a growing
+        // array, then into `Data`.
+        let total = frames.reduce(0) { $0 + SpoolFrameHeader.byteCount + $1.payload.count }
+        var wire = Data(capacity: total)
+        for frame in frames {
+            wire.append(contentsOf: frame.header.encoded())
+            wire.append(contentsOf: frame.payload)
+        }
         do {
-            try await channel.send(Data(frames.flatMap { $0.encoded() }))
+            try await channel.send(wire)
         } catch {
             let transport: SpoolTransportError = error
             throw transport == .closed ? Failure.closed : Failure.unreachable("\(transport)")
@@ -221,7 +230,9 @@ public actor SpoolServerConnection {
         let manifest = current.sender.manifest
         let handle = current.file
         let fileBytes = current.fileBytes
-        let out = try current.sender.receive(frame.encoded()) { index in
+        // The frame is already decoded: hand it over as is rather than encoding it again for the
+        // sender's own decoder to parse.
+        let out = current.sender.receive(frames: [frame]) { index in
             Self.readExtent(index, manifest: manifest, from: handle, fileBytes: fileBytes)
         }
         let phase = current.sender.phase
@@ -237,23 +248,35 @@ public actor SpoolServerConnection {
     }
 
     /// Reads one extent; bytes past the end of the file read as zeros (the image is padded to whole
-    /// 2048-byte sectors for the manifest).
+    /// 2048-byte sectors for the manifest). `pread` fills the payload array in place: no `Data`
+    /// in between, no copy into a zeroed array, and no shared file offset to seek.
     static func readExtent(_ index: Int, manifest: SpoolTransferManifest, from handle: FileHandle, fileBytes: UInt64) -> [UInt8] {
-        let range = manifest.byteRange(ofExtent: index)
-        var bytes = [UInt8](repeating: 0, count: range.count)
+        readSpan(manifest.byteRange(ofExtent: index), descriptor: handle.fileDescriptor, fileBytes: fileBytes)
+    }
+
+    /// Reads `range` of the file into a new array, zero-filling past the end of the file. A failed
+    /// read leaves zeros too: the extent's digest is then wrong, the server rejects it, and the
+    /// sender gives up after three rejects (`sourceChanged`), which surfaces as a failed upload.
+    static func readSpan(_ range: Range<Int>, descriptor: Int32, fileBytes: UInt64) -> [UInt8] {
+        guard !range.isEmpty else { return [] }
         let start = UInt64(range.lowerBound)
-        guard start < fileBytes else { return bytes }
-        let available = Int(min(UInt64(range.count), fileBytes - start))
-        do {
-            try handle.seek(toOffset: start)
-            if let data = try handle.read(upToCount: available) {
-                bytes.replaceSubrange(0..<data.count, with: data)
+        let available = start < fileBytes ? Int(min(UInt64(range.count), fileBytes - start)) : 0
+        return [UInt8](unsafeUninitializedCapacity: range.count) { buffer, initialized in
+            guard let base = buffer.baseAddress else { return }
+            var filled = 0
+            while filled < available {
+                let got = pread(descriptor, base + filled, available - filled, off_t(start) + off_t(filled))
+                if got > 0 {
+                    filled += got
+                } else if got < 0, errno == EINTR {
+                    continue
+                } else {
+                    break
+                }
             }
-        } catch {
-            // A short read makes the extent's digest wrong; the server rejects it and the sender
-            // gives up after three rejects (`sourceChanged`), which surfaces as a failed upload.
+            (base + filled).initialize(repeating: 0, count: range.count - filled)
+            initialized = range.count
         }
-        return bytes
     }
 }
 
@@ -275,8 +298,9 @@ extension SpoolTransferManifest {
         for index in 0..<extentCount {
             let start = index * extentBytes
             let length = min(extentBytes, totalSectors * sectorSize - start)
-            var chunk = [UInt8]((try handle.read(upToCount: length)) ?? Data())
-            if chunk.count < length { chunk += [UInt8](repeating: 0, count: length - chunk.count) }
+            // One extent in memory at a time, read in place (see `readSpan`).
+            let chunk = SpoolServerConnection.readSpan(start..<(start + length), descriptor: handle.fileDescriptor,
+                                                       fileBytes: size)
             leaves.append(leafDigest(chunk))
         }
         return SpoolTransferManifest(sectorSize: sectorSize, sectorsPerExtent: sectorsPerExtent,

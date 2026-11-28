@@ -1,4 +1,3 @@
-import ImageIO
 import ImageKit
 import OpticalCore
 import SwiftUI
@@ -164,20 +163,28 @@ extension FinderDiscStageView {
 
     @ViewBuilder
     func itemThumbnail(for entry: StagedFileEntry, size: CGFloat) -> some View {
-        if blueprint.showIconPreview, !entry.isDirectory,
-           let src = CGImageSourceCreateWithURL(entry.url as CFURL, nil),
-           let cgImg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
-            Image(decorative: cgImg, scale: 1.0)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
+        // Decoded once at the drawn size, off the main actor (`ThumbnailCache`); this used to
+        // decode the whole file in `body` on every redraw.
+        if blueprint.showIconPreview, !entry.isDirectory {
+            FileThumbnailView(url: entry.url, maxPixelSize: ThumbnailCache.pixelSize(forPoints: size)) { image in
+                image
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+            } placeholder: {
+                itemSymbol(for: entry, size: size)
+            }
         } else {
-            Image(systemName: entry.isDirectory ? "folder.fill" : "doc.fill")
-                .font(.system(size: size * 0.78))
-                .foregroundStyle(entry.isDirectory ? store.resolvedFolderIconColor : store.activeAccent)
-                .frame(width: size, height: size)
+            itemSymbol(for: entry, size: size)
         }
+    }
+
+    func itemSymbol(for entry: StagedFileEntry, size: CGFloat) -> some View {
+        Image(systemName: entry.isDirectory ? "folder.fill" : "doc.fill")
+            .font(.system(size: size * 0.78))
+            .foregroundStyle(entry.isDirectory ? store.resolvedFolderIconColor : store.activeAccent)
+            .frame(width: size, height: size)
     }
 
     @ViewBuilder

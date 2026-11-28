@@ -60,22 +60,26 @@ extension DiscLabelWorkspaceView {
     @ViewBuilder
     private var planetPhotoSection: some View {
         let planet = store.labelPlanet
-        if let thumbnail = store.labelPlanetThumbnail, let source = store.labelPlanetPreviewSource {
+        if let photoURL = store.labelPlanetPhotoURL, let source = store.labelPlanetPreviewSource {
             VStack(alignment: .leading, spacing: 4) {
-                Image(decorative: thumbnail, scale: 1)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .overlay { planetFramingOverlay(planet) }
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .contextMenu {
-                        Button(KroutonL10n.tr("Choose Another Panorama…")) { store.labelWorkspaceSubStore.isChoosingPlanetPhoto = true }
-                        Button(KroutonL10n.tr("Level Horizon (Middle of the Photo)")) { store.labelPlanet.horizonInPhoto = 0.5 }
-                        Button(KroutonL10n.tr("Clear Crops")) {
-                            store.labelPlanet.cropTop = 0
-                            store.labelPlanet.cropBottom = 0
-                        }
+                // Decoded off the main actor at 720 pixels and cached (`ThumbnailCache`).
+                FileThumbnailView(url: photoURL, maxPixelSize: 720) { image in
+                    image.resizable()
+                } placeholder: {
+                    Color.secondary.opacity(0.12)
+                }
+                .aspectRatio(CGFloat(source.width) / CGFloat(max(1, source.height)), contentMode: .fit)
+                .overlay { planetFramingOverlay(planet) }
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .contextMenu {
+                    Button(KroutonL10n.tr("Choose Another Panorama…")) { store.labelWorkspaceSubStore.isChoosingPlanetPhoto = true }
+                    Button(KroutonL10n.tr("Level Horizon (Middle of the Photo)")) { store.labelPlanet.horizonInPhoto = 0.5 }
+                    Button(KroutonL10n.tr("Clear Crops")) {
+                        store.labelPlanet.cropTop = 0
+                        store.labelPlanet.cropBottom = 0
                     }
-                    .help("Drag up or down on the photo to set where its horizon is")
+                }
+                .help("Drag up or down on the photo to set where its horizon is")
                 HStack {
                     Text(store.labelPlanetPhotoURL?.lastPathComponent ?? "")
                         .lineLimit(1)

@@ -73,27 +73,44 @@ public struct RescueMap: Sendable, Equatable {
 
     // MARK: - Marking
 
-    /// Sets `status` on the byte range, splitting and merging blocks as needed.
+    /// Sets `status` on the byte range, splitting and merging blocks as needed. Only the blocks
+    /// the range touches (and one neighbour each side, for merging) are rebuilt, found by binary
+    /// search: rebuilding and sorting the whole list on every read made a rescue of a badly
+    /// scratched disc (tens of thousands of blocks) quadratic.
     public mutating func mark(_ range: Range<Int64>, as status: Status) {
         let range = range.clamped(to: 0..<totalBytes)
         guard !range.isEmpty else { return }
-        var result: [Block] = []
-        result.reserveCapacity(blocks.count + 2)
-        for block in blocks {
-            if block.end <= range.lowerBound || block.position >= range.upperBound {
-                result.append(block)
-                continue
-            }
-            if block.position < range.lowerBound {
-                result.append(Block(position: block.position, size: range.lowerBound - block.position, status: block.status))
-            }
-            if block.end > range.upperBound {
-                result.append(Block(position: range.upperBound, size: block.end - range.upperBound, status: block.status))
-            }
+        // First block ending after the range starts, and first block starting at or after its end.
+        let first = firstIndex { $0.end > range.lowerBound }
+        let pastLast = firstIndex { $0.position >= range.upperBound }
+        guard first < pastLast else { return }
+        let last = pastLast - 1
+        var replacement: [Block] = []
+        replacement.reserveCapacity(5)
+        let low = max(0, first - 1)
+        let high = min(blocks.count - 1, last + 1)
+        if low < first { replacement.append(blocks[low]) }
+        let head = blocks[first], tail = blocks[last]
+        if head.position < range.lowerBound {
+            replacement.append(Block(position: head.position, size: range.lowerBound - head.position, status: head.status))
         }
-        result.append(Block(position: range.lowerBound, size: range.upperBound - range.lowerBound, status: status))
-        result.sort { $0.position < $1.position }
-        blocks = Self.merged(result)
+        replacement.append(Block(position: range.lowerBound, size: range.upperBound - range.lowerBound, status: status))
+        if tail.end > range.upperBound {
+            replacement.append(Block(position: range.upperBound, size: tail.end - range.upperBound, status: tail.status))
+        }
+        if high > last { replacement.append(blocks[high]) }
+        blocks.replaceSubrange(low...high, with: Self.merged(replacement))
+    }
+
+    /// The first block index for which `isPast` holds, or `blocks.count`; `isPast` must be false
+    /// then true along the list (blocks are in disc order).
+    private func firstIndex(where isPast: (Block) -> Bool) -> Int {
+        var low = 0, high = blocks.count
+        while low < high {
+            let mid = (low + high) / 2
+            if isPast(blocks[mid]) { high = mid } else { low = mid + 1 }
+        }
+        return low
     }
 
     static func merged(_ sorted: [Block]) -> [Block] {

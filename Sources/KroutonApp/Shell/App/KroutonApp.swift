@@ -14,6 +14,7 @@ struct KroutonApp: App {
         AppKitBridge.becomeRegularApp()
         WidgetBridge.start()
         CloudDocuments.shared.lookUp()
+        MemoryPressureRelief.shared.start()
     }
 
     /// The menu bar item is there always, never, or only while something runs.
