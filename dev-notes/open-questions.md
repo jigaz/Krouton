@@ -37,7 +37,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
 | 12 | Can we drop `--build-system native`? | Partly settled (PR #16) | Mac with Xcode 27.2 | Contributor |
-| 13 | Text the String Catalog can't see yet | Partly settled (PR #6) | No hardware | Contributor; Owner for languages |
+| 13 | Text the String Catalog can't see yet | Partly settled (PR #6, agent/ui-tidy) | No hardware | Contributor; Owner for languages |
 | 14 | The shared workspace parameters | **Settled** (PR #7) | — | — |
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
@@ -200,7 +200,11 @@ without that Mac can still open a PR and let CI check it.
   3. **Enum raw values.** 14 `Text(x.rawValue)` calls (still 14 on 2026-11-28), plus 30 `tr(nonLiteral)` calls whose keys the script can't see. On 2026-11-26, `SettingsCategory` had 1 of its 9 raw values in the catalog, `PoolDispatchMode` 0 of 2, and 6 of the 7 destination `title`s were missing. Fix: a `title: LocalizedStringResource` on each enum, and stop showing `rawValue`.
   4. **`tr()` with interpolation**, 3 calls (still 3 on 2026-11-28), such as `tr("Pair with \(name)")`. They look up the finished sentence, so they can never match. Fix: `String(localized: "Pair with \(name)")`.
   Also, 37 `Text(String(format:))` labels are mostly numbers and units; they need `.formatted()` or `Measurement` so decimals and units follow the locale.
-- **Answer by:** 4 is mechanical, so start there; then 3, then 2. Extend `--check` so a new `Text(variable)` without `verbatim:` fails CI.
+- **2026-11-28 (branch `agent/ui-tidy`):**
+  - Part 4 **settled**: the last two interpolated `tr()` calls use `String(format: tr("… %@ …"), x)`, and `extract-strings.py --check` now fails on any `KroutonL10n.tr("…\(x)…")`.
+  - Part 3 mostly done: `AppearanceMode`, `IconStyle`, `TrackIconSizeMode`, `StageFolderColorMode`, `AppLanguage`, `SettingsCategory`, `LiveStatus.MenuBarMode`, `LabelTool`, `PoolDispatchMode`, `WorkflowFilterGroup` and `SpanningDiscMedium` (in the data disc banner only) have a `title` built from literal `tr` keys, and the views show it; raw values (saved) are unchanged. `LabelTemplate` and `SidebarGroup` are never shown, so they need none. `settingsCard` and `pillToggleButton` take a `LocalizedStringKey` (the script collects their first argument); `pillToggleButton(verbatim:)` is for text already localized or data. Format Chooser rows and the guided tours (titles, subtitles, every step's text) pass literal `tr` keys.
+  - Left: 9 `Text(x.rawValue)` (Finder view options, planet projection/seam, print target, kaleidoscope rig, disc image track modes; `SpanningDiscMedium` in `BurnWorkspaceView`, `BurnSetSheetView` and `CapacityBarView`, left alone because the burn path was being edited) and 15 `tr(variable)` (notification rows, destination card kinds, `SharedWorkspaceComponents`, Depot hero text, format catalog status). Burn-format names from `OpticalWorkflowCatalog` are shown untranslated on purpose for now.
+- **Answer by:** 3, then 2. Extend `--check` so a new `Text(variable)` without `verbatim:` fails CI.
 - **Who decides:** Contributor for the code. Owner for which languages to commission, and who reviews them.
 
 ### 14. The shared workspace parameters

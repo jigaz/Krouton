@@ -1,10 +1,10 @@
 # Disc labels
 
-The Label workspace (⌘4) designs printable disc faces at true size: 120 mm for standard discs, 80 mm for mini discs, with the centre hole shown so nothing important lands on it.
+The Label workspace (⌘4) designs printable disc faces at true size: 120 mm for standard discs, 80 mm for mini discs, with the center hole shown so nothing important lands on it.
 
 ## Starting from your music or files
 
-Click **Auto Label** to fill in the label's title and subtitle from the disc's title and artist (for an audio CD, its CD-Text). With Apple Intelligence on, a title that looks like a volume or file name, such as SUMMER_2026_FINAL, is turned into a readable one first. Auto Label doesn't place artwork or choose colours yet; add those with the Background and Shapes tools.
+Click **Auto Label** to fill in the label's title and subtitle from the disc's title and artist (for an audio CD, its CD-Text). With Apple Intelligence on, a title that looks like a volume or file name, such as SUMMER_2026_FINAL, is turned into a readable one first. Auto Label doesn't place artwork or choose colors yet; add those with the Background and Shapes tools.
 
 Everything Auto Label places can be changed afterwards.
 
@@ -23,14 +23,14 @@ Set the radius, start angle, size and font in the text inspector. Shapes you dra
 - **Little Planet** curves the ground into a small globe and opens the sky out; **Polar Coordinates** spaces the photo evenly from the middle to the rim, like Photoshop's filter. **Tunnel** turns it inside out, with the sky in the middle.
 - **Planet Size** sets how far out the horizon lands; **Rotation** turns the planet and **Twist** swirls it. In Polar Coordinates, **Ground Curve** squeezes the ground towards the middle or spreads it out.
 - **Horizon in Photo** says where the photo's horizon is (or drag on the photo); **Crop Sky** and **Crop Ground** leave out the top or bottom.
-- **Start at the hub's edge** begins the photo at the edge of the hole, so its stretched middle isn't printed. **Fade at the Rim** and **Fade at the Centre** blend into a colour you choose, which keeps text readable there.
-- **Smoothing** samples each pixel several times; **Starting Points** gives four ready-made settings. Adjust's colour, contrast and blur apply to the planet too.
+- **Start at the hub's edge** begins the photo at the edge of the hole, so its stretched middle isn't printed. **Fade at the Rim** and **Fade at the Center** blend into a color you choose, which keeps text readable there.
+- **Smoothing** samples each pixel several times; **Starting Points** gives four ready-made settings. Adjust's color, contrast and blur apply to the planet too.
 
 Krouton keeps a link to the photo, not a copy: if you move it, choose it again.
 
 ## Lining things up
 
-**View › Show 10mm Alignment Grid** (⌘G) overlays a millimetre grid. Zoom with ⌘+ and ⌘−; ⌥⌘0 returns to actual size.
+**View › Show 10mm Alignment Grid** (⌘G) overlays a millimeter grid. Zoom with ⌘+ and ⌘−; ⌥⌘0 returns to actual size.
 
 ## Printing
 
@@ -38,9 +38,9 @@ The Print tool holds the print settings, and the exports use them:
 
 - **Print On**: a printable disc in an inkjet tray, or US Letter paper. For a disc, **Export PNG** and open the picture in your printer's disc software (Epson Print CD, Canon IJ Label Print) at 100 %. **Export PDF** places the same artwork at 1:1 on a sheet, with the tray offsets.
 - **Resolution**: 300 or 600 dpi for Canon and HP, 360 or 720 for Epson.
-- **Bleed** carries the artwork 1 mm or so past the rim and into the hub, so a print slightly off centre leaves no white edge. Keep text a few millimetres inside the rim.
+- **Bleed** carries the artwork 1 mm or so past the rim and into the hub, so a print slightly off center leaves no white edge. Keep text a few millimeters inside the rim.
 - **Ink Density** and **Lift Shadows** lighten the artwork for glossy or water-resistant discs, which take less ink than matte ones. They're applied when you export; **Show the density on the canvas** previews the density.
 
-Printers that print directly on discs rarely place the disc exactly where the driver expects. Click **Alignment Test** (or **Save Alignment Test** in the Print tool) and print the sheet on a spare disc: its rings are 1 mm apart, so you can read how far the crosshair is from the disc's centre. Enter that as **Offset X** and **Offset Y** (positive X moves the print right, positive Y down), and save it as a preset in the Disc Size tool. A preset for the Epson EcoTank ET-8550 and standard trays is included; add one for each printer you use.
+Printers that print directly on discs rarely place the disc exactly where the driver expects. Click **Alignment Test** (or **Save Alignment Test** in the Print tool) and print the sheet on a spare disc: its rings are 1 mm apart, so you can read how far the crosshair is from the disc's center. Enter that as **Offset X** and **Offset Y** (positive X moves the print right, positive Y down), and save it as a preset in the Disc Size tool. A preset for the Epson EcoTank ET-8550 and standard trays is included; add one for each printer you use.
 
 Print on printable discs only: they have a matte white or silver face made to take ink. Let the ink dry before putting the disc in a drive.

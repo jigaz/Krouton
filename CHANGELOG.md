@@ -46,12 +46,15 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: **View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the sector map in a sheet; it used to copy a one-line summary to the clipboard without saying so.
+- App: Settings, the sidebar, the guided tours and the waiting pool show names from the String Catalog instead of saved raw values, so they can be translated; the interface text and the manual use US English.
 - App: every notification played the failure buzzer, so a finished burn sounded like a failed one, and notification choices were lost at every launch. (#14)
 - Labels: disc label sizes were lost at every quit. They now persist and sync with settings in iCloud; Reset Settings restores the built-in four. (#18)
 - Discs: **Burn Disc Image** burned the image as a file on a data disc. A single .iso, .cdr, .dmg, .cue or .toc on the deck is now burned sector for sector; .cdi, .gdi, .wbfs, .rvz and .chd are refused with a reason.
 - App: the Shortcuts action **Open Krouton Mastering Format** defaults to a format that exists (`data-hybrid`).
 
 ### Removed
+- App: the Sound Lab card (each notification's sound picker already plays and shapes the same sounds), the second language picker in Settings › General, the second Settings scene, and settings-search words for features Krouton doesn't have. **Show the Restore Prompt** is in debug builds only.
 - Depot: the made-up catalogue and placeholder images.
 - Consoles: the console toggles that did nothing.
 - Video: the old AVCHD code, which guessed durations from file sizes and wrote no EP map.

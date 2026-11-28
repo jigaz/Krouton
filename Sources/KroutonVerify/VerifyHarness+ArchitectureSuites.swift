@@ -337,7 +337,8 @@ extension VerifyHarness {
             guard let r = Range(match.range(at: 1), in: menuClusterText) else { return nil }
             return String(menuClusterText[r])
         }
-        h.lint(discoveredNotifs.count >= 6, "Expected at least 6 canonical kroutonMenu* Notification.Name definitions in WorkspaceCommands")
+        // Five since View › Inspect Hybrid ISO/UDF LBA Layout opens a sheet through WindowRouter.
+        h.lint(discoveredNotifs.count >= 5, "Expected at least 5 canonical kroutonMenu* Notification.Name definitions in WorkspaceCommands")
 
         let nonMenuAppText = allSwiftFiles
             .filter { $0.path.contains("/KroutonApp/") && !$0.lastPathComponent.hasPrefix("WorkspaceCommands") }

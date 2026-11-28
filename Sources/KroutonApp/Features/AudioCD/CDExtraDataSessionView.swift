@@ -61,7 +61,7 @@ struct CDExtraDataSessionView: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(KroutonL10n.tr("Remove \(entry.name)"))
+                        .accessibilityLabel(String(format: KroutonL10n.tr("Remove %@"), entry.name))
                         .help(KroutonL10n.tr("Remove from the data session"))
                     }
                     .font(.caption)

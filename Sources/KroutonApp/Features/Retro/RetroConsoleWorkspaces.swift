@@ -116,7 +116,7 @@ struct RetroConsoleWorkspaceView: View {
     }
 
     static func summary(of disc: ConsoleDisc) -> String {
-        guard disc.platform != .unknown else { return "Not a console disc Krouton recognises" }
+        guard disc.platform != .unknown else { return "Not a console disc Krouton recognizes" }
         var parts = ["\(disc.platform.rawValue) disc"]
         if let title = disc.title { parts.append(title) }
         if let id = disc.gameID { parts.append(id) }

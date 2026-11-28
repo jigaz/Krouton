@@ -181,6 +181,6 @@ public enum ConsoleDiscIdentifier {
         static let gdi = "A .gdi image is a GD-ROM, a 1 GB format no burner can write. Use it with an optical drive emulator such as GDEMU, or convert it to a self-booting .cdi with other tools."
         static let saturn = "A Saturn reads burned CDs only with a modchip or a Pseudo Saturn Kai cartridge. Burn the .cue/.bin as it is, at a low speed."
         static let xbox = "An original Xbox reads burned discs only with a modchip, and many drives are fussy about media. Most people copy games to the hard disk instead."
-        static let unknown = "Krouton doesn't recognise this as a console disc image. It will be burned exactly as it is."
+        static let unknown = "Krouton doesn't recognize this as a console disc image. It will be burned exactly as it is."
     }
 }
