@@ -21,7 +21,7 @@ use krsp::telemetry::{TelemetryPhase, TelemetrySample};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -34,6 +34,38 @@ const MASTER_TEMP: &str = "mastering.iso";
 const TREE_DIR: &str = "tree";
 const MEDIA_CACHE: Duration = Duration::from_secs(10);
 const TELEMETRY_INTERVAL: Duration = Duration::from_millis(250);
+
+/// Events queued for one connection that has not taken them yet. Telemetry comes 4 times a second
+/// per burn, so this is minutes of backlog; a connection that far behind is stuck on a send and
+/// will time out, and later events are dropped for it rather than kept in memory.
+const EVENT_BACKLOG: usize = 1024;
+
+/// Wakes a connection's thread when an event is queued for it (see `Inbox::notifier`).
+pub struct Notify(Box<dyn Fn() + Send + Sync>);
+
+impl Notify {
+    pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
+        Self(Box::new(wake))
+    }
+
+    fn wake(&self) {
+        (self.0)();
+    }
+}
+
+impl std::fmt::Debug for Notify {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Notify")
+    }
+}
+
+#[derive(Debug)]
+struct Subscriber {
+    id: u64,
+    owner: String,
+    tx: SyncSender<Event>,
+    notify: Option<Notify>,
+}
 
 /// What a connection receives about its owner's jobs.
 #[derive(Clone, Debug, PartialEq)]
@@ -65,7 +97,7 @@ struct State {
     cancels: HashMap<String, Arc<AtomicBool>>,
     /// The last probe of each drive, and when it was taken.
     media: HashMap<String, (DriveProbe, Instant)>,
-    subscribers: Vec<(u64, String, Sender<Event>)>,
+    subscribers: Vec<Subscriber>,
     /// Job directories being opened by `begin_upload` or deleted by `prune`, by lowercased id,
     /// with the owner of the job: no other submission may touch that directory meanwhile.
     busy_dirs: HashMap<String, String>,
@@ -439,11 +471,12 @@ impl JobManager {
         moved_on && crate::store::load_manifest(&self.job_dir(job_id)).is_ok_and(|stored| stored == *manifest)
     }
 
-    /// Reports upload progress (throttled by the caller) to the owner's connections.
-    pub fn upload_progress(&self, job_id: &str, committed: usize, total: usize) {
+    /// Reports upload progress (throttled by the caller) to the owner's connections, and writes
+    /// `job.json` when `persist` (the caller does that rarely: the file holds no progress).
+    pub fn upload_progress(&self, job_id: &str, committed: usize, total: usize, persist: bool) {
         #[allow(clippy::cast_precision_loss)]
         let f = committed as f64 / total.max(1) as f64;
-        self.update(job_id, |j| j.fraction = Some(f), true);
+        self.update(job_id, |j| j.fraction = Some(f), persist);
     }
 
     /// Called once the last extent is durable: seals the upload and queues the burn (or, for a
@@ -612,20 +645,35 @@ impl JobManager {
 
     // MARK: Subscriptions
 
-    /// Registers a connection for `owner`'s events. Drop the receiver to unsubscribe.
-    pub fn subscribe(&self, owner: &str) -> (u64, Receiver<Event>) {
-        let (tx, rx) = channel();
+    /// Registers a connection for `owner`'s events; `notify` is called after each one is queued.
+    /// Drop the receiver (or call [`JobManager::unsubscribe`]) to unsubscribe.
+    pub fn subscribe(&self, owner: &str, notify: Option<Notify>) -> (u64, Receiver<Event>) {
+        let (tx, rx) = sync_channel(EVENT_BACKLOG);
         let id = self.next_subscriber.fetch_add(1, Ordering::SeqCst);
-        self.lock().subscribers.push((id, owner.to_owned(), tx));
+        self.lock().subscribers.push(Subscriber { id, owner: owner.to_owned(), tx, notify });
         (id, rx)
     }
 
     pub fn unsubscribe(&self, id: u64) {
-        self.lock().subscribers.retain(|(s, _, _)| *s != id);
+        self.lock().subscribers.retain(|s| s.id != id);
     }
 
     fn emit(&self, owner: &str, event: &Event) {
-        self.lock().subscribers.retain(|(_, who, tx)| who != owner || tx.send(event.clone()).is_ok());
+        self.lock().subscribers.retain(|s| {
+            if s.owner != owner {
+                return true;
+            }
+            match s.tx.try_send(event.clone()) {
+                Ok(()) => {
+                    if let Some(notify) = &s.notify {
+                        notify.wake();
+                    }
+                    true
+                }
+                Err(TrySendError::Full(_)) => true,
+                Err(TrySendError::Disconnected(_)) => false,
+            }
+        });
     }
 
     // MARK: Internals

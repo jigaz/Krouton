@@ -20,7 +20,7 @@ use krsp::manifest::{ManifestOffer, TransferManifest};
 use krsp::pairing::{PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
 use krsp::pipeline::{SenderPhase, UploadSender};
 use krsp::sha256::Sha256;
-use server_core::clients::ClientStore;
+use server_core::clients::{ClientRecord, ClientStore};
 use server_core::config::{BackendKind, Config};
 use server_core::jobs::JobManager;
 use server_core::pairing_window::PairingWindow;
@@ -671,4 +671,43 @@ fn folder_jobs_are_mastered_then_burned() {
     let Control::Job(failed) = failed else { unreachable!() };
     assert_eq!(failed.state, JobState::Failed);
     assert!(failed.message.contains("appears twice"), "{}", failed.message);
+}
+
+// MARK: - Idle cost
+
+/// The connection's thread sleeps until bytes or a job event arrive: an idle connection that
+/// polled every 50 ms woke about 20 times a second; now it wakes for its idle deadline only.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_idle_connection_sleeps_until_it_times_out() {
+    fn voluntary_switches() -> u64 {
+        let status = std::fs::read_to_string("/proc/thread-self/status").unwrap();
+        let line = status.lines().find(|l| l.starts_with("voluntary_ctxt_switches:")).unwrap();
+        line.split_whitespace().nth(1).unwrap().parse().unwrap()
+    }
+    let h = start_server();
+    let pin = [0x11; 32];
+    h.ctx
+        .clients
+        .upsert(ClientRecord { tls_pin: pin, identity: [0x22; 32], paired_at: 1, name: "Idle Mac".into() })
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let (server, _) = listener.accept().unwrap();
+    let ctx = Arc::clone(&h.ctx);
+    let (switches, elapsed) = std::thread::spawn(move || {
+        let incoming = spawn_reader(server.try_clone().unwrap());
+        let peer = Peer { tls_pin: pin, exporter: [0; 32], address: "idle".into() };
+        let (session, first) = Session::start(ctx, peer);
+        let mut transport = PlainTransport(server.try_clone().unwrap());
+        let before = voluntary_switches();
+        let started = Instant::now();
+        drive_connection(&mut transport, &incoming, session, &first, Duration::from_secs(1)).unwrap();
+        (voluntary_switches() - before, started.elapsed())
+    })
+    .join()
+    .unwrap();
+    drop(client);
+    assert!(elapsed >= Duration::from_secs(1));
+    assert!(switches <= 5, "{switches} wake-ups in an idle second");
 }

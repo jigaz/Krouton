@@ -106,24 +106,22 @@ impl TlsTransport {
 }
 
 impl Transport for TlsTransport {
-    fn open(&mut self, raw: &[u8]) -> io::Result<Vec<u8>> {
+    fn open(&mut self, raw: &[u8], plaintext: &mut Vec<u8>) -> io::Result<()> {
         let mut cursor = raw;
-        let mut plaintext = Vec::new();
         while !cursor.is_empty() {
             if self.conn.read_tls(&mut cursor)? == 0 {
                 break;
             }
             self.conn.process_new_packets().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
             // Drain as we go so rustls' received-plaintext buffer never fills.
-            match self.conn.reader().read_to_end(&mut plaintext) {
+            match self.conn.reader().read_to_end(plaintext) {
                 Ok(_) => {}
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
                 Err(e) => return Err(e),
             }
         }
         // Alerts or key updates rustls wants to answer.
-        self.flush_tls()?;
-        Ok(plaintext)
+        self.flush_tls()
     }
 
     fn send(&mut self, data: &[u8]) -> io::Result<()> {
