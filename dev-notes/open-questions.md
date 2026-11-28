@@ -45,7 +45,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Open | A DVD-9 with chapters; a player | Owner |
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
-| 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
+| 21 | Queue burns write no crash journal | Partly settled (PR #49); check on a drive | A drive to test | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -255,7 +255,16 @@ without that Mac can still open a PR and let CI check it.
 - **Answer by:** check where `SpoolClientIdentity` keeps its keys, and do both together.
 
 ### 21. Queue burns write no crash journal, and nothing shows interrupted burns
-- **Status:** open (found 2026-11-28).
-- **Known:** `CrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `SessionSnapshot.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `BurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
-- **Proposal:** record a start and an end around `BurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
-- **Who decides:** Owner, whether this waits for the single burn path (open question 11).
+- **Status:** partly settled (PR #49, 2026-11-28). Needs a check with a real drive.
+- **Done:**
+  - `BurnCoordinator.burnOnThisMac` records a `started` record (drive, disc type, rewritable or not, volume, time) before the drive is touched and `succeeded`, `failed` (with the report's summary) or `cancelled` after, through `QueueBurnJournaling` (BurnKit). The app's `QueueBurnJournalWriter` writes Persistence's `BurnJournal`, and is attached only after the last run's interrupted burns are read. Simulated burns aren't recorded.
+  - `BurnJournal.append` starts a new line after a torn last line (as `BurnEventJournal` does) and creates its folder. PersistenceTests cover interrupted/ended/acknowledged burns, a torn line, and records written before `isRewritable` existed.
+  - `CrashRecoveryBannerView` shows each interrupted burn ("The disc in <drive> may be incomplete", with advice for write-once and rewritable discs); Dismiss acknowledges that one entry and shows the next. Settings › Storage & Reset's text now describes this.
+  - Also in the PR: Auto-Load copies wait for a busy bank instead of being dropped (`DriveController+MultiCopyRuns.swift`), a card's copies reuse its prepared image (`PreparedBurnCache`), and Abort no longer marks the bank idle while bank work (image build, hdiutil, sector conversion, a queue rip) runs (`beginBankWork`/`endBankWork`).
+- **Left:**
+  - Check on a drive: kill Krouton mid-burn (and pull the power on a USB drive), relaunch, and see the banner; check that an aborted and a failed burn don't show.
+  - Multi-disc sets still journal only in `BurnEventJournal`; the banner doesn't show a set disc cut short. Showing both from one place belongs with the single burn path (question 11).
+  - `hdiutil` (Disc Image File cards) and Krouton's own image writers can't be stopped part-way; Abort waits for them. Terminating the `hdiutil` process on Abort would make it immediate.
+  - The Disc Image File card's own UDF/HFS builds (`burnInputFiles` in `runTargetDestination`) don't hold the bank yet.
+  - A prepared image kept between Auto-Load copies stays in the temporary folder if Krouton quits during the wait (macOS clears it later). With Run All, the next card can take the blank meant for a waiting copy when both use the same drive.
+- **Who decides:** Contributor, for the drive check.
