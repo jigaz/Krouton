@@ -139,9 +139,10 @@ final class RedBookSampleStream {
         _ = AudioConverterSetProperty(converter, kAudioConverterSampleRateConverterComplexity, u32, &complexity)
         _ = AudioConverterSetProperty(converter, kAudioConverterSampleRateConverterQuality, u32, &quality)
         // Setting the configuration to nil makes ExtAudioFile pick up the converter's new settings.
-        var config: CFPropertyList?
+        // A null CFPropertyListRef, spelled as a plain pointer so no object reference is formed.
+        var config: OpaquePointer?
         _ = ExtAudioFileSetProperty(file, kExtAudioFileProperty_ConverterConfig,
-                                    UInt32(MemoryLayout<CFPropertyList?>.size), &config)
+                                    UInt32(MemoryLayout<OpaquePointer?>.size), &config)
     }
 }
 
