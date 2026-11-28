@@ -89,7 +89,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `DiscImageParsedCueSheet` — `DiscImageClassifier` · returned
 - `DiscImageParsedTrack` — `DiscImageParsedCueSheet` · its tracks
 - `DiscJobState` — `DiscJob` · its state
-- `DVDVideoRelinkedCellRange` — `DVDVideoIFORelinker` · returned
 - `AccurateRipReport` — `AccurateRipVerifier` · returned
 - `AccurateRipTrackResult` — `AccurateRipReport` · its tracks
 - `AfterBurnStep` — `BurnCoordinator` · what `stepAfterBurn` returns

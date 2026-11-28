@@ -78,6 +78,8 @@ public struct DVD9ShrinkPlan: Sendable, Equatable {
     public let requiresRequantization: Bool
     /// The expected size after the shrink.
     public let estimatedOutputBytes: Int64
+    /// The video bitrate the shrink re-encoded at; nil when nothing was re-encoded.
+    public var videoKbps: Int? = nil
 }
 
 /// Bitrate budgets and DVD-9 to DVD-5 shrinking for video discs.
