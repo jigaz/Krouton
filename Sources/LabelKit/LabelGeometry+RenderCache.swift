@@ -66,7 +66,9 @@ final class LabelRenderCache<Key: Hashable & Sendable>: Sendable {
 /// (a dispatch memory-pressure source, warning or critical).
 enum LabelRenderMemory {
     private static let purges = OSAllocatedUnfairLock<[@Sendable () -> Void]>(initialState: [])
-    private static let watcher = MemoryPressureWatcher { LabelRenderMemory.purgeAll() }
+    /// The memory-pressure source, held for the life of the process. Dispatch sources aren't
+    /// marked `Sendable`; the lock (as for the Core Image contexts) only keeps it alive.
+    private static let watcher = OSAllocatedUnfairLock(uncheckedState: makeWatcher())
 
     static func register(_ purge: @escaping @Sendable () -> Void) {
         _ = watcher
@@ -77,17 +79,12 @@ enum LabelRenderMemory {
         let all = purges.withLock { $0 }
         for purge in all { purge() }
     }
-}
 
-/// Holds the memory-pressure source for the life of the process.
-private final class MemoryPressureWatcher: @unchecked Sendable {
-    private let source: any DispatchSourceMemoryPressure
-
-    init(_ handler: @escaping @Sendable () -> Void) {
+    private static func makeWatcher() -> any DispatchSourceMemoryPressure {
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global(qos: .utility))
-        source.setEventHandler { handler() }
+        source.setEventHandler { LabelRenderMemory.purgeAll() }
         source.activate()
-        self.source = source
+        return source
     }
 }
 
