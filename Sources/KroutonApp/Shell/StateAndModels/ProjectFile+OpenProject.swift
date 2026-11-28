@@ -11,20 +11,16 @@ import os
 extension StateStore {
     private static let projectLogger = Logger(subsystem: KroutonDomainIdentity.Module.kroutonApp.subsystem, category: "ProjectFiles")
 
-    /// Opens a `.krut` file. A file from another version opens with what it lacks filled in, and
-    /// the banner says so; a file that can't be read says why instead of doing nothing. The
+    /// Opens a `.krut` file. A file that can't be read says why instead of doing nothing. The
     /// project's files are found off the main actor, so they appear a moment after its settings.
     func openProjectFile(at url: URL, driveController: DriveController?) {
         let name = url.lastPathComponent
         let accessing = url.startAccessingSecurityScopedResource()
         do {
             let data = try Data(contentsOf: url)
-            let read = try ProjectManifest.decode(from: data)
-            let manifest = read.value
-            let repairs = read.repairs
+            let manifest = try ProjectManifest.decode(from: data)
             Task { @MainActor in
                 await applyProjectManifest(manifest, projectURL: url, driveController: driveController)
-                reportPersistedRepairs(repairs, opening: name)
                 if accessing { url.stopAccessingSecurityScopedResource() }
             }
         } catch {
@@ -67,7 +63,7 @@ extension StateStore {
                 modifiedDate: Date(),
                 showOnMac: src.showOnMac,
                 showOnPC: src.showOnPC,
-                startsNewDisc: src.startsNewDisc ?? false,
+                startsNewDisc: src.startsNewDisc,
                 measuredSectors: src.measuredSectors
             ))
         }
@@ -117,8 +113,8 @@ extension StateStore {
         self.labelKaleidoscopeFacets = lbl.kaleidoscopeFacetCount
         self.labelKaleidoscopeRig = lbl.kaleidoscopeMirrorRig
         self.labelChamberTumble = lbl.kaleidoscopeChamberTumble
-        self.labelPlanet = lbl.planet ?? PlanetSettings()
-        self.labelPrint = lbl.printSettings ?? LabelPrintSettings()
+        self.labelPlanet = lbl.planet
+        self.labelPrint = lbl.printSettings
         self.labelUseVisionForeground = lbl.useVisionForegroundCutout
         if let breakLBA = manifest.coreSpec.dualLayerBreakSectorLBA {
             dualLayerBreakSectorLBA = breakLBA
@@ -135,69 +131,4 @@ extension StateStore {
             destinationQueue = restoredQueue
         }
     }
-
-    /// Adds a line to the banner when a project or session needed repairs to open, keeping any
-    /// notice already there (such as files that couldn't be found). The full list goes to the log.
-    func reportPersistedRepairs(_ repairs: [String], opening name: String) {
-        guard !repairs.isEmpty else { return }
-        for repair in repairs {
-            Self.projectLogger.notice("\(name, privacy: .public) \(repair, privacy: .public)")
-        }
-        let leftOut = repairs.filter { $0.hasSuffix("left out") }.count
-        let filled = repairs.count - leftOut
-        let line = leftOut == 0
-            ? String(format: KroutonL10n.tr("%@ was saved by another version of Krouton. Settings it didn't include now use their defaults: %lld."),
-                     name, filled)
-            : String(format: KroutonL10n.tr("%@ was saved by another version of Krouton. Settings set to their defaults: %lld. Items it couldn't read, left out: %lld."),
-                     name, filled, leftOut)
-        if let existing = rejectedDropNotice, !existing.isEmpty {
-            rejectedDropNotice = existing + "\n" + line
-        } else {
-            rejectedDropNotice = line
-        }
-    }
-}
-
-// MARK: - Defaults for Older and Newer Files
-
-extension ProjectManifest: PersistedDefault {
-    static var persistedDefault: Self {
-        Self(savedAtISO8601: "", coreSpec: KrutCoreSpec(), selectedCategoryRaw: "", selectedTaskID: "",
-             discVolumeTitle: "", discPerformer: "", discMCNBarcode: "", labelDiscTitle: "", labelSubtitle: "",
-             labelTemplateRaw: "", labelPresetIndex: EmbeddedLabelSpec().accentPresetIndex,
-             labelShowTracklistOnDisc: true, stagedSources: [], activeQueue: [], savedQueuesByDomain: [:])
-    }
-}
-
-extension PersistedSessionSnapshot: PersistedDefault {
-    static var persistedDefault: Self {
-        Self(selectedCategoryRaw: "", selectedTaskID: "", discVolumeTitle: "", discPerformer: "", discMCNBarcode: "",
-             stagedFilePaths: [], destinationQueue: [], savedAtISO8601: "")
-    }
-}
-
-extension DestinationCard: PersistedDefault {
-    static var persistedDefault: Self {
-        Self(kind: .physicalBurner, hardwareOrPath: "", speedOrCodec: "", simulationMode: false,
-             verifyAfterBurn: true, compressAfterCreation: false)
-    }
-    /// A card whose kind can't be read is left out rather than turned into a disc burner.
-    static var requiredKeys: Set<String> { ["kind"] }
-}
-
-extension SavedDestinationRecord: PersistedDefault {
-    static var persistedDefault: Self { Self(from: DestinationCard.persistedDefault) }
-    static var requiredKeys: Set<String> { ["kindRawValue"] }
-}
-
-extension ProjectSourceRecord: PersistedDefault {
-    static var persistedDefault: Self {
-        let placeholder = StagedFileEntry(url: URL(fileURLWithPath: "/"), name: "", isDirectory: false, byteSize: 0,
-                                                 itemCount: 0, posixPermissions: "", modifiedDate: Date())
-        var record = Self(from: placeholder)
-        record.bookmarkData = nil
-        return record
-    }
-    /// A source without its path can't be found again, so it isn't listed.
-    static var requiredKeys: Set<String> { ["absolutePath"] }
 }

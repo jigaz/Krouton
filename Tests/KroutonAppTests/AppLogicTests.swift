@@ -79,38 +79,18 @@ final class CloudSettingsTests: XCTestCase {
 // MARK: - Destination Kinds
 
 final class DestinationKindTests: XCTestCase {
-    func testCurrentValuesReadBack() {
-        for kind in DestinationKind.allCases {
-            XCTAssertEqual(DestinationKind(storedValue: kind.rawValue), kind)
-        }
+    func testKindsRoundTripThroughJSON() throws {
+        let kinds = DestinationKind.allCases
+        let encoded = try JSONEncoder().encode(kinds)
+        XCTAssertEqual(try JSONDecoder().decode([DestinationKind].self, from: encoded), kinds)
+        XCTAssertEqual(String(decoding: try JSONEncoder().encode([DestinationKind.physicalBurner, .discImage]), as: UTF8.self),
+                       #"["physical-burner","disc-image"]"#)
     }
 
-    func testValuesSavedBefore20261127StillRead() {
-        let old: [String: DestinationKind] = [
-            "Physical Burner": .physicalBurner,
-            "Network Server Burner": .networkBurner,
-            "Disc Image File": .discImage,
-            "Audio Rip (ALAC / AAC / FLAC)": .audioRip,
-            "Video Transcode (H.265 / HEVC)": .videoExtract,
-            "Disc Printer (Epson ET-8550)": .discPrinter,
-            "Vector PDF Label": .pdfVector,
-        ]
-        for (stored, kind) in old {
-            XCTAssertEqual(DestinationKind(storedValue: stored), kind, stored)
-        }
-    }
-
-    func testUnknownValuesAreNotGuessed() {
-        XCTAssertNil(DestinationKind(storedValue: "Holographic Burner"))
-        XCTAssertNil(DestinationKind(storedValue: ""))
-        XCTAssertNil(DestinationKind(storedValue: "physical burner"))
-    }
-
-    func testDecodingAcceptsOldValuesAndEncodingWritesNewOnes() throws {
-        let decoded = try JSONDecoder().decode([DestinationKind].self, from: Data(#"["Physical Burner","disc-image"]"#.utf8))
-        XCTAssertEqual(decoded, [.physicalBurner, .discImage])
-        let encoded = try JSONEncoder().encode(decoded)
-        XCTAssertEqual(String(decoding: encoded, as: UTF8.self), #"["physical-burner","disc-image"]"#)
+    func testTitlesAndUnknownValuesAreNotKinds() {
+        XCTAssertNil(DestinationKind(rawValue: "Physical Burner"))
+        XCTAssertNil(DestinationKind(rawValue: DestinationKind.discImage.title))
+        XCTAssertNil(DestinationKind(rawValue: ""))
         XCTAssertThrowsError(try JSONDecoder().decode([DestinationKind].self, from: Data(#"["Holographic Burner"]"#.utf8)))
     }
 }

@@ -4,8 +4,7 @@ import Foundation
 // MARK: - Destination Card Presets & Typed Settings
 
 /// What each kind of destination card starts with, and typed access to the settings that
-/// `speedOrCodec` and `hardwareOrPath` hold as text. The text fields stay as they are so
-/// queues saved by earlier versions still decode.
+/// `speedOrCodec` and `hardwareOrPath` hold as text.
 extension DestinationCard {
     static let ripRootFolder = "~/Music/Krouton Rips"
     static let videoExtractFolder = "~/Movies/Krouton Extracts"
@@ -19,10 +18,10 @@ extension DestinationCard {
 
     // MARK: - Rip Cards
 
-    /// The rip card's format, stored in `speedOrCodec`. Text that names no format Krouton
-    /// writes reads as FLAC, which is what the card then shows.
+    /// The rip card's format, stored in `speedOrCodec` as a `RipCodec` raw value. Anything
+    /// else reads as FLAC, which is what the card then shows.
     var ripCodec: RipCodec {
-        RipCodec(savedLabel: speedOrCodec) ?? .flac
+        RipCodec(rawValue: speedOrCodec) ?? .flac
     }
 
     /// Changes the format, and moves the folder along with it while it is still a suggested one.
@@ -47,11 +46,9 @@ extension DestinationCard {
         speedOrCodec = codec.rawValue
     }
 
-    /// A folder Krouton suggested (now or before 2026-11-27), as opposed to one the person chose.
+    /// A folder Krouton suggested, as opposed to one the person chose.
     private static func isSuggestedRipFolder(_ path: String) -> Bool {
-        let legacy = ["FLAC Lossless", "MP3 320kbps"].map { "\(ripRootFolder)/\($0)" }
-        return path.isEmpty || path == ripRootFolder || legacy.contains(path)
-            || RipCodec.allCases.contains { ripFolder(for: $0) == path }
+        path.isEmpty || path == ripRootFolder || RipCodec.allCases.contains { ripFolder(for: $0) == path }
     }
 
     // MARK: - Other Cards
@@ -75,37 +72,9 @@ extension DestinationCard {
                              simulationMode: false, verifyAfterBurn: false, compressAfterCreation: false)
     }
 
-    /// The folder a label card saves into. Cards saved before 2026-11-27 held a file path.
+    /// The folder a label card saves into.
     var labelExportFolderURL: URL {
-        var path = hardwareOrPath.isEmpty ? Self.labelExportFolder : hardwareOrPath
-        if !(path as NSString).pathExtension.isEmpty { path = (path as NSString).deletingLastPathComponent }
+        let path = hardwareOrPath.isEmpty ? Self.labelExportFolder : hardwareOrPath
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
-    }
-
-    // MARK: - Saved Before 2026-11-27
-
-    /// Repairs a card saved before 2026-11-27, whose preset text promised formats Krouton
-    /// doesn't write (an "MP3" rip card wrote AIFF files) or named a placeholder server.
-    func repairingLegacyPresets() -> DestinationCard {
-        var card = self
-        switch kind {
-        case .audioRip:
-            card.setRipCodec(ripCodec)
-        case .networkBurner:
-            if card.hardwareOrPath == "localhost:7420" { card.hardwareOrPath = "" }
-        case .videoExtract:
-            if card.speedOrCodec.contains("HEVC") {
-                card.speedOrCodec = "Lossless MKV Remux"
-                card.hardwareOrPath = Self.videoExtractFolder
-            }
-        case .discPrinter, .pdfVector:
-            // These held a file path the export never used; keep its folder, which it now does use.
-            if !(card.hardwareOrPath as NSString).pathExtension.isEmpty {
-                card.hardwareOrPath = (card.hardwareOrPath as NSString).deletingLastPathComponent
-            }
-        case .physicalBurner, .discImage:
-            break
-        }
-        return card
     }
 }

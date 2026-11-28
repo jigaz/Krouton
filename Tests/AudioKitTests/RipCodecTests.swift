@@ -4,27 +4,14 @@ import XCTest
 import Foundation
 import AudioKit
 
-/// Rip cards keep their format as text; these are the strings earlier versions saved.
+/// Rip cards save their format as a `RipCodec` raw value.
 final class RipCodecTests: XCTestCase {
     func testRawValuesRoundTrip() {
         for codec in RipCodec.allCases {
-            XCTAssertEqual(RipCodec(savedLabel: codec.rawValue), codec)
-            XCTAssertEqual(RipCodec(savedLabel: codec.title), codec)
+            XCTAssertEqual(RipCodec(rawValue: codec.rawValue), codec)
         }
-    }
-
-    func testLabelsSavedBefore20261127() {
-        XCTAssertEqual(RipCodec(savedLabel: "FLAC (Lossless) + AccurateRip"), .flac)
-        XCTAssertEqual(RipCodec(savedLabel: "Apple Lossless (ALAC)"), .alac)
-        XCTAssertEqual(RipCodec(savedLabel: "WAV (Uncompressed PCM)"), .wav)
-        XCTAssertEqual(RipCodec(savedLabel: "AIFF (1:1 Red Book PCM)"), .aiff)
-    }
-
-    func testTextNamingNoFormatKroutonWrites() {
-        // An "MP3" card used to write AIFF files without saying so.
-        XCTAssertTrue(RipCodec(savedLabel: "MP3 (320 kbps CBR)") == nil)
-        XCTAssertTrue(RipCodec(savedLabel: "Max Safe (Auto)") == nil)
-        XCTAssertTrue(RipCodec(savedLabel: "") == nil)
+        // A title is display text, not a saved value.
+        XCTAssertNil(RipCodec(rawValue: RipCodec.flac.title))
     }
 
     func testFileExtensionsAreDistinct() {

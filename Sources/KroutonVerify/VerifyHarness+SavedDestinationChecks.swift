@@ -3,19 +3,23 @@ import Foundation
 // MARK: - VerifyHarness — Saved Destination Kinds (Suite 21)
 
 extension VerifyHarness {
-    /// Sessions and projects saved before 2026-11-27 store destination kinds under names that
-    /// overstated what Krouton does. They must keep decoding, and must not be written again.
+    /// Sessions and projects save a destination card's kind as `DestinationKind`'s raw value.
+    /// Those are short identifiers ("physical-burner", "label-pdf"), never the titles the cards
+    /// show, so a title can change without changing what is saved.
     static func checkSavedDestinationKinds(_ h: inout VerifyHarness) {
-        // Sessions and projects saved before 2026-11-27 store these destination kinds; they
-        // must keep decoding, and must not come back as raw values.
         let modelsURL = VerifyHarness.repositoryRoot
             .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/DestinationCard.swift")
         let modelsSrc = (try? String(contentsOf: modelsURL, encoding: .utf8)) ?? ""
-        let savedBefore = ["Physical Burner", "Network Server Burner", "Disc Image File", "Audio Rip (ALAC / AAC / FLAC)",
-                           "Video Transcode (H.265 / HEVC)", "Disc Printer (Epson ET-8550)", "Vector PDF Label"]
-        h.lint(savedBefore.allSatisfy { modelsSrc.contains("\"\($0)\": .") }
-               && !savedBefore.contains { modelsSrc.contains("= \"\($0)\"") }
-               && modelsSrc.contains("init(from decoder: Decoder)"),
-               "DestinationKind must still read every destination kind saved before 2026-11-27, and not write them")
+        let body = modelsSrc.components(separatedBy: "enum DestinationKind").dropFirst().first?
+            .components(separatedBy: "var id: String").first ?? ""
+        let rawValues = body.split(separator: "\n").compactMap { line -> String? in
+            let parts = line.split(separator: "\"")
+            guard line.contains("case "), line.contains(" = \""), parts.count >= 2 else { return nil }
+            return String(parts[1])
+        }
+        let identifier = CharacterSet.lowercaseLetters.union(CharacterSet(charactersIn: "-"))
+        h.lint(rawValues.count == 7
+               && rawValues.allSatisfy { !$0.isEmpty && $0.unicodeScalars.allSatisfy(identifier.contains) },
+               "DestinationKind must save its 7 kinds as short lowercase identifiers, not display titles: \(rawValues)")
     }
 }

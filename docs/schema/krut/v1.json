@@ -2,18 +2,29 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://krouton.app/schema/krut/v1.json",
   "title": "Krouton project file (.krut), version 1",
-  "description": "A saved Krouton project: what goes on the disc, where it goes, and the label. JSON, at most 16 MiB. Files are referenced where they are, not copied in. Fields Krouton doesn't recognise are ignored when it opens a project, so newer versions can add fields without breaking older ones.",
+  "description": "A saved Krouton project: what goes on the disc, where it goes, and the label. JSON, at most 16 MiB. Files are referenced where they are, not copied in. Krouton reads every required field and ignores fields it doesn't recognise.",
   "type": "object",
   "required": [
     "schemaURL",
+    "generatorURL",
     "schemaVersion",
     "savedAtISO8601",
+    "isSidecarFile",
     "coreSpec",
     "selectedCategoryRaw",
     "selectedTaskID",
     "discVolumeTitle",
+    "discPerformer",
+    "discMCNBarcode",
+    "discLabel",
+    "labelDiscTitle",
+    "labelSubtitle",
+    "labelTemplateRaw",
+    "labelPresetIndex",
+    "labelShowTracklistOnDisc",
     "stagedSources",
-    "activeQueue"
+    "activeQueue",
+    "savedQueuesByDomain"
   ],
   "properties": {
     "schemaURL": {
@@ -41,7 +52,13 @@
         "spec_version",
         "format_id",
         "volume_title",
-        "sector_size_bytes"
+        "sector_size_bytes",
+        "total_sectors_lba",
+        "expected_payload_bytes",
+        "payload_sha256_hex",
+        "write_method",
+        "perform_opc_before_write",
+        "ephemeral_auto_purge_on_complete"
       ],
       "properties": {
         "spec_version": {
@@ -80,9 +97,6 @@
             "integer",
             "null"
           ]
-        },
-        "force_dvdrom_book_type": {
-          "type": "boolean"
         },
         "perform_opc_before_write": {
           "type": "boolean"
@@ -134,7 +148,12 @@
           "absolutePath",
           "name",
           "isDirectory",
-          "byteSize"
+          "byteSize",
+          "itemCount",
+          "posixPermissions",
+          "showOnMac",
+          "showOnPC",
+          "startsNewDisc"
         ],
         "properties": {
           "absolutePath": {
@@ -181,7 +200,15 @@
           },
           "startsNewDisc": {
             "type": "boolean",
-            "description": "A manual disc break before this source when the project spans several discs. Absent means no break."
+            "description": "A manual disc break before this source when the project spans several discs."
+          },
+          "measuredSectors": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "A folder's 2,048-byte sectors with each file rounded up on its own; absent for a file, and for a folder known only by its total size."
           }
         }
       }
@@ -207,12 +234,27 @@
       "type": "object",
       "required": [
         "kindRawValue",
+        "targetDriveID",
+        "hardwareOrPath",
+        "speedOrCodec",
+        "simulationMode",
+        "verifyAfterBurn",
+        "compressAfterCreation",
         "copiesToBurn"
       ],
       "properties": {
         "kindRawValue": {
           "type": "string",
-          "description": "Physical Burner, Network Server Burner, Disc Image File, and so on."
+          "enum": [
+            "physical-burner",
+            "krouton-server",
+            "disc-image",
+            "audio-rip",
+            "video-extract",
+            "label-print-sheet",
+            "label-pdf"
+          ],
+          "description": "What the card does: a burner on this Mac, a Krouton Server, a disc image file, an audio rip, a video extract, a label print sheet or a vector PDF label."
         },
         "targetDriveID": {
           "type": "string"

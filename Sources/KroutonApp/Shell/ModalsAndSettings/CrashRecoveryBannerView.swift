@@ -89,7 +89,7 @@ struct CrashRecoveryBannerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Krouton stopped while burning '\(unfinished.projectTitle)' (\(unfinished.mediaDescription)), started \(unfinished.startedText). The disc in \(unfinished.deviceName) may be incomplete.")
                     .font(.system(size: 11, weight: .semibold))
-                Text(unfinished.isRewritable == true
+                Text(unfinished.isRewritable
                      ? KroutonL10n.tr("Erase it before using it again.")
                      : KroutonL10n.tr("A write-once disc that was cut short usually can't be used. A rewritable one can be erased and used again."))
                     .font(.system(size: 10))

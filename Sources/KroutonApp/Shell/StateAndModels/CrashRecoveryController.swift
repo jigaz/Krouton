@@ -17,11 +17,8 @@ import SwiftUI
 final class CrashRecoveryController {
     static let shared = CrashRecoveryController()
 
-    private let sessionDirectory: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return base.appendingPathComponent("Krouton/Session", isDirectory: true)
-    }()
+    /// `~/Library/Application Support/app.krouton/Sessions`, the one place sessions live.
+    private let sessionDirectory: URL = KroutonDomainIdentity.sessionVaultDirectory()
 
     private var runLock: RunLock?
     @ObservationIgnored private lazy var sessionStore = SessionStore<PersistedSessionSnapshot>(
@@ -60,9 +57,7 @@ final class CrashRecoveryController {
         }
         atexit {
             // Mark clean exit in the flock() RunMarker when process exits normally
-            let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? URL(fileURLWithPath: NSTemporaryDirectory())
-            let lockPath = base.appendingPathComponent("Krouton/Session/run.lock").path
+            let lockPath = KroutonDomainIdentity.sessionVaultDirectory().appendingPathComponent("run.lock").path
             let fd = open(lockPath, O_WRONLY)
             if fd >= 0 {
                 _ = ftruncate(fd, 0)
@@ -239,7 +234,7 @@ final class CrashRecoveryController {
         store.discPerformer = snap.discPerformer
         store.discMCNBarcode = snap.discMCNBarcode
         if !snap.destinationQueue.isEmpty {
-            store.destinationQueue = snap.destinationQueue.map { $0.repairingLegacyPresets() }
+            store.destinationQueue = snap.destinationQueue
         }
         store.audioController.restore(snap.audioProject)
 
@@ -263,7 +258,7 @@ final class CrashRecoveryController {
         let inspected = await Task.detached(priority: .userInitiated) {
             foundURLs.map { DriveController.inspectFileOrFolder(url: $0) }
         }.value
-        let flags = snap.stagedFileFlags ?? []
+        let flags = snap.stagedFileFlags
         let restoredEntries = zip(found, inspected).map { item, entry in
             flags.indices.contains(item.index) ? flags[item.index].applied(to: entry) : entry
         }
@@ -271,7 +266,5 @@ final class CrashRecoveryController {
             store.stagedFiles = restoredEntries
         }
         missingStagedFilePaths = missingPaths
-        let repairs = await sessionStore.lastLoadRepairs
-        store.reportPersistedRepairs(repairs, opening: KroutonL10n.tr("Your last session"))
     }
 }

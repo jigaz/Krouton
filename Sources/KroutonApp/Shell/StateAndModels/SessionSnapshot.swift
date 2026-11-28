@@ -17,8 +17,7 @@ struct PersistedSessionSnapshot: Codable, Sendable, Equatable {
     var stagedFilePaths: [String]
     var fileReferences: [FileReference]
     /// Each staged file's Mac/PC visibility and disc break, in the order of `fileReferences`.
-    /// Optional so a session saved before it existed opens with the files' defaults.
-    var stagedFileFlags: [StagedFileFlags]?
+    var stagedFileFlags: [StagedFileFlags]
     var audioProject: AudioProject
     var destinationQueue: [DestinationCard]
     var savedAtISO8601: String
@@ -31,7 +30,7 @@ struct PersistedSessionSnapshot: Codable, Sendable, Equatable {
         discMCNBarcode: String,
         stagedFilePaths: [String],
         fileReferences: [FileReference] = [],
-        stagedFileFlags: [StagedFileFlags]? = nil,
+        stagedFileFlags: [StagedFileFlags] = [],
         audioProject: AudioProject = AudioProject(),
         destinationQueue: [DestinationCard],
         savedAtISO8601: String = ISO8601DateFormatter().string(from: Date())
@@ -53,8 +52,7 @@ struct PersistedSessionSnapshot: Codable, Sendable, Equatable {
 // MARK: - Staged File Switches
 
 /// The switches a staged file carries that its file on disk can't tell: which side of a hybrid
-/// disc shows it, and whether a disc break comes before it. A field missing from the file
-/// (saved by another version) takes the value a newly staged file starts with.
+/// disc shows it, and whether a disc break comes before it.
 struct StagedFileFlags: Codable, Sendable, Equatable {
     var showOnMac: Bool
     var showOnPC: Bool
@@ -68,13 +66,6 @@ struct StagedFileFlags: Codable, Sendable, Equatable {
 
     init(_ entry: StagedFileEntry) {
         self.init(showOnMac: entry.showOnMac, showOnPC: entry.showOnPC, startsNewDisc: entry.startsNewDisc)
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        showOnMac = try container.decodeIfPresent(Bool.self, forKey: .showOnMac) ?? true
-        showOnPC = try container.decodeIfPresent(Bool.self, forKey: .showOnPC) ?? true
-        startsNewDisc = try container.decodeIfPresent(Bool.self, forKey: .startsNewDisc) ?? false
     }
 
     /// `entry` with these switches. A file can't be hidden from both sides, so that reads as

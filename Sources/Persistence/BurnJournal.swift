@@ -25,12 +25,12 @@ public struct BurnJournalRecord: Codable, Sendable, Equatable {
     public var projectTitle: String
     /// On failure, what went wrong (for example the decoded sense code).
     public var detail: String?
-    /// True for a disc that can be erased and reused; nil in records written before 2026-11-28.
-    public var isRewritable: Bool?
+    /// True for a disc that can be erased and reused.
+    public var isRewritable: Bool
 
     public init(jobID: UUID, at: Date = Date(), phase: Phase, deviceName: String,
                 mediaDescription: String, projectTitle: String, detail: String? = nil,
-                isRewritable: Bool? = nil) {
+                isRewritable: Bool = false) {
         self.jobID = jobID
         self.at = at
         self.phase = phase

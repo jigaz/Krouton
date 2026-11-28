@@ -50,7 +50,7 @@
     <p>The network protocol (KRSP v1) and the folder bundles it carries are described in the <a href="https://github.com/jigaz/Krouton/tree/main/krouton-server">Krouton Server documentation</a>. They are pinned by test vectors in <a href="https://github.com/jigaz/Krouton/tree/main/Vectors">Vectors/</a>, which both the app and the server must reproduce byte for byte.</p>
 
     <h2>How versions work</h2>
-    <p>Every format has a version in its address, such as <code>/v1.json</code>, and a published version never changes in a way that breaks readers. New optional fields may be added to a version, and readers ignore fields they don't know. Anything else, such as removing a field or changing what one means, becomes a new version at a new address, and the old one stays published.</p>
+    <p>Every format has a version in its address, such as <code>/v1.json</code>, and a published version never changes in a way that breaks readers. New optional fields may be added to a version, and readers ignore fields they don't know. Anything else, such as removing a field or changing what one means, becomes a new version at a new address, and the old one stays published. Until Krouton's first release, v1 is still being settled: fields can change or go without a new version, and Krouton reads only what it writes today.</p>
   </main>
 
   <footer class="colophon">
