@@ -215,7 +215,7 @@ def menu_shortcuts():
     keys = {".delete": "⌫", "-": "−"}
     found = set()
     pattern = re.compile(r'keyboardShortcut\((\.\w+|"[^"]+")(?:,\s*modifiers:\s*([^)]*))?\)')
-    for path in sorted(MENU_SOURCES.glob("KroutonMenuCommands*.swift")):
+    for path in sorted(MENU_SOURCES.glob("WorkspaceCommands*.swift")):
         for key, mods in pattern.findall(path.read_text(encoding="utf-8")):
             key = key.strip('"')
             names = re.findall(r"control|option|shift|command", mods or "command")

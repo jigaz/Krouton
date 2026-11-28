@@ -99,7 +99,7 @@ without that Mac can still open a PR and let CI check it.
 ### 6. The archival quality grade can never be shown
 - **Status:** open (checked 2026-11-28: unchanged).
 - **Needs:** research first; drives that report C1/C2 errors if the answer is to implement scanning.
-- **Known:** `RescueKit/RescuePolicy.swift` `evaluateArchivalDiscGrade` grades C1/C2/jitter and prints an "ISO/IEC 10149 & ECMA-267 Compliant" certificate. But every caller (`MasteringReportSheet.swift`, `KroutonMenuCommands.swift`, through a pass-through in `LabelKit/LabelGeometry.swift`) passes no measurements, so the result is always "NOT MEASURED". The grading branch is unreachable, and the standards claim was never checked.
+- **Known:** `RescueKit/RescuePolicy.swift` `evaluateArchivalDiscGrade` grades C1/C2/jitter and prints an "ISO/IEC 10149 & ECMA-267 Compliant" certificate. But every caller (`MasteringReportSheet.swift`, `WorkspaceCommands.swift`, through a pass-through in `LabelKit/LabelGeometry.swift`) passes no measurements, so the result is always "NOT MEASURED". The grading branch is unreachable, and the standards claim was never checked.
 - **Done 2026-11-28 (PR #32):** the certificate no longer claims "ISO/IEC 10149 & ECMA-267 Compliant" (a test keeps it out), and Copy Archival Certificate is disabled while the grade is NOT MEASURED.
 - **Answer by:** Find out whether any drive Krouton supports can report C1/C2 errors (vendor commands, as used by QPxTool or Opti Drive Control).
 - **Also:** LabelKit wraps two RescueKit functions (`evaluateArchivalDiscGrade`, `buildOpticalRescueMap`). That is the only reason LabelKit depends on RescueKit.
