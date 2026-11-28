@@ -30,6 +30,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- Code: type and file names say what things are. The baking theme is gone (`DestinationCard`, `DriveController`, `LabelTemplate`, `AppearanceMode`, `IconStyle`, `SidebarGroup`, …), types inside a module drop the `Krouton` prefix, and crowded files are split into files named for what they hold. Saved settings and project files are unaffected. See `dev-notes/naming-and-structure.md`. (#31, #34–#39)
 - CI: the macOS jobs build and check with Xcode 27.2 and Swift 6.4 on the `xcode-27` runner image (`Scripts/ci-select-xcode.sh`), with warnings as errors. (#16)
 - Package: `KroutonApp` is now a library. `swift run Krouton` starts it through the new `KroutonMain` target, and the Xcode project's app target through `XcodeHost/App`. (#17)
 - Packaging: `bundle-app.sh` embeds `Packaging/Krouton.provisionprofile` and signs with the iCloud entitlements only when that file exists; other builds keep the old entitlements, and the app says it isn't signed for iCloud. (#15)

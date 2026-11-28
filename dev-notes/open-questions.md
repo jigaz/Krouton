@@ -169,7 +169,7 @@ without that Mac can still open a PR and let CI check it.
 - **Still open:** the coordinator chooses between two burn paths; it doesn't merge them.
   - Multi-disc sets go `BurnSetScheduler` → `DiscRecordingOpticalDrive`. The scheduler's `OpticalDrive` protocol only has `write(image:)`, so audio tracks, CD-Extra's two sessions, `.cdi` sector layouts and folder burns can't use it yet.
   - Queue burns go through the drive bank (`DriveController.beginBurn…`, DriveKit). OpticalCore's `BurnClaimLedger` is still mostly unused.
-  - `DriveController+BurnSession.swift` is at 499 of the 500-line limit.
+  - `DriveController+BurnSession.swift` is down to 447 lines since its report builders moved to `+BurnReports.swift` (PR #36).
 - **Proposal for the rest:**
   1. Generalize the payload: `enum BurnPayload { image(URL), dataFolder(…), audio(AudioBurnDisc), sectors(SectorLayout) }`, and `OpticalDrive.write(_ payload:)`. The drive bank's sessions become one `OpticalDrive` implementation; `DiscRecordingOpticalDrive` merges into it.
   2. Run the queue and the pool on top of `BurnClaimLedger`, and publish progress as an `AsyncStream` that a small `@Observable` adaptor in the app mirrors.

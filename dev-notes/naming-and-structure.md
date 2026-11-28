@@ -603,6 +603,8 @@ Each row drops `Krouton` and nothing else (the file rows rename files whose name
 
 ## Files to move and split
 
+> **Done 2026-11-28:** the renames are applied (PRs #34, #35) and the splits below are done (PRs #36–#39), apart from what each PR lists as left. The tables are kept as the record; paths in them are the old ones.
+
 The script renames files; splitting needs hands. Do each split in its module's PR, after the
 script, so the type names are already final. File sizes now (ceilings: 400 lines in KroutonApp
 and KroutonVerify, 500 elsewhere):
