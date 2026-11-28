@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 
 // MARK: - Settings Window and Its Search
 
-/// The panes of the Settings window. The raw values are the panes' names as shown;
-/// `searchKeywords` are the extra words the settings search matches for each pane.
+/// The panes of the Settings window. The raw values are saved as the last pane and never
+/// change; `title` is the pane's name as shown, and `searchKeywords` are the extra words the
+/// settings search matches for each pane.
 enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     case general = "General"
     case formatChooser = "Format Chooser"
@@ -21,6 +22,21 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     case storageAndReset = "Storage & Reset"
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: return KroutonL10n.tr("General")
+        case .formatChooser: return KroutonL10n.tr("Format Chooser")
+        case .discImageDepot: return KroutonL10n.tr("Disc Image Depot")
+        case .audioVideo: return KroutonL10n.tr("Audio & Video")
+        case .rippingTranscoding: return KroutonL10n.tr("Ripping & Transcoding")
+        case .burnersNetwork: return KroutonL10n.tr("Burners & Network")
+        case .labelsPrinters: return KroutonL10n.tr("Labels & Printers")
+        case .notifications: return KroutonL10n.tr("Notifications")
+        case .accessibilityLanguage: return KroutonL10n.tr("Accessibility & Language")
+        case .storageAndReset: return KroutonL10n.tr("Storage & Reset")
+        }
+    }
 
     var sfSymbol: String {
         switch self {
@@ -65,7 +81,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     func matches(query: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !trimmed.isEmpty else { return true }
-        let haystack = (rawValue + " " + searchKeywords).lowercased()
+        // The shown name in the interface language and the English one, then the keywords.
+        let haystack = (title + " " + rawValue + " " + searchKeywords).lowercased()
         return trimmed.split(separator: " ").allSatisfy { haystack.contains($0) }
     }
 }
@@ -164,7 +181,7 @@ struct SettingsWindowView: View {
                                         size: 22,
                                         symbolSize: 12
                                     )
-                                    Text(KroutonL10n.tr(pane.rawValue))
+                                    Text(verbatim: pane.title)
                                         .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                                         .foregroundStyle(isSelected ? store.activeOnAccentText : .primary)
                                         .lineLimit(1)
@@ -240,7 +257,7 @@ struct SettingsWindowView: View {
                                 .font(.headline)
                             Spacer()
                             ForEach(matchingCategories) { cat in
-                                pillToggleButton(title: cat.rawValue, sfSymbol: cat.sfSymbol, isSelected: store.selectedSettingsPane == cat) {
+                                pillToggleButton(verbatim: cat.title, sfSymbol: cat.sfSymbol, isSelected: store.selectedSettingsPane == cat) {
                                     store.selectedSettingsPane = cat
                                 }
                             }
@@ -251,7 +268,7 @@ struct SettingsWindowView: View {
                                     .frame(minHeight: 320)
                             } else {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    Label(KroutonL10n.tr(cat.rawValue), systemImage: cat.sfSymbol)
+                                    Label(cat.title, systemImage: cat.sfSymbol)
                                         .font(.title3.bold())
                                         .foregroundStyle(store.activeAccent)
                                     paneView(for: cat)
@@ -259,7 +276,7 @@ struct SettingsWindowView: View {
                             }
                         }
                     } else {
-                        Text(KroutonL10n.tr(store.selectedSettingsPane.rawValue))
+                        Text(verbatim: store.selectedSettingsPane.title)
                             .font(.title2.bold())
                         paneView(for: store.selectedSettingsPane)
                     }

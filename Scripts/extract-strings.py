@@ -3,7 +3,8 @@
 
 Collects the interface text in Sources/KroutonApp: string literals passed to KroutonL10n.tr
 and to SwiftUI's localizable initialisers and modifiers (Text, Button, Label, Toggle, .help,
-.accessibilityLabel and the like).
+.accessibilityLabel and the like), and to Krouton's own helpers that take a LocalizedStringKey
+first (settingsCard, pillToggleButton).
 
 A SwiftUI literal with interpolation, such as Text("STEP \\(n) OF \\(count)"), is looked up
 under a format key: "STEP %lld OF %lld". The specifier depends on the value's type (%lld for
@@ -34,7 +35,9 @@ CATALOG = SOURCES / "Resources" / "Localizable.xcstrings"
 
 CALLS = (r"KroutonL10n\.tr|Text|Button|Label|Toggle|Picker|Section|Menu|ColorPicker|Stepper|"
          r"DisclosureGroup|TextField|SecureField|LabeledContent|GroupBox|Link|LocalizedStringResource|IntentDescription|"
-         r"\.help|\.navigationTitle|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.badge")
+         r"\.help|\.navigationTitle|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.badge|"
+         # Krouton's own views whose first argument is a LocalizedStringKey.
+         r"settingsCard|pillToggleButton")
 CALL_START = re.compile(r"(?<![\w.])(" + CALLS + r")\(")
 SPECIFIER = re.compile(r"%(?:\d+\$)?[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|L|q|j|z|t)?[@dDiuUxXoOfFeEgGcCsSpaA]")
 LITERAL = re.compile(r"\"((?:[^\"\\\n]|\\.)*)\"")

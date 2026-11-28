@@ -33,7 +33,7 @@ struct DataDiscHeaderBannerView: View {
                 Spacer()
 
                 if hasOversizeItem {
-                    Label("Exceeds single \(medium.rawValue) capacity", systemImage: "exclamationmark.triangle.fill")
+                    Label("Exceeds single \(medium.title) capacity", systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.orange)
                 }
@@ -48,7 +48,7 @@ struct DataDiscHeaderBannerView: View {
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
                 } else {
-                    Text(medium.rawValue)
+                    Text(verbatim: medium.title)
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
@@ -86,6 +86,26 @@ struct DataDiscHeaderBannerView: View {
         }
         .overlay(alignment: .bottom) {
             Rectangle().fill(store.uiSecondaryAccent.opacity(0.35)).frame(height: 1)
+        }
+    }
+}
+
+// MARK: - Disc Size Names
+
+extension SpanningDiscMedium {
+    /// The disc size's name as shown; the raw values are saved in projects.
+    var title: String {
+        switch self {
+        case .cd74Min650MB: return KroutonL10n.tr("CD-R 74 min / 650 MB")
+        case .cd80Min700MB: return KroutonL10n.tr("CD-R 80 min / 700 MB")
+        case .cd90Min800MB: return KroutonL10n.tr("CD-R 90 min / 800 MB (Overburn)")
+        case .miniDVD80mm: return KroutonL10n.tr("Mini-DVD 80mm (1.46 GB)")
+        case .dvd5Single: return KroutonL10n.tr("DVD-5 Single-Layer (4.7 GB)")
+        case .dvd9Dual: return KroutonL10n.tr("DVD-9 Dual-Layer (8.54 GB)")
+        case .bd25Single: return KroutonL10n.tr("BD-R 25 GB Single-Layer")
+        case .bd50Dual: return KroutonL10n.tr("BD-R 50 GB Dual-Layer")
+        case .bdxl100Triple: return KroutonL10n.tr("BDXL 100 GB Triple-Layer")
+        case .bdxl128Quad: return KroutonL10n.tr("BDXL 128 GB Quad-Layer")
         }
     }
 }

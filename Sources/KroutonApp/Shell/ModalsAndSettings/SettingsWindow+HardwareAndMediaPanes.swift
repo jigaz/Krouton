@@ -94,7 +94,7 @@ extension SettingsWindowView {
 
                 HStack(spacing: 8) {
                     ForEach(["[Track 01]", "[Artist]", "[Album]", "[Title]", "[Year]", " - ", "/"], id: \.self) { token in
-                        pillToggleButton(title: token, sfSymbol: "plus.circle", isSelected: false) {
+                        pillToggleButton(verbatim: token, sfSymbol: "plus.circle", isSelected: false) {
                             store.namingTokens.append(token)
                         }
                     }

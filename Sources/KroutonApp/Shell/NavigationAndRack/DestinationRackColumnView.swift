@@ -331,3 +331,25 @@ struct ServerDriveSectionView: View {
         .buttonStyle(.plain)
     }
 }
+
+// MARK: - Pool Mode Names
+
+extension PoolDispatchMode {
+    /// The mode's name in the waiting pool's menu; the raw values are saved.
+    var title: String {
+        switch self {
+        case .autoAssign: return KroutonL10n.tr("Auto-Assign")
+        case .askOperator: return KroutonL10n.tr("Ask / Manual")
+        }
+    }
+
+    /// What the mode does, for the menu's help tag.
+    var helpText: String {
+        switch self {
+        case .autoAssign:
+            return KroutonL10n.tr("Moves the next waiting disc to whichever burner finishes first.")
+        case .askOperator:
+            return KroutonL10n.tr("Keeps waiting discs below the divider until you move one to a free burner.")
+        }
+    }
+}

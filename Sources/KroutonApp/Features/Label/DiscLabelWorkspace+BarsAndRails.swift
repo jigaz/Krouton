@@ -98,7 +98,8 @@ extension DiscLabelWorkspaceView {
                     .clipShape(RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
-                .help(tool.rawValue)
+                .help(tool.title)
+                .accessibilityLabel(tool.title)
             }
 
             Divider().frame(width: 28)

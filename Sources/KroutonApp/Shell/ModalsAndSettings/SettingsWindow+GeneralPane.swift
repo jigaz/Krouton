@@ -131,7 +131,7 @@ extension SettingsWindowView {
                                             .font(.system(size: 18, weight: .semibold))
                                             .foregroundStyle(style == .tinted ? store.activeAccent : (style == .clear ? Color.primary : .white))
                                     }
-                                    Text(KroutonL10n.tr(style.rawValue))
+                                    Text(verbatim: style.title)
                                         .font(.system(size: 10, weight: store.iconWidgetStyle == style ? .bold : .regular))
                                         .foregroundStyle(store.iconWidgetStyle == style ? .primary : .secondary)
                                 }
@@ -148,7 +148,7 @@ extension SettingsWindowView {
                     HStack(spacing: 8) {
                         ForEach(AppearanceMode.allCases) { mode in
                             pillToggleButton(
-                                title: mode.rawValue,
+                                verbatim: mode.title,
                                 sfSymbol: mode.sfSymbol,
                                 isSelected: store.appearanceMode == mode
                             ) {
@@ -167,7 +167,7 @@ extension SettingsWindowView {
                             .foregroundStyle(store.resolvedFolderIconColor)
                         Picker("", selection: Bindable(store).folderColorMode) {
                             ForEach(StageFolderColorMode.allCases) { fMode in
-                                Text(KroutonL10n.tr(fMode.rawValue)).tag(fMode)
+                                Text(verbatim: fMode.title).tag(fMode)
                             }
                         }
                         .labelsHidden()
@@ -190,7 +190,7 @@ extension SettingsWindowView {
                     Spacer()
                     Picker("", selection: Bindable(store).sidebarIconSize) {
                         ForEach(TrackIconSizeMode.allCases) { sz in
-                            Text(KroutonL10n.tr(sz.rawValue)).tag(sz)
+                            Text(verbatim: sz.title).tag(sz)
                         }
                     }
                     .labelsHidden()

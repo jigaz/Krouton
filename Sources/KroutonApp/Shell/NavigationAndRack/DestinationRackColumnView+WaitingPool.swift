@@ -212,7 +212,7 @@ extension DestinationRackColumnView {
                             } label: {
                                 HStack {
                                     if store.poolDispatchMode == mode { Image(systemName: "checkmark") }
-                                    Text(mode.rawValue)
+                                    Text(verbatim: mode.title)
                                 }
                             }
                         }
@@ -220,7 +220,7 @@ extension DestinationRackColumnView {
                         HStack(spacing: 4) {
                             Image(systemName: store.poolDispatchMode.sfSymbol)
                                 .font(.system(size: 9.5, weight: .bold))
-                            Text(store.poolDispatchMode.rawValue)
+                            Text(verbatim: store.poolDispatchMode.title)
                                 .font(.system(size: 10, weight: .bold))
                             Image(systemName: "chevron.up.chevron.down")
                                 .font(.system(size: 8, weight: .bold))
@@ -232,7 +232,7 @@ extension DestinationRackColumnView {
                         .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .help(store.poolDispatchMode.summaryText)
+                    .help(store.poolDispatchMode.helpText)
 
                     if unpooledDriveCount > 0 {
                         Button {
