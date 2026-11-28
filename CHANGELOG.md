@@ -48,6 +48,10 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Labels: disc label sizes were lost at every quit. They now persist and sync with settings in iCloud; Reset Settings restores the built-in four. (#18)
 - Discs: **Burn Disc Image** burned the image as a file on a data disc. A single .iso, .cdr, .dmg, .cue or .toc on the deck is now burned sector for sector; .cdi, .gdi, .wbfs, .rvz and .chd are refused with a reason.
 - App: the Shortcuts action **Open Krouton Mastering Format** defaults to a format that exists (`data-hybrid`).
+- App: staging files, renaming the disc and editing the destination queue now save the session (debounced), so a crash right after staging keeps the files; the session also keeps each file's Mac/PC visibility and disc breaks. Saving no longer makes a bookmark for every staged file on the main thread.
+- App: adding folders, switching Burn tasks, restoring a session and opening a project read the disk off the main thread, so the window keeps responding while a large folder or a slow volume is read. The queue column and capacity bar read the mounted audio CD when a disc is inserted or ejected, not each time they are drawn.
+- Projects: a saved `.krut` records each file's path relative to the project, so a moved project folder still finds its files; an empty label title is no longer saved as the volume title.
+- Discs: a folder's size on disc rounds each file up to a whole sector, plus a sector per directory, instead of rounding the folder's total, which undercounted folders of small files.
 
 ### Removed
 - Depot: the made-up catalogue and placeholder images.
