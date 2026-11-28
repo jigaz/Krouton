@@ -120,8 +120,7 @@ enum LabelSuggester {
     @available(macOS 26, *)
     private static func ask(_ prompt: String) async throws -> Suggestion {
         let session = slot.takeSession()
-        let answer = try await session.respond(to: prompt, generating: LabelSuggestionAnswer.self,
-                                               options: GenerationOptions(sampling: .greedy)).content
+        let answer = try await session.respond(to: prompt, generating: LabelSuggestionAnswer.self).content
         return clamped(title: answer.title, subtitle: answer.subtitle, artworkQuery: answer.artworkQuery)
     }
     #endif

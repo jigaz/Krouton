@@ -168,8 +168,7 @@ enum TrackTitleTidier {
     @available(macOS 26, *)
     private static func ask(_ titles: [String]) async throws -> [String] {
         let session = slot.takeSession()
-        return try await session.respond(to: prompt(titles), generating: TrackTitlesAnswer.self,
-                                         options: GenerationOptions(sampling: .greedy)).content.titles
+        return try await session.respond(to: prompt(titles), generating: TrackTitlesAnswer.self).content.titles
     }
     #endif
 
