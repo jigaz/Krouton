@@ -2,12 +2,12 @@
 
 Krouton is one Swift package (`Package.swift`, tools version 6.0, Swift 6 language mode, warnings as errors, macOS 14 and later), an Xcode project for what SwiftPM can't build, and Krouton Server in Rust. This page says what each part does and which rules hold them together. [CONTRIBUTING.md](CONTRIBUTING.md) says how to check a change against them.
 
-The package has 22 targets:
+The package has 24 targets:
 
 - 10 library modules (1 to 10 below) and the app, `KroutonApp`, also a library: the 11 modules of `KroutonDomainIdentity.Module`.
 - `KroutonMain`, the executable `swift run Krouton` starts. It only starts `KroutonApp`.
 - `KroutonVerify`, the verification harness (`swift run krouton-verify`).
-- 9 test targets: one each for `OpticalCore`, `BurnKit`, `AudioKit`, `ImageKit`, `RescueKit`, `LabelKit`, `VideoKit` and `Persistence`, plus `KroutonVerifyTests`.
+- 11 test targets: one each for `OpticalCore`, `DriveKit`, `BurnKit`, `AudioKit`, `ImageKit`, `RescueKit`, `LabelKit`, `VideoKit`, `Persistence` and `KroutonApp`, plus `KroutonVerifyTests`. `NetworkSpool` has none of its own; `krouton-verify` checks it.
 
 CI builds and checks everything with Xcode 27.2 and Swift 6.4 on the `xcode-27` runner image (`Scripts/ci-select-xcode.sh`).
 

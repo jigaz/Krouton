@@ -83,7 +83,7 @@ cargo clippy --workspace --all-targets
 |---|---|
 | `Sources/` | The Swift package: ten library modules, the app (`KroutonApp`, a library started by `KroutonMain`) and the verification harness (`KroutonVerify`). See [ARCHITECTURE.md](ARCHITECTURE.md). |
 | `Sources/KroutonApp/Resources/Manual/` | The user manual in Markdown. The app shows it; `Scripts/build-manual.py` renders it into `docs/manual/`. |
-| `Tests/` | XCTest targets, one per module plus one for the harness. |
+| `Tests/` | XCTest targets, one per module except `NetworkSpool` (which `krouton-verify` checks), plus one for the harness. |
 | `krouton-server/` | Krouton Server (Rust): the `krsp` protocol crate, `server-core`, the binary and installers. |
 | `Vectors/` | Golden test vectors for the KRSP protocol, folder bundles and the UDF writer, checked by both Swift and Rust. |
 | `XcodeHost/` | The Xcode project spec (`project.yml`), the app's entry point, the widget extension, Info.plist and entitlements. |
