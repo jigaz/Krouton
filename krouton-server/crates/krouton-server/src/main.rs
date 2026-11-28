@@ -36,16 +36,25 @@ use std::time::Duration;
 const CONFIG_FILE: &str = "server.conf";
 
 fn main() -> ExitCode {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let home = take_option(&mut args, "--home").map_or_else(default_home, PathBuf::from);
+    match dispatch(std::env::args().skip(1).collect()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("krouton-server: {message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn dispatch(mut args: Vec<String>) -> Result<(), String> {
+    let home = take_option(&mut args, "--home")?.map_or_else(default_home, PathBuf::from);
     let command = if args.is_empty() { "help".to_string() } else { args.remove(0) };
-    let result = match command.as_str() {
+    match command.as_str() {
         "init" => init(&home, &mut args),
-        "run" => run(&home),
+        "run" => no_more(&args).and_then(|()| run(&home)),
         "pair" => pair(&home, &mut args),
-        "clients" => clients(&home),
+        "clients" => no_more(&args).and_then(|()| clients(&home)),
         "unpair" => unpair(&home, &args),
-        "check" => check(&home),
+        "check" => no_more(&args).and_then(|()| check(&home)),
         "version" | "--version" | "-V" => {
             println!("krouton-server {SERVER_VERSION} (KRSP v{})", krsp::frame::VERSION);
             Ok(())
@@ -55,13 +64,6 @@ fn main() -> ExitCode {
             Ok(())
         }
         other => Err(format!("Unknown command `{other}`. Run `krouton-server help`.")),
-    };
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("krouton-server: {message}");
-            ExitCode::FAILURE
-        }
     }
 }
 
@@ -82,23 +84,53 @@ fn print_help(home: &Path) {
     );
 }
 
-fn take_option(args: &mut Vec<String>, name: &str) -> Option<String> {
-    let i = args.iter().position(|a| a == name)?;
+// MARK: - Options
+
+/// Removes `name` and its value from `args`. `Ok(None)` if the option is absent; an error if it
+/// is given without a value, so `pair --minutes` cannot silently fall back to the default.
+fn take_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
+    let Some(i) = args.iter().position(|a| a == name) else { return Ok(None) };
     args.remove(i);
-    (i < args.len()).then(|| args.remove(i))
+    if i < args.len() && !args[i].starts_with("--") {
+        Ok(Some(args.remove(i)))
+    } else {
+        Err(format!("{name} needs a value"))
+    }
+}
+
+/// Fails on anything a command did not take, so a mistyped option is not silently ignored.
+fn no_more(args: &[String]) -> Result<(), String> {
+    match args.first() {
+        None => Ok(()),
+        Some(extra) => Err(format!("Unexpected argument `{extra}`. Run `krouton-server help`.")),
+    }
+}
+
+/// How long `pair` keeps the window open: 1 to 60 minutes, default 5.
+fn pairing_minutes(value: Option<&str>) -> Result<u64, String> {
+    let Some(value) = value else { return Ok(5) };
+    match value.parse::<u64>() {
+        Ok(minutes @ 1..=60) => Ok(minutes),
+        _ => Err(format!("--minutes must be a whole number from 1 to 60, not `{value}`")),
+    }
 }
 
 fn default_home() -> PathBuf {
-    if let Some(dir) = std::env::var_os("KROUTON_SERVER_HOME") {
+    default_home_from(|name| std::env::var_os(name))
+}
+
+/// The home directory when `--home` is not given: `$KROUTON_SERVER_HOME`, else the platform's
+/// service directory. `var` reads an environment variable (a parameter so tests need not set
+/// the process environment).
+fn default_home_from(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
+    if let Some(dir) = var("KROUTON_SERVER_HOME").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
     if cfg!(target_os = "macos") {
-        let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
+        let home = var("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
         home.join("Library/Application Support/Krouton Server")
     } else if cfg!(windows) {
-        std::env::var_os("ProgramData")
-            .map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from)
-            .join("Krouton Server")
+        var("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from).join("Krouton Server")
     } else {
         PathBuf::from("/var/lib/krouton-server")
     }
@@ -119,7 +151,7 @@ fn hex_groups(bytes: &[u8]) -> String {
 // MARK: - init
 
 fn init(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
-    let backend = match take_option(args, "--backend").as_deref() {
+    let backend = match take_option(args, "--backend")?.as_deref() {
         None | Some("auto") => BackendKind::Auto,
         Some("macos") => BackendKind::MacOs,
         Some("linux") => BackendKind::Linux,
@@ -127,7 +159,8 @@ fn init(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
         Some("simulate") => BackendKind::Simulate,
         Some(other) => return Err(format!("Unknown backend `{other}`")),
     };
-    let name = take_option(args, "--name");
+    let name = take_option(args, "--name")?;
+    no_more(args)?;
     std::fs::create_dir_all(home).map_err(|e| format!("Could not create {}: {e}", home.display()))?;
     let config_path = home.join(CONFIG_FILE);
     if config_path.exists() {
@@ -221,9 +254,8 @@ fn run(home: &Path) -> Result<(), String> {
 // MARK: - pair
 
 fn pair(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
-    let minutes: u64 = take_option(args, "--minutes")
-        .map_or(Ok(5), |m| m.parse().map_err(|_| "--minutes must be a number".to_string()))?
-        .clamp(1, 60);
+    let minutes = pairing_minutes(take_option(args, "--minutes")?.as_deref())?;
+    no_more(args)?;
     let config = load_config(home)?;
     if !home.join(crypto::IDENTITY_FILE).exists() {
         return Err(format!("{} has no keys yet. Run `krouton-server init` first.", home.display()));
@@ -345,6 +377,83 @@ fn check(home: &Path) -> Result<(), String> {
             println!("Problem: {p}");
         }
         Err(format!("{} problem(s) found", problems.len()))
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod cli_tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn options_are_taken_with_their_values() {
+        let mut a = args(&["--home", "/srv/k", "pair", "--minutes", "10"]);
+        assert_eq!(take_option(&mut a, "--home").unwrap().as_deref(), Some("/srv/k"));
+        assert_eq!(take_option(&mut a, "--minutes").unwrap().as_deref(), Some("10"));
+        assert_eq!(a, ["pair"]);
+        assert_eq!(take_option(&mut a, "--name").unwrap(), None);
+        assert_eq!(a, ["pair"]);
+    }
+
+    #[test]
+    fn an_option_without_a_value_is_an_error() {
+        for list in [&["pair", "--minutes"][..], &["--home", "--minutes", "5"][..]] {
+            let mut a = args(list);
+            let name = if list.contains(&"--home") { "--home" } else { "--minutes" };
+            assert!(take_option(&mut a, name).is_err(), "{list:?}");
+        }
+        assert!(dispatch(args(&["--home"])).is_err());
+    }
+
+    #[test]
+    fn extra_arguments_are_refused() {
+        assert!(no_more(&[]).is_ok());
+        assert!(no_more(&args(&["--minuts"])).is_err());
+        let tmp = server_core::testutil::TempDir::new("cli-extra");
+        let home = tmp.path().to_str().unwrap();
+        assert!(dispatch(args(&["--home", home, "pair", "--minuts", "5"])).is_err());
+        assert!(dispatch(args(&["--home", home, "clients", "now"])).is_err());
+        assert!(dispatch(args(&["--home", home, "frobnicate"])).is_err());
+    }
+
+    #[test]
+    fn pairing_minutes_are_1_to_60() {
+        assert_eq!(pairing_minutes(None), Ok(5));
+        assert_eq!(pairing_minutes(Some("1")), Ok(1));
+        assert_eq!(pairing_minutes(Some("60")), Ok(60));
+        for bad in ["0", "61", "999", "-1", "five", "", "2.5"] {
+            assert!(pairing_minutes(Some(bad)).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn default_home_honours_krouton_server_home() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| OsString::from(v))
+        };
+        assert_eq!(
+            default_home_from(env(&[("KROUTON_SERVER_HOME", "/opt/burner"), ("HOME", "/Users/x")])),
+            PathBuf::from("/opt/burner")
+        );
+        // Unset or empty: the platform's service directory.
+        let platform = default_home_from(env(&[("HOME", "/Users/x"), ("ProgramData", r"D:\Data")]));
+        assert_eq!(
+            default_home_from(env(&[("KROUTON_SERVER_HOME", ""), ("HOME", "/Users/x"), ("ProgramData", r"D:\Data")])),
+            platform
+        );
+        let expected = if cfg!(target_os = "macos") {
+            PathBuf::from("/Users/x/Library/Application Support/Krouton Server")
+        } else if cfg!(windows) {
+            PathBuf::from(r"D:\Data").join("Krouton Server")
+        } else {
+            PathBuf::from("/var/lib/krouton-server")
+        };
+        assert_eq!(platform, expected);
     }
 }
 
