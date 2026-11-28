@@ -6,6 +6,12 @@ import SwiftUI
 
 // MARK: - Guided Tours
 
+extension Notification.Name {
+    /// Posted by the multi-disc tour's "Show the Sector Map" step; the data workspace opens its
+    /// LBA Sector Map popover next to the highlighted deck. (The View menu item uses a sheet.)
+    static let kroutonTourShowSectorMap = Notification.Name("krouton.tour.showSectorMap")
+}
+
 /// The part of the main window a tour step highlights.
 enum TutorialTargetZone: String, Sendable, Equatable {
     case leftFormatSidebar
@@ -128,7 +134,7 @@ final class TutorialController {
         case (.multiBurnerPool, 2):
             store.autoLoadNextDiscBatchMode.toggle()
         case (.multiDiscSpanning, 1):
-            NotificationCenter.default.post(name: .kroutonMenuInspectHybridLBA, object: nil)
+            NotificationCenter.default.post(name: .kroutonTourShowSectorMap, object: nil)
         case (.polarLabelStudio, 1):
             store.labelShowAlignmentGrid.toggle()
         default:
