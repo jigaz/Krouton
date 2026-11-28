@@ -183,7 +183,7 @@ extension SettingsWindowView {
     private var generalPaneBottomSection: some View {
         VStack(alignment: .leading, spacing: 14) {
 
-            settingsCard(title: "Sidebar & Language") {
+            settingsCard(title: "Sidebar") {
                 HStack {
                     Text(KroutonL10n.tr("Sidebar icon size"))
                         .fontWeight(.medium)
@@ -196,24 +196,6 @@ extension SettingsWindowView {
                     .labelsHidden()
                     .frame(width: 140)
                 }
-                Divider()
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(KroutonL10n.tr("Application Language"))
-                            .fontWeight(.medium)
-                        Text(KroutonL10n.tr("Takes effect the next time Krouton opens. Only a few labels are translated so far; the rest stays in English."))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Picker("", selection: Bindable(store).appLanguage) {
-                        ForEach(AppLanguage.allCases) { lang in
-                            Text(lang.rawValue).tag(lang)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 210)
-                }
             }
 
             settingsCard(title: "iCloud") {
@@ -223,12 +205,15 @@ extension SettingsWindowView {
             settingsCard(title: "Startup & Units") {
                 HStack {
                     Toggle(KroutonL10n.tr("Reopen the last task and its staged files at launch (after a crash, Krouton asks first)"), isOn: Bindable(store).rememberLastTaskOnLaunch)
+                    #if DEBUG
                     Spacer()
+                    // For testing the crash-recovery prompt; not in release builds.
                     Button(KroutonL10n.tr("Show the Restore Prompt")) {
                         CrashRecoveryController.shared.simulateUncleanCrashFlagForTesting(store: store)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                    #endif
                 }
                 Divider()
                 HStack {

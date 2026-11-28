@@ -171,10 +171,6 @@ extension SettingsWindowView {
                 }
             }
 
-            settingsCard(title: "Sound Lab") {
-                SoundCueBoardView(accent: store.activeAccent)
-            }
-
             settingsCard(title: "Display") {
                 Toggle(KroutonL10n.tr("Increase contrast: stronger borders in the Format Chooser, track lists and Phase Scope"), isOn: Bindable(store).a11yIncreaseContrast)
                 Text(KroutonL10n.tr("Reduce Motion in System Settings › Accessibility › Display turns off Krouton's animations."))

@@ -40,23 +40,23 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     var searchKeywords: String {
         switch self {
         case .general:
-            return "general icloud sync other macs theme appearance accent color multicolor harmony tint icon widget style dark light auto folder color sidebar language localization startup remember crash recovery units base-10 binary lba scratch disk cache purge permissions mmc fskit"
+            return "general icloud sync other macs theme appearance accent color multicolor harmony tint icon widget style dark light auto folder color sidebar startup remember crash recovery units base-10 binary lba scratch disk cache purge permissions mmc"
         case .formatChooser:
             return "format chooser table columns show visible iso-9660 joliet udf m-disc red book audio cd dvd blu-ray bdxl wii gamecube ps1 ps2 xbox laser capacity year"
         case .discImageDepot:
-            return "disc image depot subscribed channels repositories rescue linux vintage mac console homebrew cover discs sha-256 pgp verify virtualization vm test-boot el torito uefi custom manifest feed url"
+            return "disc image depot subscribed channels repositories rescue linux vintage mac console homebrew cover discs sha-256 verify el torito uefi custom feed url"
         case .audioVideo:
-            return "audio video red book cd crossfade overlap bpm beat grid soundanalysis car-stereo safe mp3 id3v2.3 authoring menu first play videotoolbox 2-pass vbr fit-to-disc compression dvd-9 dvd-5 bd-50 bd-25 shrink preserve menus strip foreign dubs hardware software decoder codec matrix"
+            return "audio video red book cd crossfade overlap bpm car-stereo safe mp3 id3v2.3 authoring menu first play videotoolbox vbr fit-to-disc compression dvd-9 dvd-5 bd-50 bd-25 shrink preserve menus hardware software decoder codec matrix"
         case .rippingTranscoding:
-            return "ripping transcoding optical drive sample read offset correction error recovery paranoia scratched sector retries accuraterip musicbrainz cue sheet log video extraction deinterlacing dolby atmos truehd dts-hd smart file track naming pattern token builder"
+            return "ripping transcoding optical drive sample read offset correction error recovery scratched sector retries accuraterip musicbrainz cue sheet log video extraction smart file track naming pattern token builder"
         case .burnersNetwork:
             return "burners network connected optical drives iokit discrecording bus rescan quick erase rw eject headless lan spool daemon 7420 mdns calibrate cache diagnostic bundle telemetry retention share auto-load next disc hands-free duplication countdown"
         case .labelsPrinters:
-            return "labels printers saved disc label geometry tray offset presets epson ecotank et-8550 outer inner hub hole diameter mm automatic artwork lookup apple vision subject detection hole-avoidance musicbrainz itunes tvmaze gametdb tmdb fanart api key"
+            return "labels printers saved disc label geometry tray offset presets epson ecotank et-8550 outer inner hub hole diameter mm automatic artwork lookup apple vision subject detection musicbrainz itunes"
         case .notifications:
-            return "notifications menu bar progress live status alerts macos banner audio sound effect telemetry feed test alert"
+            return "notifications menu bar progress live status alerts macos banner audio sound effect synth system sounds pitch reverse lo-fi telemetry feed test alert"
         case .accessibilityLanguage:
-            return "accessibility language voiceover spoken hardware telemetry speech acoustic soundboard dsp lab display increase contrast differentiate without color reduce motion internationalization foreign languages locale english japanese german french spanish chinese korean"
+            return "accessibility language voiceover spoken hardware telemetry speech display increase contrast reduce motion internationalization foreign languages locale english japanese german french spanish chinese korean"
         case .storageAndReset:
             return "storage reset defaults clear empty caches cache purge disk space session forget burn history journal servers pairing identity keychain start over factory"
         }
