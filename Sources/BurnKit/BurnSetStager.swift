@@ -1,4 +1,3 @@
-import CryptoKit
 import Darwin
 import Foundation
 import ImageKit
@@ -165,44 +164,23 @@ public enum BurnSetStager {
         return (copied.byteCount, copied.sha256Hex, .streamedCopy)
     }
 
+    /// Hashes the staged clone: 4 MiB reads into one buffer, uncached (`StreamingFileIO`).
     static func hashStagedFile(at url: URL) throws -> (byteCount: Int64, sha256Hex: String) {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        var total: Int64 = 0
-        while let chunk = try handle.read(upToCount: 512 * 1024), !chunk.isEmpty {
-            hasher.update(data: chunk)
-            total += Int64(chunk.count)
-        }
-        return (total, hasher.finalize().map { String(format: "%02x", $0) }.joined())
+        let digest = try StreamingFileIO.sha256(ofFileAt: url)
+        return (digest.byteCount, digest.hex)
     }
 
-    /// Streams `sourceURL` into `destinationURL` in 256 KiB chunks, hashing the exact bytes
-    /// written, so the file is read once and can't change between hashing and staging.
+    /// Streams `sourceURL` into `destinationURL` in 4 MiB chunks, hashing the exact bytes
+    /// written, so the file is read once and can't change between hashing and staging. The copy
+    /// is preallocated and neither file fills the cache (`StreamingFileIO.copy`).
     static func copyAndHashSinglePass(from sourceURL: URL, to destinationURL: URL) throws -> (byteCount: Int64, sha256Hex: String) {
         let fm = FileManager.default
         try fm.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if fm.fileExists(atPath: destinationURL.path) {
             try fm.removeItem(at: destinationURL)
         }
-        let inHandle = try FileHandle(forReadingFrom: sourceURL)
-        defer { try? inHandle.close() }
-        fm.createFile(atPath: destinationURL.path, contents: nil)
-        let outHandle = try FileHandle(forWritingTo: destinationURL)
-        defer { try? outHandle.close() }
-
-        var hasher = SHA256()
-        var totalBytes: Int64 = 0
-        let chunkSize = 256 * 1024
-        while true {
-            guard let chunk = try inHandle.read(upToCount: chunkSize), !chunk.isEmpty else { break }
-            hasher.update(data: chunk)
-            try outHandle.write(contentsOf: chunk)
-            totalBytes += Int64(chunk.count)
-        }
-        try outHandle.synchronize()
-        let digestHex = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-        return (totalBytes, digestHex)
+        let copied = try StreamingFileIO.copy(from: sourceURL, to: destinationURL, hashing: true)
+        return (copied.byteCount, copied.sha256Hex ?? "")
     }
 
     /// Stages all discs of a spanned set in two phases:

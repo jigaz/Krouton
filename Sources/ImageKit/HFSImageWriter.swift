@@ -69,7 +69,7 @@ public enum HFSImageWriter {
 
     /// Writes `folder` as an HFS volume named `label` inside an Apple Partition Map at `output`.
     /// `now` and `timeZone` set the volume's dates, so tests are repeatable. `isCancelled` is
-    /// checked before each file and each megabyte; by default it is the calling task's
+    /// checked before each file and each 4 MiB; by default it is the calling task's
     /// cancellation, so cancelling the task stops the build, removes the partial image and
     /// throws `CancellationError`.
     @discardableResult
@@ -123,6 +123,7 @@ public enum HFSImageWriter {
         do {
             let out = try FileHandle(forWritingTo: output)
             defer { try? out.close() }
+            StreamingFileIO.preallocate(fileDescriptor: out.fileDescriptor, byteCount: Int64(imageSectors * 512))
             try write(items, to: out, catalog: catalog, extents: extents,
                       geometry: Geometry(blockSize: blockSize, totalBlocks: totalBlocks, usedBlocks: Int(next),
                                          bitmapSectors: bitmapSectors, firstBlockSector: firstBlockSector,
@@ -278,15 +279,9 @@ public enum HFSImageWriter {
 
     static func copy(_ url: URL, to out: FileHandle, at offset: UInt64, length: UInt64,
                      isCancelled: () -> Bool = { false }) throws {
-        guard let input = try? FileHandle(forReadingFrom: url) else { throw HFSError.unreadable(url.lastPathComponent) }
-        defer { try? input.close() }
-        try out.seek(toOffset: offset)
-        var left = length
-        while left > 0, let chunk = try input.read(upToCount: Int(min(left, 1 << 20))), !chunk.isEmpty {
-            if isCancelled() { throw CancellationError() }
-            try out.write(contentsOf: chunk)
-            left -= UInt64(chunk.count)
-        }
+        guard FileManager.default.isReadableFile(atPath: url.path) else { throw HFSError.unreadable(url.lastPathComponent) }
+        // Positioned 4 MiB writes from one reused buffer, uncached (`StreamingFileIO`).
+        _ = try StreamingFileIO.copyRange(of: url, into: out, at: offset, length: length, isCancelled: isCancelled)
     }
 
     // MARK: - Names and Times

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import ImageKit
 import OpticalCore
 import os
 
@@ -10,7 +11,7 @@ import os
 public enum DiscReadbackVerifier {
     /// The sector size reads are aligned to.
     public static let sectorSize = 2048
-    static let sectorsPerRead = 512 // 1 MiB
+    static let sectorsPerRead = 2048 // 4 MiB
 
     /// Reads `byteCount` bytes from both `deviceURL` and `imageURL` once, in step.
     /// - Throws: `.verifyMismatch` with the first sector that differs or cannot be read;
@@ -30,6 +31,8 @@ public enum DiscReadbackVerifier {
             throw BurnFailure.writeError(sense: "Could not reopen the image for verification: \(error.localizedDescription)")
         }
         defer { try? image.close() }
+        // Read once, end to end: keep a multi-GB image from pushing the user's files out of memory.
+        StreamingFileIO.disableCaching(fileDescriptor: image.fileDescriptor)
         do {
             device = try FileHandle(forReadingFrom: deviceURL)
         } catch {

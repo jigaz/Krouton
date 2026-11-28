@@ -53,7 +53,7 @@ public enum UDFImageWriter {
     /// Writes the image of `folder` to `output`. `now` (Unix seconds) dates the volume. `leaveOut`
     /// drops a file or folder by its path from `folder` (as `BDMV/STREAM/.DS_Store`); by default
     /// everything goes in, which is what Krouton Server's writer does. `isCancelled` is checked
-    /// before each megabyte; by default it is the calling task's cancellation, so cancelling the
+    /// before each 4 MiB; by default it is the calling task's cancellation, so cancelling the
     /// task stops the build, removes the partial image and throws `CancellationError`.
     public static func build(
         folder: URL,
@@ -78,9 +78,13 @@ public enum UDFImageWriter {
         do {
             let handle = try FileHandle(forWritingTo: output)
             defer { try? handle.close() }
+            // The size is known: reserve the blocks in one go (contiguous where the volume can),
+            // then write the files' bytes uncached so a 50 GB image doesn't evict the user's files.
+            StreamingFileIO.preallocate(fileDescriptor: handle.fileDescriptor, byteCount: Int64(layout.totalSectors * 2048))
             try handle.truncate(atOffset: layout.totalSectors * 2048)
             var image = SectorFile(handle: handle, layout: layout)
             try writeVolume(&image, nodes: nodes, layout: layout, volume: volume, label: label, now: now)
+            StreamingFileIO.disableCaching(fileDescriptor: handle.fileDescriptor)
             try copyContents(&image, nodes: nodes, layout: layout, progress: progress, isCancelled: isCancelled)
             try handle.synchronize()
         } catch {
@@ -402,20 +406,14 @@ public enum UDFImageWriter {
         let total = max(1, nodes.reduce(UInt64(0)) { $0 + $1.size })
         var done: UInt64 = 0
         for (i, node) in nodes.enumerated() where !node.isDir && node.size > 0 {
-            let source = try FileHandle(forReadingFrom: node.url)
-            defer { try? source.close() }
-            try image.handle.seek(toOffset: (partitionStart + UInt64(layout.fileBlock[i])) * 2048)
-            var left = node.size
-            while left > 0 {
-                if isCancelled() { throw CancellationError() }
-                guard let chunk = try source.read(upToCount: Int(min(left, 1 << 20))), !chunk.isEmpty else {
-                    throw UDFError.changed(node.name)
-                }
-                try image.handle.write(contentsOf: chunk)
-                left -= UInt64(chunk.count)
-                done += UInt64(chunk.count)
+            let offset = (partitionStart + UInt64(layout.fileBlock[i])) * 2048
+            let copied = try StreamingFileIO.copyRange(
+                of: node.url, into: image.handle, at: offset, length: node.size, isCancelled: isCancelled
+            ) { count in
+                done += UInt64(count)
                 progress(Double(done) / Double(total))
             }
+            guard copied == node.size else { throw UDFError.changed(node.name) }
         }
     }
 }
