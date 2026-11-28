@@ -147,7 +147,8 @@ extension DriveController {
         outputPathString: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
-        isExecutingQueue = true
+        // hdiutil can't be stopped part-way: the bank stays busy until it ends, even after Abort.
+        holdBankWork()
         jobStartTime = Date()
         speedSamples = []
         activeJobPhase = "Staging Hybrid Volume Tree..."
@@ -200,7 +201,7 @@ extension DriveController {
                 activeJobProgress = 1.0
                 activeJobPhase = "Disc Image Created Successfully"
                 activeJobDetail = expandedPath
-                isExecutingQueue = false
+                releaseBankWork()
                 /* Acoustic cue handled by KroutonApp UI layer */
                 let report = BurnSessionReport(
                     isSuccess: true,
@@ -220,7 +221,7 @@ extension DriveController {
                 self.completionReport = report
                 return report
             } else {
-                isExecutingQueue = false
+                releaseBankWork()
                 activeJobPhase = "Image Creation Failed (Code \(status))"
                 let report = BurnSessionReport(
                     isSuccess: false,
@@ -242,7 +243,7 @@ extension DriveController {
             }
         } catch {
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
-            isExecutingQueue = false
+            releaseBankWork()
             activeJobPhase = "Error: \(error.localizedDescription)"
             let report = BurnSessionReport(
                 isSuccess: false,

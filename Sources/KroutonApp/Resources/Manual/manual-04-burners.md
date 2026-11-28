@@ -32,6 +32,8 @@ The pool header switches between:
 
 Turn on **Auto-Load Next Disc** in Settings › Burners & Network to make a hands-free duplicator: Krouton ejects each finished disc and starts the next as soon as you put a fresh blank in.
 
+If another job has the drives when the countdown ends, such as the next card of **Run All**, the copy waits for it and starts when it finishes; the card says so. **Abort** while it waits, or **Cancel Batch**, ends the run. Krouton builds a disc image (UDF, HFS or Blu-ray), an audio CD's tracks or an MP3 CD's folder once for all of a card's copies, and builds it again only if the files or the settings it was made from change. It is deleted when the last copy is done or the run is cancelled.
+
 Several USB burners on one Mac compete for power and bandwidth. Krouton starts them 10 seconds apart, so their laser calibrations don't all draw power at once, and holds back the next drive while one that is already burning runs short of data.
 
 ## Old DVD players and game consoles

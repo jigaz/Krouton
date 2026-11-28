@@ -66,6 +66,8 @@ struct CopyAndRipWorkspaceView: View {
     @State var cdInfoDiscTotal: String = "1"
     @State var cdInfoIsCompilation: Bool = false
     @State var videoExtractTitles: [VideoExtractTitleItem] = []
+    /// A lower video bitrate to offer after a shrink came out larger than a DVD-5.
+    @State var shrinkRetryKbps: Int? = nil
 
     var body: some View {
         let isShrinkTask = (store.selectedCopyTaskID == .duplicateDisc)
@@ -286,9 +288,15 @@ struct CopyAndRipWorkspaceView: View {
             MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 14) {
-                        Toggle(KroutonL10n.tr("Fit Dual-Layer DVD-9 (8.5 GB) onto Single-Layer DVD-5 (4.7 GB)"), isOn: Bindable(store).fitToDiscDVD9Shrink).toggleStyle(.checkbox).font(.caption.bold())
+                        Toggle(KroutonL10n.tr("Fit Dual-Layer DVD-9 (8.5 GB) onto Single-Layer DVD-5 (4.7 GB) (Experimental)"), isOn: Bindable(store).fitToDiscDVD9Shrink).toggleStyle(.checkbox).font(.caption.bold())
                         Toggle(KroutonL10n.tr("Keep the DVD menus (off: the disc plays every title in order)"), isOn: Bindable(store).preserveMenusAndExtras).toggleStyle(.checkbox).font(.caption)
                         Spacer()
+                    }
+                    Text("Experimental: each chapter is re-encoded on its own, so a player may pause briefly between chapters, and titles with several camera angles can't be shrunk. It hasn't been checked on many players, so play the image before burning.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let kbps = shrinkRetryKbps {
+                        Button("Shrink Again at \(kbps) kbps") { startVideoOrDiscExtraction(isShrinkTask: true) }
+                            .buttonStyle(.bordered).controlSize(.small).disabled(isRippingCD)
                     }
                     Text(String(format: "VideoKit Requantizer Ratio: %.1f%% • Output: %.2f GB • Requantize: %@", plan.requantizationRatio * 100.0, Double(plan.estimatedOutputBytes) / 1_000_000_000.0, plan.requiresRequantization ? "ACTIVE" : "PASSTHROUGH"))
                         .font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent)

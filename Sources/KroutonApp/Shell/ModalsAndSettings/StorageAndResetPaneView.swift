@@ -63,7 +63,7 @@ struct StorageAndResetPaneView: View {
                 Divider()
                 row(.forgetSession, detail: KroutonL10n.tr("What Krouton restores when it opens (General › Remember)."), size: usage.session)
                 Divider()
-                row(.clearBurnHistory, detail: KroutonL10n.tr("Lets Krouton tell you about a burn a crash interrupted."), size: usage.burnHistory)
+                row(.clearBurnHistory, detail: KroutonL10n.tr("Lets Krouton tell you, at the next launch, about a burn on this Mac that a crash or power loss interrupted."), size: usage.burnHistory)
             }
             card(KroutonL10n.tr("Settings")) {
                 row(.resetSettings, detail: KroutonL10n.tr("Every choice in these Settings, back to a first launch."))

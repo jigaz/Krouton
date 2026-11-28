@@ -178,7 +178,7 @@ extension StateStore {
         case .copy:
             switch selectedCopyTaskID {
             case .ripAudioCD:
-                if let cd = MountedAudioCDReader.scanMountedAudioCD() { return "Audio Rip Ready • \(cd.tracks.count) Red Book Tracks (\(ByteCountFormatter.string(fromByteCount: cd.totalPCMBytes, countStyle: .file)))" }
+                if let cd = mountedAudioCD { return "Audio Rip Ready • \(cd.tracks.count) Red Book Tracks (\(ByteCountFormatter.string(fromByteCount: cd.totalPCMBytes, countStyle: .file)))" }
                 return "Audio Rip Ready • Insert Red Book Audio CD"
             case .extractVideoDisc:
                 return "Video Extract • \(stagedFiles.count) Source(s) (\(ByteCountFormatter.string(fromByteCount: totalStagedBytes, countStyle: .file)))"
@@ -328,6 +328,28 @@ extension StateStore {
             }
         case .label:
             destinationQueue.append(.label(.pdfVector))
+        }
+    }
+}
+
+// MARK: - The Mounted Audio CD
+
+@MainActor
+extension StateStore {
+    /// Reads the mounted audio CD again when the discs mounted from the drives change (a disc
+    /// inserted or ejected), off the main actor, and keeps it in `mountedAudioCD` for the queue
+    /// column and the capacity bar, which used to read it each time they were drawn.
+    func refreshMountedAudioCD(drives: [OpticalDriveInfo]) {
+        let volumeKey = drives.flatMap(\.mountedVolumes).map(\.mountPath).sorted()
+        guard volumeKey != mountedAudioCDVolumeKey else { return }
+        mountedAudioCDVolumeKey = volumeKey
+        mountedAudioCDScan?.cancel()
+        mountedAudioCDScan = Task { @MainActor [weak self] in
+            let snapshot = await Task.detached(priority: .utility) {
+                MountedAudioCDReader.scanMountedAudioCD()
+            }.value
+            guard !Task.isCancelled, let self, self.mountedAudioCD != snapshot else { return }
+            self.mountedAudioCD = snapshot
         }
     }
 }

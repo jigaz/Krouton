@@ -1,4 +1,5 @@
 import AudioKit
+import BurnKit
 import DriveKit
 import Foundation
 import Observation
@@ -28,6 +29,13 @@ final class CrashRecoveryController {
         schemaVersion: 3
     )
     @ObservationIgnored public lazy var burnJournal = BurnJournal(directory: sessionDirectory)
+    /// One bookmark per staged file, made off the main actor and kept between saves.
+    @ObservationIgnored private let referenceCache = FileReferenceCache()
+    /// The save being prepared; the next one waits for it, so saves reach the store in order.
+    @ObservationIgnored private var lastSaveTask: Task<Void, Never>?
+    /// True while a saved session is being put back, so a half-restored workspace isn't saved
+    /// over it.
+    @ObservationIgnored private var isRestoringSession = false
 
     private var didEvaluateLaunch: Bool = false
 
@@ -44,7 +52,9 @@ final class CrashRecoveryController {
             queue: .main
         ) { _ in
             Task { @MainActor in
-                CrashRecoveryController.shared.saveCurrentState(from: WindowRouter.shared.store)
+                if let save = CrashRecoveryController.shared.saveCurrentState(from: WindowRouter.shared.store) {
+                    await save.value
+                }
                 await CrashRecoveryController.shared.flushNow()
             }
         }
@@ -111,30 +121,51 @@ final class CrashRecoveryController {
             if !unfinished.isEmpty {
                 interruptedBurns = unfinished
             }
+            // Only after the last run's burns were read: a burn of this run is never reported as
+            // interrupted while it is still going.
+            BurnCoordinator.shared.journal = QueueBurnJournalWriter(journal: burnJournal)
 
             try? await Task.sleep(for: .seconds(30))
             runLock?.markStable()
         }
     }
 
-    func saveCurrentState(from store: StateStore) {
-        guard store.rememberLastTaskOnLaunch, !showCrashRecoveryPrompt else { return }
-        let paths = store.stagedFiles.map { $0.url.path }
-        let refs = store.stagedFiles.map { FileReference(url: $0.url) }
-        let snap = PersistedSessionSnapshot(
+    /// Hands the workspace to the session store, which writes it once changes stop. The
+    /// staged files' bookmarks are made off the main actor, and only for files staged since the
+    /// last save. Most callers go through `StateStore.scheduleSessionSave()`; await the
+    /// returned task before `flushNow()` to write this state.
+    @discardableResult
+    func saveCurrentState(from store: StateStore) -> Task<Void, Never>? {
+        guard store.rememberLastTaskOnLaunch, !showCrashRecoveryPrompt, !isRestoringSession else { return nil }
+        let snap = snapshot(of: store, fileReferences: [])
+        let urls = store.stagedFiles.map(\.url)
+        let previous = lastSaveTask
+        let cache = referenceCache
+        let target = sessionStore
+        let task = Task.detached(priority: .utility) {
+            if let previous { await previous.value }
+            var complete = snap
+            complete.fileReferences = await cache.references(for: urls)
+            await target.scheduleSave(complete)
+        }
+        lastSaveTask = task
+        return task
+    }
+
+    /// The workspace as a saved session, with `fileReferences` as given.
+    private func snapshot(of store: StateStore, fileReferences: [FileReference]) -> PersistedSessionSnapshot {
+        PersistedSessionSnapshot(
             selectedCategoryRaw: store.selectedCategory.rawValue,
             selectedTaskID: store.selectedTaskID,
             discVolumeTitle: store.discVolumeTitle,
             discPerformer: store.discPerformer,
             discMCNBarcode: store.discMCNBarcode,
-            stagedFilePaths: paths,
-            fileReferences: refs,
+            stagedFilePaths: store.stagedFiles.map { $0.url.path },
+            fileReferences: fileReferences,
+            stagedFileFlags: store.stagedFiles.map { StagedFileFlags($0) },
             audioProject: store.audioController.project,
             destinationQueue: store.destinationQueue
         )
-        Task {
-            await sessionStore.scheduleSave(snap)
-        }
     }
 
     func flushNow() async {
@@ -182,33 +213,24 @@ final class CrashRecoveryController {
         }
     }
 
-    func acknowledgeInterruptedBurns() {
-        let jobs = interruptedBurns
-        interruptedBurns.removeAll()
+    /// The banner's Dismiss: closes the burn's journal entry, so it isn't reported again, and
+    /// shows the next interrupted burn, if there is one.
+    func acknowledgeInterruptedBurn(_ job: BurnJournalRecord) {
+        interruptedBurns.removeAll { $0.jobID == job.jobID }
         Task {
-            try? await burnJournal.acknowledge(jobs)
+            try? await burnJournal.acknowledge([job])
         }
     }
 
     func simulateUncleanCrashFlagForTesting(store: StateStore) {
-        let paths = store.stagedFiles.map { $0.url.path }
-        let refs = store.stagedFiles.map { FileReference(url: $0.url) }
-        pendingSnapshot = PersistedSessionSnapshot(
-            selectedCategoryRaw: store.selectedCategory.rawValue,
-            selectedTaskID: store.selectedTaskID,
-            discVolumeTitle: store.discVolumeTitle,
-            discPerformer: store.discPerformer,
-            discMCNBarcode: store.discMCNBarcode,
-            stagedFilePaths: paths,
-            fileReferences: refs,
-            audioProject: store.audioController.project,
-            destinationQueue: store.destinationQueue
-        )
+        pendingSnapshot = snapshot(of: store, fileReferences: store.stagedFiles.map { FileReference(url: $0.url) })
         crashReasonText = "Simulated crash-loop recovery prompt (RunLock + SessionStore)."
         showCrashRecoveryPrompt = true
     }
 
     private func applySnapshotAsync(_ snap: PersistedSessionSnapshot, to store: StateStore) async {
+        isRestoringSession = true
+        defer { isRestoringSession = false }
         if let cat = SidebarGroup(rawValue: snap.selectedCategoryRaw) {
             store.selectedCategory = cat
         }
@@ -226,16 +248,24 @@ final class CrashRecoveryController {
             : snap.stagedFilePaths.map { FileReference(url: URL(fileURLWithPath: $0)) }
 
         let resolutions = await sessionStore.resolve(refs, timeoutPerFile: 2.0)
-        var restoredEntries: [StagedFileEntry] = []
+        var found: [(index: Int, url: URL)] = []
         var missingPaths: [String] = []
-
-        for res in resolutions {
+        for (index, res) in resolutions.enumerated() {
             switch res {
             case .found(let url):
-                restoredEntries.append(DriveController.inspectFileOrFolder(url: url))
+                found.append((index: index, url: url))
             case .missing(let path):
                 missingPaths.append(path)
             }
+        }
+        // Reading a folder walks all of it, so it happens off the main actor.
+        let foundURLs = found.map { $0.url }
+        let inspected = await Task.detached(priority: .userInitiated) {
+            foundURLs.map { DriveController.inspectFileOrFolder(url: $0) }
+        }.value
+        let flags = snap.stagedFileFlags ?? []
+        let restoredEntries = zip(found, inspected).map { item, entry in
+            flags.indices.contains(item.index) ? flags[item.index].applied(to: entry) : entry
         }
         if !restoredEntries.isEmpty {
             store.stagedFiles = restoredEntries

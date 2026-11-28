@@ -29,6 +29,9 @@ struct ProjectSourceRecord: Codable, Hashable, Sendable {
     /// A manual disc break before this source. Optional so files saved before it existed read
     /// as they are (no break) instead of being reported as repaired.
     var startsNewDisc: Bool?
+    /// A folder's sectors with each file rounded up (`StagedFileEntry.measuredSectors`); nil in
+    /// files saved before it existed, and for files.
+    var measuredSectors: Int64?
 
     static func redactHomePath(_ rawPath: String) -> String {
         let normalized = KrutSecurity.normalizeCrossFilesystemPath(rawPath)
@@ -57,6 +60,7 @@ struct ProjectSourceRecord: Codable, Hashable, Sendable {
         self.showOnMac = entry.showOnMac
         self.showOnPC = entry.showOnPC
         self.startsNewDisc = entry.startsNewDisc
+        self.measuredSectors = entry.measuredSectors
     }
 
     /// 4-tier cross-filesystem resolver (APFS Inode -> Safe Relative Path -> Case-Insensitive ext4/Btrfs/NTFS -> Expanded '~' Path)
@@ -227,14 +231,14 @@ extension StateStore {
         let resolvedLines: [String] = !stagedFiles.isEmpty
             ? stagedFiles.prefix(8).enumerated().map { idx, f in String(format: "%02d. %@", idx + 1, f.name) }
             : redBookTracks.prefix(8).map { $0.title }
-        let effectiveLabelTitle = (self.labelDiscTitle.isEmpty && discVolumeTitle != "KROUTON_DISC" && !discVolumeTitle.isEmpty)
-            ? discVolumeTitle
-            : self.labelDiscTitle
+        // The label's own title as typed: an empty one stays empty rather than taking the
+        // volume title, so reopening the project doesn't give the label a title it never had.
+        let labelTitle = self.labelDiscTitle
 
         let (r1, g1, b1, a1) = ColorMath.extractSRGB(self.labelBgPrimaryColor)
         let (r2, g2, b2, a2) = ColorMath.extractSRGB(self.labelBgSecondaryColor)
         var embeddedLabel = EmbeddedLabelSpec(
-            primaryArcTitle: effectiveLabelTitle,
+            primaryArcTitle: labelTitle,
             bottomSubtitle: self.labelSubtitle,
             performer: discPerformer,
             mcnCatalogBarcode: discMCNBarcode,
@@ -280,7 +284,7 @@ extension StateStore {
             discPerformer: discPerformer,
             discMCNBarcode: discMCNBarcode,
             discLabel: embeddedLabel,
-            labelDiscTitle: effectiveLabelTitle,
+            labelDiscTitle: labelTitle,
             labelSubtitle: self.labelSubtitle,
             labelTemplateRaw: self.selectedLabelTemplate.rawValue,
             labelPresetIndex: self.selectedLabelPresetIndex,
@@ -291,90 +295,6 @@ extension StateStore {
         )
     }
 
-    func applyProjectManifest(_ manifest: ProjectManifest, projectURL: URL? = nil, driveController: DriveController? = nil) {
-        if let cat = SidebarGroup(rawValue: manifest.selectedCategoryRaw) {
-            selectedCategory = cat
-        }
-        selectedTaskID = manifest.selectedTaskID
-        discVolumeTitle = manifest.discVolumeTitle
-        discPerformer = manifest.discPerformer
-        discMCNBarcode = manifest.discMCNBarcode
-        let lbl = manifest.discLabel
-        self.labelDiscTitle = !lbl.primaryArcTitle.isEmpty ? lbl.primaryArcTitle : manifest.labelDiscTitle
-        self.labelSubtitle = !lbl.bottomSubtitle.isEmpty ? lbl.bottomSubtitle : manifest.labelSubtitle
-        if let tpl = LabelTemplate(rawValue: lbl.templateStyleRaw) ?? LabelTemplate(rawValue: manifest.labelTemplateRaw) {
-            self.selectedLabelTemplate = tpl
-        }
-        self.selectedLabelPresetIndex = min(max(0, manifest.labelPresetIndex), max(0, self.labelPresets.count - 1))
-        self.labelShowTracklistOnDisc = lbl.showTracklistOnDisc
-        self.labelBackgroundStyle = lbl.backgroundStyle
-        self.labelBgPrimaryColor = Color(red: lbl.backgroundPrimaryColor.r, green: lbl.backgroundPrimaryColor.g, blue: lbl.backgroundPrimaryColor.b, opacity: lbl.backgroundPrimaryColor.a)
-        self.labelBgSecondaryColor = Color(red: lbl.backgroundSecondaryColor.r, green: lbl.backgroundSecondaryColor.g, blue: lbl.backgroundSecondaryColor.b, opacity: lbl.backgroundSecondaryColor.a)
-        self.labelGradientAngle = lbl.gradientAngleDegrees
-        self.labelTopArcRadiusMM = lbl.topArcRadiusMM
-        self.labelBottomArcRadiusMM = lbl.bottomArcRadiusMM
-        self.labelArcLetterSpacing = lbl.arcLetterSpacing
-        self.labelVectorShapes = lbl.vectorShapeLayers
-        self.labelTextElements = lbl.textElements
-        self.labelGradientMidpoint = lbl.gradientMidpointRatio
-        self.labelBgAdjustments = lbl.bgAdjustments
-        self.labelGPUSeedPattern = lbl.gpuSeedPattern
-        self.labelKaleidoscopeFacets = lbl.kaleidoscopeFacetCount
-        self.labelKaleidoscopeRig = lbl.kaleidoscopeMirrorRig
-        self.labelChamberTumble = lbl.kaleidoscopeChamberTumble
-        self.labelPlanet = lbl.planet ?? PlanetSettings()
-        self.labelPrint = lbl.printSettings ?? LabelPrintSettings()
-        if let path = lbl.planetPhotoPath { loadPlanetPhoto(URL(fileURLWithPath: path)) }
-        self.labelUseVisionForeground = lbl.useVisionForegroundCutout
-        if let breakLBA = manifest.coreSpec.dualLayerBreakSectorLBA {
-            dualLayerBreakSectorLBA = breakLBA
-        }
-
-        var restoredDomainMap: [String: [DestinationCard]] = [:]
-        for (k, records) in manifest.savedQueuesByDomain {
-            restoredDomainMap[k] = records.compactMap { $0.toBatchItem() }
-        }
-        savedQueuesByDomain = restoredDomainMap
-
-        let restoredQueue = manifest.activeQueue.compactMap { $0.toBatchItem() }
-        if !restoredQueue.isEmpty {
-            destinationQueue = restoredQueue
-        }
-
-        var missingNames: [String] = []
-        var restoredFiles: [StagedFileEntry] = []
-        for src in manifest.stagedSources {
-            let (resolvedURL, isMissing) = src.resolveURL(relativeTo: projectURL)
-            if isMissing {
-                missingNames.append(src.name)
-            }
-            let entry = StagedFileEntry(
-                url: resolvedURL,
-                name: src.name,
-                isDirectory: src.isDirectory,
-                byteSize: src.byteSize,
-                itemCount: src.itemCount,
-                posixPermissions: src.posixPermissions,
-                modifiedDate: Date(),
-                showOnMac: src.showOnMac,
-                showOnPC: src.showOnPC,
-                startsNewDisc: src.startsNewDisc ?? false
-            )
-            restoredFiles.append(entry)
-        }
-        stagedFiles = restoredFiles
-
-        if !missingNames.isEmpty {
-            rejectedDropNotice = "Offline Media Notice: \(missingNames.count) source file(s) (\(missingNames.joined(separator: ", "))) could not be found at their original path."
-        } else {
-            rejectedDropNotice = nil
-        }
-
-        if let dm = driveController {
-            reconcileUniqueDriveAssignments(driveController: dm)
-        }
-    }
-
     func presentSaveKrutProjectSheet() {
         guard let data = try? buildProjectManifest().encodePrettyJSON() else { return }
         let cleanTitle = discVolumeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -383,6 +303,20 @@ extension StateStore {
         ProjectDialogBridge.shared.exportDocument = ProjectFileDocument(jsonData: data)
         ProjectDialogBridge.shared.defaultFilename = "\(cleanTitle).krut"
         ProjectDialogBridge.shared.isShowingExporter = true
+    }
+
+    /// After Save Project writes the file: writes it again now that its place is known, so each
+    /// source inside the project's folder also records its path relative to the project, and the
+    /// project still finds it when the folder is moved or opened on another Mac.
+    func finishSavingProject(at url: URL) {
+        guard stagedFiles.contains(where: { $0.url.path.hasPrefix(url.deletingLastPathComponent().path + "/") }) else { return }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            try buildProjectManifest(relativeTo: url).encodePrettyJSON().write(to: url, options: .atomic)
+        } catch {
+            rejectedDropNotice = String(format: KroutonL10n.tr("Couldn't finish saving %@: %@"), url.lastPathComponent, error.localizedDescription)
+        }
     }
 
     func presentOpenKrutProjectSheet() {

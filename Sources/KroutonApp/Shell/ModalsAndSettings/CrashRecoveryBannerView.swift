@@ -73,22 +73,49 @@ struct CrashRecoveryBannerView: View {
             }
 
             if let unfinished = recovery.interruptedBurns.first {
-                HStack(spacing: 10) {
-                    Image(systemName: "opticaldisc.fill")
-                        .foregroundStyle(.red)
-                    Text("A burn of '\(unfinished.projectTitle)' on \(unfinished.deviceName) was cut short, so that disc is probably unusable.")
-                        .font(.system(size: 11, weight: .semibold))
-                    Spacer()
-                    Button(KroutonL10n.tr("Dismiss")) {
-                        recovery.acknowledgeInterruptedBurns()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-                .background(Color.red.opacity(0.14))
+                interruptedBurnRow(unfinished, othersWaiting: recovery.interruptedBurns.count - 1)
             }
         }
     }
+
+    // MARK: - Interrupted Burns
+
+    /// One burn the last run started and never finished. Dismiss closes its journal entry and
+    /// shows the next one.
+    private func interruptedBurnRow(_ unfinished: BurnJournalRecord, othersWaiting: Int) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "opticaldisc.fill")
+                .foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Krouton stopped while burning '\(unfinished.projectTitle)' (\(unfinished.mediaDescription)), started \(unfinished.startedText). The disc in \(unfinished.deviceName) may be incomplete.")
+                    .font(.system(size: 11, weight: .semibold))
+                Text(unfinished.isRewritable == true
+                     ? KroutonL10n.tr("Erase it before using it again.")
+                     : KroutonL10n.tr("A write-once disc that was cut short usually can't be used. A rewritable one can be erased and used again."))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if othersWaiting > 0 {
+                Text("\(othersWaiting) more")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            Button(KroutonL10n.tr("Dismiss")) {
+                recovery.acknowledgeInterruptedBurn(unfinished)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color.red.opacity(0.14))
+    }
+}
+
+// MARK: - Journal Record Display
+
+private extension BurnJournalRecord {
+    /// When the burn started, such as "28 Nov 2026 at 14:05".
+    var startedText: String { at.formatted(date: .abbreviated, time: .shortened) }
 }

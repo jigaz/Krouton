@@ -19,14 +19,25 @@ extension StateStore {
     @MainActor
     @discardableResult
     func loadPlanetPhoto(_ url: URL) -> String? {
-        guard let image = PlanetSource.loadImage(at: url),
-              let source = PlanetSource(cgImage: image, maxWidth: 2_400) else {
+        guard let source = Self.decodePlanetPreview(url) else {
             return "Krouton couldn't open \(url.lastPathComponent) as a photo."
         }
+        applyPlanetPhoto(source, from: url)
+        return nil
+    }
+
+    /// The planet preview of the photo at `url`, or nil when it isn't one. Decoding a large
+    /// panorama takes a while, so a project being opened calls this off the main actor.
+    nonisolated static func decodePlanetPreview(_ url: URL) -> PlanetSource? {
+        PlanetSource.loadImage(at: url).flatMap { PlanetSource(cgImage: $0, maxWidth: 2_400) }
+    }
+
+    /// Shows a decoded planet photo, with a small thumbnail of it.
+    @MainActor
+    func applyPlanetPhoto(_ source: PlanetSource, from url: URL) {
         self.labelPlanetPhotoURL = url
         self.labelPlanetPreviewSource = source
         self.labelPlanetThumbnail = PlanetSource.loadImage(at: url, maxPixel: 720)
-        return nil
     }
 
     // MARK: - Export

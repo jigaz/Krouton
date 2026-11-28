@@ -407,7 +407,7 @@ extension DriveController {
             try? FileManager.default.removeItem(at: stageURL)
         }
 
-        isExecutingQueue = false
+        isExecutingQueue = bankIsHeld
         if var dTel = driveTelemetry[session.context.driveKey] {
             dTel.isActive = false
             driveTelemetry[session.context.driveKey] = dTel
@@ -422,12 +422,20 @@ extension DriveController {
 
     /// Asks the drive to stop. The session stays open until the drive confirms (or the
     /// grace period runs out), so the reservation and staged files are not pulled out
-    /// from under a drive that is still writing. Called by `abortActiveBurn`.
+    /// from under a drive that is still writing. With no burn, an erase or other bank work keeps
+    /// the bank busy until it ends. Called by `abortActiveBurn`.
     func stopActiveOperation() {
         guard let session = activeBurnSession else {
             if let eraseSession = activeEraseSession {
                 // DiscRecording cannot stop an erase. Keep tracking it so the drive is not shown as idle.
                 activeJobDetail = "An erase cannot be interrupted. Waiting for \(eraseSession.driveName) to finish."
+                return
+            }
+            if bankWorkCount > 0 {
+                // An image being built, a conversion or a rip can't be stopped part-way: the bank
+                // stays busy until it ends, and work in steps stops at its next step.
+                activeJobPhase = "Stopping — Waiting for the Current Step to Finish..."
+                activeJobDetail = "Nothing more starts after it."
                 return
             }
             burnMonitorTimer?.invalidate()

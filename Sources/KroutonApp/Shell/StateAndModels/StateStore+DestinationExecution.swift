@@ -15,11 +15,20 @@ extension StateStore {
         isAutoLoadedCopy: Bool = false
     ) {
         if driveController.isExecutingQueue {
-            guard !isAutoLoadedCopy else { return }
-            driveController.abortActiveBurn()
+            guard isAutoLoadedCopy else {
+                driveController.abortActiveBurn()
+                return
+            }
+            // The Auto-Load monitor waits for a free bank before it starts a copy, so this is a
+            // job that took the bank in the same moment. Say so rather than drop the copies.
+            preparedBurnCache.discard(cardID: target.id)
+            driveController.completionReport = refusalReport(
+                "The next copy of \(discVolumeTitle) couldn't start because the drives were busy with another job. Burn the card again for the copies that are left. Nothing was written.",
+                title: "Copy Not Started")
             return
         }
         if stagedFiles.isEmpty && selectedCategory == .burn {
+            preparedBurnCache.discard(cardID: target.id)
             driveController.completionReport = BurnSessionReport(
                 isSuccess: false,
                 title: "File List Is Empty",
@@ -110,6 +119,7 @@ extension StateStore {
         }
         // Formats Krouton can't make yet stop here, before anything is staged or written.
         if let refusal = burnRefusal(for: target.kind) {
+            preparedBurnCache.discard(cardID: target.id)
             driveController.completionReport = refusalReport(refusal)
             return
         }
@@ -194,40 +204,7 @@ extension StateStore {
         case .audioRip:
             if selectedCategory == .copy && selectedCopyTaskID == .ripAudioCD,
                let liveCD = MountedAudioCDReader.scanMountedAudioCD() {
-                let rawOut = target.hardwareOrPath.isEmpty ? "~/Music/Krouton Rips" : target.hardwareOrPath
-                let expanded = (rawOut as NSString).expandingTildeInPath
-                let outDir = URL(fileURLWithPath: expanded).appendingPathComponent(liveCD.albumTitle.replacingOccurrences(of: "/", with: "-"))
-                let codec = target.ripCodec
-                let t0 = Date()
-                let (totalBytes, okTracks, failedTracks): (Int64, Int, Int) = await withCheckedContinuation { cont in
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        var s: Int64 = 0, ok = 0, fail = 0
-                        for trk in liveCD.tracks {
-                            if let r = try? MountedAudioCDReader.extractSingleTrack(track: trk, codec: codec, outputDirectory: outDir) { s += r.bytesWritten; ok += 1 } else { fail += 1 }
-                        }
-                        cont.resume(returning: (s, ok, fail))
-                    }
-                }
-                let elapsed = max(1, Int(Date().timeIntervalSince(t0)))
-                let avgX = max(0.1, Double(liveCD.totalPCMBytes) / Double(elapsed) / 176_400.0)
-                driveController.completionReport = BurnSessionReport(
-                    isSuccess: failedTracks == 0 && okTracks > 0,
-                    title: failedTracks == 0 ? "Audio CD Extraction Complete (\(okTracks) Tracks)" : "Audio CD Partial Extraction (\(okTracks)/\(liveCD.tracks.count) Tracks)",
-                    summary: "Extracted \(okTracks)/\(liveCD.tracks.count) Red Book tracks (\(failedTracks) errors) from \(liveCD.mountPath) (DiscID \(liveCD.musicBrainzDiscID)) to \(outDir.path).",
-                    driveModel: primarySelectedDrive?.displayName ?? "Optical Drive",
-                    firmwareRevision: primarySelectedDrive?.firmware ?? "—",
-                    mediaFormattedName: "Red Book Audio CD (\(liveCD.tracks.count) Audio Tracks)",
-                    volumeName: liveCD.albumTitle,
-                    sectorsWrittenLBA: Int64(liveCD.leadoutBlockLBA),
-                    bytesWritten: totalBytes,
-                    averageSpeedText: String(format: "%.1fx", avgX),
-                    peakSpeedText: "-",
-                    elapsedDurationText: String(format: "%02d:%02d", elapsed / 60, elapsed % 60),
-                    diagnosticAdvice: failedTracks == 0
-                        ? "All \(okTracks) tracks were read. To check them against AccurateRip, rip from the Audio CD Ripper in Copy."
-                        : "\(failedTracks) track(s) couldn't be read. The Audio CD Ripper in Copy retries and checks against AccurateRip."
-                )
-                OSDesktopBridge.revealInFinder(url: outDir)
+                await ripAudioCD(liveCD, for: target, driveController: driveController, drive: primarySelectedDrive)
                 return
             }
             // Before 2026-11-26 this fell through to building an ISO of the deck in a temporary
@@ -236,5 +213,66 @@ extension StateStore {
                 "Insert an audio CD, choose Rip Audio CD under Copy, then rip again. Nothing was written.",
                 title: "No Audio CD to Rip")
         }
+    }
+
+    // MARK: - Ripping From the Queue
+
+    /// Rips the mounted audio CD track by track. The bank shows it as busy until the rip ends;
+    /// Abort stops it after the track being read.
+    private func ripAudioCD(_ liveCD: MountedAudioCDSnapshot, for target: DestinationCard,
+                            driveController: DriveController, drive: OpticalDriveInfo?) async {
+        let rawOut = target.hardwareOrPath.isEmpty ? "~/Music/Krouton Rips" : target.hardwareOrPath
+        let expanded = (rawOut as NSString).expandingTildeInPath
+        let outDir = URL(fileURLWithPath: expanded).appendingPathComponent(liveCD.albumTitle.replacingOccurrences(of: "/", with: "-"))
+        let codec = target.ripCodec
+        let t0 = Date()
+        let abortCount = driveController.beginBankWork("Ripping \(liveCD.albumTitle)...")
+        var totalBytes: Int64 = 0, okTracks = 0, failedTracks = 0
+        for (index, track) in liveCD.tracks.enumerated() {
+            guard driveController.abortRequestCount == abortCount else { break }
+            driveController.activeJobProgress = Double(index) / Double(max(1, liveCD.tracks.count))
+            driveController.activeJobDetail = "Track \(track.trackNumber) of \(liveCD.tracks.count)"
+            let ripped = await Task.detached(priority: .userInitiated) {
+                try? MountedAudioCDReader.extractSingleTrack(track: track, codec: codec, outputDirectory: outDir)
+            }.value
+            if let ripped { totalBytes += ripped.bytesWritten; okTracks += 1 } else { failedTracks += 1 }
+        }
+        let stopped = driveController.abortRequestCount != abortCount
+        driveController.endBankWork(since: abortCount)
+        let elapsed = max(1, Int(Date().timeIntervalSince(t0)))
+        let avgX = max(0.1, Double(liveCD.totalPCMBytes) / Double(elapsed) / 176_400.0)
+        let trackCount = liveCD.tracks.count
+        let title: String
+        if stopped {
+            title = "Audio CD Rip Stopped (\(okTracks)/\(trackCount) Tracks)"
+        } else if failedTracks == 0 {
+            title = "Audio CD Extraction Complete (\(okTracks) Tracks)"
+        } else {
+            title = "Audio CD Partial Extraction (\(okTracks)/\(trackCount) Tracks)"
+        }
+        let advice: String
+        if stopped {
+            advice = "Abort was chosen, so the tracks after the last one read were not ripped."
+        } else if failedTracks == 0 {
+            advice = "All \(okTracks) tracks were read. To check them against AccurateRip, rip from the Audio CD Ripper in Copy."
+        } else {
+            advice = "\(failedTracks) track(s) couldn't be read. The Audio CD Ripper in Copy retries and checks against AccurateRip."
+        }
+        driveController.completionReport = BurnSessionReport(
+            isSuccess: !stopped && failedTracks == 0 && okTracks > 0,
+            title: title,
+            summary: "Extracted \(okTracks)/\(trackCount) Red Book tracks (\(failedTracks) errors) from \(liveCD.mountPath) (DiscID \(liveCD.musicBrainzDiscID)) to \(outDir.path).",
+            driveModel: drive?.displayName ?? "Optical Drive",
+            firmwareRevision: drive?.firmware ?? "—",
+            mediaFormattedName: "Red Book Audio CD (\(trackCount) Audio Tracks)",
+            volumeName: liveCD.albumTitle,
+            sectorsWrittenLBA: Int64(liveCD.leadoutBlockLBA),
+            bytesWritten: totalBytes,
+            averageSpeedText: String(format: "%.1fx", avgX),
+            peakSpeedText: "-",
+            elapsedDurationText: String(format: "%02d:%02d", elapsed / 60, elapsed % 60),
+            diagnosticAdvice: advice
+        )
+        if okTracks > 0 { OSDesktopBridge.revealInFinder(url: outDir) }
     }
 }
