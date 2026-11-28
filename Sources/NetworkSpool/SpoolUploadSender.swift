@@ -43,6 +43,9 @@ public struct SpoolUploadSender: Sendable {
     public private(set) var extentsSent = 0
     /// The most extents in flight at once.
     public private(set) var peakInFlight = 0
+    /// Extents still to send, in reverse order: the next one is `last`, so taking it is O(1)
+    /// (`removeFirst` on a 100k-extent image made the upload quadratic), and a rejected extent is
+    /// appended to go next.
     private var pending: [Int] = []
     private var inFlight: Set<Int> = []
     private var rejects: [Int: Int] = [:]
@@ -77,14 +80,20 @@ public struct SpoolUploadSender: Sendable {
     /// Feeds received bytes, and returns the frames to send next. `extent` reads an extent's bytes
     /// from the file.
     public mutating func receive(_ bytes: [UInt8], extent: (Int) -> [UInt8]) throws(SpoolWireError) -> [SpoolFrame] {
-        for frame in try decoder.push(bytes) {
+        receive(frames: try decoder.push(bytes), extent: extent)
+    }
+
+    /// Feeds frames a connection has already decoded (so they aren't encoded and parsed again),
+    /// and returns the frames to send next.
+    public mutating func receive(frames: [SpoolFrame], extent: (Int) -> [UInt8]) -> [SpoolFrame] {
+        for frame in frames {
             let index = Int(frame.header.extentIndex)
             switch frame.header.kind {
             case .bitmapReply:
                 guard phase == .awaitingBitmap,
                       let remote = ExtentBitmap(count: manifest.extentCount, bytes: frame.payload) else { continue }
                 acknowledged = remote
-                pending = remote.missing
+                pending = Array(remote.missing.reversed())
                 phase = .streaming
             case .manifestMismatch:
                 phase = .manifestMismatch
@@ -99,7 +108,7 @@ public struct SpoolUploadSender: Sendable {
                 if rejects[index, default: 0] >= Self.maxRejectsPerExtent {
                     phase = .sourceChanged(extent: index)
                 } else {
-                    pending.insert(index, at: 0)
+                    pending.append(index)
                     retransmissions += 1
                 }
             default:
@@ -112,8 +121,7 @@ public struct SpoolUploadSender: Sendable {
     private mutating func pump(extent: (Int) -> [UInt8]) -> [SpoolFrame] {
         guard phase == .streaming else { return [] }
         var out: [SpoolFrame] = []
-        while credits > 0, inFlight.count < maxInFlight, !pending.isEmpty {
-            let index = pending.removeFirst()
+        while credits > 0, inFlight.count < maxInFlight, let index = pending.popLast() {
             guard !acknowledged.contains(index) else { continue }
             out.append(Self.dataFrame(index: index, manifest: manifest, payload: extent(index)))
             inFlight.insert(index)
