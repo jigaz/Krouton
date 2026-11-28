@@ -17,7 +17,7 @@ use krsp::control::{BurnOptions, Content, Control, ErrorCode, JobState};
 use krsp::frame::{Frame, FrameDecoder, FrameKind};
 use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
 use krsp::manifest::{ManifestOffer, TransferManifest};
-use krsp::pairing::{PairingHello, commitment, derive, transcript_salt};
+use krsp::pairing::{PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
 use krsp::pipeline::{SenderPhase, UploadSender};
 use krsp::sha256::Sha256;
 use server_core::clients::ClientStore;
@@ -218,17 +218,26 @@ impl Client {
 
 /// Pairs a Mac with identity `identity` and TLS pin `pin`; `operator_accepts` is the server-side answer.
 fn pair(h: &Harness, identity: [u8; 32], pin: [u8; 32], operator_accepts: bool) -> Control {
+    pair_signed_by(h, identity, identity, pin, operator_accepts)
+}
+
+/// Like [`pair`], but the transcript signature is made with `signer` while the hello claims
+/// `identity` (a Mac pretending to be another one when they differ).
+fn pair_signed_by(h: &Harness, identity: [u8; 32], signer: [u8; 32], pin: [u8; 32], operator_accepts: bool) -> Control {
     let window = PairingWindow::new(&h.ctx.jobs.config.state_dir);
     window.open(Duration::from_secs(60)).unwrap();
+    let (seen_tx, seen_rx) = std::sync::mpsc::channel();
     let operator = std::thread::spawn(move || {
         let (code, device) = window.wait_request(Duration::from_secs(10)).expect("no pairing request");
+        let _ = seen_tx.send(());
         window.decide(operator_accepts).unwrap();
         let result = window.wait_result(Duration::from_secs(10));
         window.close();
         (code, device, result)
     });
 
-    let mut c = Client::connect(h, pin, [1; 32]);
+    let exporter = [1; 32];
+    let mut c = Client::connect(h, pin, exporter);
     c.send_control(Control::PairStart { device_name: "Studio Mac".into() });
     let server_commit = match c.expect_control("pairCommit", |m| matches!(m, Control::PairCommit { .. })) {
         Control::PairCommit { commitment } => commitment,
@@ -236,16 +245,32 @@ fn pair(h: &Harness, identity: [u8; 32], pin: [u8; 32], operator_accepts: bool) 
     };
     let my_ephemeral = [0x42; 32];
     let mine = PairingHello { identity_key: identity, ephemeral_key: my_ephemeral, nonce: [7; 16] };
-    c.send_control(Control::PairHello { hello: mine.encode() });
-    let theirs = match c.expect_control("pairHello", |m| matches!(m, Control::PairHello { .. })) {
-        Control::PairHello { hello } => PairingHello::decode(&hello),
+    c.send_control(Control::PairHello { hello: mine.encode(), signature: None });
+    let (theirs, server_signature) = match c.expect_control("pairHello", |m| matches!(m, Control::PairHello { .. })) {
+        Control::PairHello { hello, signature } => (PairingHello::decode(&hello), signature.expect("server signs")),
         _ => unreachable!(),
     };
     assert_eq!(commitment(&theirs), server_commit, "server must honour its commitment");
     assert_eq!(theirs.identity_key, NODE_KEY);
-    let my_code = derive(&fake_shared(&my_ephemeral, &theirs.ephemeral_key), &transcript_salt(&mine, &theirs)).code;
-    c.send_control(Control::PairConfirm { accepted: true });
-    let result = c.expect_control("pairResult", |m| matches!(m, Control::PairResult { .. }));
+    let transcript = transcript_salt(&exporter, &mine, &theirs);
+    assert_eq!(
+        server_signature,
+        fake_sign(&NODE_KEY, &transcript_signature_message(&transcript, ROLE_NODE)),
+        "the server signs this session's transcript with its identity"
+    );
+    let my_code = derive(&fake_shared(&my_ephemeral, &theirs.ephemeral_key), &transcript).code;
+    // The operator has the code on screen before this Mac answers.
+    seen_rx.recv_timeout(Duration::from_secs(10)).expect("the operator never saw the code");
+    let proof = fake_sign(&signer, &transcript_signature_message(&transcript, ROLE_WORKSTATION));
+    c.send_control(Control::PairConfirm { accepted: true, signature: Some(proof) });
+    let result =
+        c.expect_control("pairResult or refusal", |m| matches!(m, Control::PairResult { .. } | Control::Error { .. }));
+    if identity != signer {
+        // The operator's answer, whatever it is, comes too late: the refusal stands.
+        let (_, _, outcome) = operator.join().unwrap();
+        assert!(outcome.is_some_and(|o| o.contains("could not prove its identity key")), "operator is told why");
+        return result;
+    }
     let (operator_code, device, outcome) = operator.join().unwrap();
     assert_eq!(operator_code, my_code, "both screens must show the same code");
     assert_eq!(device, "Studio Mac");
@@ -428,6 +453,23 @@ fn bad_session_proof_and_operator_rejection_are_refused() {
         Control::Error { code: ErrorCode::NotAuthenticated, .. }
     ));
     assert!(c.is_closed_by_server());
+}
+
+#[test]
+fn borrowed_identities_are_refused() {
+    let h = start_server();
+    let mac = [0x71; 32];
+    let pin = [0x72; 32];
+    assert!(matches!(pair(&h, mac, pin, true), Control::PairResult { accepted: true, .. }));
+
+    // A Mac presenting the paired Mac's identity key without holding it is refused, and the real
+    // Mac's record stays.
+    let intruder_pin = [0x74; 32];
+    let refused = pair_signed_by(&h, mac, [0x75; 32], intruder_pin, true);
+    assert!(matches!(refused, Control::Error { code: ErrorCode::PairingRejected, .. }), "got {refused:?}");
+    assert!(h.ctx.clients.by_pin(&intruder_pin).is_none());
+    assert_eq!(h.ctx.clients.by_pin(&pin).unwrap().identity, mac);
+    assert_eq!(h.ctx.clients.all().len(), 1);
 }
 
 #[test]

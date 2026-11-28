@@ -17,6 +17,8 @@
 //! advertisement (`serve`). It is the only crate with third-party dependencies.
 
 mod crypto;
+#[cfg(test)]
+mod pairing_vectors;
 mod serve;
 mod tls;
 
