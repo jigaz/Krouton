@@ -2,6 +2,7 @@
 //! `<tls-key-pin hex> <ed25519 identity hex> <paired-at unix seconds> <device name>`.
 //! To revoke a Mac, delete its line (or run `krouton-server unpair <name>`) and restart.
 
+use krsp::pairing::ct_eq;
 use krsp::{hex, unhex};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -40,6 +41,14 @@ impl ClientRecord {
     }
 }
 
+/// What [`ClientStore::upsert`] did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Upserted {
+    Added,
+    /// The same identity's earlier record (an older TLS key, or an older name).
+    Replaced(ClientRecord),
+}
+
 #[derive(Debug)]
 pub struct ClientStore {
     path: PathBuf,
@@ -69,7 +78,7 @@ impl ClientStore {
 
     #[must_use]
     pub fn by_pin(&self, pin: &[u8; 32]) -> Option<ClientRecord> {
-        self.records.lock().ok()?.iter().find(|r| krsp::pairing::ct_eq(&r.tls_pin, pin)).cloned()
+        self.records.lock().ok()?.iter().find(|r| ct_eq(&r.tls_pin, pin)).cloned()
     }
 
     #[must_use]
@@ -77,12 +86,26 @@ impl ClientStore {
         self.records.lock().map(|r| r.clone()).unwrap_or_default()
     }
 
-    /// Adds or replaces (same TLS pin or same identity) a client and saves the file.
-    pub fn upsert(&self, record: ClientRecord) -> std::io::Result<()> {
+    /// Adds a client and saves the file. Only a record of the same identity is replaced: pairing
+    /// v1.1 makes the Mac prove that identity, so it is the same Mac with a new TLS key (its jobs,
+    /// keyed by identity, stay its own). A record of another identity is never removed: a TLS key
+    /// already paired to another identity is refused with `AlreadyExists`, and the file is left as
+    /// it was.
+    pub fn upsert(&self, record: ClientRecord) -> std::io::Result<Upserted> {
         let mut records = self.records.lock().map_err(|_| std::io::Error::other("client store poisoned"))?;
-        records.retain(|r| r.tls_pin != record.tls_pin && r.identity != record.identity);
+        if let Some(other) =
+            records.iter().find(|r| ct_eq(&r.tls_pin, &record.tls_pin) && r.identity != record.identity)
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                format!("this TLS key is already paired to another identity ({})", other.name),
+            ));
+        }
+        let previous = records.iter().position(|r| r.identity == record.identity).map(|i| records.remove(i));
+        records.retain(|r| r.identity != record.identity);
         records.push(record);
-        Self::save(&self.path, &records)
+        Self::save(&self.path, &records)?;
+        Ok(previous.map_or(Upserted::Added, Upserted::Replaced))
     }
 
     /// Removes clients whose name or pin prefix matches `which`; returns how many were removed.
@@ -138,9 +161,19 @@ mod tests {
         assert_eq!(reloaded.by_pin(&[1; 32]).unwrap().name, "Studio Macevil");
         assert!(reloaded.by_pin(&[9; 32]).is_none());
         // Re-pairing the same identity with a new TLS key replaces the old record.
-        reloaded.upsert(ClientRecord { tls_pin: [7; 32], ..mac }).unwrap();
+        let replaced = reloaded.upsert(ClientRecord { tls_pin: [7; 32], ..mac.clone() }).unwrap();
+        assert!(matches!(replaced, Upserted::Replaced(old) if old.tls_pin == [1; 32]));
         assert!(reloaded.by_pin(&[1; 32]).is_none());
         assert_eq!(reloaded.all().len(), 2);
+        // Another identity never pushes a record out: not with the Laptop's TLS key...
+        let clash = ClientRecord { tls_pin: [3; 32], identity: [8; 32], paired_at: 9, name: "Intruder".into() };
+        assert_eq!(reloaded.upsert(clash).unwrap_err().kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(reloaded.by_pin(&[3; 32]).unwrap().identity, [4; 32]);
+        // ...and a new identity with a new key is simply added.
+        let fresh = ClientRecord { tls_pin: [10; 32], identity: [11; 32], paired_at: 9, name: "iPad".into() };
+        assert_eq!(reloaded.upsert(fresh).unwrap(), Upserted::Added);
+        assert_eq!(reloaded.all().len(), 3);
+        assert_eq!(reloaded.remove("ipad").unwrap(), 1);
         assert_eq!(reloaded.remove("laptop").unwrap(), 1);
         assert_eq!(ClientStore::load(tmp.path()).0.all().len(), 1);
     }

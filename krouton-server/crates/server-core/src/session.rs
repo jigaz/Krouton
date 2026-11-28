@@ -6,7 +6,7 @@
 //! and the TLS exporter secret, feeds decoded frames to [`Session::on_frame`], calls
 //! [`Session::tick`] a few times a second, and writes whatever frames come back.
 
-use crate::clients::{ClientRecord, ClientStore};
+use crate::clients::{ClientRecord, ClientStore, Upserted};
 use crate::jobs::{Event, JobManager, Submission, SubmitError};
 use crate::pairing_window::{PairingWindow, unix_now};
 use crate::store::StagedImage;
@@ -14,7 +14,9 @@ use krsp::control::{BurnOptions, Content, Control, ErrorCode, telemetry_frame};
 use krsp::frame::{Frame, FrameKind};
 use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
 use krsp::manifest::{ExtentBitmap, ManifestOffer, TransferManifest};
-use krsp::pairing::{PairingHello, commitment, ct_eq, derive, transcript_salt};
+use krsp::pairing::{
+    PAIRING_VERSION, PairingHello, commitment, ct_eq, derive, transcript_salt, transcript_signature_message,
+};
 use krsp::pipeline::StagingReceiver;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
@@ -79,8 +81,19 @@ enum Phase {
 #[derive(Debug)]
 enum PairingStep {
     Start,
-    Hello { device: String, own: PairingHello, ephemeral: Box<dyn Ephemeral> },
-    Confirm { device: String, peer: PairingHello, client_ok: Option<bool>, deadline: Instant },
+    Hello {
+        device: String,
+        own: PairingHello,
+        ephemeral: Box<dyn Ephemeral>,
+    },
+    /// `transcript` is the v1.1 transcript hash both identities sign.
+    Confirm {
+        device: String,
+        peer: PairingHello,
+        transcript: [u8; 32],
+        client_ok: Option<bool>,
+        deadline: Instant,
+    },
 }
 
 #[derive(Debug)]
@@ -426,7 +439,16 @@ impl Session {
         };
         let Phase::Pairing(step) = std::mem::replace(&mut self.phase, Phase::Closed) else { return Vec::new() };
         match (step, message) {
-            (PairingStep::Start, Control::PairStart { device_name }) => {
+            (PairingStep::Start, Control::PairStart { device_name, version }) => {
+                if version.as_deref() != Some(PAIRING_VERSION) {
+                    // Left out of the operator's pairing window on purpose: an old app must not be
+                    // able to close it for the Mac that is meant to pair.
+                    crate::log(&format!("{}: refused pairing v1 (an older Krouton)", self.peer.address));
+                    return self.close_with(
+                        ErrorCode::PairingRejected,
+                        "This Krouton Server needs a newer Krouton to pair (pairing v1.1). Update Krouton, then pair again; Macs already paired keep working.",
+                    );
+                }
                 if !self.ctx.pairing.is_open() {
                     return self.close_with(ErrorCode::PairingClosed, "The pairing window on the server has closed");
                 }
@@ -446,15 +468,21 @@ impl Session {
                 };
                 let device: String = device_name.chars().filter(|c| !c.is_control()).take(64).collect();
                 self.phase = Phase::Pairing(PairingStep::Hello { device, own, ephemeral });
-                vec![Control::PairCommit { commitment: commitment(&own) }.to_frame()]
+                vec![
+                    Control::PairCommit { commitment: commitment(&own), version: Some(PAIRING_VERSION.to_owned()) }
+                        .to_frame(),
+                ]
             }
-            (PairingStep::Hello { device, own, ephemeral }, Control::PairHello { hello }) => {
+            (PairingStep::Hello { device, own, ephemeral }, Control::PairHello { hello, .. }) => {
                 let peer = PairingHello::decode(&hello);
                 let Some(shared) = ephemeral.agree(&peer.ephemeral_key) else {
                     return self.close_with(ErrorCode::PairingRejected, "Invalid pairing key");
                 };
-                // The app is the initiator: its hello comes first in the transcript.
-                let secrets = derive(&shared, &transcript_salt(&peer, &own));
+                // The app is the initiator: its hello comes first in the transcript, which also
+                // covers this TLS session's exporter.
+                let transcript = transcript_salt(&self.peer.exporter, &peer, &own);
+                let secrets = derive(&shared, &transcript);
+                let signature = self.ctx.crypto.sign(&transcript_signature_message(&transcript, ROLE_NODE));
                 if self.ctx.pairing.post_request(&secrets.code, &device).is_err() {
                     return self.close_with(ErrorCode::Internal, "Could not reach the pairing prompt");
                 }
@@ -462,13 +490,33 @@ impl Session {
                 self.phase = Phase::Pairing(PairingStep::Confirm {
                     device,
                     peer,
+                    transcript,
                     client_ok: None,
                     deadline: Instant::now() + PAIRING_DECISION_TIMEOUT,
                 });
-                vec![Control::PairHello { hello: own.encode() }.to_frame()]
+                vec![Control::PairHello { hello: own.encode(), signature: Some(signature) }.to_frame()]
             }
-            (PairingStep::Confirm { device, peer, deadline, .. }, Control::PairConfirm { accepted }) => {
-                self.phase = Phase::Pairing(PairingStep::Confirm { device, peer, client_ok: Some(accepted), deadline });
+            (
+                PairingStep::Confirm { device, peer, transcript, deadline, .. },
+                Control::PairConfirm { accepted, signature },
+            ) => {
+                // The Mac proves it holds the identity key in its hello, over this transcript (and
+                // so over this TLS session). Without that it could claim another Mac's identity.
+                let message = transcript_signature_message(&transcript, ROLE_WORKSTATION);
+                let proven = signature.is_some_and(|s| self.ctx.crypto.verify(&peer.identity_key, &message, &s));
+                if accepted && !proven {
+                    self.ctx.pairing.post_result(&format!(
+                        "Pairing with {device} was refused: the Mac could not prove its identity key."
+                    ));
+                    return self.close_with(ErrorCode::PairingRejected, "The identity proof did not verify");
+                }
+                self.phase = Phase::Pairing(PairingStep::Confirm {
+                    device,
+                    peer,
+                    transcript,
+                    client_ok: Some(accepted),
+                    deadline,
+                });
                 self.advance_pairing()
             }
             _ => self.close_with(ErrorCode::PairingRejected, "Unexpected pairing message"),
@@ -476,7 +524,7 @@ impl Session {
     }
 
     fn advance_pairing(&mut self) -> Vec<Frame> {
-        let Phase::Pairing(PairingStep::Confirm { device, peer, client_ok, deadline }) = &self.phase else {
+        let Phase::Pairing(PairingStep::Confirm { device, peer, client_ok, deadline, .. }) = &self.phase else {
             return Vec::new();
         };
         let operator = self.ctx.pairing.decision();
@@ -494,8 +542,12 @@ impl Session {
             let record =
                 ClientRecord { tls_pin: self.peer.tls_pin, identity, paired_at: unix_now(), name: device.clone() };
             match self.ctx.clients.upsert(record) {
-                Ok(()) => {
-                    self.ctx.pairing.post_result(&format!("Paired with {device}."));
+                Ok(upserted) => {
+                    let note = match upserted {
+                        Upserted::Added => String::new(),
+                        Upserted::Replaced(old) => format!(" It replaces this Mac's earlier pairing ({}).", old.name),
+                    };
+                    self.ctx.pairing.post_result(&format!("Paired with {device}.{note}"));
                     crate::log(&format!("{}: paired {device}", self.peer.address));
                     vec![
                         Control::PairResult {

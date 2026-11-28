@@ -92,27 +92,40 @@ fn session_message_layout_matches() {
 }
 
 #[test]
-fn pairing_commitment_and_salt_match() {
-    use krsp::pairing::{PairingHello, commitment, transcript_salt};
+fn pairing_commitment_matches() {
+    use krsp::pairing::{PairingHello, commitment};
     let v = golden();
-    let alice = PairingHello::decode(&bytes(&v, "pairing.hello_alice").try_into().unwrap());
     let bob = PairingHello::decode(&bytes(&v, "pairing.hello_bob").try_into().unwrap());
     assert_eq!(hex(&commitment(&bob)), v["pairing.commitment_bob"]);
-    assert_eq!(hex(&transcript_salt(&alice, &bob)), v["pairing.salt"]);
 }
 
-/// X25519(0x33…33, X25519(0x44…44)·G), computed independently with pyca/cryptography. With it the
-/// HKDF derivation can be pinned to the golden code and key without an elliptic-curve library.
-const PAIRING_SHARED_SECRET: &str = "3c528e9fd39731b15d10de8feb5f71d3f65b73c993581dedb03315a9ed177730";
+const PAIRING_V11: &str = include_str!("../../../../Vectors/krsp-pairing-v1.1.txt");
 
+/// Pairing v1.1 (`Vectors/krsp-pairing-v1.1.txt`, written by the `krouton-server` crate, which has
+/// Ed25519): the transcript over the TLS exporter, the code, the key and what each side signs.
 #[test]
-fn pairing_code_and_key_match() {
-    use krsp::pairing::{PairingHello, derive, transcript_salt};
-    let v = golden();
-    let alice = PairingHello::decode(&bytes(&v, "pairing.hello_alice").try_into().unwrap());
-    let bob = PairingHello::decode(&bytes(&v, "pairing.hello_bob").try_into().unwrap());
-    let shared: [u8; 32] = unhex(PAIRING_SHARED_SECRET).unwrap().try_into().unwrap();
-    let secrets = derive(&shared, &transcript_salt(&alice, &bob));
-    assert_eq!(secrets.code, v["pairing.code"]);
-    assert_eq!(hex(&secrets.key), v["pairing.key"]);
+fn pairing_v11_transcript_code_and_key_match() {
+    use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION};
+    use krsp::pairing::{PairingHello, derive, transcript_salt, transcript_signature_message};
+    let v: BTreeMap<&str, &str> = PAIRING_V11
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| l.split_once(" = "))
+        .map(|(k, v)| (k.trim(), v.trim()))
+        .collect();
+    let golden = golden();
+    assert_eq!(v["hello_alice"], golden["pairing.hello_alice"]);
+    assert_eq!(v["hello_bob"], golden["pairing.hello_bob"]);
+    let alice = PairingHello::decode(&bytes(&v, "hello_alice").try_into().unwrap());
+    let bob = PairingHello::decode(&bytes(&v, "hello_bob").try_into().unwrap());
+    let exporter: [u8; 32] = bytes(&v, "exporter").try_into().unwrap();
+    let transcript = transcript_salt(&exporter, &alice, &bob);
+    assert_eq!(hex(&transcript), v["transcript"]);
+    assert_ne!(transcript, transcript_salt(&[0; 32], &alice, &bob), "the exporter is part of the transcript");
+    let shared: [u8; 32] = bytes(&v, "shared_secret").try_into().unwrap();
+    let secrets = derive(&shared, &transcript);
+    assert_eq!(secrets.code, v["code"]);
+    assert_eq!(hex(&secrets.key), v["key"]);
+    assert_eq!(hex(&transcript_signature_message(&transcript, ROLE_NODE)), v["message_node"]);
+    assert_eq!(hex(&transcript_signature_message(&transcript, ROLE_WORKSTATION)), v["message_workstation"]);
 }

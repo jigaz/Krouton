@@ -74,9 +74,12 @@ fn canonical() -> Vec<(&'static str, Control)> {
         ("eject", Control::Eject { drive: "sr0".into() }),
         ("list_drives", Control::ListDrives),
         ("list_jobs", Control::ListJobs),
-        ("pair_start", Control::PairStart { device_name: "Studio Mac".into() }),
-        ("pair_hello", Control::PairHello { hello: [0x33; 80] }),
-        ("pair_confirm", Control::PairConfirm { accepted: true }),
+        ("pair_start", Control::PairStart { device_name: "Studio Mac".into(), version: Some("1.1".into()) }),
+        // What an app that only speaks pairing v1 sends; the server decodes it to refuse it.
+        ("pair_start_v1", Control::PairStart { device_name: "Studio Mac".into(), version: None }),
+        ("pair_hello", Control::PairHello { hello: [0x33; 80], signature: None }),
+        ("pair_confirm", Control::PairConfirm { accepted: true, signature: Some([0x55; 64]) }),
+        ("pair_confirm_declined", Control::PairConfirm { accepted: false, signature: None }),
         (
             "welcome",
             Control::Welcome {
@@ -107,7 +110,8 @@ fn canonical() -> Vec<(&'static str, Control)> {
                 jobs: vec![job.clone(), JobInfo { fraction: None, state: JobState::Queued, queue_ahead: 2, ..job }],
             },
         ),
-        ("pair_commit", Control::PairCommit { commitment: [0x44; 32] }),
+        ("pair_commit", Control::PairCommit { commitment: [0x44; 32], version: Some("1.1".into()) }),
+        ("pair_reveal", Control::PairHello { hello: [0x66; 80], signature: Some([0x77; 64]) }),
         (
             "pair_result",
             Control::PairResult {
