@@ -57,7 +57,7 @@ extension DiscLabelWorkspaceView {
                                 value: Bindable(store).labelPrint.bleedOuterMM, range: 0...3, defaultValue: 1)
             adjustmentSliderRow(title: "Bleed Into the Hub", valueText: String(format: "%.1f mm", settings.bleedInnerMM),
                                 value: Bindable(store).labelPrint.bleedInnerMM, range: 0...2, defaultValue: 0.5)
-            Text("Bleed carries the artwork a little past the printable area, so a print slightly off centre leaves no white edge. Keep text a few millimetres inside the rim.")
+            Text("Bleed carries the artwork a little past the printable area, so a print slightly off center leaves no white edge. Keep text a few millimeters inside the rim.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -69,7 +69,7 @@ extension DiscLabelWorkspaceView {
     private var printOffsetSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Tray Alignment").font(.caption2.bold()).foregroundStyle(.secondary)
-            Text("Print the alignment test on a spare disc. If the crosshair lands off the centre, enter how far: positive X moves the print right, positive Y moves it down.")
+            Text("Print the alignment test on a spare disc. If the crosshair lands off the center, enter how far: positive X moves the print right, positive Y moves it down.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

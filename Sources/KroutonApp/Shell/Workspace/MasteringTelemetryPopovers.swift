@@ -113,7 +113,7 @@ struct AudioCuePopoverView: View {
         case .tooManyTracksOnDisc(let discNumber, let count):
             return "Disc \(discNumber) exceeds the 99-track Red Book limit (\(count) tracks)."
         case .notAnalyzed:
-            return "Analysing track durations and peaks…"
+            return "Analyzing track durations and peaks…"
         case .trackTooShort(_, let frames):
             return "Track is shorter than the 4-second Red Book minimum (\(frames) frames)."
         case .trackExceedsDiscCapacity(_, let frames, let capacity):

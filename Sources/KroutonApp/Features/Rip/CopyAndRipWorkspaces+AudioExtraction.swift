@@ -185,7 +185,7 @@ extension CopyAndRipWorkspaceView {
                     cancelCount += 1
                     DispatchQueue.main.async {
                         if let rIdx = audioRipTracks.firstIndex(where: { $0.num == trk.trackNumber }) {
-                            audioRipTracks[rIdx].arStatus = "Cancelled"
+                            audioRipTracks[rIdx].arStatus = "Canceled"
                         }
                     }
                     continue
@@ -242,7 +242,7 @@ extension CopyAndRipWorkspaceView {
                     logLines.append("Track \(trk.trackNumber) \(isCancelledErr ? "CANCELLED" : "ERROR"): \(error.localizedDescription)")
                     DispatchQueue.main.async {
                         if let rowIdx = audioRipTracks.firstIndex(where: { $0.num == trk.trackNumber }) {
-                            audioRipTracks[rowIdx].arStatus = isCancelledErr ? "Cancelled" : "Read Error"
+                            audioRipTracks[rowIdx].arStatus = isCancelledErr ? "Canceled" : "Read Error"
                         }
                     }
                 }
@@ -281,11 +281,11 @@ extension CopyAndRipWorkspaceView {
                 activeRippingTrackNum = nil
                 ripProgressFraction = okCount > 0 ? 1.0 : 0.0
                 if cancelCount > 0 && okCount == 0 {
-                    copyStatusBanner = "Cancelled optical extraction (\(cancelCount) track(s) stopped)."
+                    copyStatusBanner = "Canceled optical extraction (\(cancelCount) track(s) stopped)."
                 } else if errCount == 0 && cancelCount == 0 {
                     copyStatusBanner = "Ripped \(okCount) Track(s) to \(outDir.path)"
                 } else {
-                    copyStatusBanner = "Ripped \(okCount)/\(selected.count) Track(s) (\(cancelCount) cancelled, \(errCount) errors)"
+                    copyStatusBanner = "Ripped \(okCount)/\(selected.count) Track(s) (\(cancelCount) canceled, \(errCount) errors)"
                 }
                 NotificationPoster.shared.dispatchEvent(
                     id: errCount == 0 ? "done" : "err",
