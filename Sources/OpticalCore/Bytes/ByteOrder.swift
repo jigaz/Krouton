@@ -26,4 +26,22 @@ public enum ByteOrder {
     @inlinable public static func readLE32(_ b: [UInt8], _ at: Int) -> UInt32 {
         UInt32(b[at]) | UInt32(b[at + 1]) << 8 | UInt32(b[at + 2]) << 16 | UInt32(b[at + 3]) << 24
     }
+
+    // MARK: - Any Width
+
+    /// Appends the bytes of `value`, most significant first, for any fixed-width integer
+    /// (`UInt16`, `Int32`, `UInt64`…). Signed values are written in two's complement.
+    @inlinable public static func appendBE<T: FixedWidthInteger>(_ value: T, to out: inout [UInt8]) {
+        withUnsafeBytes(of: value.bigEndian) { out.append(contentsOf: $0) }
+    }
+
+    /// Reads a big-endian `T` at `offset`, such as `readBE(bytes, at: 8, as: UInt64.self)`; the
+    /// caller checks there are `MemoryLayout<T>.size` bytes. Signed values are read in two's complement.
+    @inlinable public static func readBE<T: FixedWidthInteger>(_ bytes: [UInt8], at offset: Int, as type: T.Type = T.self) -> T {
+        var value: T = 0
+        for i in 0..<MemoryLayout<T>.size {
+            value = (value << 8) | T(truncatingIfNeeded: bytes[offset + i])
+        }
+        return value
+    }
 }

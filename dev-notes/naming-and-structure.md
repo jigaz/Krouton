@@ -650,7 +650,10 @@ the `KroutonMenuCommands` prefix. Rename them by hand, with both, if wanted.
 
 **Same job, two names** (not renames; decide, then merge)
 
-- Three big-endian helpers: `ByteOrder` (OpticalCore), `SpoolBytes`, `MMCBytes`, plus `BigEndianWriter` in VideoKit.
+- Big-endian helpers: done. `ByteOrder` (`OpticalCore/Bytes/ByteOrder.swift`) is the one home: fixed-width
+  `be16`/`be32`/`readBE16`/`readBE32`, generic `appendBE`/`readBE` (the KRSP frame header), and
+  `ByteOrder.Writer` (`ByteOrder+Writer.swift`, the Blu-ray navigation files). `SpoolBytes`, `MMCBytes`
+  and VideoKit's `BigEndianWriter` are gone.
 - Two stagers: `BurnSetStager` (BurnKit, sets) and `BurnFolderStager` (DriveKit, one burn).
 - Spanning: `DiscPlanner`, `BurnSetPlanner`, `ManualDiscBreaks`, `SpanManifest`: the glossary in
   `ARCHITECTURE.md` should say which does what.
