@@ -97,6 +97,8 @@ jobs:
           test -f "$mnt/VIDEO_TS/VTS_01_1.VOB"
           cmp <(head -c 300000 "$mnt/VIDEO_TS/VTS_01_1.VOB") <(python3 -c "import sys; sys.stdout.buffer.write(bytes(((i*31+12)&255) for i in range(300000)))")
           hdiutil detach "$mnt"
+      - name: DVD-9 shrink re-encodes a two-chapter title with ffmpeg and keeps both chapters
+        run: swift test --filter DVDShrinkRealEncodeTests
       - name: Keep the DVD-Video image when the vector fails
         if: failure()
         uses: actions/upload-artifact@v5

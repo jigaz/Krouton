@@ -27,6 +27,11 @@ public final class BurnCoordinator {
     /// The title of the multi-disc set that has the drives, if one does.
     public private(set) var runningSetTitle: String?
 
+    /// Where each queue burn's start and end are recorded, so a burn a crash or power loss cut
+    /// short can be reported at the next launch. The app sets it once the last run's
+    /// interrupted burns have been read.
+    @ObservationIgnored public var journal: (any QueueBurnJournaling)?
+
     /// Makes a coordinator of its own, for tests.
     public init() {}
 
@@ -75,7 +80,20 @@ public final class BurnCoordinator {
         let key = request.driveID ?? bank.selectedDrive?.id ?? ""
         queueBurnsInFlight.insert(key)
         defer { queueBurnsInFlight.remove(key) }
-        return await withCheckedContinuation { (continuation: CheckedContinuation<BurnSessionReport, Never>) in
+        // Recorded before the drive is touched; a simulated burn writes nothing, so it isn't.
+        let entry = Self.journalEntry(for: request, bank: bank)
+        let journal = request.simulationMode ? nil : self.journal
+        let abortsBefore = bank.abortRequestCount
+        if let journal { await journal.queueBurnStarted(entry) }
+        let report = await burnThroughBank(request, bank: bank)
+        if let journal {
+            await journal.queueBurnEnded(entry, outcome: Self.outcome(of: report, abortRequested: bank.abortRequestCount != abortsBefore))
+        }
+        return report
+    }
+
+    private func burnThroughBank(_ request: LocalBurnRequest, bank: DriveController) async -> BurnSessionReport {
+        await withCheckedContinuation { (continuation: CheckedContinuation<BurnSessionReport, Never>) in
             bank.startPhysicalDataBurn(
                 driveID: request.driveID,
                 stagedFiles: request.stagedFiles,
@@ -91,6 +109,23 @@ public final class BurnCoordinator {
                 continuation.resume(returning: report)
             }
         }
+    }
+
+    // MARK: - Journal
+
+    /// What the journal records for a queue burn: the drive and disc as the bank last saw them.
+    static func journalEntry(for request: LocalBurnRequest, bank: DriveController) -> QueueBurnJournalEntry {
+        let drive = request.driveID.flatMap { id in bank.availableDrives.first { $0.id == id } } ?? bank.selectedDrive
+        return QueueBurnJournalEntry(
+            id: UUID(), startedAt: Date(), driveName: drive?.displayName ?? "Optical Drive",
+            mediaDescription: drive?.mediaType ?? "Unknown disc", isRewritable: drive?.isMediaErasable ?? false,
+            volumeTitle: request.volumeTitle)
+    }
+
+    /// How a burn ended, for the journal: an abort only counts when one was asked for during it.
+    nonisolated public static func outcome(of report: BurnSessionReport, abortRequested: Bool) -> QueueBurnOutcome {
+        if report.isSuccess { return .succeeded }
+        return abortRequested ? .aborted : .failed(reason: report.summary)
     }
 
     // MARK: - After a Burn
@@ -185,4 +220,47 @@ public enum AfterBurnStep: Equatable, Sendable {
     case finished
     /// Eject, wait for the next blank in the same drive, then burn this card again.
     case waitForNextBlank(completedCopy: Int, totalCopies: Int)
+}
+
+// MARK: - Journal Types
+
+/// A queue burn as the crash journal records it.
+public struct QueueBurnJournalEntry: Sendable, Equatable {
+    /// The same for the burn's start and its end.
+    public var id: UUID
+    public var startedAt: Date
+    /// The drive, such as "ASUS SBW-06D5H-U".
+    public var driveName: String
+    /// The disc in it, such as "CD-R".
+    public var mediaDescription: String
+    /// True for a disc that can be erased (CD-RW, DVD±RW, BD-RE).
+    public var isRewritable: Bool
+    /// The volume label being burned.
+    public var volumeTitle: String
+
+    public init(id: UUID, startedAt: Date, driveName: String, mediaDescription: String, isRewritable: Bool,
+                volumeTitle: String) {
+        self.id = id
+        self.startedAt = startedAt
+        self.driveName = driveName
+        self.mediaDescription = mediaDescription
+        self.isRewritable = isRewritable
+        self.volumeTitle = volumeTitle
+    }
+}
+
+/// How a queue burn ended.
+public enum QueueBurnOutcome: Sendable, Equatable {
+    case succeeded
+    case failed(reason: String)
+    /// Stopped with Abort.
+    case aborted
+}
+
+/// Records each queue burn's start and end, flushed to disk before returning, so the next launch
+/// can tell which disc was mid-burn when Krouton stopped. The app's implementation writes
+/// Persistence's `BurnJournal`.
+public protocol QueueBurnJournaling: Sendable {
+    func queueBurnStarted(_ entry: QueueBurnJournalEntry) async
+    func queueBurnEnded(_ entry: QueueBurnJournalEntry, outcome: QueueBurnOutcome) async
 }

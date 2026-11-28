@@ -52,8 +52,14 @@ struct MainWorkspaceView: View {
             .preferredColorScheme(store.resolvedColorScheme)
             .environment(\.locale, store.activeLocale)
             .tint(store.activeAccent)
-            .onAppear { store.reconcileUniqueDriveAssignments(driveController: driveController) }
-            .onChange(of: driveController.availableDrives) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
+            .onAppear {
+                store.reconcileUniqueDriveAssignments(driveController: driveController)
+                store.refreshMountedAudioCD(drives: driveController.availableDrives)
+            }
+            .onChange(of: driveController.availableDrives) { _, drives in
+                store.reconcileUniqueDriveAssignments(driveController: driveController)
+                store.refreshMountedAudioCD(drives: drives)
+            }
             .onChange(of: store.selectedTaskID) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
             .onChange(of: store.selectedCategory) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
             .sheet(item: Bindable(driveController).completionReport) { report in

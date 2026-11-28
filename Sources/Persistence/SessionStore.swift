@@ -59,6 +59,31 @@ public struct FileReference: Codable, Sendable, Equatable {
     }
 }
 
+// MARK: - FileReferenceCache
+
+/// Keeps one `FileReference` per staged file between saves, so a save makes bookmarks only for
+/// files staged since the last one. Making a bookmark touches the file system, so it happens on
+/// this actor, off the main actor.
+public actor FileReferenceCache {
+    private var byPath: [String: FileReference] = [:]
+
+    public init() {}
+
+    /// References for `urls`, in their order, reusing the ones made before. Files no longer in
+    /// the list are forgotten.
+    public func references(for urls: [URL]) -> [FileReference] {
+        var kept: [String: FileReference] = [:]
+        let refs = urls.map { url -> FileReference in
+            let path = url.standardizedFileURL.path
+            let ref = kept[path] ?? byPath[path] ?? FileReference(url: url)
+            kept[path] = ref
+            return ref
+        }
+        byPath = kept
+        return refs
+    }
+}
+
 // MARK: - SessionStore
 
 /// Reads only the schema version of a saved snapshot.

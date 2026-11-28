@@ -42,12 +42,13 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
 | 17 | Ship Krouton.app from the Xcode project | Open | Developer ID certificate | Owner |
-| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Open | A DVD-9 with chapters; a player | Owner |
+| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Partly settled (PR on `agent/dvd-shrink`); player checks left | A DVD-9 with chapters; a player | Owner |
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
-| 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
+| 21 | Queue burns write no crash journal | Partly settled (PR #49); check on a drive | A drive to test | Contributor |
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
+| 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -239,14 +240,24 @@ without that Mac can still open a PR and let CI check it.
 ## Found by the 2026-11-28 reviews
 
 ### 18. DVD-9 → DVD-5 shrink: chapters, memory, and no fit check
-- **Status:** open (found 2026-11-28).
-- **Known:**
-  - `VideoKit/VideoDiscPlanner+Shrink.swift` `executeDVD9ToDVD5ShrinkOnDisk` requantizes each title set with ffmpeg, then reads the whole result into memory (`Data(contentsOf: combinedOut)`, about line 172) and patches copies of it, so a full DVD-5's worth of video is held several times over: roughly 12 GB of memory for one disc.
-  - `DVDVideoIFORelinker.swift` rebuilds `VTS_C_ADT`, `VTS_VOBU_ADMAP` and the cell offsets from the new VOBUs, and when ffmpeg's output has no NV_PCKs it makes one cell for the whole title (about line 97). The chapter (PTT) table and the program map then point at cells that no longer exist, so chapters are lost.
-  - The target bitrate comes from an estimated duration, and nothing checks that the output fits a DVD-5 (4,700,372,992 bytes) before it is offered for burning.
-- **Proposal:** mark the shrink **experimental** in the interface and the manual now. Then: stream the patching through `FileHandle` in VOBU-sized pieces; keep the source's cell and PTT structure (remap cell ranges instead of making one); and refuse to burn an output larger than a DVD-5, saying by how much.
-- **Answer by:** shrink a DVD-9 with chapters, check memory in Instruments, and check chapter skipping in VLC and a hardware player.
-- **Who decides:** Owner, whether to ship it as experimental or hide it until fixed.
+- **Status:** partly settled (branch `agent/dvd-shrink`, 2026-11-28). The code is rebuilt and unit-tested on synthetic IFO/VOB data, and CI's `avchd-real-encode` job shrinks a real two-chapter title made with ffmpeg; nobody has played a shrunk commercial DVD-9 yet. The shrink stays labelled **Experimental** in the Duplicate Disc deck and the manual.
+- **Found (2026-11-28):**
+  - The whole re-encoded title was read with `Data(contentsOf:)` and copied twice (about 12 GB at peak).
+  - ffmpeg's `-f dvd` writes empty NV_PCKs, so every VOBU read as VOB 1 / cell 1; the one cell made from that left the other cells' playback entries at DVD-9 sector addresses past the end of the new VOB, `VTS_C_ADT` and the cell tables disagreed, and `VTS_TMAPTI` wasn't touched. Chapters were lost.
+  - The bitrate came from a duration guessed from the file size, and nothing checked the result fit.
+- **Done:**
+  - Memory: each cell is re-encoded to a temporary file, then read twice in 1 MiB pieces (`DVDVideoVOBSet.forEachChunk`): once to find its VOBUs and their video PTS, once to fill in each NV_PCK while it is appended to the title VOBs (`DVDVideoVOBSetWriter` starts `VTS_xx_2.VOB` at 1 GiB − 32 KiB). Nothing larger than a chunk is held.
+  - Chapters: every `VTS_C_ADT` cell is re-encoded on its own (ffmpeg reads exactly its sectors through `subfile`/`concat`, `-fps_mode passthrough` keeps its frame count), so cells keep their VOB and cell numbers and the chapter table, program maps and cell position tables stay valid. Each NV_PCK gets `nv_pck_lbn`, `vobu_ea`, VOB and cell IDs, `vobu_s_ptm`/`e_ptm`, cell elapsed time and in-cell `VOBU_SRI` (the earlier slot order fix is kept). `VTS_C_ADT`, `VTS_VOBU_ADMAP`, each PGC's cell playback entries (first VOBU, last VOBU, end) and `VTS_TMAPTI` (same time unit, entry count and discontinuity bits) are rebuilt (`DVDVideoIFORelinker+Tables.swift`).
+  - Refused before anything is written: multi-angle or interleaved cells, a cell in several pieces, overlapping cells, IFO tables after `VTS_C_ADT` other than `VTS_VOBU_ADMAP`, a cell table past the end of the VOBs.
+  - Fit: the bitrate comes from the cells' play times and the audio and subpicture packs counted in the source (`shrinkVideoRates`), with room for IFOs, kept menus, NV_PCKs and the file systems. A VIDEO_TS (or, in the app, an ISO) over 4,700,372,992 bytes is deleted and the user is offered **Shrink Again at N kbps**.
+- **Left:**
+  - **Seamless chapters.** Each cell now starts a new clock, so its playback entry has the STC discontinuity bit set and seamless play cleared (the bit positions from the earlier fix are unchanged); a hardware player may pause briefly at each chapter. Making them seamless means one encode with forced keyframes at the cell boundaries, VOBUs assigned to cells by PTS, and `SML_PBI` filled in.
+  - **Fields still as ffmpeg leaves them:** the reference-frame end addresses (only clamped inside the VOBU), `SYNCI` audio and subpicture offsets, `vobu_se_e_ptm`, and the PGC and cell play times (the source's are kept).
+  - **Multi-angle titles** are refused rather than shrunk.
+  - **Streams:** an audio or subpicture stream that ffmpeg doesn't find in a cell's first 30 seconds is renumbered or dropped in that cell, out of step with the IFO's stream attributes. Interlaced sources are encoded as progressive frames (no `+ildct+ilme`). ffmpeg older than 5.1 has no `-fps_mode` and fails.
+  - **Time:** reading the source once more to count audio packs adds a full pass over the disc before the encode; there's no progress or cancel inside the shrink.
+- **Answer by:** shrink a DVD-9 with chapters and check memory in Instruments, then chapter skipping, time search and audio/subtitle tracks in VLC and a hardware player.
+- **Who decides:** Owner: whether the brief pause between chapters is acceptable for now, or seamless cells are needed before the Experimental label goes.
 
 ### 19. Pairing doesn't prove the identity key or bind the TLS session
 - **Status:** open (found 2026-11-28).
@@ -261,10 +272,19 @@ without that Mac can still open a PR and let CI check it.
 - **Answer by:** check where `SpoolClientIdentity` keeps its keys, and do both together.
 
 ### 21. Queue burns write no crash journal, and nothing shows interrupted burns
-- **Status:** open (found 2026-11-28).
-- **Known:** `CrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `SessionSnapshot.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `BurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
-- **Proposal:** record a start and an end around `BurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
-- **Who decides:** Owner, whether this waits for the single burn path (open question 11).
+- **Status:** partly settled (PR #49, 2026-11-28). Needs a check with a real drive.
+- **Done:**
+  - `BurnCoordinator.burnOnThisMac` records a `started` record (drive, disc type, rewritable or not, volume, time) before the drive is touched and `succeeded`, `failed` (with the report's summary) or `cancelled` after, through `QueueBurnJournaling` (BurnKit). The app's `QueueBurnJournalWriter` writes Persistence's `BurnJournal`, and is attached only after the last run's interrupted burns are read. Simulated burns aren't recorded.
+  - `BurnJournal.append` starts a new line after a torn last line (as `BurnEventJournal` does) and creates its folder. PersistenceTests cover interrupted/ended/acknowledged burns, a torn line, and records written before `isRewritable` existed.
+  - `CrashRecoveryBannerView` shows each interrupted burn ("The disc in <drive> may be incomplete", with advice for write-once and rewritable discs); Dismiss acknowledges that one entry and shows the next. Settings › Storage & Reset's text now describes this.
+  - Also in the PR: Auto-Load copies wait for a busy bank instead of being dropped (`DriveController+MultiCopyRuns.swift`), a card's copies reuse its prepared image (`PreparedBurnCache`), and Abort no longer marks the bank idle while bank work (image build, hdiutil, sector conversion, a queue rip) runs (`beginBankWork`/`endBankWork`).
+- **Left:**
+  - Check on a drive: kill Krouton mid-burn (and pull the power on a USB drive), relaunch, and see the banner; check that an aborted and a failed burn don't show.
+  - Multi-disc sets still journal only in `BurnEventJournal`; the banner doesn't show a set disc cut short. Showing both from one place belongs with the single burn path (question 11).
+  - `hdiutil` (Disc Image File cards) and Krouton's own image writers can't be stopped part-way; Abort waits for them. Terminating the `hdiutil` process on Abort would make it immediate.
+  - The Disc Image File card's own UDF/HFS builds (`burnInputFiles` in `runTargetDestination`) don't hold the bank yet.
+  - A prepared image kept between Auto-Load copies stays in the temporary folder if Krouton quits during the wait (macOS clears it later). With Run All, the next card can take the blank meant for a waiting copy when both use the same drive.
+- **Who decides:** Contributor, for the drive check.
 
 ### 22. DriveKit and KroutonApp had no unit tests
 - **Status:** partly settled (PR #44, found 2026-11-28).
@@ -287,3 +307,21 @@ without that Mac can still open a PR and let CI check it.
   - The reservation covers `begin_upload` only. Once it returns, the connection holds a `StagedImage` for the upload's lifetime, and a second connection of the same Mac resuming the same job (say, after a reconnect the server hasn't noticed yet) can still open it alongside, and discard it if its manifest differs. Holding the reservation for the upload's lifetime would make a stale connection block the resume until it times out, so it needs a takeover rule (the newest connection wins and the old upload is dropped).
   - CI uploads the packages with `actions/upload-artifact`, whose zip drops the executable bit. The Linux installer now copes (`install -m 0755`), but someone running the binary straight from the zip has to `chmod +x` it. Publishing releases as `.tar.gz` would keep it.
 - **Who decides:** Contributor for the follow-ups.
+
+### 24. App state: session saves and main-thread disk reads
+- **Status:** mostly settled (PR #47, found by the 2026-11-28 app-state review).
+- **Done:**
+  - `stagedFiles`, `discVolumeTitle` and `destinationQueue` schedule a debounced session save (`StateStore.scheduleSessionSave()`: 0.6 s after changes stop, at least every 5 s while they go on). The task switch and the Audio CD project go through it too.
+  - `CrashRecoveryController.saveCurrentState` no longer makes a bookmark per staged file on the main actor: `FileReferenceCache` (Persistence) keeps one per file and makes new ones on its own actor; saves are chained so they reach `SessionStore` in order. A restore in progress isn't saved over.
+  - The session keeps each staged file's `showOnMac`, `showOnPC` and `startsNewDisc` (`stagedFileFlags`, optional, decoded with `decodeIfPresent`), so older sessions still load.
+  - Folder walks moved off the main actor: `addStagedURLs` (returns its task; batches land in order), `purgeIncompatibleStagedFilesForCurrentTask` (an audio folder is checked with an early-exit search instead of being expanded), the session restore's `inspectFileOrFolder` (now `nonisolated`), and `applyProjectManifest` (bookmarks and the planet photo's preview decode).
+  - The queue column and the capacity bar read `StateStore.mountedAudioCD`, scanned when the drives' mounted volumes change, instead of scanning `/Volumes` on every draw.
+  - `.krut` save writes the file again from the exporter's completion with `relativePath` filled in, and an empty label title is saved empty.
+  - `StagedFileEntry.sectorsLBA` rounds each file of a folder up (`measuredSectors`, filled by `inspectFileOrFolder`, saved in `.krut`) and counts a sector per directory; a folder known only by its total gets an upper bound (`itemCount` is a folder's visible files, not its subfolders).
+- **Left:**
+  - Other callers still read the disk on the main actor: `AppKitBridge.application(_:open:)`, the Depot staging (`StateStore+DepotFeed.swift`), `StateStore+BurnInput.swift` and the burn path (`+DestinationExecution`, `+PhysicalBurn`, left alone while the burn-path work is open), and the Shortcuts intent.
+  - The planet photo's 720-pixel thumbnail is still made on the main actor (only the full preview moved), because `CGImage` crossing actors needs a check on the SDK in use.
+  - The bookmarks are not security-scoped (`FileReference`'s note): a sandboxed build needs `.withSecurityScope` on both sides.
+  - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
+- **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
+
