@@ -14,7 +14,7 @@ CI builds and checks everything with Xcode 27.2 and Swift 6.4 on the `xcode-27` 
 ## 1. Modules
 1. **`OpticalCore`** — Domain models, 28 optical format recipes, `BurnClaimLedger`, `SpanManifest` (BagIt files for every disc of a set), `KroutonDomainIdentity` (bundle identifier, folders, URLs), and the MMC command codec (`MMCCommand`, `MMCTransport`, `MMCDriveReport`). Zero external dependencies.
 2. **`DriveKit`** — Optical hardware discovery, DiscRecording / IOKit arbitration, and media preflight; data, image and audio CD burns (`PCMTrackProducer` feeds rendered PCM to DiscRecording, session-at-once, with CD-Text and ISRCs). Also the read-only direct drive prototype (`MMCDirectAccess`, `MMCDeviceSession`): MMC commands sent through IOKit's SCSITaskLib, a possible fallback if DiscRecording is ever withdrawn.
-3. **`BurnKit`** — `BurnSetScheduler` (multi-drive, with `BurnPowerAndBandwidthArbiter` staggering spin-ups), `BurnSetStager` (APFS `fclonefileat` CoW staging), `BusArbitrationState`.
+3. **`BurnKit`** — `BurnSetScheduler` (multi-drive, with `BurnPowerAndBandwidthArbiter` staggering spin-ups), `BurnSetPlanner` and `BurnSetStager` (multi-disc sets: planning, then APFS `fclonefileat` CoW staging with SHA-256), `BusArbitrationState`.
 4. **`ImageKit`** — Hybrid ISO-9660 / Joliet / UDF / El Torito LBA planner (PVD LBA 16, El Torito LBA 17, UDF LBA 256), `.cue/.bin` parser, SHA-256 sector inspector, `hdiutil makehybrid` image builder, and `UDFImageWriter` (UDF 2.50 with a metadata partition for Blu-ray, AVCHD and large-file data; ISO 9660 + UDF 1.02 in player order for DVD-Video; byte-identical to Krouton Server's writer), and `HFSImageWriter` (classic HFS in an Apple Partition Map, resource forks and Finder info kept, for Mac OS 9 and earlier).
 5. **`AudioKit`** — Red Book CD-DA 75 fps (2,352 B/frame) mastering, lock-free `CrossfadeParameterMailbox`, CD-Text CRC-16, CUE sheet compiler, and `AudioDiscRenderer`, which renders a project (pauses, crossfades, trims) to one PCM file per track for the burn, or to a BIN/CUE pair.
 6. **`VideoKit`** — DVD-5/DVD-9/BD-25/BD-50 bitrate budgeting, menu-preserving DVD-9 -> DVD-5 shrink, `.IFO` sector relinking, title extraction (MKV remux / MPEG copy), and AVCHD authoring (`M2TSStreamAnalyzer`, `BDMVNavigationWriter`, `AVCHDAuthoring`).
@@ -23,6 +23,23 @@ CI builds and checks everything with Xcode 27.2 and Swift 6.4 on the `xcode-27` 
 9. **`NetworkSpool`** — Client for Krouton Server: `KRSP` 64-byte wire framing, RFC 6962 Merkle manifests, resumable uploads, commit-then-reveal pairing, pinned mutual TLS 1.3 with Ed25519 session proofs, Bonjour discovery, and folder bundles (`SpoolBundleWriter`) for discs the server builds itself.
 10. **`Persistence`** — `SessionStore`, `RunLock` (`flock` crash recovery) and `BurnJournal` (burn history). Interface text is in `KroutonApp`'s String Catalog (`Resources/Localizable.xcstrings`).
 11. **`KroutonApp`** — The pure-SwiftUI macOS app, built as a library so that both `KroutonMain` and the Xcode project's app target (`XcodeHost/App`) can start it (`Shell/App/AppKitBridge.swift` is its one AppKit file). `Shell/` holds the app, windows, menus, settings, state stores and services; `Features/` holds the workspaces (Data, AudioCD, Depot, Label, Retro, Rip, Video). `Resources/Manual/` is the user manual in Markdown, shown by `UserManualWindowView` and rendered for the web by `Scripts/build-manual.py`.
+
+### Multi-disc spanning
+
+| Type | Module | What it does |
+|---|---|---|
+| `DiscPlanner` | OpticalCore | The one splitting algorithm: an ordered list into discs, breaking where the next item doesn't fit, at a track limit, or at a manual break. Knows nothing of formats; callers give it a cost per item and a capacity. |
+| `DiscPlanner(dataMedium:)` | OpticalCore | The data workspace's planner: staged entries costed in 2,048-byte sectors on the chosen medium, with manual breaks. |
+| `AudioProject.discPlan()` | AudioKit | The Audio CD's planner: tracks costed in CD frames, with pauses, crossfades and the 99-track limit. |
+| `DiscBreakableItem` | OpticalCore | An item that can carry a manual break (`StagedFileEntry`, `AudioTrack`); `canToggleManualDiscBreak(before:)` and `toggleManualDiscBreak(before:)` on the list. |
+| `DiscRepacker` | OpticalCore | First-fit decreasing as a new order of the list, for data only. Not wired up yet. |
+| `BurnSetPlanner` | BurnKit | A burn set's plan: expands folders to files, costs each in bytes, keeps room for the manifests, and runs `DiscPlanner`. |
+| `BurnSetStager` | BurnKit | Freezes a planned set: clones or copies each file once while hashing it, writes the manifests, and builds one hybrid image per disc. |
+| `SpanManifest` | OpticalCore | The files that make each disc of a set describe the whole set (BagIt or `SHA256SUMS`, plus `krouton-set-index.json`), and the ISO 9660 volume label with the disc number (`volumeLabel`). |
+| `DiscVolumeMetadata` | OpticalCore | Per-disc titles, catalog number and volume label in a workspace; `resolvedVolumeLabel` is the label the workspace shows. |
+| `BurnFolderStager` | DriveKit | Not spanning: copies one ordinary burn's items into a temporary folder, without hashing. |
+
+A burn set (**Burn as Multi-Disc Set…** in the destination column) goes: `BurnSetController` (app) → `BurnSetPlanner.expand` and `.plan` (which calls `DiscPlanner`) → `BurnSetStager.freezeAndStageSet` (hashes, `SpanManifest` files, one image per disc) → the frozen `BurnSet` is journalled (`BurnEventJournal`) → `BurnSetScheduler` burns each disc on a free drive and retries only what failed. A workspace that needs more than one disc (data or Audio CD) shows the plan from `DiscPlanner(dataMedium:)` or `discPlan()` and hands each disc to the destination queue and burn pool as its own burn, without set manifests.
 
 ## 2. Dependency rules
 

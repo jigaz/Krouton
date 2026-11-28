@@ -349,15 +349,15 @@ extension VerifyHarness {
                     "After Disc 2 succeeds on attempt 2, BurnSetProgress.isComplete must be true with attempts == 2")
         }
 
-        // 8. Shared ManualDiscBreaks.planDataDiscs (auto-spawn Disc 2 at capacity, auto-collapse on removal, manual disc break)
+        // 8. DiscPlanner(dataMedium:) (auto-spawn Disc 2 at capacity, auto-collapse on removal, manual disc break)
         let f1 = StagedFileEntry(url: URL(fileURLWithPath: "/tmp/part1.bin"), name: "part1.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         let f2 = StagedFileEntry(url: URL(fileURLWithPath: "/tmp/part2.bin"), name: "part2.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         let dataEntries = [f1, f2]
-        let cdPlan = ManualDiscBreaks.planDataDiscs(dataEntries, medium: .cd80Min700MB)
+        let cdPlan = DiscPlanner<StagedFileEntry>(dataMedium: .cd80Min700MB).plan(dataEntries)
         h.check(cdPlan.discs.count == 2 && cdPlan.discs[1].startedBecause == .capacity,
                 "Two 450 MB files on 700 MB CD-R must auto-spawn Disc 2 with startedBecause == .capacity")
 
-        let shrunkPlan = ManualDiscBreaks.planDataDiscs([f1], medium: .cd80Min700MB)
+        let shrunkPlan = DiscPlanner<StagedFileEntry>(dataMedium: .cd80Min700MB).plan([f1])
         h.check(shrunkPlan.discs.count == 1,
                 "Removing second 450 MB file must automatically collapse Disc 2 back to 1 disc")
 
@@ -365,12 +365,13 @@ extension VerifyHarness {
             StagedFileEntry(url: URL(fileURLWithPath: "/tmp/a.txt"), name: "a.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now),
             StagedFileEntry(url: URL(fileURLWithPath: "/tmp/b.txt"), name: "b.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         ]
-        ManualDiscBreaks.toggleManualDiscBreak(before: manualEntries[1].id, in: &manualEntries)
-        let manualDataPlan = ManualDiscBreaks.planDataDiscs(manualEntries, medium: .dvd5Single)
+        let secondEntryID = manualEntries[1].id
+        manualEntries.toggleManualDiscBreak(before: secondEntryID)
+        let manualDataPlan = DiscPlanner<StagedFileEntry>(dataMedium: .dvd5Single).plan(manualEntries)
         h.check(manualDataPlan.discs.count == 2 && manualDataPlan.discs[1].startedBecause == .manual,
                 "Manual disc break on second data item must split onto Disc 2 with startedBecause == .manual")
-        ManualDiscBreaks.toggleManualDiscBreak(before: manualEntries[1].id, in: &manualEntries)
-        h.check(ManualDiscBreaks.planDataDiscs(manualEntries, medium: .dvd5Single).discs.count == 1,
+        manualEntries.toggleManualDiscBreak(before: secondEntryID)
+        h.check(DiscPlanner<StagedFileEntry>(dataMedium: .dvd5Single).plan(manualEntries).discs.count == 1,
                 "Toggling manual disc break off must merge Disc 2 back into Disc 1")
 
         // 9. FinderLayoutBlueprint binary .DS_Store serialization
@@ -381,11 +382,11 @@ extension VerifyHarness {
                 "FinderLayoutBlueprint.serializeDSStore must emit valid Bud1 header and record payload")
 
         // 10. Automatic per-disc volume & destination filename resolution (single-disc vs multi-disc D01/D02)
-        let singleLbl = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 1)
-        let d1Lbl = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 2)
-        let d2Lbl = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 2, totalDiscs: 2)
-        let customD2 = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: "DISC_TWO_BONUS", discNumber: 2, totalDiscs: 2)
+        let singleLbl = DiscVolumeMetadata.resolvedVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 1)
+        let d1Lbl = DiscVolumeMetadata.resolvedVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 2)
+        let d2Lbl = DiscVolumeMetadata.resolvedVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 2, totalDiscs: 2)
+        let customD2 = DiscVolumeMetadata.resolvedVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: "DISC_TWO_BONUS", discNumber: 2, totalDiscs: 2)
         h.check(singleLbl == "SUMMER_MIX" && d1Lbl == "SUMMER_MIX_D01" && d2Lbl == "SUMMER_MIX_D02" && customD2 == "DISC_TWO_BONUS",
-                "ManualDiscBreaks.resolvedDiscVolumeLabel must format single-disc titles cleanly and multi-disc titles as _D01/_D02 unless overridden")
+                "DiscVolumeMetadata.resolvedVolumeLabel must format single-disc titles cleanly and multi-disc titles as _D01/_D02 unless overridden")
     }
 }

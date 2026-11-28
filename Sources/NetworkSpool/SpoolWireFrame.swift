@@ -1,4 +1,5 @@
 import Foundation
+import OpticalCore
 
 // MARK: - KRSP v1 Frames
 //
@@ -83,16 +84,16 @@ public struct SpoolFrameHeader: Sendable, Equatable {
     public func encoded() -> [UInt8] {
         var out: [UInt8] = []
         out.reserveCapacity(Self.byteCount)
-        SpoolBytes.append(Self.magic, to: &out)
+        ByteOrder.appendBE(Self.magic, to: &out)
         out.append(Self.currentVersion)
         out.append(kind.rawValue)
-        SpoolBytes.append(flags, to: &out)
-        SpoolBytes.append(extentIndex, to: &out)
-        SpoolBytes.append(firstLBA, to: &out)
-        SpoolBytes.append(sectorSize, to: &out)
-        SpoolBytes.append(UInt16(0), to: &out)
-        SpoolBytes.append(payloadLength, to: &out)
-        SpoolBytes.append(UInt32(0), to: &out)
+        ByteOrder.appendBE(flags, to: &out)
+        ByteOrder.appendBE(extentIndex, to: &out)
+        ByteOrder.appendBE(firstLBA, to: &out)
+        ByteOrder.appendBE(sectorSize, to: &out)
+        ByteOrder.appendBE(UInt16(0), to: &out)
+        ByteOrder.appendBE(payloadLength, to: &out)
+        ByteOrder.appendBE(UInt32(0), to: &out)
         out.append(contentsOf: digest.prefix(32))
         while out.count < Self.byteCount { out.append(0) }
         return out
@@ -100,18 +101,18 @@ public struct SpoolFrameHeader: Sendable, Equatable {
 
     /// Decodes the header at `offset`. The caller guarantees `byteCount` bytes are available.
     public static func decode(_ bytes: [UInt8], at offset: Int = 0) throws(SpoolWireError) -> SpoolFrameHeader {
-        guard SpoolBytes.read(UInt32.self, from: bytes, at: offset) == magic else { throw .badMagic }
+        guard ByteOrder.readBE(bytes, at: offset, as: UInt32.self) == magic else { throw .badMagic }
         let version = bytes[offset + 4]
         guard version == currentVersion else { throw .unsupportedVersion(version) }
         guard let kind = SpoolFrameKind(rawValue: bytes[offset + 5]) else { throw .unknownKind(bytes[offset + 5]) }
-        let length = SpoolBytes.read(UInt32.self, from: bytes, at: offset + 24)
+        let length = ByteOrder.readBE(bytes, at: offset + 24, as: UInt32.self)
         guard length <= maxPayloadBytes else { throw .payloadTooLarge(length) }
         let header = SpoolFrameHeader(
             kind: kind,
-            flags: SpoolBytes.read(UInt16.self, from: bytes, at: offset + 6),
-            extentIndex: SpoolBytes.read(UInt32.self, from: bytes, at: offset + 8),
-            firstLBA: SpoolBytes.read(UInt64.self, from: bytes, at: offset + 12),
-            sectorSize: SpoolBytes.read(UInt16.self, from: bytes, at: offset + 20),
+            flags: ByteOrder.readBE(bytes, at: offset + 6, as: UInt16.self),
+            extentIndex: ByteOrder.readBE(bytes, at: offset + 8, as: UInt32.self),
+            firstLBA: ByteOrder.readBE(bytes, at: offset + 12, as: UInt64.self),
+            sectorSize: ByteOrder.readBE(bytes, at: offset + 20, as: UInt16.self),
             payloadLength: length,
             digest: Array(bytes[(offset + 32)..<(offset + byteCount)])
         )
@@ -183,21 +184,5 @@ public struct SpoolFrameDecoder: Sendable {
     /// Drops anything buffered.
     public mutating func reset() {
         buffer.removeAll(keepingCapacity: true)
-    }
-}
-
-// MARK: - Big-Endian Helpers
-
-enum SpoolBytes {
-    static func append<T: FixedWidthInteger>(_ value: T, to out: inout [UInt8]) {
-        withUnsafeBytes(of: value.bigEndian) { out.append(contentsOf: $0) }
-    }
-
-    static func read<T: FixedWidthInteger>(_ type: T.Type, from bytes: [UInt8], at offset: Int) -> T {
-        var value: T = 0
-        for i in 0..<MemoryLayout<T>.size {
-            value = (value << 8) | T(bytes[offset + i])
-        }
-        return value
     }
 }
