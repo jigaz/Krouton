@@ -14,10 +14,17 @@ public final class ImageBuildCancellation: Sendable {
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
     /// Seconds between SIGTERM and SIGKILL.
     public let killGrace: TimeInterval
+    /// The signal sent first: SIGTERM. Tests pass 0 (no signal) to see SIGKILL do the job.
+    let firstSignal: Int32
 
     /// A token that isn't cancelled.
     public init(killGrace: TimeInterval = 3) {
+        self.init(killGrace: killGrace, firstSignal: SIGTERM)
+    }
+
+    init(killGrace: TimeInterval, firstSignal: Int32) {
         self.killGrace = max(0, killGrace)
+        self.firstSignal = firstSignal
     }
 
     /// True once `cancel()` was called.
@@ -59,7 +66,7 @@ public final class ImageBuildCancellation: Sendable {
     private func stop(_ proc: Process) {
         guard proc.isRunning else { return }
         let pid = proc.processIdentifier
-        proc.terminate()
+        kill(pid, firstSignal)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + killGrace) { [self] in
             if runningProcessIdentifier == pid { kill(pid, SIGKILL) }
         }

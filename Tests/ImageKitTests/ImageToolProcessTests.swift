@@ -36,21 +36,23 @@ final class ImageToolProcessTests: XCTestCase {
         XCTAssertNil(token.runningProcessIdentifier)
     }
 
-    /// A stopped process leaves SIGTERM pending, like a tool that ignores it; SIGKILL still ends it.
-    func testSIGKILLFollowsWhenSIGTERMIsNotEnough() async throws {
-        let token = ImageBuildCancellation(killGrace: 0.5)
-        let started = Date()
+    /// A tool that doesn't stop on the first signal (here none is sent: signal 0) is killed
+    /// once the grace period is over.
+    func testSIGKILLFollowsWhenTheToolDoesNotStop() async throws {
+        let token = ImageBuildCancellation(killGrace: 0.5, firstSignal: 0)
         let run = Task {
             try await ImageToolProcess.runInBackground(executableURL: Self.sleepURL, arguments: ["60"], cancellation: token)
         }
-        let pid = try await runningPID(of: token)
-        XCTAssertEqual(kill(pid, SIGSTOP), 0)
+        _ = try await runningPID(of: token)
+        let cancelledAt = Date()
         token.cancel()
         do {
             _ = try await run.value
             XCTFail("A cancelled tool must throw CancellationError")
         } catch is CancellationError {}
-        XCTAssertLessThan(Date().timeIntervalSince(started), 20)
+        let waited = Date().timeIntervalSince(cancelledAt)
+        XCTAssertGreaterThanOrEqual(waited, 0.4, "the tool must outlive the grace period")
+        XCTAssertLessThan(waited, 20)
     }
 
     func testCancellingTheCallingTaskStopsTheTool() async throws {
