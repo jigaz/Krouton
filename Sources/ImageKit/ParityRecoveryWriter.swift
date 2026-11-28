@@ -43,13 +43,11 @@ public enum ParityRecoveryWriter {
     public static func addRecovery(to folder: URL, percent: Int, par2: URL?) throws {
         guard percent > 0 else { return }
         guard let par2 else { throw ParityError.par2Missing }
-        let process = Process()
-        process.executableURL = par2
-        process.arguments = arguments(folder: folder, percent: percent)
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw ParityError.failed(process.terminationStatus) }
+        // Through ImageToolProcess: `.userInitiated` set on the process (the burn waits for these
+        // files), output discarded so nothing can fill a pipe.
+        let status = try ImageToolProcess.run(
+            executableURL: par2, arguments: arguments(folder: folder, percent: percent),
+            cancellation: ImageBuildCancellation())
+        guard status == 0 else { throw ParityError.failed(status) }
     }
 }

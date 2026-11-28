@@ -83,15 +83,19 @@ public enum ImageToolProcess {
     /// - Returns: the tool's exit status.
     /// - Throws: `CancellationError` when `cancellation` was cancelled before or while the tool
     ///   ran (the caller removes what the tool left behind), or what `Process.run` throws.
+    /// The tool runs at `qualityOfService`: `.userInitiated` by default, since someone is waiting
+    /// for the image; it is set on the process so the tool doesn't fall to the default class.
     public static func run(
         executableURL: URL,
         arguments: [String],
         standardError: FileHandle? = nil,
+        qualityOfService: QualityOfService = .userInitiated,
         cancellation: ImageBuildCancellation
     ) throws -> Int32 {
         let process = Process()
         process.executableURL = executableURL
         process.arguments = arguments
+        process.qualityOfService = qualityOfService
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = standardError ?? FileHandle.nullDevice
@@ -119,5 +123,88 @@ public enum ImageToolProcess {
         } onCancel: {
             cancellation.cancel()
         }
+    }
+
+    /// What a tool printed, and how it exited.
+    public struct CapturedRun: Sendable, Equatable {
+        /// The exit status.
+        public let status: Int32
+        /// Standard output; empty unless it was asked for.
+        public let standardOutput: Data
+        /// Standard error.
+        public let standardError: Data
+
+        /// Standard error as trimmed text.
+        public var errorText: String {
+            String(decoding: standardError, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+
+    /// Runs the tool and blocks until it exits, collecting standard error (and standard output
+    /// when `captureStandardOutput`). Each pipe is drained on its own thread while the tool runs,
+    /// so a tool that prints more than a pipe holds (64 KB) never stalls waiting for us to read.
+    /// Call it off the main actor.
+    public static func runCapturing(
+        executableURL: URL,
+        arguments: [String],
+        captureStandardOutput: Bool = false,
+        qualityOfService: QualityOfService = .userInitiated
+    ) throws -> CapturedRun {
+        let process = Process()
+        process.executableURL = executableURL
+        process.arguments = arguments
+        process.qualityOfService = qualityOfService
+        process.standardInput = FileHandle.nullDevice
+        let errorPipe = Pipe()
+        let outputPipe = captureStandardOutput ? Pipe() : nil
+        process.standardError = errorPipe
+        if let outputPipe {
+            process.standardOutput = outputPipe
+        } else {
+            process.standardOutput = FileHandle.nullDevice
+        }
+        try process.run()
+        let errorDrain = PipeDrain(errorPipe.fileHandleForReading)
+        let outputDrain = outputPipe.map { PipeDrain($0.fileHandleForReading) }
+        process.waitUntilExit()
+        return CapturedRun(status: process.terminationStatus,
+                           standardOutput: outputDrain?.collected() ?? Data(),
+                           standardError: errorDrain.collected())
+    }
+}
+
+// MARK: - Draining a Pipe
+
+/// Reads one pipe to its end on a background thread from the moment it is made. Holds the
+/// handle, so the descriptor stays open until `collected()` returns.
+final class PipeDrain {
+    private let handle: FileHandle
+    private let done = DispatchSemaphore(value: 0)
+    private let data = OSAllocatedUnfairLock(initialState: Data())
+
+    init(_ handle: FileHandle) {
+        self.handle = handle
+        let fd = handle.fileDescriptor
+        DispatchQueue.global(qos: .utility).async { [data, done] in
+            var bytes = Data()
+            var chunk = [UInt8](repeating: 0, count: 16 << 10)
+            while true {
+                let n = chunk.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+                if n > 0 {
+                    bytes.append(contentsOf: chunk[0..<n])
+                } else if n == 0 || errno != EINTR {
+                    break
+                }
+            }
+            let result = bytes
+            data.withLock { $0 = result }
+            done.signal()
+        }
+    }
+
+    /// Waits for the end of the pipe and returns everything read.
+    func collected() -> Data {
+        done.wait()
+        return withExtendedLifetime(handle) { data.withLock { $0 } }
     }
 }
