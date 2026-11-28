@@ -31,7 +31,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 4 | Does a Krouton HFS disc boot a classic Mac? | Open | SheepShaver, or an old Mac and a burner | Contributor |
 | 5 | How do printer tools scale a label image? | Open | Epson or Canon disc printer | Contributor |
 | 6 | The archival quality grade can never be shown | Open | Research; drives for the scanning option | Owner |
-| 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (agent/drop-compat) | — | Owner, at the first release |
+| 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (PR #53) | — | Owner, at the first release |
 | 8 | Destination cards that say one thing and do another | Mostly settled (PR #5); 4 items left | Mac with Xcode 27.2 | Contributor |
 | 9 | Unused-code report triage | Partly settled | Mac with Xcode 27.2 | Owner for Auto-Label; Contributor for the rest |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
@@ -109,7 +109,7 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner: implement real scanning for the drives that support it, or remove the grade, its menu item and the certificate text.
 
 ### 7. Do projects saved by earlier versions still open?
-- **Status:** **settled, then withdrawn** (PR on `agent/drop-compat`, 2026-11-28). PR #10 added a tolerant second read (`PersistedJSON`) so projects and sessions from other versions opened with what they lacked filled in. Krouton and Krouton Server have no installs in the wild yet, so the owner chose one current format instead.
+- **Status:** **settled, then withdrawn** (PR #53, 2026-11-28). PR #10 added a tolerant second read (`PersistedJSON`) so projects and sessions from other versions opened with what they lacked filled in. Krouton and Krouton Server have no installs in the wild yet, so the owner chose one current format instead.
 - **What was done:** the tolerant reader, every format shim for earlier builds and their tests are gone (list in the PR). Projects and sessions are read with `JSONDecoder`; a file in another shape is refused (a project says it couldn't be opened; a session isn't restored, and a session with another `schemaVersion` is skipped). The `.krut` schema lists every field the reader requires.
 - **Left:** once a release ships, saved formats need a policy again: never rename what is saved (`naming-and-structure.md` rule 8), and decide then between versioned migrations and a tolerant read. **Owner** decides when that starts.
 
