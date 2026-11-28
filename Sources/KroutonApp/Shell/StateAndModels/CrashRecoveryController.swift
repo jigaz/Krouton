@@ -271,7 +271,5 @@ final class CrashRecoveryController {
             store.stagedFiles = restoredEntries
         }
         missingStagedFilePaths = missingPaths
-        let repairs = await sessionStore.lastLoadRepairs
-        store.reportPersistedRepairs(repairs, opening: KroutonL10n.tr("Your last session"))
     }
 }

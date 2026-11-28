@@ -1,5 +1,4 @@
 import Foundation
-import OpticalCore
 import os
 
 // Session persistence for Krouton. The app wires these up at launch, at quit and
@@ -118,9 +117,6 @@ public actor SessionStore<Payload: Codable & Sendable> {
     private var saveTask: Task<Void, Never>?
     /// Upgrade hook: (rawJSON, fromVersion) -> rawJSON at `schemaVersion`.
     private let migrate: (@Sendable (Data, Int) throws -> Data)?
-    /// What the last `load()` had to fill in or leave out to read a session saved by another
-    /// version (see `PersistedJSON`); empty when it read as saved.
-    public private(set) var lastLoadRepairs: [String] = []
 
     /// Saves under `directory`. `migrate` upgrades a snapshot saved with an older `schemaVersion`.
     public init(
@@ -171,7 +167,8 @@ public actor SessionStore<Payload: Codable & Sendable> {
 
     /// Reads the current snapshot, or the backup when the current one can't be read.
     public func load() -> LoadResult {
-        lastLoadRepairs = []
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
         for (url, isBackup) in [(currentURL, false), (backupURL, true)] {
             guard var data = try? Data(contentsOf: url) else { continue }
             guard let probe = try? JSONDecoder().decode(SessionVersionProbe.self, from: data) else { continue }
@@ -180,11 +177,8 @@ public actor SessionStore<Payload: Codable & Sendable> {
                 guard let migrate, let upgraded = try? migrate(data, probe.schemaVersion) else { continue }
                 data = upgraded
             }
-            // A session saved by another version opens with what it lacks filled in, rather
-            // than being skipped for the older backup or for nothing.
-            if let read = try? PersistedJSON.decode(Envelope.self, from: data, iso8601Dates: true) {
-                lastLoadRepairs = read.repairs
-                return .loaded(read.value.payload, savedAt: read.value.savedAt, fromBackup: isBackup)
+            if let envelope = try? decoder.decode(Envelope.self, from: data) {
+                return .loaded(envelope.payload, savedAt: envelope.savedAt, fromBackup: isBackup)
             }
         }
         return .none

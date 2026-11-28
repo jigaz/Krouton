@@ -161,13 +161,13 @@ struct ProjectManifest: Codable, Hashable, Sendable {
         return try encoder.encode(self)
     }
 
-    /// Reads a project saved by this or another version; what an older or newer file lacks is
-    /// filled in from `persistedDefault` and listed in `repairs` (see `PersistedJSON`).
-    static func decode(from data: Data) throws -> PersistedJSON.Result<ProjectManifest> {
+    /// Reads a project in the current format. A file that lacks a field or holds a value Krouton
+    /// doesn't know is refused, not patched.
+    static func decode(from data: Data) throws -> ProjectManifest {
         guard data.count <= maxAllowedKrutBytes else {
             throw CocoaError(.fileReadTooLarge)
         }
-        return try PersistedJSON.decode(ProjectManifest.self, from: data)
+        return try JSONDecoder().decode(ProjectManifest.self, from: data)
     }
 }
 
