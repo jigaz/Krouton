@@ -49,6 +49,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
+| 25 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -330,4 +331,19 @@ without that Mac can still open a PR and let CI check it.
   - The bookmarks are not security-scoped (`FileReference`'s note): a sandboxed build needs `.withSecurityScope` on both sides.
   - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
 - **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
+
+### 25. Audio resources: streaming decode and Accelerate
+- **Status:** implemented on `agent/res-audio` (resource pass, 2026-11-28); a listening check is left.
+- **Done:**
+  - `AudioDiscRenderer` streams each track through `RedBookSampleStream` (ExtAudioFile, one reused buffer) only while the render's one-second window touches it, instead of decoding whole tracks into `Data` and then `[Int16]` (up to three tracks, two copies each: roughly 100 MB per 5-minute track). Peak memory is now a few hundred kilobytes per sounding track. Mixing, gain, clipping and the 16-bit rounding are vDSP (`MixBuffers`, `AudioDiscMixing.swift`). A CD-format WAV is still read as its own 16-bit samples with no converter, so it comes out bit for bit.
+  - Sample-rate conversion is Core Audio's (ExtAudioFile's converter, mastering complexity and max quality for the burn). The AVAssetReader decoder and `masterRedBookAudioTracksToDisk` (whole disc in memory, unquoted cue text, only krouton-verify used it) are gone; Suite 37 already checks the real render and BIN/CUE path.
+  - The Splice audition now converts its windows to 44.1 kHz (`StereoPCM.window`); before, a 48 kHz file played about 8% slow and flat. Its 60 Hz playhead timer has a tolerance.
+  - `AccurateRipVerifier` streams each ripped track through a ring of the last 2 × range + skip samples (`SlidingCRCAccumulator`) instead of holding the track, the next track and a padded copy (about 150 MB for 5-minute tracks).
+  - vDSP: `PeakPyramid` (`vDSP_minv`/`maxv`, `vDSP_vmin`/`vmax`), analysis frame peaks (`vDSP_maxmgv`), `LoudnessMeter` (`vDSP.Biquad` K-weighting in chunks, `vDSP_vmaD`, `vDSP_meanvD`), `predictedOverlapPeak`. `AcceleratedDSPTests` compares each with the scalar code it replaced (kept in `ScalarDSPReference.swift`) on sine, noise, silence and full-scale signals.
+  - Checked: the audition's render callback doesn't allocate (the mailbox only tries its lock; the cursor lock is never contended).
+- **Left:**
+  - Listen to a burn or BIN/CUE rendered from 48 kHz and MP3 sources against one from before; samples differ by the converter, not by more than rounding elsewhere.
+  - The audition still decodes its two windows on the main actor when Play is pressed (owned by the app's audio controller; moving it off needs an async start).
+  - `SpliceOverlapMath.peakUpperBound` works per CD frame (at most 2,250 values) and its cost is the curve evaluation, so it was left scalar.
+  - Crossfade gains are evaluated per sample (`CrossfadeRenderParams.gains`), only inside overlaps; vForce could do the curves if a profile shows it matters.
 
