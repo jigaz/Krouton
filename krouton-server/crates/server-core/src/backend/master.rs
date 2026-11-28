@@ -19,9 +19,16 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+// The names of the file systems an image holds, as `welcome`'s `fileSystems` lists them and a
+// mastering run reports what it built.
+
+/// ISO 9660, readable everywhere; names are limited and no file may reach 4 GiB.
 pub const ISO9660: &str = "iso9660";
+/// Joliet: long Unicode names on top of ISO 9660, for Windows.
 pub const JOLIET: &str = "joliet";
+/// Rock Ridge: POSIX names and permissions on top of ISO 9660, for Linux and macOS.
 pub const ROCK_RIDGE: &str = "rockridge";
+/// UDF, which holds files of any size (and is what DVD-Video and Blu-ray players read).
 pub const UDF: &str = "udf";
 
 /// ISO 9660 cannot hold a file of this size or larger in a single extent.
@@ -36,7 +43,9 @@ pub struct MasterRequest<'a> {
     pub output: &'a Path,
     /// The disc's name as the user typed it.
     pub label: &'a str,
+    /// The size of the largest file in `tree`: at [`ISO_FILE_LIMIT`] or more the image is UDF only.
     pub largest_file: u64,
+    /// Set when the job is cancelled; the run stops and returns `Cancelled`.
     pub cancel: &'a AtomicBool,
 }
 
@@ -75,6 +84,9 @@ pub fn xorriso_available(xorriso: &str) -> bool {
 
 // MARK: - hdiutil makehybrid (macOS)
 
+/// Builds the image with `hdiutil makehybrid`: ISO 9660 + Joliet + UDF, or UDF only when a file
+/// is 4 GiB or larger. Returns the file systems it built. Progress is indeterminate.
+///
 /// # Errors
 /// A message for the user.
 pub fn hdiutil_master(
@@ -161,6 +173,7 @@ pub struct ToolOutput {
 }
 
 impl ToolOutput {
+    /// Records one line of the tool's output; `is_error` marks it as one to show the user.
     pub fn note(&mut self, line: &str, is_error: bool) {
         let line = line.trim();
         if line.is_empty() {
@@ -175,6 +188,7 @@ impl ToolOutput {
         self.tail.push_back(line.to_owned());
     }
 
+    /// The error lines, or the last three lines if the tool printed none.
     #[must_use]
     pub fn into_messages(self) -> Vec<String> {
         if self.errors.is_empty() { self.tail.into() } else { self.errors }
