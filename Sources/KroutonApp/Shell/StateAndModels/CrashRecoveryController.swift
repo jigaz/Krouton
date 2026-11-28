@@ -263,7 +263,7 @@ final class CrashRecoveryController {
         let inspected = await Task.detached(priority: .userInitiated) {
             foundURLs.map { DriveController.inspectFileOrFolder(url: $0) }
         }.value
-        let flags = snap.stagedFileFlags ?? []
+        let flags = snap.stagedFileFlags
         let restoredEntries = zip(found, inspected).map { item, entry in
             flags.indices.contains(item.index) ? flags[item.index].applied(to: entry) : entry
         }
