@@ -24,7 +24,6 @@ import VideoKit
 final class StateStore {
     // MARK: - Sub-Stores
     let labelWorkspaceSubStore = LabelWorkspaceStore()
-    let burnQueueSubStore = BurnQueueStore()
 
     let appearance = AppearancePreferences()
     let depot = DepotCatalog()

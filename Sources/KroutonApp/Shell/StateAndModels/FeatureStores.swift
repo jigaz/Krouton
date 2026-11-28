@@ -186,10 +186,3 @@ final class LabelWorkspaceStore {
         workingGeometryOverride = timeline[cursor].apply(to: store)
     }
 }
-
-/// Holds nothing yet: a place for destination queue state to move out of `StateStore`.
-@Observable
-@MainActor
-final class BurnQueueStore {
-    init() {}
-}
