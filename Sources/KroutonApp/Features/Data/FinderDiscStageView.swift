@@ -1,4 +1,3 @@
-import ImageIO
 import ImageKit
 import OpticalCore
 import SwiftUI
@@ -203,13 +202,13 @@ struct FinderDiscStageView: View {
         case .solidColor(let r, let g, let b):
             Color(red: r, green: g, blue: b)
         case .picture(let path):
-            if let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
-               let cgImg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
-                Image(decorative: cgImg, scale: 1.0)
+            // A window background, not a print: 2,048 pixels is sharp on a Retina stage.
+            FileThumbnailView(url: URL(fileURLWithPath: path), maxPixelSize: 2_048) { image in
+                image
                     .resizable()
                     .scaledToFill()
                     .overlay(Color.black.opacity(0.22))
-            } else {
+            } placeholder: {
                 Color.kroutonControlSurface
             }
         }

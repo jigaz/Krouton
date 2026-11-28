@@ -1,5 +1,4 @@
 import CoreGraphics
-import Dispatch
 import Foundation
 import os
 
@@ -7,7 +6,8 @@ import os
 
 /// The last few rendered label backgrounds, least recently used first, within a byte budget.
 /// An image bigger than the whole budget (a 1,200 dpi print render) isn't kept at all, and
-/// every cache empties when macOS reports memory pressure or the label workspace closes.
+/// every cache empties when macOS reports memory pressure (through the app's handler) or the
+/// label workspace closes.
 final class LabelRenderCache<Key: Hashable & Sendable>: Sendable {
     private struct Entry: Sendable {
         let key: Key
@@ -60,18 +60,14 @@ final class LabelRenderCache<Key: Hashable & Sendable>: Sendable {
     }
 }
 
-// MARK: - Memory Pressure
+// MARK: - Emptying Them All
 
-/// Empties every label render cache on request, or when the system asks for memory back
-/// (a dispatch memory-pressure source, warning or critical).
+/// Every label render cache, so they can be emptied together: by the app's memory-pressure
+/// handler (`MemoryPressureRelief`) and when the label workspace closes.
 enum LabelRenderMemory {
     private static let purges = OSAllocatedUnfairLock<[@Sendable () -> Void]>(initialState: [])
-    /// The memory-pressure source, held for the life of the process. Dispatch sources aren't
-    /// marked `Sendable`; the lock (as for the Core Image contexts) only keeps it alive.
-    private static let watcher = OSAllocatedUnfairLock(uncheckedState: makeWatcher())
 
     static func register(_ purge: @escaping @Sendable () -> Void) {
-        _ = watcher
         purges.withLock { $0.append(purge) }
     }
 
@@ -79,20 +75,14 @@ enum LabelRenderMemory {
         let all = purges.withLock { $0 }
         for purge in all { purge() }
     }
-
-    private static func makeWatcher() -> any DispatchSourceMemoryPressure {
-        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global(qos: .utility))
-        source.setEventHandler { LabelRenderMemory.purgeAll() }
-        source.activate()
-        return source
-    }
 }
 
 // MARK: - Giving Memory Back
 
 extension LabelGeometry {
-    /// Drops every cached background render (kaleidoscope, gradients, Panorama Planet). The
-    /// label workspace calls this when it closes; the next preview renders again.
+    /// Drops every cached background render (kaleidoscope, gradients, Panorama Planet, and the
+    /// planet with its adjustments). Called on memory pressure and when the label workspace
+    /// closes; the next preview renders again.
     public static func purgeRenderCaches() {
         LabelRenderMemory.purgeAll()
     }

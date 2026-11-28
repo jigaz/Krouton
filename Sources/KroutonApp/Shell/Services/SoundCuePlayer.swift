@@ -20,7 +20,12 @@ final class SoundCuePlayer: Sendable {
         let player = AVAudioPlayerNode()
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
         var cache: [SoundCue: AVAudioPCMBuffer] = [:]
+        /// Counts plays, so a stop scheduled by one play is skipped when another came after it.
+        var playGeneration = 0
     }
+
+    /// How long the engine stays up after a cue ends, in case another follows.
+    private static let idleStopDelay: Double = 2.0
 
     private let stateLock: OSAllocatedUnfairLock<EngineState>
 
@@ -55,7 +60,29 @@ final class SoundCuePlayer: Sendable {
             st.player.stop()
             st.player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
             st.player.play()
+            // A running AVAudioEngine keeps the audio device and its render thread busy even when
+            // it plays silence, so it stops once the cue has played and nothing followed it.
+            st.playGeneration &+= 1
+            let generation = st.playGeneration
+            let delay = Double(buffer.frameLength) / Self.sampleRate + Self.idleStopDelay
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + delay) { [self] in
+                stopIfIdle(generation: generation)
+            }
         }
+    }
+
+    /// Stops the engine if no cue has played since `generation`.
+    private func stopIfIdle(generation: Int) {
+        stateLock.withLockUnchecked { st in
+            guard st.playGeneration == generation, st.engine.isRunning else { return }
+            st.player.stop()
+            st.engine.stop()
+        }
+    }
+
+    /// Drops the prepared cue buffers (memory pressure); each is rebuilt on its next play.
+    func purgeCachedBuffers() {
+        stateLock.withLockUnchecked { $0.cache.removeAll() }
     }
 
     // MARK: - Loading and Shaping Samples
