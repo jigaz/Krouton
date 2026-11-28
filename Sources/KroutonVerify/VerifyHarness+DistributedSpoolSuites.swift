@@ -23,6 +23,7 @@ extension VerifyHarness {
             Self.verifySpoolLoopbackFaults(&h)
             Self.verifySpoolEndpointPolicy(&h)
             Self.verifySpoolPairingAndTelemetry(&h)
+            Self.verifyPairedServerStore(&h)
             Self.verifyKroutonServerClientWire(&h)
             Self.verifyKroutonServerBundles(&h)
         }

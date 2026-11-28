@@ -42,10 +42,10 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
 | 17 | Ship Krouton.app from the Xcode project | Open | Developer ID certificate | Owner |
-| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Partly settled (PR #51; label removed on `agent/alpha-followups`); player checks left | A DVD-9 with chapters; a player | Owner |
-| 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
-| 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
-| 21 | Queue burns write no crash journal | Partly settled (PR #49, `agent/alpha-followups`); check on a drive | A drive to test | Contributor |
+| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Partly settled (PR #51; label removed in PR #54); player checks left | A DVD-9 with chapters; a player | Owner |
+| 19 | Pairing doesn't prove the identity key | Implemented in PR #50 | No hardware | Owner |
+| 20 | Paired-server pins in UserDefaults | Implemented in PR #50 | No hardware | Contributor |
+| 21 | Queue burns write no crash journal | Partly settled (PR #49, PR #54); check on a drive | A drive to test | Contributor |
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
@@ -240,7 +240,7 @@ without that Mac can still open a PR and let CI check it.
 ## Found by the 2026-11-28 reviews
 
 ### 18. DVD-9 → DVD-5 shrink: chapters, memory, and no fit check
-- **Status:** partly settled (PR #51, 2026-11-28). The code is rebuilt and unit-tested on synthetic IFO/VOB data, and CI's `avchd-real-encode` job shrinks a real two-chapter title made with ffmpeg; nobody has played a shrunk commercial DVD-9 yet. The owner decided (2026-11-28, branch `agent/alpha-followups`) that nothing is labelled Experimental while Krouton is in alpha with beta testers: the Duplicate Disc deck and the manual now state the limits as plain help text (a player may pause briefly between chapters, multi-angle titles can't be shrunk, play the image before burning a stack).
+- **Status:** partly settled (PR #51, 2026-11-28). The code is rebuilt and unit-tested on synthetic IFO/VOB data, and CI's `avchd-real-encode` job shrinks a real two-chapter title made with ffmpeg; nobody has played a shrunk commercial DVD-9 yet. The owner decided (2026-11-28, PR #54) that nothing is labelled Experimental while Krouton is in alpha with beta testers: the Duplicate Disc deck and the manual now state the limits as plain help text (a player may pause briefly between chapters, multi-angle titles can't be shrunk, play the image before burning a stack).
 - **Found (2026-11-28):**
   - The whole re-encoded title was read with `Data(contentsOf:)` and copied twice (about 12 GB at peak).
   - ffmpeg's `-f dvd` writes empty NV_PCKs, so every VOBU read as VOB 1 / cell 1; the one cell made from that left the other cells' playback entries at DVD-9 sector addresses past the end of the new VOB, `VTS_C_ADT` and the cell tables disagreed, and `VTS_TMAPTI` wasn't touched. Chapters were lost.
@@ -260,16 +260,19 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner: whether the brief pause between chapters is acceptable for the release, or seamless cells are needed first. (There is no Experimental label to remove any more.)
 
 ### 19. Pairing doesn't prove the identity key or bind the TLS session
-- **Status:** open (found 2026-11-28).
+- **Status:** implemented in PR #50 (2026-11-28), waiting for the owner's review. What was done:
+  - The transcript hash is `SHA256("krouton-spool-pairing-v1" ‖ TLS exporter ‖ app hello ‖ server hello)`, with the exporter the session proof already uses (label `EXPORTER-krouton-spool-session`, no context, 32 bytes: rustls `export_keying_material` and `sec_protocol_metadata_create_secret`). Each side signs `"krouton-spool-pairing-v1|" ‖ role ‖ "|" ‖ hash` with its Ed25519 identity: the server in its `pairHello` reveal (the app verifies before showing the code), the app in `pairConfirm` (the server verifies before storing anything, and tells the operator if it fails).
+  - One pairing protocol, no version field: there are no installs to stay compatible with (owner, 2026-11-28). A build without the signatures fails the identity check and is refused at that step.
+  - `ClientStore::upsert` replaces only a record of the same identity (proven by the signature) and refuses a TLS key already paired to another identity; it never drops another Mac's record.
+  - Vectors: `krsp-control-v1.txt` regenerated; new `Vectors/krsp-pairing-v1.txt` (`KRSP_WRITE_PAIRING_VECTORS=1 cargo test -p krouton-server pairing_vectors`), cross-checked with pyca/cryptography, checked by `krsp/tests/golden.rs` and Suite 29; the old `pairing.salt/code/key` lines left `krsp-golden-v1.txt`. Spec: `control.rs`, `pairing.rs`, `krouton-server/README.md`.
+- **Left:** CLAUDE.md's vector list doesn't name the new regeneration command (README does). Not covered by a test: a pairing over the real rustls/Network.framework TLS pair (the end-to-end tests stand in for TLS).
 - **Known:** `krouton-server/crates/krsp/src/pairing.rs` `transcript_salt` hashes the two hellos (identity public key, ephemeral key, nonce), and Swift's `SpoolPairing.complete` derives the code from the same transcript. Nothing signs the transcript with the identity private key, and the TLS exporter isn't part of it. So during an open pairing window, a client can present another Mac's identity public key; once the operator confirms the code, `ClientStore::upsert` (`server-core/src/clients.rs`) replaces the real Mac's record, which unpairs it (jobs are keyed by identity, so it also takes over that Mac's job ownership, though it can't sign later sessions as that Mac). A relay between two TLS sessions is likewise not ruled out by the transcript itself.
-- **Proposal (protocol v1.1):** add the TLS exporter to the transcript salt on both sides, and have each side sign the transcript hash with its identity key in the confirm step; the server rejects a pairing whose signature doesn't verify. Keep v1 accepted for one release, behind a version check. Regenerate `Vectors/krsp-control-v1.txt` (or a `-v1.1` file) and add a Swift/Rust vector for the new transcript.
-- **Who decides:** Owner: the version bump and how long v1 pairing stays accepted.
+- **Who decides:** Owner (settled: no compatibility with the earlier pairing).
 
 ### 20. Paired-server pins live in UserDefaults
-- **Status:** open (found 2026-11-28).
+- **Status:** implemented in PR #50 (2026-11-28). `SpoolPairedServerStore` keeps the list as one generic-password item (service `app.krouton.spool`, account `paired-servers`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, like `SpoolClientIdentity`'s identity); the keychain is the only store, with no migration from UserDefaults (no installs to migrate, owner 2026-11-28). If the keychain can't be read at launch, the next save (`update`) reads the stored list first and merges into it, and if it still can't be read it writes nothing and the app's banner says so. Forget All Servers deletes the item (`removeAll`). Suite 27 checks this with an in-memory vault.
+- **Left:** while the keychain stays unreadable, the list shows empty for that run.
 - **Known:** `NetworkSpool/SpoolServerDirectory.swift` (about line 42) saves the paired servers, including the TLS pin and identity each burn trusts, as JSON in `UserDefaults` (`app.krouton.pairedBurnServers`). Any process running as the user can rewrite that plist and point Krouton at a server of its choosing. The client's own private keys are a separate question (`SpoolClientIdentity`).
-- **Proposal:** keep the list in the keychain (one generic-password item, or one per server, with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), migrate the UserDefaults copy on first launch and delete it. This keeps working on iOS, so the portable-core rule holds.
-- **Answer by:** check where `SpoolClientIdentity` keeps its keys, and do both together.
 
 ### 21. Queue burns write no crash journal, and nothing shows interrupted burns
 - **Status:** partly settled (PR #49, 2026-11-28). Needs a check with a real drive.
@@ -284,7 +287,7 @@ without that Mac can still open a PR and let CI check it.
   - A prepared image kept between Auto-Load copies stays in the temporary folder if Krouton quits during the wait (macOS clears it later).
   - Abort still waits for: a sector image conversion, `par2` (M-DISC recovery files), ffmpeg building an MP3 CD's folder, `hdiutil convert` and `attach` from the deck and Disc Image Inspector (not bank work), and a multi-disc set's `hdiutil` while the set is still being staged (`BurnSetController` cancels `workTask`, but the detached staging task doesn't see it). `ImageToolProcess` is the way to make each stoppable.
   - Check on a Mac: Abort during a long `makehybrid`/`create` and a UDF/HFS build (image deleted, "Burn Aborted"); Run All with two cards on one drive and Auto-Load copies (the second waits), and with the second card set to any drive and two burners (it takes the other).
-- **Done on `agent/alpha-followups` (2026-11-28):**
+- **Done in PR #54 (2026-11-28):**
   - Abort stops `hdiutil` and Krouton's image writers part-way. ImageKit's `ImageToolProcess` runs a tool with an explicit executable and argument array; `ImageBuildCancellation` sends SIGTERM, then SIGKILL after 3 s. DriveKit (now depending on ImageKit for this) keeps Abort handlers (`addAbortHandler`, `cancelOnAbort`) that `abortActiveBurn` calls first. The Disc Image File card's `hdiutil` deletes its partial output and reports "Burn Aborted"; a local burn's preparation and the Disc Image File card's own UDF/HFS/Blu-ray builds (which now hold the bank) run in a task Abort cancels, and `UDFImageWriter`/`HFSImageWriter` check `Task.isCancelled` per file and megabyte by default. ImageKitTests cover termination, SIGKILL after the grace period and both writers.
   - Run All no longer takes a drive with an Auto-Load copy run (`DriveController.copyRunDriveIDs`, `isInCopyRun`, `endCopyRun`): the card waits for the run to end, or, set to any drive, takes another drive with no copy run (a blank one first). It also waits while another job has the bank.
 - **Who decides:** Contributor, for the drive check.

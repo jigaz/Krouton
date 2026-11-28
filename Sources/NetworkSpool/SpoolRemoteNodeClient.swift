@@ -148,7 +148,7 @@ public final class SpoolRemoteNodeClient {
         for (name, nodeID, _) in found {
             if let nodeID, let index = pairedServers.firstIndex(where: { $0.nodeID == nodeID }), pairedServers[index].bonjourName != name {
                 pairedServers[index].bonjourName = name
-                SpoolPairedServerStore.save(pairedServers)
+                persistPairedServers()
             }
         }
         let pairedIDs = Set(pairedServers.map(\.nodeID))
@@ -160,18 +160,36 @@ public final class SpoolRemoteNodeClient {
 
     // MARK: - Paired Server Records
 
-    func remember(_ server: SpoolPairedServer) {
+    /// Adds `server` to the list and saves it.
+    /// - Returns: false if the list couldn't be saved (`persistPairedServers`).
+    @discardableResult
+    func remember(_ server: SpoolPairedServer) -> Bool {
         pairedServers.removeAll { $0.nodeID == server.nodeID }
         pairedServers.append(server)
-        SpoolPairedServerStore.save(pairedServers)
+        let saved = persistPairedServers()
         updateNearby(nearbyHints.values.map { ($0.name, $0.nodeID, $0.caps) })
+        return saved
+    }
+
+    /// Saves `pairedServers`. When the keychain couldn't be read at launch, the stored servers are
+    /// merged in first (and shown); if it still can't be read nothing is written, so the stored
+    /// list is never replaced by a partial one, and the banner says so.
+    @discardableResult
+    func persistPairedServers() -> Bool {
+        guard let stored = SpoolPairedServerStore.update(pairedServers) else {
+            statusBannerText = "Couldn't save the paired servers: the keychain is locked or unavailable. Changes last until Krouton quits."
+            appendEventLog(statusBannerText)
+            return false
+        }
+        if stored != pairedServers { pairedServers = stored }
+        return true
     }
 
     /// Forgets a server on this Mac (the server keeps its record until `krouton-server unpair`).
     public func forgetServer(_ id: String) async {
         if session?.server.nodeID == id { await closeSession() }
         pairedServers.removeAll { $0.nodeID == id }
-        SpoolPairedServerStore.save(pairedServers)
+        persistPairedServers()
         updateNearby(nearbyHints.values.map { ($0.name, $0.nodeID, $0.caps) })
     }
 

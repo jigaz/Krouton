@@ -33,8 +33,11 @@ extension SpoolRemoteNodeClient {
             let server = SpoolPairedServer(nodeID: paired.nodeID, name: paired.serverName, host: bonjourName ?? host, port: port,
                                            bonjourName: bonjourName, serverPin: SpoolHex.encode(connection.serverPin),
                                            identityKey: SpoolHex.encode(paired.identity), pairedAt: Date())
-            remember(server)
-            statusBannerText = "Paired with \(server.name)"
+            if remember(server) {
+                statusBannerText = "Paired with \(server.name)"
+            } else {
+                statusBannerText = "Paired with \(server.name) for now, but the keychain couldn't save it: unlock it and pair again"
+            }
             appendEventLog("Paired with \(server.name) (node \(server.nodeID))")
             return server
         } catch {
@@ -63,29 +66,39 @@ extension SpoolRemoteNodeClient {
         try await connection.send([.pairStart(deviceName: deviceName)])
         message = nil
         while message == nil, let event = try await events.next() { message = try Self.pairingControl(from: event) }
-        guard case .pairCommit(let commitment) = try Self.require(message) else { throw SpoolServerConnection.Failure.protocolError("Expected a commitment") }
+        guard case .pairCommit(let commitment) = try Self.require(message) else {
+            throw SpoolServerConnection.Failure.protocolError("Expected a commitment")
+        }
 
         let ephemeral = Curve25519.KeyAgreement.PrivateKey()
         var nonce = Data(count: 16)
         for i in nonce.indices { nonce[i] = UInt8.random(in: 0...255) }
         let own = SpoolPairing.makeHello(identity: signing.publicKey, ephemeral: ephemeral, nonce: nonce)
-        try await connection.send([.pairHello(own.encoded)])
+        try await connection.send([.pairHello(own.encoded, signature: nil)])
         message = nil
         while message == nil, let event = try await events.next() { message = try Self.pairingControl(from: event) }
-        guard case .pairHello(let raw) = try Self.require(message), raw.count == 80 else {
+        guard case .pairHello(let raw, let serverSignature) = try Self.require(message), raw.count == 80 else {
             throw SpoolServerConnection.Failure.protocolError("Expected the server's hello")
         }
         let bytes = [UInt8](raw)
         let peer = SpoolPairingHello(identityKey: Data(bytes[0..<32]), ephemeralKey: Data(bytes[32..<64]), nonce: Data(bytes[64..<80]))
         let result: SpoolPairingResult = try SpoolPairing.complete(isInitiator: true, ownHello: own, ownEphemeral: ephemeral,
-                                               peerHello: peer, peerCommitment: commitment)
+                                               peerHello: peer, peerCommitment: commitment, exporter: connection.exporter)
+        // Before any code is shown: the server must hold the identity key it presented, and have
+        // signed this very TLS session's transcript.
+        guard let serverSignature,
+              SpoolPairing.verifyTranscript(serverSignature, transcript: result.transcript, role: SpoolPairing.serverRole,
+                                            key: result.peerIdentityKey) else {
+            throw SpoolPairingError.identityProofFailed
+        }
+        let ownProof = try SpoolPairing.signTranscript(result.transcript, role: SpoolPairing.clientRole, identity: signing)
 
         let code = result.shortAuthenticationCode
         let matches = await withCheckedContinuation { continuation in
             pairingDecision = continuation
             pairingPrompt = SpoolPairingPrompt(serverLabel: label, code: "\(code.prefix(3)) \(code.suffix(3))")
         }
-        try await connection.send([.pairConfirm(accepted: matches)])
+        try await connection.send([.pairConfirm(accepted: matches, signature: matches ? ownProof : nil)])
         guard matches else { throw SpoolRemoteError(code: .pairingRejected, message: "The codes did not match") }
         statusBannerText = "Waiting for \(label) to confirm the code…"
 
