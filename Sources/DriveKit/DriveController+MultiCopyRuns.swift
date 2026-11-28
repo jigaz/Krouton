@@ -105,6 +105,8 @@ extension DriveController {
                 }
             }
         }
+        // The countdown shows whole seconds; a little slack lets macOS batch the wakeup.
+        batchCountdownTimers[key]?.tolerance = 0.1
     }
 
     /// The card's "Use the Disc in the Drive" button: the operator has already put the next blank

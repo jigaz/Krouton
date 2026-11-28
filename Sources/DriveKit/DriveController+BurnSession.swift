@@ -265,6 +265,8 @@ extension DriveController {
                 self?.pollActiveBurn()
             }
         }
+        // A quarter of the interval: the progress display can't tell, and macOS can batch wakeups.
+        burnMonitorTimer?.tolerance = 0.1
     }
 
     /// "Max" unless the label carries an explicit "(NNNN KB/s)" figure.

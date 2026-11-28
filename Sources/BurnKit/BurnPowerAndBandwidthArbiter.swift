@@ -200,7 +200,7 @@ public actor BurnPowerAndBandwidthArbiter {
         if !waiters.isEmpty, !recheckScheduled {
             recheckScheduled = true
             Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: .milliseconds(500), tolerance: .milliseconds(100))
                 await self?.recheck()
             }
         }

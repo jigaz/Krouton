@@ -234,7 +234,8 @@ public enum DiscImageBurner {
     /// waiting for the drive to stop does not spin.
     private static func pause(seconds: Double) async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            // Not the main queue: waking it just to resume a continuation costs the UI a turn.
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds) {
                 continuation.resume()
             }
         }

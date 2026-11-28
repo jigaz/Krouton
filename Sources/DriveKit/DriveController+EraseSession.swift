@@ -138,6 +138,8 @@ extension DriveController {
                 self?.pollActiveErase()
             }
         }
+        // A quarter of the interval: the progress display can't tell, and macOS can batch wakeups.
+        eraseMonitorTimer?.tolerance = 0.1
     }
 
     private func pollActiveErase() {
