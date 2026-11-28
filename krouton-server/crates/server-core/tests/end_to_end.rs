@@ -80,8 +80,8 @@ impl NodeCrypto for FakeCrypto {
     fn ephemeral(&self) -> Box<dyn Ephemeral> {
         Box::new(FakeEphemeral([0xE5; 32]))
     }
-    fn random16(&self) -> [u8; 16] {
-        [0x16; 16]
+    fn random16(&self) -> Option<[u8; 16]> {
+        Some([0x16; 16])
     }
 }
 

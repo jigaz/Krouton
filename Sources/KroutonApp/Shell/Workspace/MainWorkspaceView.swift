@@ -63,6 +63,7 @@ struct MainWorkspaceView: View {
             }
             .modifier(StageImporterModifier(store: store))
             .modifier(ProjectSheetModifier(store: store, driveController: driveController))
+            .modifier(HybridLBALayoutSheetModifier(store: store))
             .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("krouton.toggleLeftSidebar"))) { _ in
                 withAnimation(kroutonMotion(.spring(response: 0.32, dampingFraction: 0.78))) { isLeftSidebarCollapsed.toggle() }
             }

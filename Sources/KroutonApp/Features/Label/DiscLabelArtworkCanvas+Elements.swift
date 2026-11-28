@@ -89,7 +89,7 @@ extension DiscLabelArtworkCanvas {
         let normalized = (item.angleDegrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
         let hour = Int((normalized / 30).rounded()) % 12
         let shape = item.isCurvedArc ? "Curved text" : "Straight text"
-        return "\(shape) at \(hour == 0 ? 12 : hour) o'clock, \(Int(item.radiusMM.rounded())) mm from the centre, \(Int(item.fontSizePoints.rounded())) point\(item.isBold ? " bold" : "")"
+        return "\(shape) at \(hour == 0 ? 12 : hour) o'clock, \(Int(item.radiusMM.rounded())) mm from the center, \(Int(item.fontSizePoints.rounded())) point\(item.isBold ? " bold" : "")"
     }
 
     struct ArcGlyphPlacement {

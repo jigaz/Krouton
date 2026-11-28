@@ -31,7 +31,7 @@ public enum AVCHDError: Error, LocalizedError, Sendable, Equatable {
         case .encodeFailed(let file, let message):
             return "ffmpeg couldn't convert \(file): \(message)"
         case .cancelled:
-            return "Cancelled."
+            return "Canceled."
         }
     }
 }

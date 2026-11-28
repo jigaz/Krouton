@@ -18,12 +18,18 @@ use krsp::endpoint::{Cidr, EndpointPolicy};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
+/// Which burn backend the server uses (`backend =` in `server.conf`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BackendKind {
+    /// The platform's own backend, chosen at run time ([`BackendKind::resolved`]).
     Auto,
+    /// `hdiutil burn` and `drutil` (macOS 12 or later).
     MacOs,
+    /// `xorriso` on `/dev/sr*` drives.
     Linux,
+    /// IMAPI2 through PowerShell (Windows 10 and 11).
     Windows,
+    /// Pretend drives that burn nothing, for trying everything without a burner.
     Simulate,
 }
 
@@ -50,6 +56,7 @@ impl BackendKind {
         }
     }
 
+    /// The name used in `server.conf` and in logs (`auto`, `macos`…).
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -62,26 +69,42 @@ impl BackendKind {
     }
 }
 
+/// The server's settings: [`Config::defaults`], overridden by `server.conf`.
 #[derive(Clone, Debug)]
 pub struct Config {
+    /// The name Krouton shows for this server and Bonjour advertises (`name`, 1 to 64 characters).
     pub name: String,
+    /// The addresses to accept connections on (`listen`, repeatable; default `0.0.0.0:7420`).
     pub listen: Vec<SocketAddr>,
+    /// The home directory: `server.conf`, the keys, paired clients and (by default) the spool.
     pub state_dir: PathBuf,
+    /// Where uploads are staged and images built (`spool_dir`, relative to `state_dir`).
     pub spool_dir: PathBuf,
+    /// The burn backend (`backend`).
     pub backend: BackendKind,
     /// Explicit drive device paths/letters; empty = discover.
     pub drives: Vec<String>,
+    /// The largest image a client may submit (`max_image_gib`).
     pub max_image_bytes: u64,
+    /// Free space kept on the spool disk after an upload (`min_free_gib`).
     pub min_free_bytes: u64,
+    /// Whether peers in 100.64.0.0/10 (Tailscale, ZeroTier) may connect (`allow_cgnat`).
     pub allow_cgnat: bool,
+    /// Extra trusted source ranges, such as a VPN subnet (`allow_range`, repeatable).
     pub allow_ranges: Vec<Cidr>,
+    /// Connections served at once (`max_connections`, 1 to 256).
     pub max_connections: usize,
+    /// How many pretend drives the `simulate` backend offers (`simulate_drives`, 1 to 8).
     pub simulate_drives: u32,
+    /// How long one simulated burn takes (`simulate_seconds`, 1 to 3600).
     pub simulate_seconds: u64,
     /// How long a failed or abandoned upload is kept for a retry or resume before it is deleted.
     pub keep_incomplete_hours: u64,
+    /// The `xorriso` executable the Linux backend runs (`xorriso`).
     pub xorriso: String,
+    /// The `hdiutil` executable the macOS backend runs (`hdiutil`).
     pub hdiutil: String,
+    /// The PowerShell executable the Windows backend runs (`powershell`).
     pub powershell: String,
 }
 
@@ -204,7 +227,13 @@ impl Config {
              # Extra trusted ranges, e.g. a WireGuard subnet:\n\
              # allow_range = 10.8.0.0/24\n\
              # Only use these drives (default: every drive found):\n\
-             # drive = /dev/sr0\n",
+             # drive = /dev/sr0\n\
+             # Where uploads are staged, relative to this folder (default: spool):\n\
+             # spool_dir = spool\n\
+             # Hours a failed or abandoned upload is kept for a retry or resume:\n\
+             # keep_incomplete_hours = 48\n\
+             # Connections served at once (1 to 256):\n\
+             # max_connections = 16\n",
             default_name(),
             krsp::identity::DEFAULT_PORT,
             backend.name()
@@ -250,6 +279,39 @@ mod tests {
         assert_eq!(c.drives, ["/dev/sr1"]);
         assert_eq!(c.max_image_bytes, GIB);
         assert_eq!(c.spool_dir, PathBuf::from("/mnt/usb/spool"));
+    }
+
+    /// `#` always starts a comment, even inside a value: what is before it is the value.
+    #[test]
+    fn a_hash_inside_a_value_starts_a_comment() {
+        let dir = Path::new("/x");
+        let c = Config::parse("name = Burner #2\nxorriso = /opt/bin/xorriso#old one\n", dir).unwrap();
+        assert_eq!(c.name, "Burner");
+        assert_eq!(c.xorriso, "/opt/bin/xorriso");
+        // A value that is only a comment is empty, which `name` refuses.
+        assert!(Config::parse("name = #1", dir).is_err());
+        assert!(Config::parse("# name = x\n   # comment\n", dir).is_ok());
+    }
+
+    /// Every commented-out setting in the starter file parses once uncommented, to its default.
+    #[test]
+    fn starter_file_settings_parse_when_uncommented() {
+        let dir = Path::new("/srv/krouton");
+        let starter = Config::starter_file(BackendKind::Auto);
+        for key in ["spool_dir", "keep_incomplete_hours", "max_connections", "allow_range", "drive"] {
+            assert!(starter.contains(&format!("# {key} = ")), "{key} missing from the starter file");
+        }
+        let uncommented: String = starter
+            .lines()
+            .map(|l| l.strip_prefix("# ").filter(|rest| rest.contains(" = ")).unwrap_or(l))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let c = Config::parse(&uncommented, dir).unwrap();
+        let defaults = Config::defaults(dir);
+        assert_eq!(c.spool_dir, defaults.spool_dir);
+        assert_eq!(c.keep_incomplete_hours, defaults.keep_incomplete_hours);
+        assert_eq!(c.max_connections, defaults.max_connections);
+        assert_eq!(c.drives, ["/dev/sr0"]);
     }
 
     #[test]

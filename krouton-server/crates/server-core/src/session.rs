@@ -36,8 +36,9 @@ pub trait NodeCrypto: Send + Sync + std::fmt::Debug {
     fn verify(&self, public: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> bool;
     /// A fresh X25519 key pair for one pairing attempt.
     fn ephemeral(&self) -> Box<dyn Ephemeral>;
-    /// 16 bytes from the OS CSPRNG (pairing nonces).
-    fn random16(&self) -> [u8; 16];
+    /// 16 bytes from the OS CSPRNG (pairing nonces), or `None` if the OS could not supply them:
+    /// the caller must then fail, never carry on with a predictable value.
+    fn random16(&self) -> Option<[u8; 16]>;
 }
 
 pub trait Ephemeral: Send + std::fmt::Debug {
@@ -460,11 +461,14 @@ impl Session {
                 *busy = true;
                 drop(busy);
                 self.holds_pairing_lock = true;
+                let Some(nonce) = self.ctx.crypto.random16() else {
+                    return self.close_with(ErrorCode::Internal, "The server could not generate a random number");
+                };
                 let ephemeral = self.ctx.crypto.ephemeral();
                 let own = PairingHello {
                     identity_key: self.ctx.crypto.identity_public(),
                     ephemeral_key: ephemeral.public(),
-                    nonce: self.ctx.crypto.random16(),
+                    nonce,
                 };
                 let device: String = device_name.chars().filter(|c| !c.is_control()).take(64).collect();
                 self.phase = Phase::Pairing(PairingStep::Hello { device, own, ephemeral });

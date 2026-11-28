@@ -11,7 +11,6 @@ extension Notification.Name {
     static let kroutonMenuScanTOC = Notification.Name("krouton.menu.scanTOC")
     static let kroutonMenuRipSelected = Notification.Name("krouton.menu.ripSelected")
     static let kroutonMenuShowCDInfo = Notification.Name("krouton.menu.showCDInfo")
-    static let kroutonMenuInspectHybridLBA = Notification.Name("krouton.menu.inspectHybridLBA")
     static let kroutonMenuInspectAudioCue = Notification.Name("krouton.menu.inspectAudioCue")
     static let kroutonMenuInspectVideoBitrate = Notification.Name("krouton.menu.inspectVideoBitrate")
 }

@@ -141,7 +141,7 @@ extension DepotFeed.Item {
     var detailLines: [String] {
         var lines = ["Released \(year)" + (era.map { $0 < year ? " · project since \($0)" : "" } ?? "")]
         if let fitsOn, let label = Self.fitsOnLabels[fitsOn] { lines.append("Fits on a \(label)") }
-        lines.append("Licence: \(license)")
+        lines.append("License: \(license)")
         if burn?.leaveOpen == true { lines.append("Burned with the disc left open for more sessions") }
         if let note = burn?.note { lines.append(note) }
         if let verified = download?.verified { lines.append("Checksum confirmed by depot.krouton.app on \(verified.prefix(10))") }

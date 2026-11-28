@@ -221,7 +221,7 @@ public enum MountedAudioCDReader {
                 ExtAudioFileDispose(dstRef)
                 ExtAudioFileDispose(srcRef)
                 try? fm.removeItem(at: destURL)
-                throw NSError(domain: "MountedAudioCDReader", code: -999, userInfo: [NSLocalizedDescriptionKey: "Cancelled"])
+                throw NSError(domain: "MountedAudioCDReader", code: -999, userInfo: [NSLocalizedDescriptionKey: "Canceled"])
             }
             let remainingFrames = UInt32(min(Int64(framesPerChunk), maxAudioFrames - framesReadTotal))
             var numFrames = remainingFrames
