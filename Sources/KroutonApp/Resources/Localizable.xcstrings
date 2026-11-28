@@ -441,6 +441,7 @@
     "Copy Selected Disc or Image Metadata": {},
     "Copy Telemetry Log": {},
     "Copy, Rip & Rescue": {},
+    "Couldn't finish saving %@: %@": {},
     "Couldn't open %@: %@": {},
     "CUE SHEET TRACK TABLE (%lld TRACKS)": {},
     "Cue sheet unavailable until all tracks have finished audio analysis.": {},
