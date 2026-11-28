@@ -1,48 +1,5 @@
 import Foundation
 
-// MARK: - Host Entry Guard
-
-/// Checks a host the user typed before Krouton connects to it: loopback, `.local` names and
-/// private, link-local or unique-local addresses only, with no userinfo or query smuggling.
-/// The address actually reached is checked again after connecting (`SpoolEndpointPolicy`).
-public enum SpoolHostCheck {
-    /// True when the host in `rawEndpoint` (with or without a scheme, port or path) passes the
-    /// default `SpoolEndpointPolicy`: an allowed address literal, localhost or a .local name.
-    public static func isAllowedLANEndpoint(_ rawEndpoint: String) -> Bool {
-        let trimmed = rawEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return false }
-
-        var hostPart = trimmed
-        for prefix in ["http://", "https://", "ws://", "wss://"] {
-            if hostPart.hasPrefix(prefix) {
-                hostPart = String(hostPart.dropFirst(prefix.count))
-                break
-            }
-        }
-        // Strip path, query, or fragment so http://evil.com?.local cannot smuggle a fake suffix
-        if let cutIdx = hostPart.firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" }) {
-            hostPart = String(hostPart[..<cutIdx])
-        }
-        // Reject userinfo (user@host)
-        guard !hostPart.contains("@"), !hostPart.isEmpty else { return false }
-
-        if hostPart.hasPrefix("[") {
-            guard let closeBracket = hostPart.firstIndex(of: "]") else { return false }
-            hostPart = String(hostPart[...closeBracket])
-        } else if let colonIdx = hostPart.firstIndex(of: ":") {
-            hostPart = String(hostPart[..<colonIdx])
-        }
-
-        let verdict: SpoolHostVerdict = SpoolEndpointPolicy().evaluate(host: hostPart)
-        switch verdict {
-        case .allowedLiteral, .resolveThenEvaluate:
-            return true
-        case .denied:
-            return false
-        }
-    }
-}
-
 // MARK: - Burn Telemetry (kind-7 frames) and the Progress Filter
 
 /// A burn's phase in a telemetry frame. The raw values are on the wire.
