@@ -18,7 +18,7 @@ public final class ImageBuildCancellation: Sendable {
     let firstSignal: Int32
 
     /// A token that isn't cancelled.
-    public init(killGrace: TimeInterval = 3) {
+    public convenience init(killGrace: TimeInterval = 3) {
         self.init(killGrace: killGrace, firstSignal: SIGTERM)
     }
 
