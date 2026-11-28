@@ -27,7 +27,7 @@ extension SpoolNodeCapabilities {
     }
 
     /// The families a format's discs come in, or nil when the format takes any disc.
-    public static func families(of media: [KroutonSpanningDiscMedium]) -> SpoolNodeCapabilities? {
+    public static func families(of media: [SpanningDiscMedium]) -> SpoolNodeCapabilities? {
         guard !media.isEmpty else { return nil }
         return media.reduce(into: []) { families, medium in
             if medium.rawValue.hasPrefix("CD") { families.insert(.writesCD) }

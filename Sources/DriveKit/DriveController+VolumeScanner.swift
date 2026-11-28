@@ -17,7 +17,7 @@ extension DriveController {
     }
 
     // Scans ONLY the mounted volumes residing on the selected optical drive's BSD device (e.g. /dev/disk4 -> disk4 / disk4s1)
-    static func scanMountedOpticalVolumes(bsdName: String?, isMediaPresent: Bool, isMediaBlank: Bool, usedBytes: Int64) -> [KroutonMountedDiscVolume] {
+    static func scanMountedOpticalVolumes(bsdName: String?, isMediaPresent: Bool, isMediaBlank: Bool, usedBytes: Int64) -> [MountedDiscVolume] {
         guard isMediaPresent && !isMediaBlank,
               let rawTargetBSD = bsdName?.trimmingCharacters(in: .whitespacesAndNewlines),
               !rawTargetBSD.isEmpty,
@@ -51,7 +51,7 @@ extension DriveController {
         }
 
         let daSession = DASessionCreate(kCFAllocatorDefault)
-        var results: [KroutonMountedDiscVolume] = []
+        var results: [MountedDiscVolume] = []
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium
         dateFormatter.timeStyle = .none
@@ -78,7 +78,7 @@ extension DriveController {
             let usedCap = max(0, totalCap - availCap)
             let createdStr = vals.volumeCreationDate.map { dateFormatter.string(from: $0) } ?? "Mastered Session"
 
-            results.append(KroutonMountedDiscVolume(
+            results.append(MountedDiscVolume(
                 id: url.path,
                 volumeName: volName,
                 filesystemFormat: formatDesc,

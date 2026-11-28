@@ -7,14 +7,14 @@ import SwiftUI
 /// The Audio CD editor's model: the `AudioProject` (tracks, pauses, crossfades, CD-Text),
 /// each track's analysis, and the transition being dragged. Edits are previewed live while a
 /// gesture runs and committed once at its end, with undo; every commit is saved for crash
-/// recovery. `KroutonStateStore.audioController` holds the one instance.
+/// recovery. `StateStore.audioController` holds the one instance.
 @MainActor
 @Observable
 final class AudioProjectController {
 
     struct LiveTransition: Equatable {
         let trackID: UUID
-        var spec: KroutonTrackTransitionSpec
+        var spec: TrackTransitionSpec
     }
 
     enum AnalysisState {
@@ -45,7 +45,7 @@ final class AudioProjectController {
 
     // MARK: - Reading
 
-    func transition(after trackID: UUID) -> KroutonTrackTransitionSpec {
+    func transition(after trackID: UUID) -> TrackTransitionSpec {
         if let live = liveTransition, live.trackID == trackID { return live.spec }
         return project.track(trackID)?.transitionToNext ?? project.defaultTransition
     }
@@ -67,7 +67,7 @@ final class AudioProjectController {
         return false
     }
 
-    func preview(_ spec: KroutonTrackTransitionSpec, after trackID: UUID) {
+    func preview(_ spec: TrackTransitionSpec, after trackID: UUID) {
         liveTransition = LiveTransition(trackID: trackID, spec: spec)
         SpliceAudioAuditioner.shared.updateLiveSpec(
             spec,
@@ -78,7 +78,7 @@ final class AudioProjectController {
 
     // MARK: - Commit (once per gesture or discrete edit)
 
-    func commitTransition(_ spec: KroutonTrackTransitionSpec, after trackID: UUID, actionName: String = "Edit Transition") {
+    func commitTransition(_ spec: TrackTransitionSpec, after trackID: UUID, actionName: String = "Edit Transition") {
         edit(actionName) { $0.update(trackID) { $0.transitionToNext = spec } }
         SpliceAudioAuditioner.shared.updateLiveSpec(
             spec,
@@ -150,7 +150,7 @@ final class AudioProjectController {
         edit("Remove Selected Tracks") { $0.removeTracks(ids) }
     }
 
-    func applyBatchTransition(to ids: Set<UUID>, actionName: String, transform: @escaping (KroutonTrackTransitionSpec) -> KroutonTrackTransitionSpec) {
+    func applyBatchTransition(to ids: Set<UUID>, actionName: String, transform: @escaping (TrackTransitionSpec) -> TrackTransitionSpec) {
         edit(actionName) { $0.applyBatchTransition(ids, transform: transform) }
     }
 
@@ -247,7 +247,7 @@ final class AudioProjectController {
 
     // MARK: - Multi-Disc Spanning & Per-Disc Persistent Metadata Bindings
 
-    var targetDiscMediumBinding: Binding<KroutonSpanningDiscMedium> {
+    var targetDiscMediumBinding: Binding<SpanningDiscMedium> {
         Binding(
             get: { [weak self] in self?.project.targetDiscMedium ?? .cd80Min700MB },
             set: { [weak self] medium in

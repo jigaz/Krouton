@@ -137,7 +137,7 @@ extension SpoolRemoteNodeClient {
                                                                         incomingFrame: packet)
         lastTelemetry[target.job] = (clean.state, clean.fraction)
         var tel = target.store.driveTelemetry[target.key]
-            ?? KroutonDrivePhaseScopeTelemetry(id: target.key, driveName: remoteDrives.first { $0.id == packet.driveId }?.name ?? "Krouton Server")
+            ?? DrivePhaseScopeTelemetry(id: target.key, driveName: remoteDrives.first { $0.id == packet.driveId }?.name ?? "Krouton Server")
         let speed = packet.effectiveSpeedX.isFinite ? max(0, packet.effectiveSpeedX) : 0
         tel.isActive = !(clean.state == .burnCompleted || clean.state == .burnFailed || clean.state == .cancelled)
         tel.phaseTitle = switch clean.state {
@@ -157,7 +157,7 @@ extension SpoolRemoteNodeClient {
         tel.bufferFillPercent = clean.driveClamp * 100
         tel.totalSectorsLBA = packet.totalLba
         tel.currentSectorLBA = packet.currentLba
-        tel.samples.append(KroutonBurnTelemetrySample(progressFraction: clean.fraction, speedMultiplierX: speed,
+        tel.samples.append(BurnTelemetrySample(progressFraction: clean.fraction, speedMultiplierX: speed,
                                                       spindleRPM: 0, throughputKBs: speed * 1_385))
         target.store.driveTelemetry[target.key] = tel
     }

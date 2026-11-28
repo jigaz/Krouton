@@ -94,16 +94,16 @@ extension VerifyHarness {
         // 17b. Multi-Burner Asymmetric Speed Pool (24x, 10x, 4x) with 20 Copies:
         //      Fastest-first initial dispatch (3 active slots + 17 waiting tasks) & proportional work-stealing completion
         let drives3 = [
-            KroutonPoolDriveDescriptor(id: "usb-4x", displayName: "Vintage 4x Burner", maxWriteSpeedX: 4.0),
-            KroutonPoolDriveDescriptor(id: "usb-24x", displayName: "Pioneer 24x Burner", maxWriteSpeedX: 24.0),
-            KroutonPoolDriveDescriptor(id: "usb-10x", displayName: "Slim 10x Burner", maxWriteSpeedX: 10.0)
+            PoolDriveDescriptor(id: "usb-4x", displayName: "Vintage 4x Burner", maxWriteSpeedX: 4.0),
+            PoolDriveDescriptor(id: "usb-24x", displayName: "Pioneer 24x Burner", maxWriteSpeedX: 24.0),
+            PoolDriveDescriptor(id: "usb-10x", displayName: "Slim 10x Burner", maxWriteSpeedX: 10.0)
         ]
-        let tickets20 = KroutonDrivePoolState.buildTickets(
+        let tickets20 = DrivePoolState.buildTickets(
             spannedVolumeLabels: ["MASTER_ISO"],
             perDiscBytes: [700_000_000],
             totalCopies: 20
         )
-        var pool20 = KroutonDrivePoolState()
+        var pool20 = DrivePoolState()
         pool20.populateAndAssignInitialSlots(tickets: tickets20, activeDrives: drives3)
         h.check(pool20.assignedByDriveID["usb-24x"]?.copyNumber == 1
                 && pool20.assignedByDriveID["usb-10x"]?.copyNumber == 2
@@ -126,15 +126,15 @@ extension VerifyHarness {
 
         // 17c. 7-Disc Spanned Set on 1 Burner vs 2 Burners (Auto-Assign & Ask/Manual Promotion)
         let span7Labels = (1...7).map { String(format: "ARCHIVE_D0%d", $0) }
-        let span7Tickets = KroutonDrivePoolState.buildTickets(
+        let span7Tickets = DrivePoolState.buildTickets(
             spannedVolumeLabels: span7Labels,
             perDiscBytes: Array(repeating: 4_500_000_000, count: 7),
             totalCopies: 1
         )
-        var singleBurnerPool = KroutonDrivePoolState()
+        var singleBurnerPool = DrivePoolState()
         singleBurnerPool.populateAndAssignInitialSlots(
             tickets: span7Tickets,
-            activeDrives: [KroutonPoolDriveDescriptor(id: "solo-24x", displayName: "Solo Burner", maxWriteSpeedX: 24.0)]
+            activeDrives: [PoolDriveDescriptor(id: "solo-24x", displayName: "Solo Burner", maxWriteSpeedX: 24.0)]
         )
         h.check(singleBurnerPool.assignedByDriveID["solo-24x"]?.spannedDiscNumber == 1 && singleBurnerPool.waitingTasks.count == 6,
                 "7-disc spanned set on 1 burner must assign Disc 1 to active slot and queue Discs 2..7 (6) in waiting pool")
@@ -143,12 +143,12 @@ extension VerifyHarness {
                 "Single burner must pull and complete all 7 spanned discs in exact 1..7 order")
 
         // 2 Burners in Ask/Manual mode + manual promotion across the divider
-        var dualBurnerPool = KroutonDrivePoolState()
+        var dualBurnerPool = DrivePoolState()
         dualBurnerPool.populateAndAssignInitialSlots(
             tickets: span7Tickets,
             activeDrives: [
-                KroutonPoolDriveDescriptor(id: "b1-24x", displayName: "Burner 1", maxWriteSpeedX: 24.0),
-                KroutonPoolDriveDescriptor(id: "b2-10x", displayName: "Burner 2", maxWriteSpeedX: 10.0)
+                PoolDriveDescriptor(id: "b1-24x", displayName: "Burner 1", maxWriteSpeedX: 24.0),
+                PoolDriveDescriptor(id: "b2-10x", displayName: "Burner 2", maxWriteSpeedX: 10.0)
             ]
         )
         _ = dualBurnerPool.completeActiveAndAdvance(driveID: "b1-24x", dispatchMode: .askOperator)

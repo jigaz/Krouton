@@ -48,13 +48,13 @@ enum LabelTool: String, CaseIterable, Identifiable {
 /// The Label workspace: the tool rail, the disc canvas at true size, and the chosen tool's
 /// inspector. Its document is `store.label` (`LabelDocument`); undo is in
 /// `store.labelWorkspaceSubStore`.
-struct KroutonDiscLabelWorkspaceView: View {
-    var store: KroutonStateStore
+struct DiscLabelWorkspaceView: View {
+    var store: StateStore
     @State var activeTool: LabelTool = .background
     @State var newPresetName: String = ""
-    @State var workingGeometryOverride: KroutonDiscLabelGeometry? = nil
+    @State var workingGeometryOverride: DiscLabelGeometry? = nil
 
-    init(store: KroutonStateStore) {
+    init(store: StateStore) {
         self.store = store
     }
 
@@ -62,10 +62,10 @@ struct KroutonDiscLabelWorkspaceView: View {
         min(max(0, store.selectedLabelPresetIndex), max(0, store.labelPresets.count - 1))
     }
 
-    var activePreset: KroutonDiscLabelGeometry {
+    var activePreset: DiscLabelGeometry {
         if let override = store.labelWorkspaceSubStore.workingGeometryOverride { return override }
         guard !store.labelPresets.isEmpty else {
-            return KroutonDiscLabelGeometry(
+            return DiscLabelGeometry(
                 name: "Standard 120mm Disc",
                 outerDiameterMM: 120.0,
                 innerDiameterMM: 18.0,
@@ -83,12 +83,12 @@ struct KroutonDiscLabelWorkspaceView: View {
         return store.labelTextElements.firstIndex(where: { $0.id == id })
     }
 
-    var activeGeometryBinding: Binding<KroutonDiscLabelGeometry> {
+    var activeGeometryBinding: Binding<DiscLabelGeometry> {
         Binding(
             get: {
                 if let override = store.labelWorkspaceSubStore.workingGeometryOverride { return override }
                 guard !store.labelPresets.isEmpty else {
-                    return KroutonDiscLabelGeometry(
+                    return DiscLabelGeometry(
                         name: "Standard 120mm Disc",
                         outerDiameterMM: 120.0,
                         innerDiameterMM: 18.0,
@@ -121,7 +121,7 @@ struct KroutonDiscLabelWorkspaceView: View {
                             Color(red: 0.11, green: 0.12, blue: 0.14)
 
                             let baseDim = min(max(240, min(geo.size.width - 48, geo.size.height - 48)), 420)
-                            KroutonDiscLabelArtworkCanvas(
+                            DiscLabelArtworkCanvas(
                                 preset: activePreset,
                                 isExportMode: false,
                                 diameterPoints: baseDim * CGFloat(store.labelCanvasZoom),
@@ -166,7 +166,7 @@ struct KroutonDiscLabelWorkspaceView: View {
                                 onCommitFreehandStroke: (activeTool == .shapes && store.labelWorkspaceSubStore.isFreehandDrawMode) ? { pts in
                                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
                                     let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
-                                    let stroke = KroutonRGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.95)
+                                    let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.95)
                                     let recognized = LabelGeometry.recognizeAndVectorizeDrawnStroke(
                                         rawPoints: pts,
                                         autoSnapGeometry: store.labelWorkspaceSubStore.autoSnapFreehandShapes,

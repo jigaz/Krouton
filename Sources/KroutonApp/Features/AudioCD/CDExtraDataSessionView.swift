@@ -7,14 +7,14 @@ import UniformTypeIdentifiers
 /// CD-Extra's second session: the files a computer sees after the audio. CD players play the
 /// tracks above and never read this part.
 struct CDExtraDataSessionView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     @State private var isImporting = false
 
     private var dataBytes: Int64 { store.cdExtraDataFiles.reduce(0) { $0 + $1.byteSize } }
 
     private var roomLine: String {
         let audioFrames = store.audioController.project.totalFrames ?? 0
-        let needed = KroutonCDExtraLayout.framesNeeded(audioFrames: audioFrames, dataBytes: dataBytes)
+        let needed = CDExtraLayout.framesNeeded(audioFrames: audioFrames, dataBytes: dataBytes)
         let minutes = Double(needed) / 75 / 60
         let size = ByteCountFormatter.string(fromByteCount: dataBytes, countStyle: .file)
         return String(format: "%@ of data · %.1f of 80 minutes with the audio and the second session (about 3 minutes)", size, minutes)
@@ -83,7 +83,7 @@ struct CDExtraDataSessionView: View {
         }
     }
 
-    private func remove(_ entry: KroutonStagedFileEntry) {
+    private func remove(_ entry: StagedFileEntry) {
         store.cdExtraDataFiles.removeAll { $0.id == entry.id }
     }
 }

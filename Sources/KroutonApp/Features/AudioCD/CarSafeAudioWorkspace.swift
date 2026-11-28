@@ -6,18 +6,18 @@ import VideoKit
 
 // MARK: - CarSafeAudioWorkspace
 
-struct KroutonCarSafeAudioWorkspaceView: View {
-    var store: KroutonStateStore
-    let spec: KroutonOpticalWorkflowSpec
+struct CarSafeAudioWorkspaceView: View {
+    var store: StateStore
+    let spec: OpticalWorkflowSpec
     @Environment(\.kroutonLayout) var windowLayout
     var isCenterWorkspaceNarrow: Bool { windowLayout.workspace == .narrow }
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
-    // The switches live in `store.carAudioOptions`; `KroutonCarAudioDiscPreparer` (VideoKit)
+    // The switches live in `store.carAudioOptions`; `CarAudioDiscPreparer` (VideoKit)
     // applies them when the disc is burned or saved as an image. The track list previews the
     // names the disc will get.
-    private var options: Binding<KroutonCarAudioOptions> { Bindable(store).carAudioOptions }
+    private var options: Binding<CarAudioOptions> { Bindable(store).carAudioOptions }
 
     private var profileLabel: String {
         let o = store.carAudioOptions
@@ -31,7 +31,7 @@ struct KroutonCarSafeAudioWorkspaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            KroutonMasteringDeckCard(store: store) {
+            MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "car.rear.waves.up.fill").foregroundStyle(store.activeAccent)
@@ -49,10 +49,10 @@ struct KroutonCarSafeAudioWorkspaceView: View {
                         HStack(spacing: 6) {
                             Text("Profile:").font(.caption.bold())
                             Picker("", selection: options.profile) {
-                                Text("320 kbps CBR MP3 (Car Safe)").tag(KroutonCarAudioOptions.Profile.cbr320)
-                                Text("192 kbps CBR MP3 (12-Hr Trip)").tag(KroutonCarAudioOptions.Profile.cbr192)
-                                Text("~115 kbps VBR MP3 (Super Long Play)").tag(KroutonCarAudioOptions.Profile.vbrLong)
-                                Text("Files As They Are (No Conversion)").tag(KroutonCarAudioOptions.Profile.passthrough)
+                                Text("320 kbps CBR MP3 (Car Safe)").tag(CarAudioOptions.Profile.cbr320)
+                                Text("192 kbps CBR MP3 (12-Hr Trip)").tag(CarAudioOptions.Profile.cbr192)
+                                Text("~115 kbps VBR MP3 (Super Long Play)").tag(CarAudioOptions.Profile.vbrLong)
+                                Text("Files As They Are (No Conversion)").tag(CarAudioOptions.Profile.passthrough)
                             }.labelsHidden().font(.caption)
                         }
                     }
@@ -79,7 +79,7 @@ struct KroutonCarSafeAudioWorkspaceView: View {
                     )
 
                 if store.stagedFiles.isEmpty {
-                    KroutonEmptyDropZoneView(
+                    EmptyDropZoneView(
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: "music.note.list",
@@ -106,7 +106,7 @@ struct KroutonCarSafeAudioWorkspaceView: View {
                                     )
                                 }
                                 ForEach(Array(disc.items.enumerated()), id: \.element.id) { idx, entry in
-                                let displayFile = KroutonCarAudioDiscPreparer.discName(for: entry.url, index: idx, options: store.carAudioOptions)
+                                let displayFile = CarAudioDiscPreparer.discName(for: entry.url, index: idx, options: store.carAudioOptions)
                                 HStack(spacing: 10) {
                                     Text(String(format: "#%03d", idx + 1)).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent).frame(width: 44, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 2) {

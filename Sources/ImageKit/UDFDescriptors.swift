@@ -3,9 +3,9 @@ import Foundation
 // MARK: - UDF Descriptors
 
 /// Volume-wide values every descriptor shares.
-struct KroutonUDFVolume {
+struct UDFVolume {
     let label: String
-    let created: KroutonUDFTime
+    let created: UDFTime
     let setID: String
     /// The UDF revision, as BCD: 0x0250 for Blu-ray, 0x0102 for DVD-Video.
     var revision: UInt16 = 0x0250
@@ -15,7 +15,7 @@ struct KroutonUDFVolume {
 }
 
 /// A calendar time in UTC, from Unix seconds (Howard Hinnant's civil-from-days).
-struct KroutonUDFTime: Equatable {
+struct UDFTime: Equatable {
     let year: Int64, month: UInt8, day: UInt8, hour: UInt8, minute: UInt8, second: UInt8
 
     init(unix secs: UInt64) {
@@ -45,21 +45,21 @@ struct KroutonUDFTime: Equatable {
 }
 
 /// `long_ad`: an extent anywhere in the logical volume, with the target's unique ID.
-struct KroutonUDFLongAD: Equatable {
+struct UDFLongAD: Equatable {
     var length: UInt32
     var block: UInt32
     var partition: UInt16
     var unique: UInt32
 
     func put(into d: inout [UInt8], at: Int) {
-        KroutonUDF.put32(&d, at, length)
-        KroutonUDF.put32(&d, at + 4, block)
-        KroutonUDF.put16(&d, at + 8, partition)
-        KroutonUDF.put32(&d, at + 12, unique)
+        UDF.put32(&d, at, length)
+        UDF.put32(&d, at + 4, block)
+        UDF.put16(&d, at + 8, partition)
+        UDF.put32(&d, at + 12, unique)
     }
 }
 
-enum KroutonUDF {
+enum UDF {
     static let maxExtent: UInt64 = 0x3FFF_F800
     static let fidDirectory: UInt8 = 0x02
     static let fidParent: UInt8 = 0x08
@@ -70,7 +70,7 @@ enum KroutonUDF {
 
     enum Allocation {
         case short([(length: UInt32, block: UInt32)])
-        case long([KroutonUDFLongAD])
+        case long([UDFLongAD])
     }
 
     struct Entry {
@@ -78,7 +78,7 @@ enum KroutonUDF {
         var unique: UInt64
         var length: UInt64
         var links: UInt16
-        var modified: KroutonUDFTime
+        var modified: UDFTime
         var allocation: Allocation
     }
 
@@ -129,7 +129,7 @@ enum KroutonUDF {
         return crc
     }
 
-    static func tag(_ d: inout [UInt8], _ v: KroutonUDFVolume, id: UInt16, location: UInt32) {
+    static func tag(_ d: inout [UInt8], _ v: UDFVolume, id: UInt16, location: UInt32) {
         put16(&d, 0, id)
         put16(&d, 2, v.tagVersion)
         d[4] = 0
@@ -203,14 +203,14 @@ enum KroutonUDF {
         return d
     }
 
-    static func anchor(_ v: KroutonUDFVolume, location: UInt32, main: (UInt32, UInt32), reserve: (UInt32, UInt32)) -> [UInt8] {
+    static func anchor(_ v: UDFVolume, location: UInt32, main: (UInt32, UInt32), reserve: (UInt32, UInt32)) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 512)
         put32(&d, 16, main.0); put32(&d, 20, main.1); put32(&d, 24, reserve.0); put32(&d, 28, reserve.1)
         tag(&d, v, id: 2, location: location)
         return d
     }
 
-    static func primary(_ v: KroutonUDFVolume, vdsn: UInt32, location: UInt32) -> [UInt8] {
+    static func primary(_ v: UDFVolume, vdsn: UInt32, location: UInt32) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 512)
         put32(&d, 16, vdsn)
         copy(&d, 24, dstring(v.label, 32))
@@ -225,7 +225,7 @@ enum KroutonUDF {
         return d
     }
 
-    static func implementationUse(_ v: KroutonUDFVolume, vdsn: UInt32, location: UInt32) -> [UInt8] {
+    static func implementationUse(_ v: UDFVolume, vdsn: UInt32, location: UInt32) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 512)
         put32(&d, 16, vdsn)
         copy(&d, 20, regid("*UDF LV Info", suffix: suffix(v.revision)))
@@ -236,7 +236,7 @@ enum KroutonUDF {
         return d
     }
 
-    static func partition(_ v: KroutonUDFVolume, vdsn: UInt32, location: UInt32, start: UInt32, length: UInt32) -> [UInt8] {
+    static func partition(_ v: UDFVolume, vdsn: UInt32, location: UInt32, start: UInt32, length: UInt32) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 512)
         put32(&d, 16, vdsn)
         put16(&d, 20, 1); put16(&d, 22, 0)
@@ -247,7 +247,7 @@ enum KroutonUDF {
         return d
     }
 
-    static func logicalVolume(_ v: KroutonUDFVolume, vdsn: UInt32, location: UInt32, fileSet: KroutonUDFLongAD,
+    static func logicalVolume(_ v: UDFVolume, vdsn: UInt32, location: UInt32, fileSet: UDFLongAD,
                               integrity: (UInt32, UInt32), metadata: MetadataMap?) -> [UInt8] {
         var maps: [UInt8] = [1, 6, 1, 0, 0, 0] // type 1: volume 1, partition 0
         if let m = metadata {
@@ -275,20 +275,20 @@ enum KroutonUDF {
         return d
     }
 
-    static func unallocatedSpace(_ v: KroutonUDFVolume, vdsn: UInt32, location: UInt32) -> [UInt8] {
+    static func unallocatedSpace(_ v: UDFVolume, vdsn: UInt32, location: UInt32) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 24)
         put32(&d, 16, vdsn)
         tag(&d, v, id: 7, location: location)
         return d
     }
 
-    static func terminating(_ v: KroutonUDFVolume, location: UInt32) -> [UInt8] {
+    static func terminating(_ v: UDFVolume, location: UInt32) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 512)
         tag(&d, v, id: 8, location: location)
         return d
     }
 
-    static func integrity(_ v: KroutonUDFVolume, location: UInt32, partitionSizes: [UInt32], nextUnique: UInt64,
+    static func integrity(_ v: UDFVolume, location: UInt32, partitionSizes: [UInt32], nextUnique: UInt64,
                           files: UInt32, folders: UInt32) -> [UInt8] {
         let n = partitionSizes.count
         var d = [UInt8](repeating: 0, count: 80 + 8 * n + 46)
@@ -307,7 +307,7 @@ enum KroutonUDF {
 
     // MARK: - File set and files
 
-    static func fileSet(_ v: KroutonUDFVolume, location: UInt32, root: KroutonUDFLongAD) -> [UInt8] {
+    static func fileSet(_ v: UDFVolume, location: UInt32, root: UDFLongAD) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 512)
         copy(&d, 16, v.created.bytes)
         put16(&d, 28, 3); put16(&d, 30, 3); put32(&d, 32, 1); put32(&d, 36, 1)
@@ -323,7 +323,7 @@ enum KroutonUDF {
 
     /// An extended file entry (UDF 2.50 uses them throughout), or with `extended` false the
     /// plain file entry of UDF 1.02 and 2.01.
-    static func fileEntry(_ v: KroutonUDFVolume, location: UInt32, extended: Bool = true, entry e: Entry) throws -> [UInt8] {
+    static func fileEntry(_ v: UDFVolume, location: UInt32, extended: Bool = true, entry e: Entry) throws -> [UInt8] {
         var ads: [UInt8] = []
         var kind: UInt16 = 0
         switch e.allocation {
@@ -342,7 +342,7 @@ enum KroutonUDF {
             }
         }
         let head = extended ? 216 : 176
-        guard head + ads.count <= 2048 else { throw KroutonUDFError.tooFragmented }
+        guard head + ads.count <= 2048 else { throw UDFError.tooFragmented }
         var d = [UInt8](repeating: 0, count: head + ads.count)
         put16(&d, 20, 4); put16(&d, 24, 1)
         d[27] = e.fileType.rawValue
@@ -373,7 +373,7 @@ enum KroutonUDF {
         return d
     }
 
-    static func fid(_ v: KroutonUDFVolume, location: UInt32, characteristics: UInt8, name: [UInt8], icb: KroutonUDFLongAD) -> [UInt8] {
+    static func fid(_ v: UDFVolume, location: UInt32, characteristics: UInt8, name: [UInt8], icb: UDFLongAD) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: fidLength(name.count))
         put16(&d, 16, 1)
         d[18] = characteristics

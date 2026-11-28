@@ -4,15 +4,15 @@ import Foundation
 
 /// Anything that can hand out 2048-byte user-data sectors by number: a drive through MMC, or a
 /// scripted disc in tests. Rescue reads through this, so the copy engine never touches hardware.
-public protocol KroutonSectorSource: Sendable {
+public protocol SectorSource: Sendable {
     /// How many sectors the disc holds.
-    func sectorCount() async throws(KroutonSectorReadError) -> Int64
+    func sectorCount() async throws(SectorReadError) -> Int64
     /// Reads `count` sectors starting at `lba`. Returns exactly `count * 2048` bytes or throws.
-    func read(lba: Int64, count: Int) async throws(KroutonSectorReadError) -> [UInt8]
+    func read(lba: Int64, count: Int) async throws(SectorReadError) -> [UInt8]
 }
 
 /// Why a sector read failed, split by whether retrying can help.
-public enum KroutonSectorReadError: Error, LocalizedError, Sendable, Equatable {
+public enum SectorReadError: Error, LocalizedError, Sendable, Equatable {
     /// The disc could not be read there: a scratch, dye failure or dirt. Worth trying again later.
     case unreadable(String)
     /// The drive or connection failed, so going on would be pointless.
@@ -33,7 +33,7 @@ public enum DataSector {
 }
 
 /// Reads a disc through a drive's own MMC commands (READ CAPACITY, READ (10)).
-public struct MMCSectorSource<Transport: MMCTransport>: KroutonSectorSource {
+public struct MMCSectorSource<Transport: MMCTransport>: SectorSource {
     /// The drive connection the commands go through.
     public let transport: Transport
 
@@ -41,7 +41,7 @@ public struct MMCSectorSource<Transport: MMCTransport>: KroutonSectorSource {
         self.transport = transport
     }
 
-    public func sectorCount() async throws(KroutonSectorReadError) -> Int64 {
+    public func sectorCount() async throws(SectorReadError) -> Int64 {
         let reply: [UInt8]
         do {
             reply = try await transport.execute(.readCapacity)
@@ -57,7 +57,7 @@ public struct MMCSectorSource<Transport: MMCTransport>: KroutonSectorSource {
         return lastLBA + 1
     }
 
-    public func read(lba: Int64, count: Int) async throws(KroutonSectorReadError) -> [UInt8] {
+    public func read(lba: Int64, count: Int) async throws(SectorReadError) -> [UInt8] {
         guard count > 0, count <= Int(UInt16.max), lba >= 0, lba + Int64(count) <= Int64(UInt32.max) else {
             throw .driveFailed("Sector range \(lba)+\(count) is out of range")
         }
@@ -75,7 +75,7 @@ public struct MMCSectorSource<Transport: MMCTransport>: KroutonSectorSource {
 
     /// A medium error (sense key 3) or a read that simply failed is worth retrying; a drive that
     /// vanished, or reports a hardware fault (key 4) or no disc, is not.
-    static func classify(_ error: MMCTransportError) -> KroutonSectorReadError {
+    static func classify(_ error: MMCTransportError) -> SectorReadError {
         switch error {
         case .checkCondition(let sense?) where sense.key == 0x3 || sense.key == 0xB:
             return .unreadable(sense.meaning)

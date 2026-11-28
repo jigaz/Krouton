@@ -7,16 +7,16 @@ import UniformTypeIdentifiers
 /// The Red Book workspace: track list, gaps, crossfades (Splice editor with live audition),
 /// CD-Text and the compiled CUE preview.
 ///
-/// The burn renders this editor's `AudioProject` (`KroutonAudioDiscRenderer`) and writes it
+/// The burn renders this editor's `AudioProject` (`AudioDiscRenderer`) and writes it
 /// session-at-once; for CD-Extra, `CDExtraDataSessionView` adds the files for a second, data
 /// session in the same burn.
-struct KroutonRedBookAudioWorkspaceView: View {
-    var store: KroutonStateStore
+struct RedBookAudioWorkspaceView: View {
+    var store: StateStore
     var auditioner = SpliceAudioAuditioner.shared
     var montageState = SpliceWindowState.shared
     @Environment(\.undoManager) var undoManager
 
-    let spec: KroutonOpticalWorkflowSpec
+    let spec: OpticalWorkflowSpec
     @Environment(\.kroutonLayout) var windowLayout
     var isCenterWorkspaceNarrow: Bool { windowLayout.workspace == .narrow }
     @Binding var isDropTargeted: Bool
@@ -94,7 +94,7 @@ struct KroutonRedBookAudioWorkspaceView: View {
         let cdBlock = project.compileCDTextBlock()
         let packs = cdBlock?.packs.count ?? 0
 
-        KroutonMasteringDeckCard(store: store) {
+        MasteringDeckCard(store: store) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: spec.sfSymbol).foregroundStyle(store.activeAccent)
@@ -122,7 +122,7 @@ struct KroutonRedBookAudioWorkspaceView: View {
                     }
                     .buttonStyle(.bordered).controlSize(.small)
                     .popover(isPresented: $showAudioCuePopover, arrowEdge: .bottom) {
-                        KroutonAudioCuePopoverView(store: store)
+                        AudioCuePopoverView(store: store)
                     }
                     .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectAudioCue)) { _ in showAudioCuePopover = true }
                 }
@@ -144,7 +144,7 @@ struct KroutonRedBookAudioWorkspaceView: View {
 
                     HStack(spacing: 10) {
                         Text("UPC/EAN:").font(.caption.bold()).fixedSize()
-                        KroutonDigitsOnlyTextField(placeholder: "12/13 digits", text: controller.upcBinding)
+                        DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.upcBinding)
                             .frame(width: 125)
 
                         Toggle(KroutonL10n.tr("Write CD-TEXT"), isOn: controller.writeCDTextBinding)
@@ -172,7 +172,7 @@ struct KroutonRedBookAudioWorkspaceView: View {
                 )
 
             if project.tracks.isEmpty {
-                KroutonEmptyDropZoneView(
+                EmptyDropZoneView(
                     store: store,
                     isDropTargeted: isDropTargeted,
                     sfSymbol: spec.sfSymbol,

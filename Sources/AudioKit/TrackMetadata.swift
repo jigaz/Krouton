@@ -209,7 +209,7 @@ public enum LoudnessMeter {
     }
 }
 
-// Proposal for gain matching: replace `KroutonTrackTransitionSpec.gainMatchLUFS` (a
+// Proposal for gain matching: replace `TrackTransitionSpec.gainMatchLUFS` (a
 // flag nothing reads) with a measured `gainMatchOffsetDB: Double?` added to the
 // incoming trim, and show the figure in the UI so it can be checked.
 

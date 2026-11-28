@@ -11,15 +11,15 @@ struct SpliceWorkspaceView: View {
     var totalTransitions: Int = 1
     let outgoingTitle: String
     let incomingTitle: String
-    let spec: KroutonTrackTransitionSpec
+    let spec: TrackTransitionSpec
     let outgoing: TrackAnalysis?
     let incoming: TrackAnalysis?
     var primaryColor: Color = Color(red: 0.38, green: 0.56, blue: 0.84)
     var harmonyColor: Color = Color(red: 0.98, green: 0.36, blue: 0.76)
     var isFloatingWindow: Bool = false
     var onStepTransition: (Int) -> Void = { _ in }
-    let onPreview: (KroutonTrackTransitionSpec) -> Void
-    let onCommit: (KroutonTrackTransitionSpec) -> Void
+    let onPreview: (TrackTransitionSpec) -> Void
+    let onCommit: (TrackTransitionSpec) -> Void
     let onAudition: () -> Void
 
     @Environment(\.openWindow) private var openWindow
@@ -112,7 +112,7 @@ struct SpliceWorkspaceView: View {
                         onCommit(spec.switched(to: mode))
                     },
                     onReset: {
-                        var reset = KroutonTrackTransitionSpec()
+                        var reset = TrackTransitionSpec()
                         reset.id = spec.id
                         switch snapshot.mode {
                         case .crossfade:
@@ -231,9 +231,9 @@ struct SpliceWorkspaceView: View {
 struct ABComparison: Equatable {
     enum Slot: String, CaseIterable { case a = "A", b = "B" }
     private(set) var active: Slot = .a
-    private var stored: [Slot: KroutonTrackTransitionSpec] = [:]
+    private var stored: [Slot: TrackTransitionSpec] = [:]
 
-    mutating func switchSlot(to slot: Slot, current: KroutonTrackTransitionSpec) -> KroutonTrackTransitionSpec {
+    mutating func switchSlot(to slot: Slot, current: TrackTransitionSpec) -> TrackTransitionSpec {
         stored[active] = current
         active = slot
         return stored[slot] ?? current
@@ -242,11 +242,11 @@ struct ABComparison: Equatable {
 
 /// Independent Floating Window View for the Track Montage Editor (Normal Resizable & Fullscreen-Capable Window)
 struct SpliceFloatingWindowView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     @State private var montageState = SpliceWindowState.shared
     @State private var auditioner = SpliceAudioAuditioner.shared
 
-    init(store: KroutonStateStore) {
+    init(store: StateStore) {
         self.store = store
     }
 

@@ -9,8 +9,8 @@ import UniformTypeIdentifiers
 // MARK: - Depot Banner and Catalogue Cards
 
 struct DepotItemCardView: View {
-    var store: KroutonStateStore
-    let item: KroutonDepotCatalogItem
+    var store: StateStore
+    let item: DepotCatalogItem
     let isSelectedInHero: Bool
 
     var body: some View {
@@ -172,7 +172,7 @@ struct DepotItemCardView: View {
 
             Button(KroutonL10n.tr("Copy Selected Disc or Image Metadata")) {
                 let meta = "\(item.title) (\(item.version)) • \(item.sizeDisplay) • \(item.bootStandard) • SHA-256: \(item.sha256Short)"
-                KroutonOSDesktopBridge.copyTextToClipboard(meta)
+                OSDesktopBridge.copyTextToClipboard(meta)
             }
             .keyboardShortcut("c", modifiers: [.command, .option, .shift])
         }

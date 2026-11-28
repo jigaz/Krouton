@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 
 // MARK: - Finder Stage Icon/List Cells, Thumbnails, Status Bar & Context Menus
 
-extension KroutonFinderDiscStageView {
+extension FinderDiscStageView {
     @ViewBuilder
-    func iconCell(entry: KroutonStagedFileEntry) -> some View {
+    func iconCell(entry: StagedFileEntry) -> some View {
         let isSelected = (selectedEntry?.id == entry.id)
         let ann = annotation(for: entry.name)
         let iconDim = min(max(blueprint.iconSize * 0.68, 28), 116)
@@ -101,7 +101,7 @@ extension KroutonFinderDiscStageView {
     }
 
     @ViewBuilder
-    func listRow(entry: KroutonStagedFileEntry, isEven: Bool) -> some View {
+    func listRow(entry: StagedFileEntry, isEven: Bool) -> some View {
         let isSelected = (selectedEntry?.id == entry.id)
         let ann = annotation(for: entry.name)
 
@@ -163,7 +163,7 @@ extension KroutonFinderDiscStageView {
     }
 
     @ViewBuilder
-    func itemThumbnail(for entry: KroutonStagedFileEntry, size: CGFloat) -> some View {
+    func itemThumbnail(for entry: StagedFileEntry, size: CGFloat) -> some View {
         if blueprint.showIconPreview, !entry.isDirectory,
            let src = CGImageSourceCreateWithURL(entry.url as CFURL, nil),
            let cgImg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
@@ -195,18 +195,18 @@ extension KroutonFinderDiscStageView {
     }
 
     @ViewBuilder
-    func itemContextMenu(for entry: KroutonStagedFileEntry) -> some View {
-        Button(KroutonL10n.tr("Reveal in Finder")) { KroutonOSDesktopBridge.revealURLsInFinder([entry.url]) }
+    func itemContextMenu(for entry: StagedFileEntry) -> some View {
+        Button(KroutonL10n.tr("Reveal in Finder")) { OSDesktopBridge.revealURLsInFinder([entry.url]) }
         Button(KroutonL10n.tr("Inspect Hybrid ISO/UDF LBA Layout")) { onInspectLBA() }
         Divider()
         Button(role: .destructive) { store.removeStagedFile(id: entry.id) } label: { Text("Remove from Stage") }
     }
 
-    func annotation(for name: String) -> KroutonFinderItemAnnotation {
-        blueprint.itemAnnotations[name] ?? KroutonFinderItemAnnotation()
+    func annotation(for name: String) -> FinderItemAnnotation {
+        blueprint.itemAnnotations[name] ?? FinderItemAnnotation()
     }
 
-    func swiftColor(for tag: KroutonFinderTagColor) -> Color {
+    func swiftColor(for tag: FinderTagColor) -> Color {
         switch tag {
         case .none: return .clear
         case .red: return .red

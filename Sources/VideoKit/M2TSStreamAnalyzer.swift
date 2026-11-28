@@ -5,7 +5,7 @@ import Foundation
 /// What a Blu-ray / AVCHD clip file needs to know about its `.m2ts` stream: which PIDs carry
 /// video and audio, the first and last presentation times, and an entry point for every
 /// key frame (where a player may start or seek to).
-public struct KroutonM2TSAnalysis: Sendable, Equatable {
+public struct M2TSAnalysis: Sendable, Equatable {
     /// A key frame: its time and the source packet it starts in.
     public struct EntryPoint: Sendable, Equatable {
         /// 90 kHz presentation time stamp of the key frame.
@@ -48,7 +48,7 @@ public struct KroutonM2TSAnalysis: Sendable, Equatable {
     public var duration: Double { Double(endPTS &- firstPTS) / 90_000 }
 }
 
-enum KroutonM2TSError: Error, LocalizedError, Sendable, Equatable {
+enum M2TSError: Error, LocalizedError, Sendable, Equatable {
     case notM2TS(String)
     case noVideo(String)
 
@@ -61,11 +61,11 @@ enum KroutonM2TSError: Error, LocalizedError, Sendable, Equatable {
 }
 
 /// Reads an `.m2ts` file once, front to back, in 1 MiB pieces.
-public struct KroutonM2TSAnalyzer: Sendable {
+public struct M2TSAnalyzer: Sendable {
     /// A Blu-ray source packet: a 4-byte arrival time stamp and a 188-byte transport packet.
     public static let packetSize = 192
 
-    private var result = KroutonM2TSAnalysis()
+    private var result = M2TSAnalysis()
     private var packetIndex: UInt32 = 0
     private var minPTS = UInt64.max
     private var maxPTS: UInt64 = 0
@@ -76,14 +76,14 @@ public struct KroutonM2TSAnalyzer: Sendable {
     public init() {}
 
     /// Analyzes the file at `url`.
-    public static func analyze(url: URL) throws -> KroutonM2TSAnalysis {
+    public static func analyze(url: URL) throws -> M2TSAnalysis {
         let name = url.lastPathComponent
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        var analyzer = KroutonM2TSAnalyzer()
+        var analyzer = M2TSAnalyzer()
         let chunk = packetSize * 5_461
         while let data = try handle.read(upToCount: chunk), !data.isEmpty {
-            guard data.count % packetSize == 0 || data.count < chunk else { throw KroutonM2TSError.notM2TS(name) }
+            guard data.count % packetSize == 0 || data.count < chunk else { throw M2TSError.notM2TS(name) }
             try analyzer.feed([UInt8](data), name: name)
         }
         return try analyzer.finish(name: name)
@@ -93,7 +93,7 @@ public struct KroutonM2TSAnalyzer: Sendable {
     public mutating func feed(_ bytes: [UInt8], name: String = "The stream") throws {
         var at = 0
         while at + Self.packetSize <= bytes.count {
-            guard bytes[at + 4] == 0x47 else { throw KroutonM2TSError.notM2TS(name) }
+            guard bytes[at + 4] == 0x47 else { throw M2TSError.notM2TS(name) }
             packet(bytes, ts: at + 4)
             packetIndex &+= 1
             at += Self.packetSize
@@ -102,9 +102,9 @@ public struct KroutonM2TSAnalyzer: Sendable {
 
     /// The analysis, once every byte was fed in. Throws when the file isn't 192-byte packets or no
     /// H.264 key frame was found.
-    public func finish(name: String = "The stream") throws -> KroutonM2TSAnalysis {
+    public func finish(name: String = "The stream") throws -> M2TSAnalysis {
         guard result.videoPID != 0, minPTS != .max, !result.entryPoints.isEmpty else {
-            throw KroutonM2TSError.noVideo(name)
+            throw M2TSError.noVideo(name)
         }
         var out = result
         out.sourcePackets = packetIndex

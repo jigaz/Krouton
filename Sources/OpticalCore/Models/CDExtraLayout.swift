@@ -9,7 +9,7 @@ import Foundation
 /// lead-out on a multisession disc is 6,750 frames (90 s), every later lead-in 4,500 (60 s) and
 /// lead-out 2,250 (30 s), and the data track starts after a 150-frame pregap. So the data
 /// session costs 13,650 frames (about 30 MB) before its first file.
-public enum KroutonCDExtraLayout {
+public enum CDExtraLayout {
     /// Lead-out after the audio session on a multisession disc (90 s).
     public static let firstLeadOutFrames: Int64 = 6_750
     /// Lead-in of the data session (60 s).

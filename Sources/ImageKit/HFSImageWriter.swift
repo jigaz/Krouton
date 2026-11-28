@@ -5,7 +5,7 @@ import OpticalCore
 // MARK: - HFS Image Writer (Mac OS 9 and Earlier)
 
 /// Why an HFS image couldn't be written. The descriptions are for the user.
-public enum KroutonHFSError: Error, LocalizedError, Equatable, Sendable {
+public enum HFSError: Error, LocalizedError, Equatable, Sendable {
     case tooLarge
     case catalogTooLarge
     case unreadable(String)
@@ -35,7 +35,7 @@ public enum KroutonHFSError: Error, LocalizedError, Equatable, Sendable {
 /// contiguous so one extent describes it. An alternate MDB sits in the second-to-last sector.
 /// The partition map ahead of it has a driver descriptor (block 0), the map's own entry and an
 /// `Apple_HFS` entry starting at block 64. Times are Mac time (seconds since 1904, local).
-public enum KroutonHFSImageWriter {
+public enum HFSImageWriter {
     static let mapBlocks = 64
     static let firstCNID: UInt32 = 16
 
@@ -81,12 +81,12 @@ public enum KroutonHFSImageWriter {
         let forkBytes = items.reduce(UInt64(0)) { $0 + roundUp($1.dataLength, 512) + roundUp(UInt64($1.resource.count), 512) }
         let records = 2 * items.filter(\.isDir).count + items.filter { !$0.isDir }.count
         // Record sizes don't depend on the block size, so a draft gives the tree's exact size.
-        let neededNodes = KroutonHFSBTree.nodesNeeded(records: catalogRecords(items, stamp: stamp, blockSize: 512))
+        let neededNodes = HFSBTree.nodesNeeded(records: catalogRecords(items, stamp: stamp, blockSize: 512))
         let catalogNodes = max(8, records / 3 + 16, neededNodes)
         let estimate = forkBytes + UInt64(catalogNodes + 8) * 512 + 64 * 1024
         var blockSize: UInt64 = 512
         while estimate / blockSize > 60_000 { blockSize += 512 }
-        guard estimate < 2 * 1024 * 1024 * 1024 - 1024 * 1024 else { throw KroutonHFSError.tooLarge }
+        guard estimate < 2 * 1024 * 1024 * 1024 - 1024 * 1024 else { throw HFSError.tooLarge }
 
         let extentsBlocks = max(1, roundUp(512 * 4, blockSize) / blockSize)
         let catalogBlocks = roundUp(UInt64(catalogNodes) * 512, blockSize) / blockSize
@@ -102,16 +102,16 @@ public enum KroutonHFSImageWriter {
             }
         }
         let totalBlocks = next + 1
-        guard totalBlocks <= 65_535 else { throw KroutonHFSError.tooLarge }
+        guard totalBlocks <= 65_535 else { throw HFSError.tooLarge }
         let bitmapSectors = (Int(totalBlocks) + 4095) / 4096
         let firstBlockSector = UInt64(3 + bitmapSectors)
         let volumeSectors = firstBlockSector + totalBlocks * blockSize / 512 + 2
         let imageSectors = UInt64(mapBlocks) + volumeSectors
 
         // Catalog.
-        let catalog = try KroutonHFSBTree.build(records: catalogRecords(items, stamp: stamp, blockSize: blockSize),
+        let catalog = try HFSBTree.build(records: catalogRecords(items, stamp: stamp, blockSize: blockSize),
                                                 maxKeyLength: 37, nodeCount: Int(catalogBlocks * blockSize / 512))
-        let extents = try KroutonHFSBTree.build(records: [], maxKeyLength: 7, nodeCount: Int(extentsBlocks * blockSize / 512))
+        let extents = try HFSBTree.build(records: [], maxKeyLength: 7, nodeCount: Int(extentsBlocks * blockSize / 512))
 
         // Write.
         FileManager.default.createFile(atPath: output.path, contents: nil)
@@ -205,7 +205,7 @@ public enum KroutonHFSImageWriter {
             let values = try url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
             var name = macName(url.lastPathComponent, limit: 31, fallback: "Untitled")
             var n = 1
-            while used.contains(where: { KroutonHFSOrder.compare($0, name) == 0 }) {
+            while used.contains(where: { HFSOrder.compare($0, name) == 0 }) {
                 let tag = Array(" \(n)".utf8)
                 name = Array(macName(url.lastPathComponent, limit: 31 - tag.count, fallback: "Untitled")) + tag
                 n += 1
@@ -235,7 +235,7 @@ public enum KroutonHFSImageWriter {
     }
 
     static func copy(_ url: URL, to out: FileHandle, at offset: UInt64, length: UInt64) throws {
-        guard let input = try? FileHandle(forReadingFrom: url) else { throw KroutonHFSError.unreadable(url.lastPathComponent) }
+        guard let input = try? FileHandle(forReadingFrom: url) else { throw HFSError.unreadable(url.lastPathComponent) }
         defer { try? input.close() }
         try out.seek(toOffset: offset)
         var left = length

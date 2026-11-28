@@ -11,7 +11,7 @@ The format count went from 31 to 28 (Suite 4 checks it).
 - **Why removed:** writing it needs raw subchannel output (DAO with `DRSubchannelDataFormKey`
   and a producer for the packed R–W data), and few drives write R–W correctly. Krouton never
   had more than the audio editor for it; Burn refused it.
-- **If it comes back:** the audio path (`KroutonAudioDiscRenderer`, `KroutonPCMTrackProducer`)
+- **If it comes back:** the audio path (`AudioDiscRenderer`, `PCMTrackProducer`)
   would carry the audio; the producer would also need `producePreGap`/`produceData` to fill
   subchannel bytes from a .cdg file (24 packs of 24 bytes per sector).
 

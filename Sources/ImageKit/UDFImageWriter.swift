@@ -18,7 +18,7 @@ import Foundation
 /// metadata partition (file set, entries, directories) twice in 64 KiB units; for DVD the file
 /// set, entries and directories, then the ISO path tables and directories; then file contents.
 /// A second anchor ends it.
-public enum KroutonUDFImageWriter {
+public enum UDFImageWriter {
     /// Which layout to write.
     public enum Profile: Sendable, Equatable {
         case bluRay
@@ -65,7 +65,7 @@ public enum KroutonUDFImageWriter {
     ) throws -> Built {
         let nodes = try scan(folder, leaveOut: leaveOut)
         let layout = try Layout(nodes: nodes, profile: profile)
-        let volume = KroutonUDFVolume(label: volumeName(label), created: KroutonUDFTime(unix: now),
+        let volume = UDFVolume(label: volumeName(label), created: UDFTime(unix: now),
                                       setID: setID(label: label, now: now, count: nodes.count),
                                       revision: profile == .dvdVideo ? 0x0102 : 0x0250)
         let fm = FileManager.default
@@ -110,8 +110,8 @@ public enum KroutonUDFImageWriter {
                     let name = url.lastPathComponent
                     let path = paths[next].isEmpty ? name : paths[next] + "/" + name
                     if leaveOut(path, isDir) { continue }
-                    guard KroutonUDF.cs0(name, max: Int.max).count <= 255 else {
-                        throw KroutonUDFError.nameTooLong(name)
+                    guard UDF.cs0(name, max: Int.max).count <= 255 else {
+                        throw UDFError.nameTooLong(name)
                     }
                     entries.append(Node(name: name, url: url, parent: next, mtime: mtime(values), isDir: isDir,
                                         size: isDir ? 0 : UInt64(values.fileSize ?? 0)))
@@ -159,7 +159,7 @@ public enum KroutonUDFImageWriter {
         var isoDirs: [UInt32] = []
 
         var metadata: Bool { profile == .bluRay }
-        var totalSectors: UInt64 { KroutonUDFImageWriter.partitionStart + partitionLength + 1 }
+        var totalSectors: UInt64 { UDFImageWriter.partitionStart + partitionLength + 1 }
         var metadataBlocks: UInt64 { mirrorStart - metaStart }
         /// The partition reference of the file set: 1 (the metadata map) for UDF 2.50.
         var namespacePartition: UInt16 { metadata ? 1 : 0 }
@@ -167,7 +167,7 @@ public enum KroutonUDFImageWriter {
         init(nodes: [Node], profile: Profile) throws {
             self.profile = profile
             if profile == .dvdVideo, nodes.contains(where: { $0.size >= 4 << 30 }) {
-                throw KroutonUDFError.dvdFileTooLarge
+                throw UDFError.dvdFileTooLarge
             }
             let n = nodes.count
             entryBlock = Array(repeating: 0, count: n)
@@ -178,14 +178,14 @@ public enum KroutonUDFImageWriter {
                 entryBlock[i] = try u32(next)
                 next += 1
                 if node.isDir {
-                    let names = node.children.reduce(0) { $0 + KroutonUDF.fidLength(KroutonUDF.cs0(nodes[$1].name).count) }
-                    streamLength[i] = UInt64(KroutonUDF.fidLength(0) + names)
+                    let names = node.children.reduce(0) { $0 + UDF.fidLength(UDF.cs0(nodes[$1].name).count) }
+                    streamLength[i] = UInt64(UDF.fidLength(0) + names)
                     streamBlock[i] = try u32(next)
                     next += (streamLength[i] + 2047) / 2048
                 }
             }
             var cursor = next
-            let align = KroutonUDFImageWriter.align
+            let align = UDFImageWriter.align
             if profile == .bluRay {
                 let size = (next + align - 1) / align * align
                 metaStart = align
@@ -193,7 +193,7 @@ public enum KroutonUDFImageWriter {
                 cursor = mirrorStart + size
             } else {
                 let names = ISONames(nodes: nodes, level1: true)
-                let base = KroutonUDFImageWriter.partitionStart
+                let base = UDFImageWriter.partitionStart
                 let table = (names.pathTableBytes + 2047) / 2048
                 isoTables = (try u32(base + cursor), try u32(base + cursor + table))
                 cursor += 2 * table
@@ -206,17 +206,17 @@ public enum KroutonUDFImageWriter {
             }
             if profile == .bluRay { cursor = (cursor + align - 1) / align * align }
             fileBlock = Array(repeating: 0, count: n)
-            for i in KroutonUDFImageWriter.fileOrder(nodes, profile: profile) where nodes[i].size > 0 {
+            for i in UDFImageWriter.fileOrder(nodes, profile: profile) where nodes[i].size > 0 {
                 fileBlock[i] = try u32(cursor)
                 cursor += (nodes[i].size + 2047) / 2048
             }
             partitionLength = cursor
-            _ = try u32(KroutonUDFImageWriter.partitionStart + cursor + 1)
+            _ = try u32(UDFImageWriter.partitionStart + cursor + 1)
         }
 
-        func icb(_ i: Int) -> KroutonUDFLongAD {
-            KroutonUDFLongAD(length: 2048, block: entryBlock[i], partition: namespacePartition,
-                             unique: UInt32(truncatingIfNeeded: KroutonUDFImageWriter.uniqueID(i)))
+        func icb(_ i: Int) -> UDFLongAD {
+            UDFLongAD(length: 2048, block: entryBlock[i], partition: namespacePartition,
+                             unique: UInt32(truncatingIfNeeded: UDFImageWriter.uniqueID(i)))
         }
     }
 
@@ -268,7 +268,7 @@ public enum KroutonUDFImageWriter {
     static func uniqueID(_ i: Int) -> UInt64 { i == 0 ? 0 : firstUniqueID + UInt64(i - 1) }
 
     static func u32(_ value: UInt64) throws -> UInt32 {
-        guard let v = UInt32(exactly: value) else { throw KroutonUDFError.tooLarge }
+        guard let v = UInt32(exactly: value) else { throw UDFError.tooLarge }
         return v
     }
 
@@ -286,7 +286,7 @@ public enum KroutonUDFImageWriter {
         /// The partition holding the file set: both copies of the metadata partition for UDF
         /// 2.50, the physical partition otherwise.
         func putNamespace(_ block: UInt64, _ bytes: [UInt8]) throws {
-            let base = KroutonUDFImageWriter.partitionStart
+            let base = UDFImageWriter.partitionStart
             if layout.metadata {
                 try put(base + layout.metaStart + block, bytes)
                 try put(base + layout.mirrorStart + block, bytes)
@@ -296,74 +296,74 @@ public enum KroutonUDFImageWriter {
         }
     }
 
-    static func writeVolume(_ image: inout SectorFile, nodes: [Node], layout: Layout, volume v: KroutonUDFVolume,
+    static func writeVolume(_ image: inout SectorFile, nodes: [Node], layout: Layout, volume v: UDFVolume,
                             label: String, now: UInt64) throws {
         let total = layout.totalSectors
         // Volume recognition: the ISO 9660 descriptors first when there is a bridge, then UDF's.
         var sector: UInt64 = 16
         if let iso = layout.iso {
-            try image.put(sector, iso.volumeDescriptor(name: KroutonISO.volumeName(label), sectors: try u32(total), created: now,
+            try image.put(sector, iso.volumeDescriptor(name: ISO.volumeName(label), sectors: try u32(total), created: now,
                                                        rootSector: layout.isoDirs[0], lTable: layout.isoTables.0, mTable: layout.isoTables.1))
-            try image.put(sector + 1, KroutonISO.terminator())
+            try image.put(sector + 1, ISO.terminator())
             sector += 2
         }
         for (offset, id) in ["BEA01", v.nsr, "TEA01"].enumerated() {
-            try image.put(sector + UInt64(offset), KroutonUDF.recognition(id))
+            try image.put(sector + UInt64(offset), UDF.recognition(id))
         }
         let partitionLength = try u32(layout.partitionLength)
-        let map = layout.metadata ? KroutonUDF.MetadataMap(file: 0, mirror: 1, alignment: 32) : nil
-        let fileSet = KroutonUDFLongAD(length: 2048, block: 0, partition: layout.namespacePartition, unique: 0)
+        let map = layout.metadata ? UDF.MetadataMap(file: 0, mirror: 1, alignment: 32) : nil
+        let fileSet = UDFLongAD(length: 2048, block: 0, partition: layout.namespacePartition, unique: 0)
         for start in [UInt32(32), 48] {
             let s = UInt64(start)
-            try image.put(s, KroutonUDF.primary(v, vdsn: 0, location: start))
-            try image.put(s + 1, KroutonUDF.implementationUse(v, vdsn: 1, location: start + 1))
-            try image.put(s + 2, KroutonUDF.partition(v, vdsn: 2, location: start + 2, start: UInt32(partitionStart), length: partitionLength))
-            try image.put(s + 3, KroutonUDF.logicalVolume(v, vdsn: 3, location: start + 3, fileSet: fileSet, integrity: (4096, 64), metadata: map))
-            try image.put(s + 4, KroutonUDF.unallocatedSpace(v, vdsn: 4, location: start + 4))
-            try image.put(s + 5, KroutonUDF.terminating(v, location: start + 5))
+            try image.put(s, UDF.primary(v, vdsn: 0, location: start))
+            try image.put(s + 1, UDF.implementationUse(v, vdsn: 1, location: start + 1))
+            try image.put(s + 2, UDF.partition(v, vdsn: 2, location: start + 2, start: UInt32(partitionStart), length: partitionLength))
+            try image.put(s + 3, UDF.logicalVolume(v, vdsn: 3, location: start + 3, fileSet: fileSet, integrity: (4096, 64), metadata: map))
+            try image.put(s + 4, UDF.unallocatedSpace(v, vdsn: 4, location: start + 4))
+            try image.put(s + 5, UDF.terminating(v, location: start + 5))
         }
         let folders = nodes.dropFirst().filter(\.isDir).count
         let sizes = layout.metadata ? [partitionLength, try u32(layout.metadataBlocks)] : [partitionLength]
-        try image.put(64, KroutonUDF.integrity(v, location: 64, partitionSizes: sizes, nextUnique: firstUniqueID + UInt64(nodes.count),
+        try image.put(64, UDF.integrity(v, location: 64, partitionSizes: sizes, nextUnique: firstUniqueID + UInt64(nodes.count),
                                                files: UInt32(nodes.count - 1 - folders), folders: UInt32(folders)))
-        try image.put(65, KroutonUDF.terminating(v, location: 65))
+        try image.put(65, UDF.terminating(v, location: 65))
         let vds = (UInt32(16 * 2048), UInt32(32)), reserve = (UInt32(16 * 2048), UInt32(48))
-        try image.put(256, KroutonUDF.anchor(v, location: 256, main: vds, reserve: reserve))
+        try image.put(256, UDF.anchor(v, location: 256, main: vds, reserve: reserve))
         let last = try u32(total - 1)
-        try image.put(total - 1, KroutonUDF.anchor(v, location: last, main: vds, reserve: reserve))
+        try image.put(total - 1, UDF.anchor(v, location: last, main: vds, reserve: reserve))
 
         if layout.metadata {
             let metaBytes = layout.metadataBlocks * 2048
-            let metadataFiles: [(UInt32, KroutonUDF.FileType, UInt64)] =
+            let metadataFiles: [(UInt32, UDF.FileType, UInt64)] =
                 [(0, .metadata, layout.metaStart), (1, .metadataMirror, layout.mirrorStart)]
             for (block, type, start) in metadataFiles {
                 let startBlock = try u32(start)
-                let entry = KroutonUDF.Entry(fileType: type, unique: 0, length: metaBytes, links: 1, modified: v.created,
-                                             allocation: .short(KroutonUDF.extents(metaBytes, block: startBlock)))
-                try image.put(partitionStart + UInt64(block), try KroutonUDF.fileEntry(v, location: block, entry: entry))
+                let entry = UDF.Entry(fileType: type, unique: 0, length: metaBytes, links: 1, modified: v.created,
+                                             allocation: .short(UDF.extents(metaBytes, block: startBlock)))
+                try image.put(partitionStart + UInt64(block), try UDF.fileEntry(v, location: block, entry: entry))
             }
         }
 
-        try image.putNamespace(0, KroutonUDF.fileSet(v, location: 0, root: layout.icb(0)))
-        try image.putNamespace(1, KroutonUDF.terminating(v, location: 1))
+        try image.putNamespace(0, UDF.fileSet(v, location: 0, root: layout.icb(0)))
+        try image.putNamespace(1, UDF.terminating(v, location: 1))
         for (i, node) in nodes.enumerated() {
-            let modified = KroutonUDFTime(unix: node.mtime)
-            let entry: KroutonUDF.Entry
+            let modified = UDFTime(unix: node.mtime)
+            let entry: UDF.Entry
             if node.isDir {
                 let subfolders = node.children.filter { nodes[$0].isDir }.count
-                entry = KroutonUDF.Entry(fileType: .directory, unique: uniqueID(i), length: layout.streamLength[i],
+                entry = UDF.Entry(fileType: .directory, unique: uniqueID(i), length: layout.streamLength[i],
                                          links: UInt16(min(Int(UInt16.max), 1 + subfolders)), modified: modified,
-                                         allocation: .short(KroutonUDF.extents(layout.streamLength[i], block: layout.streamBlock[i])))
+                                         allocation: .short(UDF.extents(layout.streamLength[i], block: layout.streamBlock[i])))
             } else {
-                let pieces = KroutonUDF.extents(node.size, block: layout.fileBlock[i])
-                let allocation: KroutonUDF.Allocation = layout.metadata
-                    ? .long(pieces.map { KroutonUDFLongAD(length: $0.length, block: $0.block, partition: 0, unique: 0) })
+                let pieces = UDF.extents(node.size, block: layout.fileBlock[i])
+                let allocation: UDF.Allocation = layout.metadata
+                    ? .long(pieces.map { UDFLongAD(length: $0.length, block: $0.block, partition: 0, unique: 0) })
                     : .short(pieces)
-                entry = KroutonUDF.Entry(fileType: .file, unique: uniqueID(i), length: node.size, links: 1, modified: modified,
+                entry = UDF.Entry(fileType: .file, unique: uniqueID(i), length: node.size, links: 1, modified: modified,
                                          allocation: allocation)
             }
             try image.putNamespace(UInt64(layout.entryBlock[i]),
-                                   try KroutonUDF.fileEntry(v, location: layout.entryBlock[i], extended: layout.metadata, entry: entry))
+                                   try UDF.fileEntry(v, location: layout.entryBlock[i], extended: layout.metadata, entry: entry))
             if node.isDir {
                 try image.putNamespace(UInt64(layout.streamBlock[i]), directoryStream(i, nodes: nodes, layout: layout, volume: v))
             }
@@ -381,16 +381,16 @@ public enum KroutonUDFImageWriter {
         }
     }
 
-    static func directoryStream(_ i: Int, nodes: [Node], layout: Layout, volume v: KroutonUDFVolume) -> [UInt8] {
+    static func directoryStream(_ i: Int, nodes: [Node], layout: Layout, volume v: UDFVolume) -> [UInt8] {
         let start = layout.streamBlock[i]
         var stream: [UInt8] = []
-        var records = [(UInt8(KroutonUDF.fidDirectory | KroutonUDF.fidParent), [UInt8](), layout.icb(nodes[i].parent))]
+        var records = [(UInt8(UDF.fidDirectory | UDF.fidParent), [UInt8](), layout.icb(nodes[i].parent))]
         for child in nodes[i].children {
-            records.append((nodes[child].isDir ? KroutonUDF.fidDirectory : 0, KroutonUDF.cs0(nodes[child].name), layout.icb(child)))
+            records.append((nodes[child].isDir ? UDF.fidDirectory : 0, UDF.cs0(nodes[child].name), layout.icb(child)))
         }
         for (flags, name, icb) in records {
             let block = start + UInt32(stream.count / 2048)
-            stream += KroutonUDF.fid(v, location: block, characteristics: flags, name: name, icb: icb)
+            stream += UDF.fid(v, location: block, characteristics: flags, name: name, icb: icb)
         }
         return stream
     }
@@ -407,7 +407,7 @@ public enum KroutonUDFImageWriter {
             while left > 0 {
                 if isCancelled() { throw CancellationError() }
                 guard let chunk = try source.read(upToCount: Int(min(left, 1 << 20))), !chunk.isEmpty else {
-                    throw KroutonUDFError.changed(node.name)
+                    throw UDFError.changed(node.name)
                 }
                 try image.handle.write(contentsOf: chunk)
                 left -= UInt64(chunk.count)
@@ -418,7 +418,7 @@ public enum KroutonUDFImageWriter {
     }
 }
 
-enum KroutonUDFError: Error, LocalizedError, Sendable, Equatable {
+enum UDFError: Error, LocalizedError, Sendable, Equatable {
     case nameTooLong(String)
     case tooLarge
     case tooFragmented

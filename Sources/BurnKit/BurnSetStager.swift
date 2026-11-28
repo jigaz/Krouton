@@ -288,10 +288,10 @@ public enum BurnSetStager {
     /// Masters `dir` into a mountable ISO-9660 + Joliet + UDF image with `hdiutil makehybrid` and
     /// hashes the finished file. The image is built once and frozen; every attempt burns these bytes.
     private static func buildFrozenDiscImage(fromDirectory dir: URL, volumeLabel: String, outputURL: URL) throws -> (Int64, String) {
-        let built = try KroutonHybridImageBuilder.buildBlocking(
+        let built = try HybridImageBuilder.buildBlocking(
             sourceDirectory: dir,
             outputURL: outputURL,
-            options: KroutonHybridImageOptions(volumeName: volumeLabel)
+            options: HybridImageOptions(volumeName: volumeLabel)
         )
         return (built.byteCount, built.sha256Hex)
     }

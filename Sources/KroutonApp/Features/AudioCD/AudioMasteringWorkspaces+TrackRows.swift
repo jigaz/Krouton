@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 // MARK: - Red Book Audio CD Track Row, ISRC Fields & Crossfade Drawer
 
-extension KroutonRedBookAudioWorkspaceView {
+extension RedBookAudioWorkspaceView {
     @ViewBuilder
     func trackPerformerAndISRCFields(track: AudioTrack, isISRCInvalid: Bool) -> some View {
         if !isCenterWorkspaceNarrow {
@@ -170,7 +170,7 @@ extension KroutonRedBookAudioWorkspaceView {
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
                     }
                 }
-                .buttonStyle(KroutonPillButtonStyle(isOn: isExpanded))
+                .buttonStyle(PillButtonStyle(isOn: isExpanded))
                 .frame(width: 118, alignment: .center)
             }
 

@@ -4,8 +4,8 @@ import Foundation
 
 /// A type saved in projects or sessions that names the value it starts with. When a file lacks
 /// one of its fields (saved before the field existed) or holds a value this version can't read,
-/// `KroutonPersistedJSON` takes that field from here instead of failing the whole file.
-public protocol KroutonPersistedDefault: Codable {
+/// `PersistedJSON` takes that field from here instead of failing the whole file.
+public protocol PersistedDefault: Codable {
     /// The value a new record of this type starts with.
     static var persistedDefault: Self { get }
     /// Fields nothing may fill in, because a guess would turn the record into something else: a
@@ -15,7 +15,7 @@ public protocol KroutonPersistedDefault: Codable {
     static var requiredKeys: Set<String> { get }
 }
 
-extension KroutonPersistedDefault {
+extension PersistedDefault {
     /// None by default.
     public static var requiredKeys: Set<String> { [] }
 }
@@ -33,7 +33,7 @@ extension KroutonPersistedDefault {
 ///    lose the rest. A whole record is never swapped for a default one.
 ///
 /// Every such repair is listed in `Result.repairs`, so the app can say what was filled in.
-public enum KroutonPersistedJSON {
+public enum PersistedJSON {
     /// The decoded value and what had to be repaired to read it.
     public struct Result<Value> {
         /// The decoded value.
@@ -55,7 +55,7 @@ public enum KroutonPersistedJSON {
             firstError = error
         }
         guard let tree = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else { throw firstError }
-        let context = KroutonPersistedDecodingContext(iso8601Dates: iso8601Dates)
+        let context = PersistedDecodingContext(iso8601Dates: iso8601Dates)
         do {
             let value = try context.decode(type, from: tree, fallback: nil, path: [])
             return Result(value: value, repairs: context.repairs)
@@ -68,7 +68,7 @@ public enum KroutonPersistedJSON {
 // MARK: - Decoding Context
 
 /// One pass of the lenient read: the defaults already encoded, and the repairs made.
-final class KroutonPersistedDecodingContext {
+final class PersistedDecodingContext {
     let iso8601Dates: Bool
     private(set) var repairs: [String] = []
     private var encodedDefaults: [ObjectIdentifier: Any] = [:]
@@ -84,7 +84,7 @@ final class KroutonPersistedDecodingContext {
 
     /// `T.persistedDefault` as JSON, encoded once per type.
     func encodedDefault<T>(of type: T.Type) -> Any? {
-        guard let defaulted = type as? any KroutonPersistedDefault.Type else { return nil }
+        guard let defaulted = type as? any PersistedDefault.Type else { return nil }
         if let cached = encodedDefaults[ObjectIdentifier(type)] { return cached }
         let encoder = JSONEncoder()
         if iso8601Dates { encoder.dateEncodingStrategy = .iso8601 }
@@ -106,7 +106,7 @@ final class KroutonPersistedDecodingContext {
         let present = value.flatMap { $0 is NSNull ? nil : $0 }
         guard repairable else {
             guard let present else {
-                throw DecodingError.keyNotFound(path.last ?? KroutonPersistedKey("value"),
+                throw DecodingError.keyNotFound(path.last ?? PersistedKey("value"),
                                                 .init(codingPath: path, debugDescription: "Required and missing"))
             }
             return try decodeReadable(type, from: present, fallback: nil, path: path)
@@ -120,13 +120,13 @@ final class KroutonPersistedDecodingContext {
                 note(path, "missing, took \(zero)")
                 return try decode(type, from: zero, fallback: nil, path: path)
             }
-            throw DecodingError.keyNotFound(path.last ?? KroutonPersistedKey("value"),
+            throw DecodingError.keyNotFound(path.last ?? PersistedKey("value"),
                                             .init(codingPath: path, debugDescription: "No value and no default"))
         }
         do {
             return try decodeReadable(type, from: present, fallback: fallback ?? ownDefault, path: path)
         } catch {
-            if let enumDefault = type as? any KroutonPersistedDefault.Type, Self.isEnum(type),
+            if let enumDefault = type as? any PersistedDefault.Type, Self.isEnum(type),
                let value = enumDefault.persistedDefault as? T {
                 note(path, "unreadable value, took the default")
                 return value
@@ -147,8 +147,8 @@ final class KroutonPersistedDecodingContext {
         if let list = type as? any _KroutonListDecoding.Type, let kept = try list.decodeKeepingReadable(self, from: value, path: path) as? T {
             return kept
         }
-        let required = (type as? any KroutonPersistedDefault.Type)?.requiredKeys ?? []
-        return try T(from: KroutonPersistedDecoder(context: self, value: value, fallback: fallback,
+        let required = (type as? any PersistedDefault.Type)?.requiredKeys ?? []
+        return try T(from: PersistedDecoder(context: self, value: value, fallback: fallback,
                                                    requiredKeys: required, codingPath: path))
     }
 
@@ -156,7 +156,7 @@ final class KroutonPersistedDecodingContext {
         let mismatch = DecodingError.typeMismatch(type, .init(codingPath: path, debugDescription: "Not a \(type)"))
         if type == Date.self {
             if iso8601Dates, let text = value as? String, let date = ISO8601DateFormatter().date(from: text) { return date as? T }
-            if let seconds = value as? NSNumber, !KroutonPersistedDecoder.isBoolean(seconds) { return Date(timeIntervalSinceReferenceDate: seconds.doubleValue) as? T }
+            if let seconds = value as? NSNumber, !PersistedDecoder.isBoolean(seconds) { return Date(timeIntervalSinceReferenceDate: seconds.doubleValue) as? T }
             throw mismatch
         }
         if type == URL.self {
@@ -198,17 +198,17 @@ final class KroutonPersistedDecodingContext {
 
 /// A list read element by element, leaving out the elements that can't be read.
 protocol _KroutonListDecoding {
-    static func decodeKeepingReadable(_ context: KroutonPersistedDecodingContext, from value: Any, path: [CodingKey]) throws -> Self
+    static func decodeKeepingReadable(_ context: PersistedDecodingContext, from value: Any, path: [CodingKey]) throws -> Self
 }
 
 extension Array: _KroutonListDecoding where Element: Decodable {
-    static func decodeKeepingReadable(_ context: KroutonPersistedDecodingContext, from value: Any, path: [CodingKey]) throws -> Array {
+    static func decodeKeepingReadable(_ context: PersistedDecodingContext, from value: Any, path: [CodingKey]) throws -> Array {
         guard let list = value as? [Any] else {
             throw DecodingError.typeMismatch(Array.self, .init(codingPath: path, debugDescription: "Expected a list"))
         }
         var kept: [Element] = []
         for (index, element) in list.enumerated() {
-            let elementPath = path + [KroutonPersistedKey(index: index)]
+            let elementPath = path + [PersistedKey(index: index)]
             do {
                 kept.append(try context.decode(Element.self, from: element, fallback: nil, path: elementPath))
             } catch {
@@ -220,7 +220,7 @@ extension Array: _KroutonListDecoding where Element: Decodable {
 }
 
 extension Set: _KroutonListDecoding where Element: Decodable {
-    static func decodeKeepingReadable(_ context: KroutonPersistedDecodingContext, from value: Any, path: [CodingKey]) throws -> Set {
+    static func decodeKeepingReadable(_ context: PersistedDecodingContext, from value: Any, path: [CodingKey]) throws -> Set {
         Set(try [Element].decodeKeepingReadable(context, from: value, path: path))
     }
 }
@@ -233,7 +233,7 @@ protocol _KroutonPrimitiveWrapper {
     static var wrappedType: Any.Type { get }
 }
 
-struct KroutonPersistedKey: CodingKey {
+struct PersistedKey: CodingKey {
     let stringValue: String
     let intValue: Int?
     init(_ string: String) { stringValue = string; intValue = nil }

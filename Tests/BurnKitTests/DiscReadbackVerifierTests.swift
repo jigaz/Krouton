@@ -30,7 +30,7 @@ final class DiscReadbackVerifierTests: XCTestCase {
         let pair = try makePair(sectors: 600)
         defer { try? FileManager.default.removeItem(at: pair.dir) }
         let result = failure {
-            try KroutonDiscReadbackVerifier.verify(
+            try DiscReadbackVerifier.verify(
                 deviceURL: pair.device, imageURL: pair.image, expectedSHA256: "sha256:" + pair.sha.uppercased(),
                 byteCount: Int64(pair.payload.count)
             )
@@ -43,7 +43,7 @@ final class DiscReadbackVerifierTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: pair.dir) }
         try (pair.payload + Data(count: 150 * 2048)).write(to: pair.device) // lead-out padding after the image
         let result = failure {
-            try KroutonDiscReadbackVerifier.verify(
+            try DiscReadbackVerifier.verify(
                 deviceURL: pair.device, imageURL: pair.image, expectedSHA256: pair.sha, byteCount: Int64(pair.payload.count)
             )
         }
@@ -58,7 +58,7 @@ final class DiscReadbackVerifierTests: XCTestCase {
         damaged[badOffset] ^= 0xFF
         try damaged.write(to: pair.device)
         let result = failure {
-            try KroutonDiscReadbackVerifier.verify(
+            try DiscReadbackVerifier.verify(
                 deviceURL: pair.device, imageURL: pair.image, expectedSHA256: pair.sha, byteCount: Int64(pair.payload.count)
             )
         }
@@ -70,7 +70,7 @@ final class DiscReadbackVerifierTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: pair.dir) }
         try pair.payload.prefix(60 * 2048).write(to: pair.device)
         let result = failure {
-            try KroutonDiscReadbackVerifier.verify(
+            try DiscReadbackVerifier.verify(
                 deviceURL: pair.device, imageURL: pair.image, expectedSHA256: pair.sha, byteCount: Int64(pair.payload.count)
             )
         }
@@ -81,7 +81,7 @@ final class DiscReadbackVerifierTests: XCTestCase {
         let pair = try makePair(sectors: 20)
         defer { try? FileManager.default.removeItem(at: pair.dir) }
         let result = failure {
-            try KroutonDiscReadbackVerifier.verify(
+            try DiscReadbackVerifier.verify(
                 deviceURL: pair.device, imageURL: pair.image,
                 expectedSHA256: String(repeating: "0", count: 64), byteCount: Int64(pair.payload.count)
             )
@@ -95,7 +95,7 @@ final class DiscReadbackVerifierTests: XCTestCase {
         let pair = try makePair(sectors: 20)
         defer { try? FileManager.default.removeItem(at: pair.dir) }
         let result = failure {
-            try KroutonDiscReadbackVerifier.verify(
+            try DiscReadbackVerifier.verify(
                 deviceURL: pair.device, imageURL: pair.image, expectedSHA256: pair.sha,
                 byteCount: Int64(pair.payload.count), isCancelled: { true }
             )

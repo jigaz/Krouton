@@ -13,8 +13,8 @@ extension LabelGeometry {
         cgImage: CGImage,
         contrastAdjustment: Float = 2.0,
         epsilon: Float = 0.012,
-        strokeColor: KroutonRGBAColor = KroutonRGBAColor(r: 0.35, g: 0.92, b: 1.0, a: 1.0)
-    ) -> [KroutonVectorShapeLayer] {
+        strokeColor: RGBAColor = RGBAColor(r: 0.35, g: 0.92, b: 1.0, a: 1.0)
+    ) -> [VectorShapeLayer] {
         let req = VNDetectContoursRequest()
         req.contrastAdjustment = contrastAdjustment
         req.detectsDarkOnLight = true
@@ -26,19 +26,19 @@ extension LabelGeometry {
             return []
         }
 
-        var layers: [KroutonVectorShapeLayer] = []
+        var layers: [VectorShapeLayer] = []
         for idx in 0..<min(12, obs.topLevelContourCount) {
             guard let contour = try? obs.topLevelContours[idx].polygonApproximation(epsilon: epsilon) else { continue }
             let rawPts = contour.normalizedPoints
             guard rawPts.count >= 3 else { continue }
             let mapped = rawPts.map { pt in
-                KroutonNormalizedPoint(
+                LabelPoint(
                     nx: (Double(pt.x) - 0.5) * 1.35,
                     ny: (0.5 - Double(pt.y)) * 1.35
                 )
             }
             layers.append(
-                KroutonVectorShapeLayer(
+                VectorShapeLayer(
                     name: "Vision Contour #\(idx + 1)",
                     kind: .visionContour,
                     points: mapped,
@@ -51,7 +51,7 @@ extension LabelGeometry {
         return layers
     }
 
-    static func simplifyPointsRDP(_ points: [KroutonNormalizedPoint], epsilon: Double) -> [KroutonNormalizedPoint] {
+    static func simplifyPointsRDP(_ points: [LabelPoint], epsilon: Double) -> [LabelPoint] {
         guard points.count > 2 else { return points }
         var maxDist = 0.0
         var index = 0
@@ -74,7 +74,7 @@ extension LabelGeometry {
         }
     }
 
-    private static func perpendicularDistance(_ pt: KroutonNormalizedPoint, lineStart: KroutonNormalizedPoint, lineEnd: KroutonNormalizedPoint) -> Double {
+    private static func perpendicularDistance(_ pt: LabelPoint, lineStart: LabelPoint, lineEnd: LabelPoint) -> Double {
         let dx = lineEnd.nx - lineStart.nx
         let dy = lineEnd.ny - lineStart.ny
         let mag = hypot(dx, dy)
@@ -92,18 +92,18 @@ extension LabelGeometry {
 
     /// Replicates a drawn vector shape N times radially around the (0,0) spindle center
     public static func replicateShapeWithPolarSymmetry(
-        baseShape: KroutonVectorShapeLayer,
+        baseShape: VectorShapeLayer,
         symmetryCount: Int
-    ) -> [KroutonVectorShapeLayer] {
+    ) -> [VectorShapeLayer] {
         let count = max(1, min(16, symmetryCount))
         guard count > 1 else { return [baseShape] }
-        var results: [KroutonVectorShapeLayer] = []
+        var results: [VectorShapeLayer] = []
         for idx in 0..<count {
             let theta = Double(idx) * (2.0 * Double.pi / Double(count))
             let cosT = cos(theta)
             let sinT = sin(theta)
             let rotatedPts = baseShape.points.map { pt in
-                KroutonNormalizedPoint(
+                LabelPoint(
                     nx: pt.nx * cosT - pt.ny * sinT,
                     ny: pt.nx * sinT + pt.ny * cosT
                 )
@@ -119,9 +119,9 @@ extension LabelGeometry {
 
     /// The seed image a kaleidoscope pattern starts from, in the two colors given.
     public static func makeGPUSeedCIImage(
-        pattern: KroutonGPUSeedPattern,
-        primaryColor: KroutonRGBAColor,
-        secondaryColor: KroutonRGBAColor,
+        pattern: GPUSeedPattern,
+        primaryColor: RGBAColor,
+        secondaryColor: RGBAColor,
         dimension: CGFloat = 420.0
     ) -> CIImage {
         let rect = CGRect(x: 0, y: 0, width: dimension, height: dimension)
@@ -193,10 +193,10 @@ extension LabelGeometry {
 
     /// Renders the GPU kaleidoscope from a seed pattern.
     public static func renderGPUKaleidoscopeCGImage(
-        style: KroutonVectorBackgroundStyle,
-        seedPattern: KroutonGPUSeedPattern,
-        primaryColor: KroutonRGBAColor,
-        secondaryColor: KroutonRGBAColor,
+        style: VectorBackgroundStyle,
+        seedPattern: GPUSeedPattern,
+        primaryColor: RGBAColor,
+        secondaryColor: RGBAColor,
         angleDegrees: Double,
         facetCount: Int = 8,
         dimensionPixels: Int = 420

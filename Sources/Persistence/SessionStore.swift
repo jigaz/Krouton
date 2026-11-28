@@ -235,7 +235,7 @@ public actor SessionStore<Payload: Codable & Sendable> {
     /// Upgrade hook: (rawJSON, fromVersion) -> rawJSON at `schemaVersion`.
     private let migrate: (@Sendable (Data, Int) throws -> Data)?
     /// What the last `load()` had to fill in or leave out to read a session saved by another
-    /// version (see `KroutonPersistedJSON`); empty when it read as saved.
+    /// version (see `PersistedJSON`); empty when it read as saved.
     public private(set) var lastLoadRepairs: [String] = []
 
     /// Saves under `directory`. `migrate` upgrades a snapshot saved with an older `schemaVersion`.
@@ -298,7 +298,7 @@ public actor SessionStore<Payload: Codable & Sendable> {
             }
             // A session saved by another version opens with what it lacks filled in, rather
             // than being skipped for the older backup or for nothing.
-            if let read = try? KroutonPersistedJSON.decode(Envelope.self, from: data, iso8601Dates: true) {
+            if let read = try? PersistedJSON.decode(Envelope.self, from: data, iso8601Dates: true) {
                 lastLoadRepairs = read.repairs
                 return .loaded(read.value.payload, savedAt: read.value.savedAt, fromBackup: isBackup)
             }

@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: - SpliceCanvasSnapshot & SplicePalette
 
 struct SpliceCanvasSnapshot: Equatable, Sendable {
-    var spec: KroutonTrackTransitionSpec
+    var spec: TrackTransitionSpec
     var outgoingTail: FramePeaks?
     var incomingHead: FramePeaks?
     var superimposed: Bool
@@ -149,7 +149,7 @@ private struct SpliceCanvasRenderer {
     private static let barCount = 136
     private static let curveSteps = 56
 
-    private var spec: KroutonTrackTransitionSpec { snapshot.spec }
+    private var spec: TrackTransitionSpec { snapshot.spec }
     private var rulerHeight: CGFloat { snapshot.isMiniGhostMode ? 0 : SpliceCanvasGeometry.rulerHeight }
     private var bodyHeight: CGFloat { size.height - rulerHeight }
     private var x0: CGFloat { geometry.zoneX0 }

@@ -6,7 +6,7 @@ import os
 // MARK: - Opening a Project
 
 @MainActor
-extension KroutonStateStore {
+extension StateStore {
     private static let projectLogger = Logger(subsystem: KroutonDomainIdentity.Module.kroutonApp.subsystem, category: "ProjectFiles")
 
     /// Opens a `.krut` file. A file from another version opens with what it lacks filled in, and
@@ -17,7 +17,7 @@ extension KroutonStateStore {
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            let read = try KroutonProjectManifest.decode(from: data)
+            let read = try ProjectManifest.decode(from: data)
             applyProjectManifest(read.value, projectURL: url, driveController: driveController)
             reportPersistedRepairs(read.repairs, opening: name)
         } catch {
@@ -53,23 +53,23 @@ extension KroutonStateStore {
 
 // MARK: - Defaults for Older and Newer Files
 
-extension KroutonProjectManifest: KroutonPersistedDefault {
+extension ProjectManifest: PersistedDefault {
     static var persistedDefault: Self {
-        Self(savedAtISO8601: "", coreSpec: KroutonKrutCoreSpec(), selectedCategoryRaw: "", selectedTaskID: "",
+        Self(savedAtISO8601: "", coreSpec: KrutCoreSpec(), selectedCategoryRaw: "", selectedTaskID: "",
              discVolumeTitle: "", discPerformer: "", discMCNBarcode: "", labelDiscTitle: "", labelSubtitle: "",
-             labelTemplateRaw: "", labelPresetIndex: KroutonEmbeddedLabelSpec().accentPresetIndex,
+             labelTemplateRaw: "", labelPresetIndex: EmbeddedLabelSpec().accentPresetIndex,
              labelShowTracklistOnDisc: true, stagedSources: [], activeQueue: [], savedQueuesByDomain: [:])
     }
 }
 
-extension KroutonPersistedSessionSnapshot: KroutonPersistedDefault {
+extension PersistedSessionSnapshot: PersistedDefault {
     static var persistedDefault: Self {
         Self(selectedCategoryRaw: "", selectedTaskID: "", discVolumeTitle: "", discPerformer: "", discMCNBarcode: "",
              stagedFilePaths: [], destinationQueue: [], savedAtISO8601: "")
     }
 }
 
-extension DestinationCard: KroutonPersistedDefault {
+extension DestinationCard: PersistedDefault {
     static var persistedDefault: Self {
         Self(kind: .physicalBurner, hardwareOrPath: "", speedOrCodec: "", simulationMode: false,
              verifyAfterBurn: true, compressAfterCreation: false)
@@ -78,14 +78,14 @@ extension DestinationCard: KroutonPersistedDefault {
     static var requiredKeys: Set<String> { ["kind"] }
 }
 
-extension KroutonSavedDestinationRecord: KroutonPersistedDefault {
+extension SavedDestinationRecord: PersistedDefault {
     static var persistedDefault: Self { Self(from: DestinationCard.persistedDefault) }
     static var requiredKeys: Set<String> { ["kindRawValue"] }
 }
 
-extension KroutonProjectSourceRecord: KroutonPersistedDefault {
+extension ProjectSourceRecord: PersistedDefault {
     static var persistedDefault: Self {
-        let placeholder = KroutonStagedFileEntry(url: URL(fileURLWithPath: "/"), name: "", isDirectory: false, byteSize: 0,
+        let placeholder = StagedFileEntry(url: URL(fileURLWithPath: "/"), name: "", isDirectory: false, byteSize: 0,
                                                  itemCount: 0, posixPermissions: "", modifiedDate: Date())
         var record = Self(from: placeholder)
         record.bookmarkData = nil

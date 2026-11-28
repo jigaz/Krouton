@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 // MARK: - Edit, View, Window and Help Menus
 
-extension KroutonWorkspaceCommands {
+extension WorkspaceCommands {
     @CommandsBuilder
     var editMenuCommands: some Commands {
         CommandGroup(replacing: .undoRedo) {
@@ -25,7 +25,7 @@ extension KroutonWorkspaceCommands {
         CommandGroup(after: .pasteboard) {
             Button(KroutonL10n.tr("Copy Disc Summary")) {
                 let summary = "Volume: \(wm.store.discVolumeTitle) • Task: \(wm.store.selectedTaskID) • Staged: \(wm.store.stagedFiles.count) items (\(wm.store.totalStagedBytes) bytes)"
-                KroutonOSDesktopBridge.copyTextToClipboard(summary)
+                OSDesktopBridge.copyTextToClipboard(summary)
             }
             .keyboardShortcut("c", modifiers: [.command, .option, .shift])
 
@@ -34,7 +34,7 @@ extension KroutonWorkspaceCommands {
             Button(KroutonL10n.tr("Add Curved Text Layer")) {
                 wm.store.selectedCategory = .label
                 wm.store.labelWorkspaceSubStore.recordUndoSnapshot(from: wm.store)
-                let newItem = KroutonLabelTextElement(
+                let newItem = LabelTextElement(
                     text: wm.store.discVolumeTitle.isEmpty ? "DISC TITLE" : wm.store.discVolumeTitle,
                     isCurvedArc: true,
                     radiusMM: 44.0,
@@ -123,7 +123,7 @@ extension KroutonWorkspaceCommands {
                 }
                 let plan = wm.store.planLiveHybridDataLayout()
                 let summary = "Volume: \(plan.volumeIdentifier) | PVD LBA: \(plan.pvdSectorLBA) | UDF Anchor LBA: \(plan.udfAnchorAVDPLBA) | Total Sectors: \(plan.totalSectorsLBA)"
-                KroutonOSDesktopBridge.copyTextToClipboard(summary)
+                OSDesktopBridge.copyTextToClipboard(summary)
                 DispatchQueue.main.async {
                     NotificationCenter.default.post(name: .kroutonMenuInspectHybridLBA, object: nil)
                 }
@@ -135,7 +135,7 @@ extension KroutonWorkspaceCommands {
                     selectBurnFormat(.cdDA)
                 }
                 let cue = wm.store.compileLiveAudioCueSheet()
-                KroutonOSDesktopBridge.copyTextToClipboard(cue)
+                OSDesktopBridge.copyTextToClipboard(cue)
                 DispatchQueue.main.async {
                     NotificationCenter.default.post(name: .kroutonMenuInspectAudioCue, object: nil)
                 }
@@ -205,7 +205,7 @@ extension KroutonWorkspaceCommands {
             .keyboardShortcut("?", modifiers: .command)
 
             Menu(KroutonL10n.tr("Guided Tours")) {
-                ForEach(KroutonGuidedTutorialID.allCases) { tour in
+                ForEach(GuidedTutorialID.allCases) { tour in
                     Button(KroutonL10n.tr(tour.title)) {
                         WindowRouter.shared.startGuidedTutorialOnMainWorkspace(tour)
                     }

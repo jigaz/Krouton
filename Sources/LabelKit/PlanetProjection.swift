@@ -8,7 +8,7 @@ import os
 
 /// A panorama decoded once into 8-bit RGBA, at most `maxWidth` wide (previews use a smaller
 /// copy than prints, so dragging a slider stays quick).
-public final class KroutonPlanetSource: Sendable {
+public final class PlanetSource: Sendable {
     /// The decoded width in pixels.
     public let width: Int
     /// The decoded height in pixels.
@@ -74,11 +74,11 @@ public final class KroutonPlanetSource: Sendable {
 /// Wraps a panorama into the disc with polar coordinates. Every disc pixel is traced back to
 /// the photo: its angle round the centre picks the column, its distance from the centre the
 /// row, so the bottom of the photo meets in the middle and the top runs round the rim.
-public enum KroutonPlanetProjection {
+public enum PlanetProjection {
     /// Where on the photo (as fractions of its width and height) the disc point at `t` lands:
     /// `t` is 0 at the centre (or hub edge) and 1 at the rim, `turns` the angle (0 at 12 o'clock,
     /// clockwise, in whole turns). The width fraction is before the seam is applied.
-    public static func photoPoint(t: Double, turns: Double, settings s: KroutonPlanetSettings) -> (u: Double, v: Double) {
+    public static func photoPoint(t: Double, turns: Double, settings s: PlanetSettings) -> (u: Double, v: Double) {
         let h = min(0.98, max(0.02, s.horizonRadius))
         let hp = min(0.98, max(0.02, s.horizonInPhoto))
         let tc = max(0, t)
@@ -111,7 +111,7 @@ public enum KroutonPlanetProjection {
 
     /// The photo column for `u` after the seam: wrapped, crossfaded or mirrored. Returns up to
     /// two columns with their weights.
-    static func seamColumns(u: Double, width: Int, settings s: KroutonPlanetSettings) -> (Double, Double, Double) {
+    static func seamColumns(u: Double, width: Int, settings s: PlanetSettings) -> (Double, Double, Double) {
         let w = Double(width)
         switch s.seam {
         case .wrap:
@@ -133,7 +133,7 @@ public enum KroutonPlanetProjection {
 
     private struct CacheKey: Hashable {
         let source: UUID
-        let settings: KroutonPlanetSettings
+        let settings: PlanetSettings
         let pixels: Int
         let hubRatio: Double
     }
@@ -141,7 +141,7 @@ public enum KroutonPlanetProjection {
 
     /// Renders the disc as a square `pixels` wide. `hubRatio` is the hub diameter over the disc
     /// diameter (used when `startAtHub` is on).
-    public static func render(_ source: KroutonPlanetSource, settings s: KroutonPlanetSettings,
+    public static func render(_ source: PlanetSource, settings s: PlanetSettings,
                               pixels: Int, hubRatio: Double) -> CGImage? {
         let n = max(16, min(8_192, pixels))
         let key = CacheKey(source: source.identity, settings: s, pixels: n, hubRatio: hubRatio)

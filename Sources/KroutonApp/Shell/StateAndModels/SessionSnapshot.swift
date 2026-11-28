@@ -10,7 +10,7 @@ import SwiftUI
 
 /// What Krouton saves of the open workspace so it can reopen it at launch or after a crash:
 /// the task, the disc's text, the staged files, the Audio CD project and the destination queue.
-struct KroutonPersistedSessionSnapshot: Codable, Sendable, Equatable {
+struct PersistedSessionSnapshot: Codable, Sendable, Equatable {
     var selectedCategoryRaw: String
     var selectedTaskID: String
     var discVolumeTitle: String
@@ -52,8 +52,8 @@ struct KroutonPersistedSessionSnapshot: Codable, Sendable, Equatable {
 /// burn journal, so a burn that a crash cut short is reported instead of forgotten.
 @Observable
 @MainActor
-final class KroutonCrashRecoveryController {
-    static let shared = KroutonCrashRecoveryController()
+final class CrashRecoveryController {
+    static let shared = CrashRecoveryController()
 
     private let sessionDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -62,7 +62,7 @@ final class KroutonCrashRecoveryController {
     }()
 
     private var runLock: RunLock?
-    @ObservationIgnored private lazy var sessionStore = SessionStore<KroutonPersistedSessionSnapshot>(
+    @ObservationIgnored private lazy var sessionStore = SessionStore<PersistedSessionSnapshot>(
         directory: sessionDirectory,
         schemaVersion: 3
     )
@@ -72,19 +72,19 @@ final class KroutonCrashRecoveryController {
 
     var showCrashRecoveryPrompt: Bool = false
     var crashReasonText: String = ""
-    var pendingSnapshot: KroutonPersistedSessionSnapshot? = nil
+    var pendingSnapshot: PersistedSessionSnapshot? = nil
     var missingStagedFilePaths: [String] = []
     var interruptedBurns: [BurnJournalRecord] = []
 
     private init() {
         NotificationCenter.default.addObserver(
-            forName: KroutonOSDesktopBridge.didResignActiveNotification,
+            forName: OSDesktopBridge.didResignActiveNotification,
             object: nil,
             queue: .main
         ) { _ in
             Task { @MainActor in
-                KroutonCrashRecoveryController.shared.saveCurrentState(from: WindowRouter.shared.store)
-                await KroutonCrashRecoveryController.shared.flushNow()
+                CrashRecoveryController.shared.saveCurrentState(from: WindowRouter.shared.store)
+                await CrashRecoveryController.shared.flushNow()
             }
         }
         atexit {
@@ -101,7 +101,7 @@ final class KroutonCrashRecoveryController {
         }
     }
 
-    func evaluateLaunchStateAndHydrateIfClean(store: KroutonStateStore) {
+    func evaluateLaunchStateAndHydrateIfClean(store: StateStore) {
         guard !didEvaluateLaunch else { return }
         didEvaluateLaunch = true
 
@@ -119,7 +119,7 @@ final class KroutonCrashRecoveryController {
 
         Task { @MainActor in
             let loaded = await sessionStore.load()
-            var loadedSnap: KroutonPersistedSessionSnapshot? = nil
+            var loadedSnap: PersistedSessionSnapshot? = nil
             if case .loaded(let payload, _, _) = loaded {
                 loadedSnap = payload
             }
@@ -156,11 +156,11 @@ final class KroutonCrashRecoveryController {
         }
     }
 
-    func saveCurrentState(from store: KroutonStateStore) {
+    func saveCurrentState(from store: StateStore) {
         guard store.rememberLastTaskOnLaunch, !showCrashRecoveryPrompt else { return }
         let paths = store.stagedFiles.map { $0.url.path }
         let refs = store.stagedFiles.map { FileReference(url: $0.url) }
-        let snap = KroutonPersistedSessionSnapshot(
+        let snap = PersistedSessionSnapshot(
             selectedCategoryRaw: store.selectedCategory.rawValue,
             selectedTaskID: store.selectedTaskID,
             discVolumeTitle: store.discVolumeTitle,
@@ -180,7 +180,7 @@ final class KroutonCrashRecoveryController {
         await sessionStore.flush()
     }
 
-    func startEmptySession(store: KroutonStateStore) {
+    func startEmptySession(store: StateStore) {
         showCrashRecoveryPrompt = false
         pendingSnapshot = nil
         missingStagedFilePaths.removeAll()
@@ -206,10 +206,10 @@ final class KroutonCrashRecoveryController {
 
     /// The saved session and its backup on disk.
     var savedSessionBytes: Int64 {
-        KroutonStorageAndReset.bytes(at: sessionDirectory, matching: { $0.hasPrefix("session") })
+        StorageAndReset.bytes(at: sessionDirectory, matching: { $0.hasPrefix("session") })
     }
 
-    func restoreCrashedSession(store: KroutonStateStore) {
+    func restoreCrashedSession(store: StateStore) {
         showCrashRecoveryPrompt = false
         let snap = pendingSnapshot
         pendingSnapshot = nil
@@ -229,10 +229,10 @@ final class KroutonCrashRecoveryController {
         }
     }
 
-    func simulateUncleanCrashFlagForTesting(store: KroutonStateStore) {
+    func simulateUncleanCrashFlagForTesting(store: StateStore) {
         let paths = store.stagedFiles.map { $0.url.path }
         let refs = store.stagedFiles.map { FileReference(url: $0.url) }
-        pendingSnapshot = KroutonPersistedSessionSnapshot(
+        pendingSnapshot = PersistedSessionSnapshot(
             selectedCategoryRaw: store.selectedCategory.rawValue,
             selectedTaskID: store.selectedTaskID,
             discVolumeTitle: store.discVolumeTitle,
@@ -247,7 +247,7 @@ final class KroutonCrashRecoveryController {
         showCrashRecoveryPrompt = true
     }
 
-    private func applySnapshotAsync(_ snap: KroutonPersistedSessionSnapshot, to store: KroutonStateStore) async {
+    private func applySnapshotAsync(_ snap: PersistedSessionSnapshot, to store: StateStore) async {
         if let cat = SidebarGroup(rawValue: snap.selectedCategoryRaw) {
             store.selectedCategory = cat
         }
@@ -265,7 +265,7 @@ final class KroutonCrashRecoveryController {
             : snap.stagedFilePaths.map { FileReference(url: URL(fileURLWithPath: $0)) }
 
         let resolutions = await sessionStore.resolve(refs, timeoutPerFile: 2.0)
-        var restoredEntries: [KroutonStagedFileEntry] = []
+        var restoredEntries: [StagedFileEntry] = []
         var missingPaths: [String] = []
 
         for res in resolutions {
@@ -285,11 +285,11 @@ final class KroutonCrashRecoveryController {
     }
 }
 
-struct KroutonCrashRecoveryBannerView: View {
-    var store: KroutonStateStore
-    var recovery = KroutonCrashRecoveryController.shared
+struct CrashRecoveryBannerView: View {
+    var store: StateStore
+    var recovery = CrashRecoveryController.shared
 
-    init(store: KroutonStateStore) {
+    init(store: StateStore) {
         self.store = store
     }
 

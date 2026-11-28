@@ -14,7 +14,7 @@ extension LabelGeometry {
     ]))
 
     /// The Adjust tool's corrections, applied to a finished bitmap such as the planet.
-    public static func applyAdjustments(to image: CGImage, _ adjustments: KroutonBackgroundAdjustments) -> CGImage {
+    public static func applyAdjustments(to image: CGImage, _ adjustments: BackgroundAdjustments) -> CGImage {
         guard !adjustments.isIdentity else { return image }
         let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         let adjusted = applyApplePhotosAdjustments(to: CIImage(cgImage: image), adjustments: adjustments, extentRect: rect)

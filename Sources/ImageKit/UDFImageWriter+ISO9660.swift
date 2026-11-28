@@ -7,7 +7,7 @@ import OpticalCore
 /// ported from Krouton Server's `disc/iso.rs` so the same folder gives the same bytes
 /// (`Vectors/udf-dvd-v1.sha256`). File contents are shared with UDF; only the directories and
 /// path tables take space of their own.
-extension KroutonUDFImageWriter {
+extension UDFImageWriter {
     struct ISONames {
         /// Recorded identifier bytes for every node (empty for the root).
         var ids: [[UInt8]]
@@ -109,11 +109,11 @@ extension KroutonUDFImageWriter {
             let length = Int(Self.recordLength(id.count))
             var r = [UInt8](repeating: 0, count: length)
             r[0] = UInt8(length)
-            KroutonISO.putBoth32(&r, 2, location)
-            KroutonISO.putBoth32(&r, 10, UInt32(clamping: size))
+            ISO.putBoth32(&r, 2, location)
+            ISO.putBoth32(&r, 10, UInt32(clamping: size))
             r.replaceSubrange(18..<25, with: date)
             r[25] = isDir ? 2 : 0
-            KroutonISO.putBoth16(&r, 28, 1)
+            ISO.putBoth16(&r, 28, 1)
             r[32] = UInt8(id.count)
             r.replaceSubrange(33..<33 + id.count, with: id)
             return r
@@ -126,13 +126,13 @@ extension KroutonUDFImageWriter {
                 var extent = [UInt8](repeating: 0, count: Int(dirBytes[dir]))
                 let parent = node.parent
                 var records = [
-                    record([0], location: dirSector[dir], size: dirBytes[dir], isDir: true, date: KroutonISO.recordDate(node.mtime)),
-                    record([1], location: dirSector[parent], size: dirBytes[parent], isDir: true, date: KroutonISO.recordDate(nodes[parent].mtime)),
+                    record([0], location: dirSector[dir], size: dirBytes[dir], isDir: true, date: ISO.recordDate(node.mtime)),
+                    record([1], location: dirSector[parent], size: dirBytes[parent], isDir: true, date: ISO.recordDate(nodes[parent].mtime)),
                 ]
                 for child in order[dir] {
                     let c = nodes[child]
                     let (location, size) = c.isDir ? (dirSector[child], dirBytes[child]) : (fileSector[child], c.size)
-                    records.append(record(ids[child], location: location, size: size, isDir: c.isDir, date: KroutonISO.recordDate(c.mtime)))
+                    records.append(record(ids[child], location: location, size: size, isDir: c.isDir, date: ISO.recordDate(c.mtime)))
                 }
                 var at = 0
                 for r in records {
@@ -178,22 +178,22 @@ extension KroutonUDFImageWriter {
             }
             text(8, 32, "")
             text(40, 32, name)
-            KroutonISO.putBoth32(&d, 80, sectors)
-            KroutonISO.putBoth16(&d, 120, 1)
-            KroutonISO.putBoth16(&d, 124, 1)
-            KroutonISO.putBoth16(&d, 128, 2048)
-            KroutonISO.putBoth32(&d, 132, UInt32(clamping: pathTableBytes))
+            ISO.putBoth32(&d, 80, sectors)
+            ISO.putBoth16(&d, 120, 1)
+            ISO.putBoth16(&d, 124, 1)
+            ISO.putBoth16(&d, 128, 2048)
+            ISO.putBoth32(&d, 132, UInt32(clamping: pathTableBytes))
             d.replaceSubrange(140..<144, with: ByteOrder.le32(lTable))
             d.replaceSubrange(148..<152, with: ByteOrder.be32(mTable))
-            let root = record([0], location: rootSector, size: dirBytes[0], isDir: true, date: KroutonISO.recordDate(created))
+            let root = record([0], location: rootSector, size: dirBytes[0], isDir: true, date: ISO.recordDate(created))
             d.replaceSubrange(156..<190, with: root)
             text(190, 128, ""); text(318, 128, ""); text(446, 128, "")
             text(574, 128, "KROUTON SERVER")
             for at in [702, 739, 776] { text(at, 37, "") }
-            d.replaceSubrange(813..<830, with: KroutonISO.volumeDate(created))
-            d.replaceSubrange(830..<847, with: KroutonISO.volumeDate(created))
-            d.replaceSubrange(847..<864, with: KroutonISO.unsetDate)
-            d.replaceSubrange(864..<881, with: KroutonISO.unsetDate)
+            d.replaceSubrange(813..<830, with: ISO.volumeDate(created))
+            d.replaceSubrange(830..<847, with: ISO.volumeDate(created))
+            d.replaceSubrange(847..<864, with: ISO.unsetDate)
+            d.replaceSubrange(864..<881, with: ISO.unsetDate)
             d[881] = 1
             return d
         }
@@ -202,7 +202,7 @@ extension KroutonUDFImageWriter {
 
 // MARK: - ISO 9660 Fields
 
-enum KroutonISO {
+enum ISO {
 
     static func putBoth16(_ d: inout [UInt8], _ at: Int, _ v: UInt16) {
         d.replaceSubrange(at..<at + 4, with: [UInt8(v & 0xFF), UInt8(v >> 8), UInt8(v >> 8), UInt8(v & 0xFF)])
@@ -214,13 +214,13 @@ enum KroutonISO {
 
     /// Directory-record date: years since 1900, month, day, hour, minute, second, UTC.
     static func recordDate(_ unix: UInt64) -> [UInt8] {
-        let t = KroutonUDFTime(unix: unix)
+        let t = UDFTime(unix: unix)
         return [UInt8(clamping: max(0, min(255, t.year - 1900))), t.month, t.day, t.hour, t.minute, t.second, 0]
     }
 
     /// Volume-descriptor date: "YYYYMMDDHHMMSScc" and offset 0.
     static func volumeDate(_ unix: UInt64) -> [UInt8] {
-        let t = KroutonUDFTime(unix: unix)
+        let t = UDFTime(unix: unix)
         let text = String(format: "%04ld%02ld%02ld%02ld%02ld%02ld00", Int(max(0, min(9999, t.year))), Int(t.month), Int(t.day),
                           Int(t.hour), Int(t.minute), Int(t.second))
         return Array(text.utf8.prefix(16)) + [0]

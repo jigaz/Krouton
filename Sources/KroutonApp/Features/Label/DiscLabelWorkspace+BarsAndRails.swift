@@ -4,10 +4,10 @@ import UniformTypeIdentifiers
 
 // MARK: - Disc Label Header, Tool Rail and Canvas Bar
 
-extension KroutonDiscLabelWorkspaceView {
+extension DiscLabelWorkspaceView {
     // MARK: - Header Bar
 
-    func topHeaderBar(preset: KroutonDiscLabelGeometry) -> some View {
+    func topHeaderBar(preset: DiscLabelGeometry) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "opticaldisc")
                 .font(.title3)
@@ -155,7 +155,7 @@ extension KroutonDiscLabelWorkspaceView {
             Button {
                 store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
                 store.labelBackgroundStyle = .templateDefault
-                store.labelBgAdjustments = KroutonBackgroundAdjustments()
+                store.labelBgAdjustments = BackgroundAdjustments()
                 store.labelVectorShapes.removeAll()
                 store.labelTextElements.removeAll()
                 store.labelSelectedTextID = nil
@@ -181,7 +181,7 @@ extension KroutonDiscLabelWorkspaceView {
 
     // MARK: - Canvas Bar (Zoom, Grid, Alignment Test)
 
-    func bottomCanvasStatusBar(preset: KroutonDiscLabelGeometry) -> some View {
+    func bottomCanvasStatusBar(preset: DiscLabelGeometry) -> some View {
         HStack(spacing: 10) {
             Button { store.labelCanvasZoom = max(0.65, store.labelCanvasZoom - 0.10) } label: {
                 Image(systemName: "minus.magnifyingglass").font(.caption.bold())

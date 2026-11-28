@@ -31,7 +31,7 @@ extension VerifyHarness {
     }
 
     self.runSuite("20. LabelKit Polar 300-DPI Geometry, Photo Adjustments & 1:1 Vector PDF Print Sheet") { h in
-        let dim120 = KroutonDiscHubGeometry.fullFace120mmHub22mm.canvasPixelDimension(dpi: 300.0)
+        let dim120 = DiscHubGeometry.fullFace120mmHub22mm.canvasPixelDimension(dpi: 300.0)
         h.check(dim120 == 1417, "120mm disc at 300 DPI must equal 1417 pixels")
         let glyphs = LabelGeometry.computePolarArcGlyphLayout(
             text: "KROUTON ARCHIVAL EDITION",
@@ -164,13 +164,13 @@ extension VerifyHarness {
                 "@dynamicMemberLookup mutations must persist harmonyEnabled, appLanguage, rememberLastTask, and labelTemplate")
 
         let forwardingURL = VerifyHarness.repositoryRoot
-            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/KroutonStateStore+SubStoreForwarding.swift")
+            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/StateStore+SubStoreForwarding.swift")
         let forwardingSrc = (try? String(contentsOf: forwardingURL, encoding: .utf8)) ?? ""
         h.lint(forwardingSrc.contains("WritableKeyPath<AppearancePreferences, T>")
                && forwardingSrc.contains("WritableKeyPath<LabelDocument, T>")
                && forwardingSrc.contains("WritableKeyPath<DepotCatalog, T>")
                && forwardingSrc.contains("WritableKeyPath<RipSettings, T>"),
-               "KroutonStateStore+SubStoreForwarding.swift must route all 4 sub-stores via @dynamicMemberLookup key-path subscripts")
+               "StateStore+SubStoreForwarding.swift must route all 4 sub-stores via @dynamicMemberLookup key-path subscripts")
 
         Self.checkSavedDestinationKinds(&h)
     }
@@ -195,8 +195,8 @@ extension VerifyHarness {
                 $0.title = String(format: "Song %02d", i + 1)
                 $0.frameCount = (i == 15) ? 30_000 : 22_500
                 $0.transitionToNext = (i == 14)
-                    ? KroutonTrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
-                    : KroutonTrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 0.0)
+                    ? TrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
+                    : TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 0.0)
             }
         }
 
@@ -218,7 +218,7 @@ extension VerifyHarness {
 
         // Customize Disc 2's Album Title & Artist
         spanProj.setMetadata(
-            KroutonDiscVolumeMetadata(discNumber: 2, title: "FILLMORE ENCORE (DISC II)", performer: "THE KROUTONS LIVE", upc: "0123456789012"),
+            DiscVolumeMetadata(discNumber: 2, title: "FILLMORE ENCORE (DISC II)", performer: "THE KROUTONS LIVE", upc: "0123456789012"),
             forDisc: 2
         )
         h.check(spanProj.metadata(forDisc: 2).title == "FILLMORE ENCORE (DISC II)", "Disc 2 custom title must be stored")
@@ -258,12 +258,12 @@ extension VerifyHarness {
         for trk in manualProj.tracks { manualProj.update(trk.id) { $0.frameCount = 9_000 } }
         let actTwoStartID = manualProj.tracks[4].id
         manualProj.update(actTwoStartID) { $0.startsNewDisc = true }
-        manualProj.anchoredDiscMetadata[actTwoStartID] = KroutonDiscVolumeMetadata(discNumber: 2, title: "ACT II: FINALE", performer: "ENSEMBLE")
+        manualProj.anchoredDiscMetadata[actTwoStartID] = DiscVolumeMetadata(discNumber: 2, title: "ACT II: FINALE", performer: "ENSEMBLE")
 
         // Insert an earlier manual break before Track 3 -> ACT II: FINALE becomes Disc 3 and keeps its title!
         let intermissionID = manualProj.tracks[2].id
         manualProj.update(intermissionID) { $0.startsNewDisc = true }
-        manualProj.anchoredDiscMetadata[intermissionID] = KroutonDiscVolumeMetadata(discNumber: 2, title: "INTERMISSION", performer: "ENSEMBLE")
+        manualProj.anchoredDiscMetadata[intermissionID] = DiscVolumeMetadata(discNumber: 2, title: "INTERMISSION", performer: "ENSEMBLE")
 
         let manualPlan = manualProj.discPlan()
         h.check(manualPlan.discs.count == 3 && manualPlan.discs[1].metadata.title == "INTERMISSION" && manualPlan.discs[2].metadata.title == "ACT II: FINALE",
@@ -350,8 +350,8 @@ extension VerifyHarness {
         }
 
         // 8. Shared ManualDiscBreaks.planDataDiscs (auto-spawn Disc 2 at capacity, auto-collapse on removal, manual disc break)
-        let f1 = KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/part1.bin"), name: "part1.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
-        let f2 = KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/part2.bin"), name: "part2.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
+        let f1 = StagedFileEntry(url: URL(fileURLWithPath: "/tmp/part1.bin"), name: "part1.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
+        let f2 = StagedFileEntry(url: URL(fileURLWithPath: "/tmp/part2.bin"), name: "part2.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         let dataEntries = [f1, f2]
         let cdPlan = ManualDiscBreaks.planDataDiscs(dataEntries, medium: .cd80Min700MB)
         h.check(cdPlan.discs.count == 2 && cdPlan.discs[1].startedBecause == .capacity,
@@ -362,8 +362,8 @@ extension VerifyHarness {
                 "Removing second 450 MB file must automatically collapse Disc 2 back to 1 disc")
 
         var manualEntries = [
-            KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/a.txt"), name: "a.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now),
-            KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/b.txt"), name: "b.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
+            StagedFileEntry(url: URL(fileURLWithPath: "/tmp/a.txt"), name: "a.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now),
+            StagedFileEntry(url: URL(fileURLWithPath: "/tmp/b.txt"), name: "b.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         ]
         ManualDiscBreaks.toggleManualDiscBreak(before: manualEntries[1].id, in: &manualEntries)
         let manualDataPlan = ManualDiscBreaks.planDataDiscs(manualEntries, medium: .dvd5Single)
@@ -373,12 +373,12 @@ extension VerifyHarness {
         h.check(ManualDiscBreaks.planDataDiscs(manualEntries, medium: .dvd5Single).discs.count == 1,
                 "Toggling manual disc break off must merge Disc 2 back into Disc 1")
 
-        // 9. KroutonFinderLayoutBlueprint binary .DS_Store serialization
-        var bp = KroutonFinderLayoutBlueprint(displayMode: .gallery, iconSize: 128, labelPosition: .right)
-        bp.itemAnnotations["part1.bin"] = KroutonFinderItemAnnotation(tagColor: .red, spotlightComment: "Archive Vol 1", iconX: 120, iconY: 140)
+        // 9. FinderLayoutBlueprint binary .DS_Store serialization
+        var bp = FinderLayoutBlueprint(displayMode: .gallery, iconSize: 128, labelPosition: .right)
+        bp.itemAnnotations["part1.bin"] = FinderItemAnnotation(tagColor: .red, spotlightComment: "Archive Vol 1", iconX: 120, iconY: 140)
         let dsBlob = bp.serializeDSStore(itemNames: ["part1.bin", "part2.bin"])
         h.check(dsBlob.count > 64 && String(data: dsBlob.subdata(in: 4..<8), encoding: .ascii) == "Bud1",
-                "KroutonFinderLayoutBlueprint.serializeDSStore must emit valid Bud1 header and record payload")
+                "FinderLayoutBlueprint.serializeDSStore must emit valid Bud1 header and record payload")
 
         // 10. Automatic per-disc volume & destination filename resolution (single-disc vs multi-disc D01/D02)
         let singleLbl = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 1)

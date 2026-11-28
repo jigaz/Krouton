@@ -5,9 +5,9 @@ import Observation
 @Observable
 @MainActor
 final class DepotCatalog {
-    /// Filled from depot.krouton.app (KroutonStateStore+DepotFeed.swift); empty until the first feed loads.
-    var depotChannels: [KroutonDepotFeedSubscription] = []
-    var depotItems: [KroutonDepotCatalogItem] = []
+    /// Filled from depot.krouton.app (StateStore+DepotFeed.swift); empty until the first feed loads.
+    var depotChannels: [DepotFeedSubscription] = []
+    var depotItems: [DepotCatalogItem] = []
     /// Why the list may be out of date, shown in the Depot; nil when the feed loaded.
     var depotFeedStatus: String? = nil
     /// The day the feed was last checked by the depot (yyyy-mm-dd).

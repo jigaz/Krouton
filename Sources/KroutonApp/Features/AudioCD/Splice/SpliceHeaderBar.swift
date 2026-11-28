@@ -20,7 +20,7 @@ struct SpliceHeaderBar: View {
     let onToggleFloatingWindow: () -> Void
 
     @State private var montageState = SpliceWindowState.shared
-    private var spec: KroutonTrackTransitionSpec { snapshot.spec }
+    private var spec: TrackTransitionSpec { snapshot.spec }
 
     private var isModifiedFromDefault: Bool {
         if !spec.subIndexRatios.isEmpty { return true }
@@ -70,7 +70,7 @@ struct SpliceHeaderBar: View {
                         Button { onStepTransition(-1) } label: {
                             Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold))
                         }
-                        .buttonStyle(KroutonPillButtonStyle(isOn: false))
+                        .buttonStyle(PillButtonStyle(isOn: false))
                         .accessibilityLabel("Previous transition")
                         .disabled(trackNumber <= 1)
                         .help("Previous track transition")
@@ -78,7 +78,7 @@ struct SpliceHeaderBar: View {
                         Button { onStepTransition(1) } label: {
                             Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                         }
-                        .buttonStyle(KroutonPillButtonStyle(isOn: false))
+                        .buttonStyle(PillButtonStyle(isOn: false))
                         .accessibilityLabel("Next transition")
                         .disabled(trackNumber >= totalTransitions)
                         .help("Next track transition")
@@ -86,7 +86,7 @@ struct SpliceHeaderBar: View {
                 }
             }
 
-            KroutonPillPicker(
+            PillPicker(
                 options: SpliceTransitionMode.allCases.map { .init(value: $0, title: $0.rawValue) },
                 selection: snapshot.mode,
                 onSelect: onSelectMode
@@ -98,7 +98,7 @@ struct SpliceHeaderBar: View {
                     Text("Reset")
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: false))
+            .buttonStyle(PillButtonStyle(isOn: false))
             .disabled(!isModifiedFromDefault)
             .opacity(isModifiedFromDefault ? 1.0 : 0.38)
             .help(isModifiedFromDefault ? "Reset transition to default settings" : "Transition is currently at default settings")
@@ -111,7 +111,7 @@ struct SpliceHeaderBar: View {
 
             Spacer(minLength: 4)
 
-            KroutonTogglePill(
+            TogglePill(
                 title: "Zoom Out",
                 isOn: montageState.horizontalZoom < 2.0
             ) {
@@ -127,10 +127,10 @@ struct SpliceHeaderBar: View {
                     Text("+ Index")
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: !spec.subIndexRatios.isEmpty))
+            .buttonStyle(PillButtonStyle(isOn: !spec.subIndexRatios.isEmpty))
             .help("Add a draggable Red Book sub-index marker (INDEX 02..99); drag across INDEX 01 to switch track ownership & color")
 
-            KroutonPillPicker(
+            PillPicker(
                 options: ABComparison.Slot.allCases.map { .init(value: $0, title: $0.rawValue) },
                 selection: activeSlot,
                 onSelect: onSelectSlot
@@ -142,7 +142,7 @@ struct SpliceHeaderBar: View {
                     Text(isFloatingWindow ? "Dock" : "Pop Out")
                 }
             }
-            .buttonStyle(KroutonPillButtonStyle(isOn: isFloatingWindow))
+            .buttonStyle(PillButtonStyle(isOn: isFloatingWindow))
             .help(isFloatingWindow ? "Dock Track Montage Editor back into the main window" : "Pop out Track Montage Editor into an independent floating window")
         }
     }

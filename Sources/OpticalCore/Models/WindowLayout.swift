@@ -4,7 +4,7 @@ import Foundation
 
 /// How much room one column of the main window has. A view in a narrow column shows its short
 /// labels and leaves out secondary text, so nothing has to wrap.
-public enum KroutonColumnSize: String, Sendable, Equatable, CaseIterable {
+public enum ColumnSize: String, Sendable, Equatable, CaseIterable {
     case regular
     case narrow
 }
@@ -13,7 +13,7 @@ public enum KroutonColumnSize: String, Sendable, Equatable, CaseIterable {
 /// short form while a splitter is dragged across the line: a regular column turns narrow below
 /// `narrowBelow`, and a narrow one turns regular again above `regularAbove`. The first layout,
 /// with nothing to compare to, uses `startsNarrowBelow`.
-public struct KroutonColumnBreakpoint: Sendable, Equatable {
+public struct ColumnBreakpoint: Sendable, Equatable {
     public let narrowBelow: Double
     public let regularAbove: Double
     public let startsNarrowBelow: Double
@@ -25,7 +25,7 @@ public struct KroutonColumnBreakpoint: Sendable, Equatable {
     }
 
     /// The size for `width`, given the size the column had before (nil for the first layout).
-    public func size(forWidth width: Double, previous: KroutonColumnSize?) -> KroutonColumnSize {
+    public func size(forWidth width: Double, previous: ColumnSize?) -> ColumnSize {
         switch previous {
         case nil: return width < startsNarrowBelow ? .narrow : .regular
         case .regular?: return width < narrowBelow ? .narrow : .regular
@@ -42,36 +42,36 @@ public struct KroutonColumnBreakpoint: Sendable, Equatable {
 /// The breakpoints are the ones the separate flags used before 2026-11-27
 /// (`isLeftSidebarUltraSkinny`, `isCenterWorkspaceNarrow`, `isRightQueueCompact`), whose short
 /// labels were sized for them. Change one only together with the labels it guards.
-public struct KroutonWindowLayout: Sendable, Equatable {
+public struct WindowLayout: Sendable, Equatable {
     /// The format sidebar.
-    public var sidebar: KroutonColumnSize
+    public var sidebar: ColumnSize
     /// The center workspace.
-    public var workspace: KroutonColumnSize
+    public var workspace: ColumnSize
     /// The destination queue.
-    public var queue: KroutonColumnSize
+    public var queue: ColumnSize
 
-    public init(sidebar: KroutonColumnSize = .regular, workspace: KroutonColumnSize = .regular,
-                queue: KroutonColumnSize = .regular) {
+    public init(sidebar: ColumnSize = .regular, workspace: ColumnSize = .regular,
+                queue: ColumnSize = .regular) {
         self.sidebar = sidebar
         self.workspace = workspace
         self.queue = queue
     }
 
     /// Every column regular.
-    public static let regular = KroutonWindowLayout()
+    public static let regular = WindowLayout()
 
     /// Breakpoints for the format sidebar, in points.
-    public static let sidebarBreakpoint = KroutonColumnBreakpoint(narrowBelow: 215, regularAbove: 228, startsNarrowBelow: 215)
+    public static let sidebarBreakpoint = ColumnBreakpoint(narrowBelow: 215, regularAbove: 228, startsNarrowBelow: 215)
     /// Breakpoints for the workspace, in points.
-    public static let workspaceBreakpoint = KroutonColumnBreakpoint(narrowBelow: 510, regularAbove: 535, startsNarrowBelow: 520)
+    public static let workspaceBreakpoint = ColumnBreakpoint(narrowBelow: 510, regularAbove: 535, startsNarrowBelow: 520)
     /// Breakpoints for the destination queue, in points.
-    public static let queueBreakpoint = KroutonColumnBreakpoint(narrowBelow: 355, regularAbove: 368, startsNarrowBelow: 355)
+    public static let queueBreakpoint = ColumnBreakpoint(narrowBelow: 355, regularAbove: 368, startsNarrowBelow: 355)
 
     /// The layout for these column widths. Pass the previous layout to keep the gap between
     /// the breakpoints; nil for the first layout of a window.
     public static func forWidths(sidebar: Double, workspace: Double, queue: Double,
-                                 previous: KroutonWindowLayout?) -> KroutonWindowLayout {
-        KroutonWindowLayout(
+                                 previous: WindowLayout?) -> WindowLayout {
+        WindowLayout(
             sidebar: sidebarBreakpoint.size(forWidth: sidebar, previous: previous?.sidebar),
             workspace: workspaceBreakpoint.size(forWidth: workspace, previous: previous?.workspace),
             queue: queueBreakpoint.size(forWidth: queue, previous: previous?.queue))

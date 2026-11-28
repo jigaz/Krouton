@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 // MARK: - CopyAndRipWorkspaces — AudioUX
 
-extension KroutonCopyAndRipWorkspaceView {
+extension CopyAndRipWorkspaceView {
     var cdInfoEditorPopoverView: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
@@ -68,7 +68,7 @@ extension KroutonCopyAndRipWorkspaceView {
 
     var audioCDRipWorkspaceDeck: some View {
         VStack(alignment: .leading, spacing: 8) {
-            KroutonMasteringDeckCard(store: store) {
+            MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 195), alignment: .leading)], spacing: 8) {
                         HStack(spacing: 6) {
@@ -81,7 +81,7 @@ extension KroutonCopyAndRipWorkspaceView {
                         }
                         HStack(spacing: 6) {
                             Text("Codec:").font(.caption.bold()).frame(width: 44, alignment: .leading)
-                            KroutonRipCodecPickerView(codec: $audioRipCodec)
+                            RipCodecPickerView(codec: $audioRipCodec)
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {
@@ -122,7 +122,7 @@ extension KroutonCopyAndRipWorkspaceView {
     }
 
     @ViewBuilder
-    func audioTrackRowView(trk: Binding<KroutonRipTrackItem>) -> some View {
+    func audioTrackRowView(trk: Binding<RipTrackItem>) -> some View {
         let item = trk.wrappedValue
         let isActiveTrack = (activeRippingTrackNum == item.num && isRippingCD)
         let frac = perTrackProgress[item.num] ?? 0.0
@@ -202,7 +202,7 @@ extension KroutonCopyAndRipWorkspaceView {
             }.keyboardShortcut("r", modifiers: [.command, .shift])
             Button(KroutonL10n.tr("Play Track in Default Player")) {
                 if let src = mountedCDSnapshot?.tracks.first(where: { $0.trackNumber == item.num })?.sourceAIFFURL {
-                    KroutonOSDesktopBridge.revealInFinder(url: src)
+                    OSDesktopBridge.revealInFinder(url: src)
                 }
             }
             Divider()
@@ -211,7 +211,7 @@ extension KroutonCopyAndRipWorkspaceView {
             }.keyboardShortcut("i", modifiers: .command)
             Button(KroutonL10n.tr("Locate Source File in Finder")) {
                 if let src = mountedCDSnapshot?.tracks.first(where: { $0.trackNumber == item.num })?.sourceAIFFURL {
-                    KroutonOSDesktopBridge.revealInFinder(url: src)
+                    OSDesktopBridge.revealInFinder(url: src)
                 }
             }.keyboardShortcut("f", modifiers: [.command, .shift])
             Divider()

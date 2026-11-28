@@ -9,21 +9,21 @@ import OpticalCore
 /// horizon radius to its horizon, the rim towards its top; a tunnel the other way round.
 extension VerifyHarness {
 static func verifyPanoramaPlanet(_ h: inout VerifyHarness) {
-    var s = KroutonPlanetSettings()
+    var s = PlanetSettings()
     s.projection = .polar
     s.horizonRadius = 0.5
     s.horizonInPhoto = 0.5
-    let center = KroutonPlanetProjection.photoPoint(t: 0, turns: 0, settings: s)
-    let horizon = KroutonPlanetProjection.photoPoint(t: 0.5, turns: 0.25, settings: s)
-    let rim = KroutonPlanetProjection.photoPoint(t: 1, turns: 0.5, settings: s)
+    let center = PlanetProjection.photoPoint(t: 0, turns: 0, settings: s)
+    let horizon = PlanetProjection.photoPoint(t: 0.5, turns: 0.25, settings: s)
+    let rim = PlanetProjection.photoPoint(t: 1, turns: 0.5, settings: s)
     h.check(abs(center.v - 1) < 1e-9 && abs(horizon.v - 0.5) < 1e-9 && abs(rim.v) < 1e-9 && abs(horizon.u - 0.25) < 1e-9,
             "Polar planet: centre = photo bottom, horizon radius = photo horizon, rim = photo top, angle = column")
     s.orientation = .tunnel
-    h.check(abs(KroutonPlanetProjection.photoPoint(t: 0, turns: 0, settings: s).v) < 1e-9, "Tunnel: the centre is the photo's top")
+    h.check(abs(PlanetProjection.photoPoint(t: 0, turns: 0, settings: s).v) < 1e-9, "Tunnel: the centre is the photo's top")
     s.orientation = .planet
     s.projection = .stereographic
     s.horizonRadius = 0.4
-    h.check(abs(KroutonPlanetProjection.photoPoint(t: 0.4, turns: 0, settings: s).v - 0.5) < 1e-9,
+    h.check(abs(PlanetProjection.photoPoint(t: 0.4, turns: 0, settings: s).v - 0.5) < 1e-9,
             "Little planet: the horizon lands at the horizon radius")
 
     // A 64 x 32 photo, sky blue above and grass green below, wrapped with no hub.
@@ -39,8 +39,8 @@ static func verifyPanoramaPlanet(_ h: inout VerifyHarness) {
     }
     s.startAtHub = false
     s.antialias = 1
-    let source = photo.flatMap { KroutonPlanetSource(cgImage: $0, maxWidth: 64) }
-    let disc = source.flatMap { KroutonPlanetProjection.render($0, settings: s, pixels: 100, hubRatio: 0.15) }
+    let source = photo.flatMap { PlanetSource(cgImage: $0, maxWidth: 64) }
+    let disc = source.flatMap { PlanetProjection.render($0, settings: s, pixels: 100, hubRatio: 0.15) }
     func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> (Int, Int, Int) {
         var p = [UInt8](repeating: 0, count: 4)
         p.withUnsafeMutableBytes { raw in

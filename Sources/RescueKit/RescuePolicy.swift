@@ -3,18 +3,18 @@ import Foundation
 // MARK: - Sector Rescue Decisions
 
 /// What `RescuePolicy.evaluateSectorRescue` decides for one sector.
-public enum KroutonSectorRescueAction: String, Codable, Sendable, Equatable {
+public enum SectorRescueAction: String, Codable, Sendable, Equatable {
     case readCleanFullSpeed    = "CLEAN_BURST"
     case downshiftRetry2xCLV   = "DOWNSHIFT_2X_RETRY"
     case substituteZeroSector  = "ZERO_PAD_SUBSTITUTE"
 }
 
 /// One sector's rescue decision: what to do, at what speed, and where to read next.
-public struct KroutonSectorRescueDecision: Sendable, Equatable {
+public struct SectorRescueDecision: Sendable, Equatable {
     /// The sector the decision is for.
     public let lba: Int64
     /// What to do with it.
-    public let action: KroutonSectorRescueAction
+    public let action: SectorRescueAction
     /// The read speed to use, as a multiple of 1x.
     public let recommendedSpindleSpeedX: Int
     /// The next sector to read.
@@ -24,7 +24,7 @@ public struct KroutonSectorRescueDecision: Sendable, Equatable {
 
     public init(
         lba: Int64,
-        action: KroutonSectorRescueAction,
+        action: SectorRescueAction,
         recommendedSpindleSpeedX: Int,
         nextCursorLBA: Int64,
         replacementSectorBytes: Int
@@ -40,7 +40,7 @@ public struct KroutonSectorRescueDecision: Sendable, Equatable {
 // MARK: - Sample Rescue Map and Archival Grade
 
 /// The state of one cell of the sample rescue map.
-public enum KroutonRescueSectorStatus: String, Codable, Sendable, CaseIterable {
+public enum RescueSectorStatus: String, Codable, Sendable, CaseIterable {
     case healthyBurst      = "CLEAN_BURST"
     case retried2xCLV      = "DOWNSHIFT_2X_RETRY"
     case c2Interpolated    = "C2_ECC_RECOVERED"
@@ -49,8 +49,8 @@ public enum KroutonRescueSectorStatus: String, Codable, Sendable, CaseIterable {
 
 /// A 64-cell rescue map for display. `buildOpticalRescueMap` fills it with a fixed sample pattern,
 /// not with a disc's read results.
-public struct KroutonOpticalRescueMapSnapshot: Sendable, Equatable {
-    let buckets: [KroutonRescueSectorStatus]
+public struct OpticalRescueMapSnapshot: Sendable, Equatable {
+    let buckets: [RescueSectorStatus]
     /// The disc's size in sectors.
     public let totalSectorsLBA: Int64
     let healthyCount: Int
@@ -60,7 +60,7 @@ public struct KroutonOpticalRescueMapSnapshot: Sendable, Equatable {
 }
 
 /// The result of `evaluateArchivalDiscGrade`: a grade, a one-line summary and the certificate text.
-public struct KroutonArchivalQualityCertificate: Sendable, Equatable {
+public struct ArchivalQualityCertificate: Sendable, Equatable {
     /// The grade, such as "A+ ARCHIVAL MASTER", or "NOT MEASURED".
     public let gradeBadge: String
     /// C1 block error rate (BLER) per second; the Red Book limit is 220.
@@ -75,7 +75,7 @@ public struct KroutonArchivalQualityCertificate: Sendable, Equatable {
 }
 
 /// Rescue and quality-grading rules that need no drive. The rescue copy itself is
-/// `KroutonDiscRescuer`, which doesn't use these.
+/// `DiscRescuer`, which doesn't use these.
 public enum RescuePolicy {
     /// Decides what to do with a sector from its C2 error count and the retries so far: read on at
     /// full speed, retry at 2x, or give up and substitute zeros. Only krouton-verify calls it
@@ -88,9 +88,9 @@ public enum RescuePolicy {
         normalSpeedX: Int = 16,
         sectorSizeBytes: Int = 2048,
         fastSkipStepLBA: Int64 = 16
-    ) -> KroutonSectorRescueDecision {
+    ) -> SectorRescueDecision {
         if c2ErrorCount <= 0 {
-            return KroutonSectorRescueDecision(
+            return SectorRescueDecision(
                 lba: lba,
                 action: .readCleanFullSpeed,
                 recommendedSpindleSpeedX: normalSpeedX,
@@ -100,7 +100,7 @@ public enum RescuePolicy {
         }
 
         if retryAttempt < maxRetries {
-            return KroutonSectorRescueDecision(
+            return SectorRescueDecision(
                 lba: lba,
                 action: .downshiftRetry2xCLV,
                 recommendedSpindleSpeedX: 2,
@@ -111,7 +111,7 @@ public enum RescuePolicy {
 
         // Out of retries: substitute zeros so every later sector keeps its offset, and skip ahead.
         let step = max(1, fastSkipStepLBA)
-        return KroutonSectorRescueDecision(
+        return SectorRescueDecision(
             lba: lba,
             action: .substituteZeroSector,
             recommendedSpindleSpeedX: 2,
@@ -124,11 +124,11 @@ public enum RescuePolicy {
     public static func buildOpticalRescueMap(
         totalSectorsLBA: Int64 = 333_000,
         scratchSeverity: Int = 0
-    ) -> KroutonOpticalRescueMapSnapshot {
-        var buckets: [KroutonRescueSectorStatus] = []
+    ) -> OpticalRescueMapSnapshot {
+        var buckets: [RescueSectorStatus] = []
         var healthy = 0, retried = 0, c2 = 0, bad = 0
         for i in 0..<64 {
-            let status: KroutonRescueSectorStatus
+            let status: RescueSectorStatus
             if scratchSeverity <= 0 {
                 status = .healthyBurst
             } else if scratchSeverity == 1 && (i == 41 || i == 42 || i == 55) {
@@ -146,7 +146,7 @@ public enum RescuePolicy {
             case .zeroPaddedDefect: bad += 1
             }
         }
-        return KroutonOpticalRescueMapSnapshot(
+        return OpticalRescueMapSnapshot(
             buckets: buckets,
             totalSectorsLBA: max(1, totalSectorsLBA),
             healthyCount: healthy,
@@ -170,11 +170,11 @@ public enum RescuePolicy {
         c1Rate: Double? = nil,
         c2Count: Int? = nil,
         jitterPercent: Double? = nil
-    ) -> KroutonArchivalQualityCertificate {
+    ) -> ArchivalQualityCertificate {
         // A grade needs a real error scan. Without all three measurements there is nothing to grade.
         guard let c1Rate, let c2Count, let jitterPercent else {
             let summary = "NOT MEASURED • No C1/C2/jitter scan was run for this disc"
-            return KroutonArchivalQualityCertificate(
+            return ArchivalQualityCertificate(
                 gradeBadge: "NOT MEASURED",
                 c1BlockErrorRate: 0,
                 c2UncorrectableCount: 0,
@@ -209,7 +209,7 @@ public enum RescuePolicy {
         Radial Scan (24.0 mm -> 58.0 mm): C1/PIE Avg \(String(format: "%.1f", c1Rate))/s | C2/POE: \(c2Count) | PLL Jitter: \(String(format: "%.2f%%", clampedJitter))
         Archival Stability Score: \(String(format: "%.1f%%", stability)) (Krouton's own score from the figures above)
         """
-        return KroutonArchivalQualityCertificate(
+        return ArchivalQualityCertificate(
             gradeBadge: grade,
             c1BlockErrorRate: c1Rate,
             c2UncorrectableCount: c2Count,

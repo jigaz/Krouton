@@ -89,7 +89,7 @@ struct SoundCueBoardView: View {
                             cue = cue.ringModulated(hz: dspRingModHz)
                         }
                         lastPlayedLabel = "\(selectedOSSound) @ \(String(format: "%.2fx", dspRate))\(dspReversed ? " REV" : "")"
-                        KroutonOSDesktopBridge.playAcousticCue(cue)
+                        OSDesktopBridge.playAcousticCue(cue)
                     } label: {
                         Label(KroutonL10n.tr("Play"), systemImage: "play.fill")
                             .font(.system(size: 11, weight: .bold))
@@ -134,7 +134,7 @@ struct SoundCueBoardView: View {
     ) -> some View {
         Button {
             lastPlayedLabel = title
-            KroutonOSDesktopBridge.playAcousticCue(cue)
+            OSDesktopBridge.playAcousticCue(cue)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: fallbackSymbol ?? symbol)

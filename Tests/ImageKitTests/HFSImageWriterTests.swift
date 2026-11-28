@@ -18,7 +18,7 @@ final class HFSImageWriterTests: XCTestCase {
             XCTAssertEqual(name.count, 31)
             try Data([UInt8(i & 0xFF)]).write(to: tree.appendingPathComponent(name))
         }
-        let built = try KroutonHFSImageWriter.build(folder: tree, output: base.appendingPathComponent("disc.cdr"), label: "Trip",
+        let built = try HFSImageWriter.build(folder: tree, output: base.appendingPathComponent("disc.cdr"), label: "Trip",
                                                      now: Date(timeIntervalSince1970: 1_795_000_000),
                                                      timeZone: TimeZone(identifier: "UTC")!)
         XCTAssertEqual(built.files, 600)
@@ -26,13 +26,13 @@ final class HFSImageWriterTests: XCTestCase {
 
     func testNodesNeededIsTheLeastNodeCountBuildAccepts() throws {
         let name = [UInt8](repeating: UInt8(ascii: "a"), count: 31)
-        let records = (0..<600).map { _ in KroutonHFSBTree.Record(parent: 2, name: name, data: [UInt8](repeating: 0, count: 102)) }
-        let needed = KroutonHFSBTree.nodesNeeded(records: records)
+        let records = (0..<600).map { _ in HFSBTree.Record(parent: 2, name: name, data: [UInt8](repeating: 0, count: 102)) }
+        let needed = HFSBTree.nodesNeeded(records: records)
         XCTAssertGreaterThan(needed, 600 / 3 + 16)
-        let tree = try KroutonHFSBTree.build(records: records, maxKeyLength: 37, nodeCount: needed)
-        XCTAssertEqual(tree.count, needed * KroutonHFSBTree.nodeSize)
+        let tree = try HFSBTree.build(records: records, maxKeyLength: 37, nodeCount: needed)
+        XCTAssertEqual(tree.count, needed * HFSBTree.nodeSize)
         var rejected = false
-        do { _ = try KroutonHFSBTree.build(records: records, maxKeyLength: 37, nodeCount: needed - 1) } catch { rejected = true }
+        do { _ = try HFSBTree.build(records: records, maxKeyLength: 37, nodeCount: needed - 1) } catch { rejected = true }
         XCTAssertTrue(rejected)
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: - FinderDiscStageView — ColumnAndGallery
 
-extension KroutonFinderDiscStageView {
+extension FinderDiscStageView {
     @ViewBuilder
     var columnCanvasView: some View {
         HStack(spacing: 0) {
@@ -127,7 +127,7 @@ extension KroutonFinderDiscStageView {
     }
 
     @ViewBuilder
-    func previewInspectorPane(for entry: KroutonStagedFileEntry) -> some View {
+    func previewInspectorPane(for entry: StagedFileEntry) -> some View {
         let ann = annotation(for: entry.name)
         VStack(alignment: .leading, spacing: 10) {
             HStack {

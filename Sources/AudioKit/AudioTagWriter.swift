@@ -6,7 +6,7 @@ import os
 // MARK: - Tags for Ripped Tracks
 
 /// What a ripped track is called, written into the file so music apps show it.
-public struct KroutonAudioTags: Sendable, Equatable {
+public struct AudioTags: Sendable, Equatable {
     /// The track title.
     public var title = ""
     /// The track artist.
@@ -51,7 +51,7 @@ public struct KroutonAudioTags: Sendable, Equatable {
 }
 
 /// Why tags couldn't be written. The descriptions are for the user.
-public enum KroutonAudioTagError: Error, LocalizedError, Sendable, Equatable {
+public enum AudioTagError: Error, LocalizedError, Sendable, Equatable {
     case unreadable(String)
     case exportFailed(String)
 
@@ -73,9 +73,9 @@ public enum KroutonAudioTagError: Error, LocalizedError, Sendable, Equatable {
 /// (the audio bytes are not touched). M4A goes through a passthrough `AVAssetExportSession`
 /// into a temporary file that then replaces the original, because inserting atoms by hand
 /// would move the sample data the `moov` atom points to.
-public enum KroutonAudioTagWriter {
+public enum AudioTagWriter {
     /// Writes `tags` into the file at `url`, by its extension (.flac, .wav, .aif/.aiff, .m4a).
-    public static func write(_ tags: KroutonAudioTags, to url: URL) async throws {
+    public static func write(_ tags: AudioTags, to url: URL) async throws {
         switch url.pathExtension.lowercased() {
         case "flac": try rewrite(url) { try flacWithComments($0, tags: tags) }
         case "wav": try rewrite(url) { wavWithInfo($0, tags: tags) }
@@ -87,9 +87,9 @@ public enum KroutonAudioTagWriter {
 
     /// `write` for callers on a plain thread (the ripper's queue). Never call it on the main
     /// thread or from inside a task.
-    public static func writeBlocking(_ tags: KroutonAudioTags, to url: URL) -> Bool {
+    public static func writeBlocking(_ tags: AudioTags, to url: URL) -> Bool {
         let done = DispatchSemaphore(value: 0)
-        let result = KroutonTagResultBox()
+        let result = TagResultBox()
         Task {
             do { try await write(tags, to: url) } catch { result.fail() }
             done.signal()
@@ -99,25 +99,25 @@ public enum KroutonAudioTagWriter {
     }
 
     private static func rewrite(_ url: URL, _ edit: (Data) throws -> Data) throws {
-        guard let data = try? Data(contentsOf: url) else { throw KroutonAudioTagError.unreadable(url.lastPathComponent) }
+        guard let data = try? Data(contentsOf: url) else { throw AudioTagError.unreadable(url.lastPathComponent) }
         try edit(data).write(to: url, options: .atomic)
     }
 
     // MARK: - FLAC
 
     /// Replaces any Vorbis comment block with ours, right after STREAMINFO.
-    static func flacWithComments(_ data: Data, tags: KroutonAudioTags) throws -> Data {
+    static func flacWithComments(_ data: Data, tags: AudioTags) throws -> Data {
         let bytes = [UInt8](data)
-        guard bytes.count > 8, Array(bytes[0..<4]) == [0x66, 0x4C, 0x61, 0x43] else { throw KroutonAudioTagError.unreadable("FLAC file") }
+        guard bytes.count > 8, Array(bytes[0..<4]) == [0x66, 0x4C, 0x61, 0x43] else { throw AudioTagError.unreadable("FLAC file") }
         var blocks: [(type: UInt8, body: ArraySlice<UInt8>)] = []
         var at = 4
         var last = false
         while !last {
-            guard at + 4 <= bytes.count else { throw KroutonAudioTagError.unreadable("FLAC file") }
+            guard at + 4 <= bytes.count else { throw AudioTagError.unreadable("FLAC file") }
             last = bytes[at] & 0x80 != 0
             let type = bytes[at] & 0x7F
             let length = Int(bytes[at + 1]) << 16 | Int(bytes[at + 2]) << 8 | Int(bytes[at + 3])
-            guard at + 4 + length <= bytes.count else { throw KroutonAudioTagError.unreadable("FLAC file") }
+            guard at + 4 + length <= bytes.count else { throw AudioTagError.unreadable("FLAC file") }
             if type != 4 { blocks.append((type, bytes[(at + 4)..<(at + 4 + length)])) }
             at += 4 + length
         }
@@ -141,7 +141,7 @@ public enum KroutonAudioTagWriter {
     // MARK: - WAV and AIFF
 
     /// Appends a LIST/INFO chunk and fixes the RIFF size.
-    static func wavWithInfo(_ data: Data, tags: KroutonAudioTags) -> Data {
+    static func wavWithInfo(_ data: Data, tags: AudioTags) -> Data {
         var info: [UInt8] = Array("INFO".utf8)
         let fields: [(String, String)] = [
             ("INAM", tags.title), ("IART", tags.artist), ("IPRD", tags.album), ("IGNR", tags.genre),
@@ -162,7 +162,7 @@ public enum KroutonAudioTagWriter {
     }
 
     /// Appends NAME, AUTH and ANNO chunks and fixes the FORM size.
-    static func aiffWithText(_ data: Data, tags: KroutonAudioTags) -> Data {
+    static func aiffWithText(_ data: Data, tags: AudioTags) -> Data {
         var out = [UInt8](data)
         if out.count % 2 == 1 { out.append(0) }
         let note = [tags.album, tags.year].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -178,10 +178,10 @@ public enum KroutonAudioTagWriter {
 
     // MARK: - M4A
 
-    private static func writeMP4(_ tags: KroutonAudioTags, to url: URL) async throws {
+    private static func writeMP4(_ tags: AudioTags, to url: URL) async throws {
         let asset = AVURLAsset(url: url)
         guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else {
-            throw KroutonAudioTagError.exportFailed(url.lastPathComponent)
+            throw AudioTagError.exportFailed(url.lastPathComponent)
         }
         let temporary = url.deletingLastPathComponent()
             .appendingPathComponent(".krouton-tags-\(UUID().uuidString).m4a")
@@ -191,12 +191,12 @@ public enum KroutonAudioTagWriter {
         await session.export()
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: temporary)
-            throw KroutonAudioTagError.exportFailed(url.lastPathComponent)
+            throw AudioTagError.exportFailed(url.lastPathComponent)
         }
         _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
     }
 
-    private static func mp4Items(_ tags: KroutonAudioTags) -> [AVMetadataItem] {
+    private static func mp4Items(_ tags: AudioTags) -> [AVMetadataItem] {
         func item(_ identifier: AVMetadataIdentifier, _ value: String) -> AVMetadataItem? {
             guard !value.isEmpty else { return nil }
             let m = AVMutableMetadataItem()
@@ -221,7 +221,7 @@ public enum KroutonAudioTagWriter {
 }
 
 /// Carries `writeBlocking`'s result out of its task.
-final class KroutonTagResultBox: Sendable {
+final class TagResultBox: Sendable {
     private let failed = OSAllocatedUnfairLock(initialState: false)
     func fail() { failed.withLock { $0 = true } }
     var ok: Bool { !failed.withLock { $0 } }

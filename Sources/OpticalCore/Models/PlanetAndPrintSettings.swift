@@ -4,7 +4,7 @@ import Foundation
 
 /// How a panorama is wrapped into the disc: each pixel of the disc is traced back to a point of
 /// the photo by its angle (across the photo) and its distance from the centre (down the photo).
-public struct KroutonPlanetSettings: Codable, Hashable, Sendable {
+public struct PlanetSettings: Codable, Hashable, Sendable {
     /// How distance from the disc's centre maps to height in the photo.
     public enum Projection: String, Codable, CaseIterable, Identifiable, Sendable {
         /// Distance from the centre is linear in the photo's height (Photoshop's Polar Coordinates).
@@ -64,7 +64,7 @@ public struct KroutonPlanetSettings: Codable, Hashable, Sendable {
     /// See `rimFade`.
     public var centerFade: Double = 0
     /// The color the rim and centre fade to.
-    public var fadeColor = KroutonRGBAColor(r: 1, g: 1, b: 1)
+    public var fadeColor = RGBAColor(r: 1, g: 1, b: 1)
     /// Moves the planet's centre, as a fraction of the disc radius.
     public var centerOffsetX: Double = 0
     /// See `centerOffsetX`.
@@ -78,7 +78,7 @@ public struct KroutonPlanetSettings: Codable, Hashable, Sendable {
 // MARK: - Printing
 
 /// How the label is printed: straight onto a printable disc in an inkjet tray, or onto a sheet.
-public struct KroutonLabelPrintSettings: Codable, Hashable, Sendable {
+public struct LabelPrintSettings: Codable, Hashable, Sendable {
     /// Where the label is printed.
     public enum Target: String, Codable, CaseIterable, Identifiable, Sendable {
         /// A PNG at 1:1 for the printer's own disc software (Epson Print CD, Canon IJ), plus

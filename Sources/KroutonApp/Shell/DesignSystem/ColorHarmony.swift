@@ -6,8 +6,8 @@ import os
 // `Color.resolve` and plain colour math (no AppKit), and cached, since views ask for it often.
 
 // MARK: - Second Accent Cache
-fileprivate final class KroutonColorHarmonyLUT: Sendable {
-    static let shared = KroutonColorHarmonyLUT()
+fileprivate final class ColorHarmonyLUT: Sendable {
+    static let shared = ColorHarmonyLUT()
     private struct CacheState: Sendable {
         var complement: [Int: Color] = [:]
         var backing: [Int: Color] = [:]
@@ -36,7 +36,7 @@ fileprivate final class KroutonColorHarmonyLUT: Sendable {
 // MARK: - Second Accent From the First
 extension Color {
     var perceptualSplitComplement: Color {
-        KroutonColorHarmonyLUT.shared.cachedComplement(for: self) {
+        ColorHarmonyLUT.shared.cachedComplement(for: self) {
             let (r, g, b, _) = ColorMath.extractSRGB(self)
             let (h, s, v) = ColorMath.rgbToHSB(r: r, g: g, b: b)
             let hueDeg = h * 360.0
@@ -83,8 +83,8 @@ extension Color {
 
 }
 
-// MARK: - KroutonStateStore — Second Accent
-extension KroutonStateStore {
+// MARK: - StateStore — Second Accent
+extension StateStore {
     private static func p3Color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> Color {
         if let space = CGColorSpace(name: CGColorSpace.displayP3),
            let cg = CGColor(colorSpace: space, components: [r, g, b, 1.0]) {
@@ -98,7 +98,7 @@ extension KroutonStateStore {
         case .light: return .light
         case .dark:  return .dark
         case .auto:
-            let isDark = KroutonOSDesktopBridge.isSystemDarkMode()
+            let isDark = OSDesktopBridge.isSystemDarkMode()
             return isDark ? .dark : .light
         }
     }
@@ -178,7 +178,7 @@ extension Color {
             case .auto: break
             }
         }
-        return KroutonOSDesktopBridge.isSystemDarkMode()
+        return OSDesktopBridge.isSystemDarkMode()
     }
 
     static var kroutonWindowSurface: Color {

@@ -6,7 +6,7 @@ import DriveKit
 
 final class DiscImageArgumentsTests: XCTestCase {
     func testISOOutputBuildsAHybridWithUDF() {
-        let args = KroutonDiscImageArguments.make(
+        let args = DiscImageArguments.make(
             outputPath: "/Users/me/Desktop/Backup.ISO", sourcePath: "/tmp/Stage Tree", volumeTitle: "My Backup", compress: true
         )
         XCTAssertEqual(args.first ?? "", "makehybrid")
@@ -19,13 +19,13 @@ final class DiscImageArgumentsTests: XCTestCase {
     }
 
     func testCDROutputIsAlsoAnOpticalImage() {
-        XCTAssertTrue(KroutonDiscImageArguments.isOpticalImage(outputPath: "/tmp/disc.cdr"))
-        XCTAssertFalse(KroutonDiscImageArguments.isOpticalImage(outputPath: "/tmp/disc.dmg"))
+        XCTAssertTrue(DiscImageArguments.isOpticalImage(outputPath: "/tmp/disc.cdr"))
+        XCTAssertFalse(DiscImageArguments.isOpticalImage(outputPath: "/tmp/disc.dmg"))
     }
 
     func testDMGOutputHonorsCompression() {
-        let compressed = KroutonDiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: true)
-        let plain = KroutonDiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: false)
+        let compressed = DiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: true)
+        let plain = DiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: false)
         XCTAssertEqual(compressed.first ?? "", "create")
         XCTAssertEqual(compressed[(compressed.firstIndex(of: "-format") ?? 0) + 1], "UDZO")
         XCTAssertEqual(plain[(plain.firstIndex(of: "-format") ?? 0) + 1], "UDRW")

@@ -31,7 +31,7 @@ final class DVDShrinkGuardTests: XCTestCase {
                 sourceVideoTSDirectory: paths.source, outputVideoTSDirectory: paths.output, preserveMenus: false
             )
         } catch {
-            if case .requantizationUnavailable = error as? KroutonVideoShrinkError { refused = true }
+            if case .requantizationUnavailable = error as? VideoShrinkError { refused = true }
         }
         XCTAssertTrue(refused)
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.output.path))

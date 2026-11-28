@@ -5,7 +5,7 @@ import Foundation
 /// A video format Blu-ray players accept, with the codes `index.bdmv`, playlists and clip
 /// files record. 25 and 29.97 frames a second are only allowed as 1080i, so progressive
 /// material at those rates is encoded "fake interlaced" (progressive frames, interlaced flags).
-public struct KroutonBDMVVideoFormat: Sendable, Equatable {
+public struct BDMVVideoFormat: Sendable, Equatable {
     /// Frame width in pixels.
     public let width: Int
     /// Frame height in pixels.
@@ -44,17 +44,17 @@ public struct KroutonBDMVVideoFormat: Sendable, Equatable {
 }
 
 /// One clip on the disc: `STREAM/<name>.m2ts` and `CLIPINF/<name>.clpi`.
-public struct KroutonBDMVClip: Sendable, Equatable {
+public struct BDMVClip: Sendable, Equatable {
     /// The clip's five-digit name, such as "00000".
     public let name: String
     /// What the stream analyzer found in its `.m2ts`.
-    public let analysis: KroutonM2TSAnalysis
+    public let analysis: M2TSAnalysis
     /// The clip's video format.
-    public let format: KroutonBDMVVideoFormat
+    public let format: BDMVVideoFormat
     /// Highest transport-stream rate, bytes a second.
     public let recordingRate: UInt32
 
-    public init(name: String, analysis: KroutonM2TSAnalysis, format: KroutonBDMVVideoFormat, recordingRate: UInt32) {
+    public init(name: String, analysis: M2TSAnalysis, format: BDMVVideoFormat, recordingRate: UInt32) {
         self.name = name
         self.analysis = analysis
         self.format = format
@@ -69,13 +69,13 @@ public struct KroutonBDMVClip: Sendable, Equatable {
 /// Writes `index.bdmv`, `MovieObject.bdmv`, `PLAYLIST/00000.mpls` and `CLIPINF/*.clpi` as the
 /// BD-ROM specification (version 0200) lays them out: one title that plays every clip in
 /// order, with a chapter at each clip and every five minutes within one.
-public enum KroutonBDMVWriter {
+public enum BDMVWriter {
     static let version = "0200"
 
     // MARK: - index.bdmv
 
     /// `index.bdmv`: First Playback, Top Menu and title 1, all running movie object 0.
-    public static func index(format: KroutonBDMVVideoFormat) -> Data {
+    public static func index(format: BDMVVideoFormat) -> Data {
         var w = BigEndianWriter()
         w.ascii("INDX" + version)
         w.u32(78) // indexes start: 40 + AppInfoBDMV (4 + 34)
@@ -125,7 +125,7 @@ public enum KroutonBDMVWriter {
 
     /// `PLAYLIST/00000.mpls`: every clip in order, with a chapter at each clip and every
     /// `seconds` within one.
-    public static func playlist(clips: [KroutonBDMVClip], chapterEvery seconds: Double = 300) -> Data {
+    public static func playlist(clips: [BDMVClip], chapterEvery seconds: Double = 300) -> Data {
         var items = BigEndianWriter()
         for clip in clips {
             var item = BigEndianWriter()
@@ -182,7 +182,7 @@ public enum KroutonBDMVWriter {
     }
 
     /// The clip's start, then the key frame nearest every `seconds` after it.
-    static func chapterTimes(_ clip: KroutonBDMVClip, every seconds: Double) -> [UInt32] {
+    static func chapterTimes(_ clip: BDMVClip, every seconds: Double) -> [UInt32] {
         var times = [clip.inTime]
         let step = UInt64(seconds * 90_000)
         guard step > 0 else { return times }
@@ -198,7 +198,7 @@ public enum KroutonBDMVWriter {
         return times
     }
 
-    private static func streamTable(_ clip: KroutonBDMVClip) -> [UInt8] {
+    private static func streamTable(_ clip: BDMVClip) -> [UInt8] {
         let a = clip.analysis
         var w = BigEndianWriter()
         w.u16(0)
@@ -237,7 +237,7 @@ public enum KroutonBDMVWriter {
 
     /// `CLIPINF/<name>.clpi`: the clip's streams and its entry points (key frame times and
     /// packets).
-    public static func clipInfo(_ clip: KroutonBDMVClip) -> Data {
+    public static func clipInfo(_ clip: BDMVClip) -> Data {
         let a = clip.analysis
         var info = BigEndianWriter()
         info.u16(0)
@@ -313,7 +313,7 @@ public enum KroutonBDMVWriter {
 
     /// The EP map for one video stream: coarse entries (PTS bits 32–19, full SPN) each pointing
     /// at the first of their fine entries (PTS bits 19–9, SPN bits 16–0).
-    static func entryPointMap(pid: UInt16, points: [KroutonM2TSAnalysis.EntryPoint]) -> [UInt8] {
+    static func entryPointMap(pid: UInt16, points: [M2TSAnalysis.EntryPoint]) -> [UInt8] {
         var coarse: [(fine: UInt32, pts: UInt32, spn: UInt32)] = []
         var lastKey: (UInt64, UInt32)?
         for (i, point) in points.enumerated() {

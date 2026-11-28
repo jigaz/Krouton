@@ -32,17 +32,17 @@ deleting a type whose plan offers "wire it in" as the first choice.
 - `BurnClaimLedger` — project owner · 2027-01-31 · claim tickets from the destination queue's burn pool (the queue doesn't use it yet; a tutorial line used to name it), or delete it with `BurnPoolSnapshot` (OpticalCore/Burning/BurnPoolTickets.swift)
 - `BurnPoolSnapshot` — project owner · 2027-01-31 · show `BurnClaimLedger.snapshot` in the burn-set sheet, or delete it with the ledger (OpticalCore/Burning/BurnPoolTickets.swift)
 - `DriveBufferSample` — project owner · 2027-01-31 · feed DiscRecording's buffer-fill readings into the scheduler's arbiter (`record`), or delete it (BurnKit/BurnPowerAndBandwidthArbiter.swift)
-- `KroutonPoolDriveDescriptor` — project owner · 2027-01-31 · route the card pool through `KroutonDrivePoolState.populateAndAssignInitialSlots`, or delete it with that function (OpticalCore/Burning/BurnPoolTickets.swift)
+- `PoolDriveDescriptor` — project owner · 2027-01-31 · route the card pool through `DrivePoolState.populateAndAssignInitialSlots`, or delete it with that function (OpticalCore/Burning/BurnPoolTickets.swift)
 
 ## Engines behind features the app already offers
 
 These need a device or a listening test before they are wired in.
 
 - `DiscRepacker` — project owner · 2027-01-31 · add "Repack to use fewer discs", for data spans only (OpticalCore/Spanning/DiscPlanner.swift)
-- `KroutonConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Models/OpticalMasteringDomainModels.swift)
-- `KroutonDiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
-- `KroutonTrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/RedBookAudio.swift)
-- `KroutonIdentifiedTrackMetadata` — project owner · 2027-01-31 · what `KroutonTrackAutoIdentifier` returns; goes with it (AudioKit/RedBookAudio.swift)
+- `ConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Models/OpticalMasteringDomainModels.swift)
+- `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
+- `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/RedBookAudio.swift)
+- `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/RedBookAudio.swift)
 - `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/TrackMetadata.swift)
 
 ## Decided 2026-11-25
@@ -60,7 +60,7 @@ form. Nothing in this section is parsed.
   were deleted: remote burns always pre-stage, and TLS pinning replaces the shared secret.
 - **`BurnPowerAndBandwidthArbiter`: wired** into `BurnSetScheduler`. A drive takes the spin-up
   token before it writes and releases it once it is writing steadily.
-- **`KroutonDiscReadbackVerifier`: was already used** by `KroutonDiscImageBurner`. It now has its
+- **`DiscReadbackVerifier`: was already used** by `DiscImageBurner`. It now has its
   own file, so the ratchet sees the caller.
 - **`ScriptedOpticalDrive`: moved** to KroutonVerify, where Suite 30 uses it to test the scheduler.
 - **Deleted:** `BurnClaimPolicy` (the scheduler claims discs itself), and the pure-Swift ISO
@@ -90,33 +90,33 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `DiscImageParsedTrack` — `DiscImageParsedCueSheet` · its tracks
 - `DiscJobState` — `DiscJob` · its state
 - `DVDVideoRelinkedCellRange` — `DVDVideoIFORelinker` · returned
-- `KroutonAccurateRipReport` — `KroutonAccurateRipVerifier` · returned
-- `KroutonAccurateRipTrackResult` — `KroutonAccurateRipReport` · its tracks
-- `KroutonAfterBurnStep` — `KroutonBurnCoordinator` · what `stepAfterBurn` returns
-- `KroutonAudioRenderError` — `KroutonAudioDiscRenderer` · thrown
-- `KroutonAudioTagError` — `KroutonAudioTagWriter` · thrown
-- `KroutonBlankDiscInfo` — `KroutonDiscImageBurner` · returned
-- `KroutonBuiltDiscImage` — `KroutonHybridImageBuilder` · returned
-- `KroutonBurnMediaDecision` — `KroutonBurnMediaPolicy` · returned
-- `KroutonCarAudioError` — `KroutonCarAudioDiscPreparer` · thrown
-- `KroutonCDTextPack` — `RedBookAudio` · returned
-- `KroutonColumnBreakpoint` — `KroutonWindowLayout` · its breakpoints
-- `KroutonColumnSize` — `KroutonWindowLayout` · its column sizes
-- `KroutonConnectedDrive` — `KroutonDiscImageBurner` · returned
-- `KroutonDVD9MenuShrinkBlueprint` — `VideoDiscPlanner` · returned
-- `KroutonFinderBackgroundKind` — `KroutonFinderLayoutBlueprint` · a property
+- `AccurateRipReport` — `AccurateRipVerifier` · returned
+- `AccurateRipTrackResult` — `AccurateRipReport` · its tracks
+- `AfterBurnStep` — `BurnCoordinator` · what `stepAfterBurn` returns
+- `AudioRenderError` — `AudioDiscRenderer` · thrown
+- `AudioTagError` — `AudioTagWriter` · thrown
+- `BlankDiscInfo` — `DiscImageBurner` · returned
+- `BuiltDiscImage` — `HybridImageBuilder` · returned
+- `BurnMediaDecision` — `BurnMediaPolicy` · returned
+- `CarAudioError` — `CarAudioDiscPreparer` · thrown
+- `CDTextPack` — `RedBookAudio` · returned
+- `ColumnBreakpoint` — `WindowLayout` · its breakpoints
+- `ColumnSize` — `WindowLayout` · its column sizes
+- `ConnectedDrive` — `DiscImageBurner` · returned
+- `DVD9MenuShrinkBlueprint` — `VideoDiscPlanner` · returned
+- `FinderBackgroundKind` — `FinderLayoutBlueprint` · a property
 - `DecoderPath` — `MediaProbeResult` · a property
-- `KroutonHybridExtent` — `KroutonHybridLayoutPlan` · its extents
-- `KroutonHybridImageError` — `KroutonHybridImageBuilder` · thrown
-- `KroutonImageBuildCancellation` — `KroutonHybridImageBuilder` · its cancellation token
-- `KroutonMasteringWorkspaceKind` — `KroutonOpticalWorkflowSpec` · a property
-- `KroutonParityError` — `ParityRecoveryWriter` · thrown
-- `KroutonPolarArcGlyphPlacement` — `LabelGeometry` · returned
-- `KroutonRawSectorMode` — `KroutonDiscImageCueTrack` · a property
-- `KroutonRescueSectorStatus` — `RescuePolicy` · returned
-- `KroutonRippedTrackResult` — `MountedAudioCDReader` · returned
-- `KroutonSectorRescueAction` — `KroutonSectorRescueDecision` · a property
-- `KroutonShrunkDVD5CellEntry` — `KroutonDVD9MenuShrinkBlueprint` · its cells
+- `HybridExtent` — `HybridLayoutPlan` · its extents
+- `HybridImageError` — `HybridImageBuilder` · thrown
+- `ImageBuildCancellation` — `HybridImageBuilder` · its cancellation token
+- `MasteringWorkspaceKind` — `OpticalWorkflowSpec` · a property
+- `ParityError` — `ParityRecoveryWriter` · thrown
+- `PolarArcGlyphPlacement` — `LabelGeometry` · returned
+- `RawSectorMode` — `DiscImageCueTrack` · a property
+- `RescueSectorStatus` — `RescuePolicy` · returned
+- `RippedTrackResult` — `MountedAudioCDReader` · returned
+- `SectorRescueAction` — `SectorRescueDecision` · a property
+- `ShrunkDVD5CellEntry` — `DVD9MenuShrinkBlueprint` · its cells
 - `MediaProbeResult` — `MediaProbe` · returned
 - `LaunchVerdict` — `RunLock` · returned
 - `RestoreDecision` — `restoreDecision` · returned by the function

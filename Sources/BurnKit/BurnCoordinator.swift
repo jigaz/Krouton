@@ -18,9 +18,9 @@ import OpticalCore
 /// next pool ticket, the next copy, or nothing. The hardware calls themselves are unchanged.
 @Observable
 @MainActor
-public final class KroutonBurnCoordinator {
+public final class BurnCoordinator {
     /// The one coordinator the app uses.
-    public static let shared = KroutonBurnCoordinator()
+    public static let shared = BurnCoordinator()
 
     /// Drives of the queue burning right now, by drive key.
     public private(set) var queueBurnsInFlight: Set<String> = []
@@ -62,7 +62,7 @@ public final class KroutonBurnCoordinator {
 
     /// Burns on a drive of this Mac through the drive bank, and returns its report. Refused,
     /// with a report saying so, while a multi-disc set has the drives.
-    public func burnOnThisMac(_ request: KroutonLocalBurnRequest, bank: DriveController) async -> KroutonBurnSessionReport {
+    public func burnOnThisMac(_ request: LocalBurnRequest, bank: DriveController) async -> BurnSessionReport {
         if let runningSetTitle {
             let report = Self.refusal(
                 title: "Burners in Use",
@@ -75,7 +75,7 @@ public final class KroutonBurnCoordinator {
         let key = request.driveID ?? bank.selectedDrive?.id ?? ""
         queueBurnsInFlight.insert(key)
         defer { queueBurnsInFlight.remove(key) }
-        return await withCheckedContinuation { (continuation: CheckedContinuation<KroutonBurnSessionReport, Never>) in
+        return await withCheckedContinuation { (continuation: CheckedContinuation<BurnSessionReport, Never>) in
             bank.startPhysicalDataBurn(
                 driveID: request.driveID,
                 stagedFiles: request.stagedFiles,
@@ -105,9 +105,9 @@ public final class KroutonBurnCoordinator {
         copiesToBurn: Int,
         succeeded: Bool,
         pool: inout BurnPool<Card>,
-        mode: KroutonPoolDispatchMode,
+        mode: PoolDispatchMode,
         autoLoadNextDisc: Bool
-    ) -> KroutonAfterBurnStep {
+    ) -> AfterBurnStep {
         guard succeeded else { return .finished }
         if !pool.waiting.isEmpty || card.assignedPoolTicket != nil {
             let next = pool.advanceAfterBurn(cardID: card.id, mode: mode)
@@ -130,8 +130,8 @@ public final class KroutonBurnCoordinator {
 
     // MARK: - Reports
 
-    static func refusal(title: String, summary: String, advice: String, volume: String) -> KroutonBurnSessionReport {
-        KroutonBurnSessionReport(
+    static func refusal(title: String, summary: String, advice: String, volume: String) -> BurnSessionReport {
+        BurnSessionReport(
             isSuccess: false, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
             mediaFormattedName: "—", volumeName: volume, sectorsWrittenLBA: 0, bytesWritten: 0,
             averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice)
@@ -141,11 +141,11 @@ public final class KroutonBurnCoordinator {
 // MARK: - Requests & Steps
 
 /// One burn from the destination queue on a drive of this Mac.
-public struct KroutonLocalBurnRequest: Sendable {
+public struct LocalBurnRequest: Sendable {
     /// The drive to burn on, or nil for the first one.
     public var driveID: String?
     /// What to burn: the files of a data disc, or one disc image.
-    public var stagedFiles: [KroutonStagedFileEntry]
+    public var stagedFiles: [StagedFileEntry]
     /// The volume label.
     public var volumeTitle: String
     /// The write speed, as a label from the drive's speed list.
@@ -159,13 +159,13 @@ public struct KroutonLocalBurnRequest: Sendable {
     /// Leaves the disc appendable for later sessions.
     public var leaveDiscOpen: Bool
     /// The rendered audio CD, for audio burns; nil otherwise.
-    public var audioDisc: KroutonAudioBurnDisc?
+    public var audioDisc: AudioBurnDisc?
     /// Restricts names to ISO 9660 Level 1 (8.3, upper case).
     public var isoLevel1: Bool
 
-    public init(driveID: String?, stagedFiles: [KroutonStagedFileEntry], volumeTitle: String, speedLabel: String,
+    public init(driveID: String?, stagedFiles: [StagedFileEntry], volumeTitle: String, speedLabel: String,
                 simulationMode: Bool, verifyDisc: Bool, allowOverwriteOfWrittenMedia: Bool, leaveDiscOpen: Bool,
-                audioDisc: KroutonAudioBurnDisc?, isoLevel1: Bool) {
+                audioDisc: AudioBurnDisc?, isoLevel1: Bool) {
         self.driveID = driveID
         self.stagedFiles = stagedFiles
         self.volumeTitle = volumeTitle
@@ -180,7 +180,7 @@ public struct KroutonLocalBurnRequest: Sendable {
 }
 
 /// What a burner card does after its burn.
-public enum KroutonAfterBurnStep: Equatable, Sendable {
+public enum AfterBurnStep: Equatable, Sendable {
     /// Nothing more for this card now.
     case finished
     /// Eject, wait for the next blank in the same drive, then burn this card again.

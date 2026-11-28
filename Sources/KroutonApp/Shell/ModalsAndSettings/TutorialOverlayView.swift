@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: - Guided Tour Overlay
 
 struct TutorialOverlayView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     var driveController: DriveController
     var tutorialController = TutorialController.shared
     let leftWidth: CGFloat
@@ -13,7 +13,7 @@ struct TutorialOverlayView: View {
     let rightWidth: CGFloat
     let totalSize: CGSize
 
-    private func highlightFrame(for zone: KroutonTutorialTargetZone) -> CGRect {
+    private func highlightFrame(for zone: TutorialTargetZone) -> CGRect {
         let topBarH: CGFloat = 52
         let bodyH = max(200, totalSize.height - topBarH)
         let centerX = leftWidth + 11
@@ -32,7 +32,7 @@ struct TutorialOverlayView: View {
         }
     }
 
-    private func cardPosition(for highlight: CGRect, zone: KroutonTutorialTargetZone) -> CGPoint {
+    private func cardPosition(for highlight: CGRect, zone: TutorialTargetZone) -> CGPoint {
         let cardW: CGFloat = 380
         let cardH: CGFloat = 230
         let clampedY = min(max(cardH * 0.5 + 64, highlight.midY), totalSize.height - cardH * 0.5 - 20)

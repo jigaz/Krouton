@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - Adjust Tool (Blur, Brightness, Contrast, Hue and Saturation)
 
-extension KroutonDiscLabelWorkspaceView {
+extension DiscLabelWorkspaceView {
 
     func adjustmentsToolInspector() -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -12,7 +12,7 @@ extension KroutonDiscLabelWorkspaceView {
                     .font(.subheadline.bold())
                 Spacer()
                 Button(KroutonL10n.tr("Reset")) {
-                    store.labelBgAdjustments = KroutonBackgroundAdjustments()
+                    store.labelBgAdjustments = BackgroundAdjustments()
                 }
                 .font(.caption2.bold())
                 .buttonStyle(.bordered)

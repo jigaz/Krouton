@@ -4,15 +4,15 @@ import os
 // MARK: - Crossfade Parameters (plain values, safe to read on the audio thread)
 
 /// A transition reduced to plain numbers for rendering, in sample frames at the render's
-/// sample rate (not CD frames). Built once from a `KroutonTrackTransitionSpec`, so the audio
+/// sample rate (not CD frames). Built once from a `TrackTransitionSpec`, so the audio
 /// thread does no allocation or string work.
 public struct CrossfadeRenderParams: Sendable, Equatable {
     /// Sample frames of overlap; 0 when not crossfading.
     public var overlapFrames: Int
     /// Sample frames of silence before the next track; 0 while crossfading.
     public var preGapFrames: Int
-    public var fadeOutCurve: KroutonCrossfadeCurve
-    public var fadeInCurve: KroutonCrossfadeCurve
+    public var fadeOutCurve: CrossfadeCurve
+    public var fadeInCurve: CrossfadeCurve
     public var shapeExponent: Double
     public var fadeOutStart: Double
     public var fadeInEnd: Double
@@ -25,7 +25,7 @@ public struct CrossfadeRenderParams: Sendable, Equatable {
 
     /// The parameters for `spec` at `sampleRate`. With `suppressedAtDiscBoundary` (a disc change
     /// between the two tracks) the crossfade becomes a pause.
-    public init(spec: KroutonTrackTransitionSpec, sampleRate: Double, suppressedAtDiscBoundary: Bool) {
+    public init(spec: TrackTransitionSpec, sampleRate: Double, suppressedAtDiscBoundary: Bool) {
         let crossfade = spec.isCrossfading && !suppressedAtDiscBoundary
         overlapFrames = crossfade ? Int((spec.overlapSeconds * sampleRate).rounded()) : 0
         preGapFrames = crossfade ? 0 : Int((spec.preGapSeconds * sampleRate).rounded())
@@ -43,7 +43,7 @@ public struct CrossfadeRenderParams: Sendable, Equatable {
     }
 
     /// The outgoing and incoming linear gains at progress `t` (0…1) through the overlap, the same
-    /// as `KroutonTrackTransitionSpec.effectiveGainOut` and `effectiveGainIn`.
+    /// as `TrackTransitionSpec.effectiveGainOut` and `effectiveGainIn`.
     public func gains(at t: Double) -> (out: Double, in: Double) {
         let outT = t <= fadeOutStart ? 0.0 : min(1.0, (t - fadeOutStart) / max(0.05, 1.0 - fadeOutStart))
         let inT = t >= fadeInEnd ? 1.0 : max(0.0, t / max(0.05, fadeInEnd))

@@ -1,16 +1,16 @@
 import SwiftUI
 
-struct KroutonWorkflowBlueprintView: View {
-    let item: KroutonDepotCatalogItem
+struct WorkflowBlueprintView: View {
+    let item: DepotCatalogItem
     let accent: Color
     let isNarrow: Bool
     var useHarmony: Bool = true
 
     var body: some View {
-        let activeStore = KroutonStateStore.shared
+        let activeStore = StateStore.shared
         let presetID = activeStore?.selectedAccentIndex ?? 6
         let effectiveID = presetID >= 0 ? presetID : (activeStore.map { $0.multicolorPresetID(forTaskID: $0.selectedTaskID, category: $0.selectedCategory) } ?? 6)
-        let secondary = useHarmony ? KroutonStateStore.secondaryHarmonyForPresetID(effectiveID, scheme: .dark) : accent
+        let secondary = useHarmony ? StateStore.secondaryHarmonyForPresetID(effectiveID, scheme: .dark) : accent
 
         Canvas { context, size in
             let step: CGFloat = 18

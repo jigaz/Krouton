@@ -9,7 +9,7 @@ import SwiftUI
 /// and Label. Choosing a row sets the store's `selectedCategory` and `selectedTaskID`, which
 /// pick the workspace in the middle and the default destination cards on the right.
 struct FormatChooserColumnView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     var driveController: DriveController
     @Environment(\.kroutonLayout) var windowLayout
     var isLeftSidebarUltraSkinny: Bool { windowLayout.sidebar == .narrow }
@@ -199,7 +199,7 @@ struct FormatChooserColumnView: View {
         } label: {
             HStack(spacing: 9) {
                 let rowColor = store.effectiveColorForTask(id: id, category: category)
-                KroutonStyledIconBadge(
+                StyledIconBadge(
                     sfSymbol: sfSymbol,
                     tintColor: rowColor,
                     style: store.iconWidgetStyle,
@@ -253,7 +253,7 @@ struct FormatChooserColumnView: View {
                 store.appendContextAwareDestination(driveController: driveController)
             }.keyboardShortcut("d", modifiers: [.command, .shift])
             Button(KroutonL10n.tr("Copy Format Specification")) {
-                KroutonOSDesktopBridge.copyTextToClipboard("\(title) — \(colloquial) \(badge)")
+                OSDesktopBridge.copyTextToClipboard("\(title) — \(colloquial) \(badge)")
             }
             if category == .burn {
                 Divider()

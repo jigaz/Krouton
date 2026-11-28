@@ -68,14 +68,14 @@ struct SplicePopOutTransition: ViewModifier {
 }
 
 struct SpliceDragModifier: ViewModifier {
-    let spec: KroutonTrackTransitionSpec
+    let spec: TrackTransitionSpec
     @Binding var hoverPoint: CGPoint?
     @Binding var activeTarget: SpliceDragTarget?
     @Binding var hoveredHiddenMidTarget: SpliceDragTarget?
     let geometry: SpliceCanvasGeometry
     @Binding var rubberBandSpan: Double?
-    let onPreview: (KroutonTrackTransitionSpec) -> Void
-    let onCommit: (_ old: KroutonTrackTransitionSpec, _ new: KroutonTrackTransitionSpec) -> Void
+    let onPreview: (TrackTransitionSpec) -> Void
+    let onCommit: (_ old: TrackTransitionSpec, _ new: TrackTransitionSpec) -> Void
 
     @State private var session: SpliceDragSession?
     @State private var hovered: SpliceDragTarget?

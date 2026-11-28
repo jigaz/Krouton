@@ -41,7 +41,7 @@ final class SpliceAudioAuditioner {
     /// Called at 60/120 Hz from AudioProjectController.preview / commitTransition while the user drags handles.
     /// Publishes scalar-only CrossfadeRenderParams into the lock-free mailbox without interrupting playback.
     func updateLiveSpec(
-        _ spec: KroutonTrackTransitionSpec,
+        _ spec: TrackTransitionSpec,
         forTrackID trackID: UUID,
         suppressedAtDiscBoundary: Bool = false
     ) {
@@ -59,7 +59,7 @@ final class SpliceAudioAuditioner {
         trackID: UUID? = nil,
         outgoingURL: URL?,
         incomingURL: URL?,
-        spec: KroutonTrackTransitionSpec,
+        spec: TrackTransitionSpec,
         suppressedAtDiscBoundary: Bool = false
     ) {
         if isPlaying {

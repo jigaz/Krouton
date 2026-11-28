@@ -5,7 +5,7 @@ import Foundation
 /// Krouton's state as its desktop widget (and, from macOS 27.3, its Live Activity) shows it. The
 /// app writes it to the shared app-group container; the widget extension, a separate sandboxed
 /// process, only reads it.
-public struct KroutonWidgetSnapshot: Codable, Hashable, Sendable {
+public struct WidgetSnapshot: Codable, Hashable, Sendable {
     /// One task in progress, as one row of the widget.
     public struct Task: Codable, Hashable, Sendable {
         /// What is being done, such as the disc's name.
@@ -55,9 +55,9 @@ public struct KroutonWidgetSnapshot: Codable, Hashable, Sendable {
     }
 
     /// The snapshot the app last wrote, or nil when there is none or it can't be read.
-    public static func read() -> KroutonWidgetSnapshot? {
+    public static func read() -> WidgetSnapshot? {
         guard let url = fileURL, let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder.withISODates.decode(KroutonWidgetSnapshot.self, from: data)
+        return try? JSONDecoder.withISODates.decode(WidgetSnapshot.self, from: data)
     }
 
     /// Writes the snapshot atomically. Does nothing when this build has no app-group container.

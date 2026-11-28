@@ -6,9 +6,9 @@ import SwiftUI
 // MARK: - CapacityBarView
 
 struct CapacityBarView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     let activeDiscCapacityBytes: Int64
-    let primarySelectedDrive: KroutonOpticalDriveInfo?
+    let primarySelectedDrive: OpticalDriveInfo?
 
     private var capacityTelemetry: (headerLabel: String, compactLabel: String, usedBytes: Int64, totalBytes: Int64, sectorsText: String) {
         // 1. Rip Audio CD / Extract Video Disc -> Local SSD Extraction Target
@@ -50,7 +50,7 @@ struct CapacityBarView: View {
         }
 
         let spec = store.activeFormatSpec()
-        if KroutonSpanningDiscMedium.supportsTargetDiscSizeSelection(forFormatID: spec.id) {
+        if SpanningDiscMedium.supportsTargetDiscSizeSelection(forFormatID: spec.id) {
             let medium = store.resolvedDataDiscMedium(forFormatID: spec.id)
             if spec.workspaceKind == .redBookAudio {
                 let plan = store.audioController.project.discPlan()

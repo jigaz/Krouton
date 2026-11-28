@@ -4,7 +4,7 @@ import Foundation
 
 /// What happens when a burner in the pool finishes a disc. The raw values are display names and are
 /// saved.
-public enum KroutonPoolDispatchMode: String, CaseIterable, Identifiable, Codable, Sendable {
+public enum PoolDispatchMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case autoAssign = "Auto-Assign"
     case askOperator = "Ask / Manual"
 
@@ -30,7 +30,7 @@ public enum KroutonPoolDispatchMode: String, CaseIterable, Identifiable, Codable
 }
 
 /// One disc to burn in the pool: which disc of a span and which copy.
-public struct KroutonPoolBurnTicket: Identifiable, Hashable, Codable, Sendable {
+public struct PoolBurnTicket: Identifiable, Hashable, Codable, Sendable {
     public var id: UUID
     /// Position in the queue, from 0; the waiting list is kept in this order.
     public var sequenceNumber: Int
@@ -97,7 +97,7 @@ public struct KroutonPoolBurnTicket: Identifiable, Hashable, Codable, Sendable {
 }
 
 /// A burner as the pool ranks it.
-public struct KroutonPoolDriveDescriptor: Identifiable, Hashable, Codable, Sendable {
+public struct PoolDriveDescriptor: Identifiable, Hashable, Codable, Sendable {
     /// The drive's ID.
     public let id: String
     /// The drive's display name.
@@ -114,17 +114,17 @@ public struct KroutonPoolDriveDescriptor: Identifiable, Hashable, Codable, Senda
 
 /// The destination queue's multi-burner pool: which ticket each drive is burning or waiting to
 /// start, and the tickets still waiting.
-public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
+public struct DrivePoolState: Equatable, Codable, Sendable {
     /// The ticket each drive is burning or about to burn.
-    public private(set) var assignedByDriveID: [String: KroutonPoolBurnTicket] = [:]
+    public private(set) var assignedByDriveID: [String: PoolBurnTicket] = [:]
     /// In `.askOperator` mode, the ticket offered to each drive until the user approves it.
-    public private(set) var pendingApprovalByDriveID: [String: KroutonPoolBurnTicket] = [:]
+    public private(set) var pendingApprovalByDriveID: [String: PoolBurnTicket] = [:]
     /// How many tickets each drive finished.
     public private(set) var completedCountByDriveID: [String: Int] = [:]
     /// Tickets not yet given to a drive, in sequence order.
-    public private(set) var waitingTasks: [KroutonPoolBurnTicket] = []
+    public private(set) var waitingTasks: [PoolBurnTicket] = []
     /// Tickets that finished, in the order they finished.
-    public private(set) var completedTickets: [KroutonPoolBurnTicket] = []
+    public private(set) var completedTickets: [PoolBurnTicket] = []
 
     public init() {}
 
@@ -139,7 +139,7 @@ public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
     }
 
     /// Ranks drives from fastest write speed to slowest (e.g. 24x -> 10x -> 4x) with deterministic ID tie-breaking.
-    public static func rankDrivesFastestFirst(_ drives: [KroutonPoolDriveDescriptor]) -> [KroutonPoolDriveDescriptor] {
+    public static func rankDrivesFastestFirst(_ drives: [PoolDriveDescriptor]) -> [PoolDriveDescriptor] {
         drives.sorted { lhs, rhs in
             if abs(lhs.maxWriteSpeedX - rhs.maxWriteSpeedX) > 0.001 {
                 return lhs.maxWriteSpeedX > rhs.maxWriteSpeedX
@@ -154,18 +154,18 @@ public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
         spannedVolumeLabels: [String],
         perDiscBytes: [Int64],
         totalCopies: Int
-    ) -> [KroutonPoolBurnTicket] {
+    ) -> [PoolBurnTicket] {
         let labels = spannedVolumeLabels.isEmpty ? ["KROUTON_DISC"] : spannedVolumeLabels
         let spanCount = labels.count
         let copies = max(1, totalCopies)
-        var result: [KroutonPoolBurnTicket] = []
+        var result: [PoolBurnTicket] = []
         var seq = 1
         for copyIdx in 1...copies {
             for spanIdx in 1...spanCount {
                 let label = labels[spanIdx - 1]
                 let bytes = (spanIdx - 1) < perDiscBytes.count ? perDiscBytes[spanIdx - 1] : (perDiscBytes.first ?? 0)
                 result.append(
-                    KroutonPoolBurnTicket(
+                    PoolBurnTicket(
                         sequenceNumber: seq,
                         spannedDiscNumber: spanIdx,
                         totalSpannedDiscs: spanCount,
@@ -184,8 +184,8 @@ public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
     /// Populates the pool from a ticket list and assigns initial upper slots to the active drives in fastest-first order.
     /// Any remaining tickets stay in `waitingTasks` (the lower waiting pool below the divider).
     public mutating func populateAndAssignInitialSlots(
-        tickets: [KroutonPoolBurnTicket],
-        activeDrives: [KroutonPoolDriveDescriptor]
+        tickets: [PoolBurnTicket],
+        activeDrives: [PoolDriveDescriptor]
     ) {
         assignedByDriveID.removeAll()
         pendingApprovalByDriveID.removeAll()
@@ -207,8 +207,8 @@ public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
     @discardableResult
     public mutating func completeActiveAndAdvance(
         driveID: String,
-        dispatchMode: KroutonPoolDispatchMode
-    ) -> KroutonPoolBurnTicket? {
+        dispatchMode: PoolDispatchMode
+    ) -> PoolBurnTicket? {
         if let finished = assignedByDriveID.removeValue(forKey: driveID) {
             completedTickets.append(finished)
             completedCountByDriveID[driveID, default: 0] += 1
@@ -228,7 +228,7 @@ public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
 
     /// Operator approves the pending ticket on `driveID`, promoting it into the active assigned slot.
     @discardableResult
-    public mutating func approvePendingTicket(forDriveID driveID: String) -> KroutonPoolBurnTicket? {
+    public mutating func approvePendingTicket(forDriveID driveID: String) -> PoolBurnTicket? {
         guard let ticket = pendingApprovalByDriveID.removeValue(forKey: driveID) else {
             if let idx = nextEligibleWaitingIndex(forDriveID: driveID) {
                 let pulled = waitingTasks.remove(at: idx)
@@ -244,7 +244,7 @@ public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
     /// Manually promotes a specific waiting ticket from the lower waiting pool into an upper burner slot.
     /// If that burner slot already held an unstarted ticket, the previous ticket is returned to the waiting pool.
     @discardableResult
-    public mutating func manuallyPromoteWaitingTicket(_ ticketID: UUID, toDriveID driveID: String) -> KroutonPoolBurnTicket? {
+    public mutating func manuallyPromoteWaitingTicket(_ ticketID: UUID, toDriveID driveID: String) -> PoolBurnTicket? {
         guard let idx = waitingTasks.firstIndex(where: { $0.id == ticketID }) else { return nil }
         let chosen = waitingTasks.remove(at: idx)
         if var previousPending = pendingApprovalByDriveID.removeValue(forKey: driveID) {
@@ -272,7 +272,7 @@ public struct KroutonDrivePoolState: Equatable, Codable, Sendable {
     }
 }
 
-extension KroutonOpticalDriveInfo {
+extension OpticalDriveInfo {
     /// Extracts the maximum numeric write speed multiplier (e.g. `24.0` from `"24x (3,600 KB/s)"` or `capabilitiesSummary`).
     public var parsedMaxWriteSpeedX: Double {
         var best: Double = 0.0

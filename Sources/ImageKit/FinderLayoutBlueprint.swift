@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Finder Layout Blueprint
 
 /// Finder's four window views, with the four-character codes `.DS_Store` uses for them.
-public enum KroutonFinderDisplayMode: String, Codable, CaseIterable, Sendable {
+public enum FinderDisplayMode: String, Codable, CaseIterable, Sendable {
     case icon = "Icon"
     case list = "List"
     case column = "Column"
@@ -31,7 +31,7 @@ public enum KroutonFinderDisplayMode: String, Codable, CaseIterable, Sendable {
 }
 
 /// Finder's sort orders. The raw values are display names.
-public enum KroutonFinderSortKey: String, Codable, CaseIterable, Sendable {
+public enum FinderSortKey: String, Codable, CaseIterable, Sendable {
     case name = "Name"
     case kind = "Kind"
     case dateModified = "Date Modified"
@@ -41,7 +41,7 @@ public enum KroutonFinderSortKey: String, Codable, CaseIterable, Sendable {
 }
 
 /// Finder's grouping options. The raw values are display names.
-public enum KroutonFinderGroupKey: String, Codable, CaseIterable, Sendable {
+public enum FinderGroupKey: String, Codable, CaseIterable, Sendable {
     case none = "None"
     case kind = "Kind"
     case dateModified = "Date Modified"
@@ -49,13 +49,13 @@ public enum KroutonFinderGroupKey: String, Codable, CaseIterable, Sendable {
 }
 
 /// Where icon view puts the name.
-public enum KroutonFinderLabelPosition: String, Codable, CaseIterable, Sendable {
+public enum FinderLabelPosition: String, Codable, CaseIterable, Sendable {
     case bottom = "Bottom"
     case right = "Right"
 }
 
 /// Gallery view's thumbnail sizes.
-public enum KroutonFinderGalleryThumbSize: Int, Codable, CaseIterable, Sendable {
+public enum FinderGalleryThumbSize: Int, Codable, CaseIterable, Sendable {
     case small = 0
     case medium = 1
     case large = 2
@@ -71,14 +71,14 @@ public enum KroutonFinderGalleryThumbSize: Int, Codable, CaseIterable, Sendable 
 }
 
 /// The icon view background.
-public enum KroutonFinderBackgroundKind: Codable, Equatable, Sendable {
+public enum FinderBackgroundKind: Codable, Equatable, Sendable {
     case defaultSurface
     case solidColor(red: Double, green: Double, blue: Double)
     case picture(path: String)
 }
 
 /// Finder's tag colors.
-public enum KroutonFinderTagColor: String, Codable, CaseIterable, Sendable {
+public enum FinderTagColor: String, Codable, CaseIterable, Sendable {
     case none = "None"
     case red = "Red"
     case orange = "Orange"
@@ -90,9 +90,9 @@ public enum KroutonFinderTagColor: String, Codable, CaseIterable, Sendable {
 }
 
 /// What the user set for one item at the disc root.
-public struct KroutonFinderItemAnnotation: Codable, Equatable, Sendable {
+public struct FinderItemAnnotation: Codable, Equatable, Sendable {
     /// The item's tag color (not written to the disc).
-    public var tagColor: KroutonFinderTagColor
+    public var tagColor: FinderTagColor
     /// The item's Spotlight comment.
     public var spotlightComment: String
     /// Where the user dragged the icon, if they did.
@@ -100,7 +100,7 @@ public struct KroutonFinderItemAnnotation: Codable, Equatable, Sendable {
     public var iconY: Int?
 
     public init(
-        tagColor: KroutonFinderTagColor = .none,
+        tagColor: FinderTagColor = .none,
         spotlightComment: String = "",
         iconX: Int? = nil,
         iconY: Int? = nil
@@ -115,23 +115,23 @@ public struct KroutonFinderItemAnnotation: Codable, Equatable, Sendable {
 /// The Finder view and View Options (Command-J) the user chose for the disc's root window, as
 /// the Finder stage edits them. `serializeDSStore` turns part of it into a `.DS_Store` file;
 /// tag colors are kept here but written nowhere.
-public struct KroutonFinderLayoutBlueprint: Codable, Equatable, Sendable {
+public struct FinderLayoutBlueprint: Codable, Equatable, Sendable {
     /// The window's view.
-    public var displayMode: KroutonFinderDisplayMode
+    public var displayMode: FinderDisplayMode
     public var alwaysOpenInPreferredView: Bool
     public var browseInPreferredView: Bool
-    public var groupBy: KroutonFinderGroupKey
-    public var sortBy: KroutonFinderSortKey
+    public var groupBy: FinderGroupKey
+    public var sortBy: FinderSortKey
     public var sortAscending: Bool
 
     // Icon view options
     public var iconSize: Double
     public var gridSpacing: Double
     public var textSize: Int
-    public var labelPosition: KroutonFinderLabelPosition
+    public var labelPosition: FinderLabelPosition
     public var showItemInfo: Bool
     public var showIconPreview: Bool
-    public var background: KroutonFinderBackgroundKind
+    public var background: FinderBackgroundKind
 
     // List view visible columns & options
     public var showDateModified: Bool
@@ -150,26 +150,26 @@ public struct KroutonFinderLayoutBlueprint: Codable, Equatable, Sendable {
     public var showIconsInColumnView: Bool
     public var showPreviewColumn: Bool
     public var resizeColumnsToFitFilenames: Bool
-    public var galleryThumbnailSize: KroutonFinderGalleryThumbSize
+    public var galleryThumbnailSize: FinderGalleryThumbSize
     public var showGalleryFilename: Bool
 
     /// Tag color, comment and icon position per item, by file name.
-    public var itemAnnotations: [String: KroutonFinderItemAnnotation]
+    public var itemAnnotations: [String: FinderItemAnnotation]
 
     public init(
-        displayMode: KroutonFinderDisplayMode = .icon,
+        displayMode: FinderDisplayMode = .icon,
         alwaysOpenInPreferredView: Bool = true,
         browseInPreferredView: Bool = true,
-        groupBy: KroutonFinderGroupKey = .none,
-        sortBy: KroutonFinderSortKey = .name,
+        groupBy: FinderGroupKey = .none,
+        sortBy: FinderSortKey = .name,
         sortAscending: Bool = true,
         iconSize: Double = 96,
         gridSpacing: Double = 64,
         textSize: Int = 12,
-        labelPosition: KroutonFinderLabelPosition = .bottom,
+        labelPosition: FinderLabelPosition = .bottom,
         showItemInfo: Bool = true,
         showIconPreview: Bool = true,
-        background: KroutonFinderBackgroundKind = .defaultSurface,
+        background: FinderBackgroundKind = .defaultSurface,
         showDateModified: Bool = true,
         showDateCreated: Bool = false,
         showDateLastOpened: Bool = false,
@@ -184,9 +184,9 @@ public struct KroutonFinderLayoutBlueprint: Codable, Equatable, Sendable {
         showIconsInColumnView: Bool = true,
         showPreviewColumn: Bool = true,
         resizeColumnsToFitFilenames: Bool = true,
-        galleryThumbnailSize: KroutonFinderGalleryThumbSize = .medium,
+        galleryThumbnailSize: FinderGalleryThumbSize = .medium,
         showGalleryFilename: Bool = true,
-        itemAnnotations: [String: KroutonFinderItemAnnotation] = [:]
+        itemAnnotations: [String: FinderItemAnnotation] = [:]
     ) {
         self.displayMode = displayMode
         self.alwaysOpenInPreferredView = alwaysOpenInPreferredView

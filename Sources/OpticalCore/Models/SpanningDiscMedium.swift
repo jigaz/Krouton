@@ -4,7 +4,7 @@ import Foundation
 
 /// A disc size the user can pick for spanning, with how much audio or data it holds. The raw values
 /// are display names and are saved in projects.
-public enum KroutonSpanningDiscMedium: String, CaseIterable, Identifiable, Codable, Sendable {
+public enum SpanningDiscMedium: String, CaseIterable, Identifiable, Codable, Sendable {
     case cd74Min650MB   = "CD-R 74 min / 650 MB"
     case cd80Min700MB   = "CD-R 80 min / 700 MB"
     case cd90Min800MB   = "CD-R 90 min / 800 MB (Overburn)"
@@ -52,15 +52,15 @@ public enum KroutonSpanningDiscMedium: String, CaseIterable, Identifiable, Codab
 
     /// Returns true when the format supports selecting a target physical disc storage size in the workspace header.
     public static func supportsTargetDiscSizeSelection(forFormatID formatID: String) -> Bool {
-        if KroutonFormatID(rawValue: formatID) == .imageBurn || formatID.hasPrefix("console-") {
+        if FormatID(rawValue: formatID) == .imageBurn || formatID.hasPrefix("console-") {
             return false
         }
         return !allowedMedia(forFormatID: formatID).isEmpty
     }
 
     /// The disc size a format starts with.
-    public static func defaultMedium(forFormatID formatID: String) -> KroutonSpanningDiscMedium {
-        switch KroutonFormatID(rawValue: formatID) {
+    public static func defaultMedium(forFormatID formatID: String) -> SpanningDiscMedium {
+        switch FormatID(rawValue: formatID) {
         case .cdDA, .cdExtra, .dtsCD, .vcdSVCD, .macos9HFS, .photoCD, .dataRetroISO, .mp3CD:
             return .cd80Min700MB
         case .bd25, .mdiscVault, .dataUDFModern:
@@ -75,11 +75,11 @@ public enum KroutonSpanningDiscMedium: String, CaseIterable, Identifiable, Codab
     }
 
     /// The disc sizes a format can be burned to; empty for image burns and console formats.
-    public static func allowedMedia(forFormatID formatID: String) -> [KroutonSpanningDiscMedium] {
-        if KroutonFormatID(rawValue: formatID) == .imageBurn || formatID.hasPrefix("console-") {
+    public static func allowedMedia(forFormatID formatID: String) -> [SpanningDiscMedium] {
+        if FormatID(rawValue: formatID) == .imageBurn || formatID.hasPrefix("console-") {
             return []
         }
-        switch KroutonFormatID(rawValue: formatID) {
+        switch FormatID(rawValue: formatID) {
         case .cdDA, .cdExtra, .dtsCD, .vcdSVCD, .macos9HFS, .photoCD, .dataRetroISO:
             return [.cd74Min650MB, .cd80Min700MB, .cd90Min800MB]
         case .mp3CD:
@@ -113,7 +113,7 @@ public enum KroutonSpanningDiscMedium: String, CaseIterable, Identifiable, Codab
 
 /// Per-disc names for a multi-disc set: the album title and performer for CD-Text, the UPC/EAN
 /// catalog number, and the volume label.
-public struct KroutonDiscVolumeMetadata: Equatable, Codable, Sendable {
+public struct DiscVolumeMetadata: Equatable, Codable, Sendable {
     public var discNumber: Int
     public var title: String
     public var performer: String

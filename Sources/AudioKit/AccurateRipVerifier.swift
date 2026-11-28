@@ -11,7 +11,7 @@ import os
 /// them (track 1 normally at 0) and `leadout` is the lead-out sector. id1 sums the starts and
 /// the lead-out; id2 weights each by its track number (sector 0 counts as 1); the third part
 /// is the old freedb/CDDB disc ID. The database is served over plain HTTP only.
-public struct KroutonAccurateRipDiscID: Sendable, Equatable {
+public struct AccurateRipDiscID: Sendable, Equatable {
     /// Audio tracks on the disc.
     public let trackCount: Int
     /// The sum of the track starts and the lead-out.
@@ -50,7 +50,7 @@ public struct KroutonAccurateRipDiscID: Sendable, Equatable {
 // MARK: - Results
 
 /// How one track compared with the database.
-public struct KroutonAccurateRipTrackResult: Sendable, Equatable {
+public struct AccurateRipTrackResult: Sendable, Equatable {
     /// The track number.
     public let number: Int
     /// The track's AccurateRip v1 checksum at the drive offset found.
@@ -62,11 +62,11 @@ public struct KroutonAccurateRipTrackResult: Sendable, Equatable {
 }
 
 /// How a whole rip compared with AccurateRip.
-public struct KroutonAccurateRipReport: Sendable, Equatable {
+public struct AccurateRipReport: Sendable, Equatable {
     /// Samples by which this drive's reads are shifted, as found by matching the database.
     public let driveOffset: Int
     /// Each track's result, in order.
-    public let tracks: [KroutonAccurateRipTrackResult]
+    public let tracks: [AccurateRipTrackResult]
     /// True when every track matched at least one submitted rip.
     public var allAccurate: Bool { !tracks.isEmpty && tracks.allSatisfy { $0.confidence > 0 } }
 }
@@ -83,13 +83,13 @@ public struct KroutonAccurateRipReport: Sendable, Equatable {
 /// sample times its 1-based position, leaving out the first five frames of the first track and
 /// the last five of the last; that sum slides one sample in constant time, so all offsets cost
 /// one pass. Only v1 is compared: v2 sums can't slide, and most database entries carry v1.
-public enum KroutonAccurateRipVerifier {
+public enum AccurateRipVerifier {
     /// The widest drive read offset searched, in samples (five CD frames).
     public static let offsetRange = 2_940
     static let skip = 5 * 588
 
     /// Fetches the disc's entry; nil when the disc isn't in the database.
-    public static func fetch(_ disc: KroutonAccurateRipDiscID) async throws -> Data? {
+    public static func fetch(_ disc: AccurateRipDiscID) async throws -> Data? {
         let (data, response) = try await URLSession.shared.data(from: disc.url)
         if let http = response as? HTTPURLResponse, http.statusCode == 404 { return nil }
         return data
@@ -176,7 +176,7 @@ public enum KroutonAccurateRipVerifier {
     }
 
     /// Compares ripped tracks (in disc order, every track of the disc) with an entry.
-    public static func verify(files: [URL], database: Data) throws -> KroutonAccurateRipReport {
+    public static func verify(files: [URL], database: Data) throws -> AccurateRipReport {
         let range = offsetRange
         let entries = parse(database, trackCount: files.count)
         var crcs: [[UInt32]] = []
@@ -202,14 +202,14 @@ public enum KroutonAccurateRipVerifier {
             }
         }
         let index = bestOffset + range
-        let tracks = (0..<files.count).map { t -> KroutonAccurateRipTrackResult in
+        let tracks = (0..<files.count).map { t -> AccurateRipTrackResult in
             let crc = crcs[t][index]
-            return KroutonAccurateRipTrackResult(
+            return AccurateRipTrackResult(
                 number: t + 1, crc: crc,
                 confidence: entries[t].filter { $0.crc == crc }.map(\.confidence).max() ?? 0,
                 bestConfidence: entries[t].map(\.confidence).max() ?? 0)
         }
-        return KroutonAccurateRipReport(driveOffset: bestOffset, tracks: tracks)
+        return AccurateRipReport(driveOffset: bestOffset, tracks: tracks)
     }
 
     // MARK: - Checking a Finished Rip
@@ -217,7 +217,7 @@ public enum KroutonAccurateRipVerifier {
     /// What checking a rip found.
     public enum Outcome: Sendable, Equatable {
         /// The rip was compared; see the report.
-        case checked(KroutonAccurateRipReport)
+        case checked(AccurateRipReport)
         /// The disc has no AccurateRip entry.
         case notInDatabase
         /// The check couldn't run; the message says why.
@@ -226,9 +226,9 @@ public enum KroutonAccurateRipVerifier {
 
     /// Fetches the entry and compares the rip, for the ripper's own queue. Never call it on the
     /// main thread or from inside a task.
-    public static func checkBlocking(files: [URL], disc: KroutonAccurateRipDiscID) -> Outcome {
+    public static func checkBlocking(files: [URL], disc: AccurateRipDiscID) -> Outcome {
         let done = DispatchSemaphore(value: 0)
-        let box = KroutonOutcomeBox()
+        let box = OutcomeBox()
         Task {
             do {
                 if let data = try await fetch(disc) {
@@ -247,8 +247,8 @@ public enum KroutonAccurateRipVerifier {
 }
 
 /// Carries `checkBlocking`'s outcome out of its task.
-final class KroutonOutcomeBox: Sendable {
-    private let state = OSAllocatedUnfairLock<KroutonAccurateRipVerifier.Outcome>(initialState: .failed("No result"))
-    func set(_ value: KroutonAccurateRipVerifier.Outcome) { state.withLock { $0 = value } }
-    var value: KroutonAccurateRipVerifier.Outcome { state.withLock { $0 } }
+final class OutcomeBox: Sendable {
+    private let state = OSAllocatedUnfairLock<AccurateRipVerifier.Outcome>(initialState: .failed("No result"))
+    func set(_ value: AccurateRipVerifier.Outcome) { state.withLock { $0 = value } }
+    var value: AccurateRipVerifier.Outcome { state.withLock { $0 } }
 }

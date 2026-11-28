@@ -7,13 +7,13 @@ import UniformTypeIdentifiers
 
 /// Console disc images: Krouton reads each image's own header to say what it is, and tells you
 /// plainly what a burned copy will and won't do on the real console.
-struct KroutonRetroConsoleWorkspaceView: View {
-    var store: KroutonStateStore
-    let spec: KroutonOpticalWorkflowSpec
+struct RetroConsoleWorkspaceView: View {
+    var store: StateStore
+    let spec: OpticalWorkflowSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
-    @State private var identities: [UUID: KroutonConsoleDisc] = [:]
+    @State private var identities: [UUID: ConsoleDisc] = [:]
 
     private var acceptedTypes: String {
         switch spec.id {
@@ -26,7 +26,7 @@ struct KroutonRetroConsoleWorkspaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            KroutonMasteringDeckCard(store: store, paddingAmount: 12) {
+            MasteringDeckCard(store: store, paddingAmount: 12) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: spec.sfSymbol).foregroundStyle(store.activeAccent)
@@ -50,7 +50,7 @@ struct KroutonRetroConsoleWorkspaceView: View {
                     )
 
                 if store.stagedFiles.isEmpty {
-                    KroutonEmptyDropZoneView(
+                    EmptyDropZoneView(
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: spec.sfSymbol,
@@ -73,7 +73,7 @@ struct KroutonRetroConsoleWorkspaceView: View {
         .task(id: store.stagedFiles.map(\.id)) {
             let entries = store.stagedFiles.map { ($0.id, $0.url) }
             let found = await Task.detached(priority: .utility) {
-                Dictionary(entries.map { ($0.0, KroutonConsoleDiscIdentifier.identify(url: $0.1)) }, uniquingKeysWith: { first, _ in first })
+                Dictionary(entries.map { ($0.0, ConsoleDiscIdentifier.identify(url: $0.1)) }, uniquingKeysWith: { first, _ in first })
             }.value
             identities = found
         }
@@ -82,7 +82,7 @@ struct KroutonRetroConsoleWorkspaceView: View {
     // MARK: - Staged Image Row
 
     @ViewBuilder
-    private func stagedRow(_ entry: KroutonStagedFileEntry, identity: KroutonConsoleDisc?) -> some View {
+    private func stagedRow(_ entry: StagedFileEntry, identity: ConsoleDisc?) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: identity?.canBurn == false ? "exclamationmark.triangle.fill" : "opticaldisc.fill")
                 .foregroundStyle(identity?.canBurn == false ? Color.orange : store.activeAccent).frame(width: 22)
@@ -115,7 +115,7 @@ struct KroutonRetroConsoleWorkspaceView: View {
         .padding(.horizontal, 14).padding(.vertical, 8)
     }
 
-    static func summary(of disc: KroutonConsoleDisc) -> String {
+    static func summary(of disc: ConsoleDisc) -> String {
         guard disc.platform != .unknown else { return "Not a console disc Krouton recognises" }
         var parts = ["\(disc.platform.rawValue) disc"]
         if let title = disc.title { parts.append(title) }

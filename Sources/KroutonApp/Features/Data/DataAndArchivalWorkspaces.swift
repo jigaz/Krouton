@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 
 // MARK: - DataAndArchivalWorkspaces
 
-struct KroutonDataAndArchivalWorkspaceView: View {
-    var store: KroutonStateStore
-    let activeSpec: KroutonOpticalWorkflowSpec
+struct DataAndArchivalWorkspaceView: View {
+    var store: StateStore
+    let activeSpec: OpticalWorkflowSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -16,11 +16,11 @@ struct KroutonDataAndArchivalWorkspaceView: View {
     @State var activeDataWorkspaceTab: Int = 0
     // The M-DISC parity slider is `store.mdiscParityPercent`, applied by `burnInputFiles()`
     // (par2 files written beside the data). The DOS 8.3 format always burns ISO 9660 Level 1.
-    // The other labels say what DiscRecording writes; see `KroutonFormatID.burnSupport`.
+    // The other labels say what DiscRecording writes; see `FormatID.burnSupport`.
 
     var body: some View {
         return VStack(alignment: .leading, spacing: 10) {
-            KroutonMasteringDeckCard(store: store) {
+            MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     ViewThatFits(in: .horizontal) {
                         dataDeckTopControlsSection
@@ -38,7 +38,7 @@ struct KroutonDataAndArchivalWorkspaceView: View {
         let isRetro83 = (activeSpec.id == "data-retro-iso")
         Group {
             if activeDataWorkspaceTab == 1 && store.enableCustomFinderLayoutTab {
-                KroutonFinderDiscStageView(
+                FinderDiscStageView(
                     store: store,
                     blueprint: Bindable(store).finderLayoutBlueprint,
                     isDropTargeted: $isDropTargeted,
@@ -58,7 +58,7 @@ struct KroutonDataAndArchivalWorkspaceView: View {
                         )
 
                     if store.stagedFiles.isEmpty {
-                        KroutonEmptyDropZoneView(
+                        EmptyDropZoneView(
                             store: store,
                             isDropTargeted: isDropTargeted,
                             sfSymbol: "folder.badge.plus",
@@ -132,7 +132,7 @@ struct KroutonDataAndArchivalWorkspaceView: View {
     }
 
     @ViewBuilder
-    func stagedFileTableRow(entry: KroutonStagedFileEntry, isUniversalHybrid: Bool, isRetro83: Bool) -> some View {
+    func stagedFileTableRow(entry: StagedFileEntry, isUniversalHybrid: Bool, isRetro83: Bool) -> some View {
                                         HStack(spacing: 12) {
                                             Image(systemName: entry.isDirectory ? "folder.fill" : "doc.fill")
                                                 .foregroundStyle(entry.isDirectory ? store.resolvedFolderIconColor : store.activeAccent)
@@ -223,14 +223,14 @@ struct KroutonDataAndArchivalWorkspaceView: View {
                                                 }
                                                 Divider()
                                             }
-                                            Button(KroutonL10n.tr("Reveal in Finder")) { KroutonOSDesktopBridge.revealURLsInFinder([entry.url]) }.keyboardShortcut("f", modifiers: [.command, .shift])
+                                            Button(KroutonL10n.tr("Reveal in Finder")) { OSDesktopBridge.revealURLsInFinder([entry.url]) }.keyboardShortcut("f", modifiers: [.command, .shift])
                                             Button(KroutonL10n.tr("Inspect Hybrid ISO/UDF LBA Layout")) { showHybridLBAMapPopover = true }.keyboardShortcut("l", modifiers: [.command, .control])
                                             if isUniversalHybrid {
                                                 Button(KroutonL10n.tr(entry.showOnMac ? "Hide from macOS (HFS+)" : "Show on macOS (HFS+)")) { store.toggleMacVisibility(id: entry.id) }
                                                 Button(KroutonL10n.tr(entry.showOnPC ? "Hide from Windows (Joliet/UDF)" : "Show on Windows (Joliet/UDF)")) { store.togglePCVisibility(id: entry.id) }
                                             }
                                             Button(KroutonL10n.tr("Copy File Path & Sector Count")) {
-                                                KroutonOSDesktopBridge.copyTextToClipboard("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(entry.byteSize) B)")
+                                                OSDesktopBridge.copyTextToClipboard("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(entry.byteSize) B)")
                                             }
                                             Divider()
                                             Button(role: .destructive) { store.removeStagedFile(id: entry.id) } label: { Text(KroutonL10n.tr("Remove from Stage")) }.keyboardShortcut(.delete, modifiers: .command)

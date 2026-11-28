@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 
 // MARK: - FinderDiscStageView
 
-struct KroutonFinderDiscStageView: View {
-    var store: KroutonStateStore
-    @Binding var blueprint: KroutonFinderLayoutBlueprint
+struct FinderDiscStageView: View {
+    var store: StateStore
+    @Binding var blueprint: FinderLayoutBlueprint
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
     let onInspectLBA: () -> Void
@@ -19,7 +19,7 @@ struct KroutonFinderDiscStageView: View {
     @State var showViewOptionsPopover: Bool = false
     @State var dragOffsets: [String: CGSize] = [:]
 
-    var filteredEntries: [KroutonStagedFileEntry] {
+    var filteredEntries: [StagedFileEntry] {
         let base = store.stagedFiles.filter { entry in
             searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || entry.name.localizedCaseInsensitiveContains(searchQuery)
@@ -45,7 +45,7 @@ struct KroutonFinderDiscStageView: View {
         }
     }
 
-    var selectedEntry: KroutonStagedFileEntry? {
+    var selectedEntry: StagedFileEntry? {
         if let id = selectedItemID, let match = filteredEntries.first(where: { $0.id == id }) {
             return match
         }
@@ -59,7 +59,7 @@ struct KroutonFinderDiscStageView: View {
             ZStack {
                 finderBackgroundLayer
                 if store.stagedFiles.isEmpty {
-                    KroutonEmptyDropZoneView(
+                    EmptyDropZoneView(
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: "macwindow.on.rectangle",
@@ -89,7 +89,7 @@ struct KroutonFinderDiscStageView: View {
     var finderToolbar: some View {
         HStack(spacing: 8) {
             Picker("", selection: $blueprint.displayMode) {
-                ForEach(KroutonFinderDisplayMode.allCases, id: \.self) { mode in
+                ForEach(FinderDisplayMode.allCases, id: \.self) { mode in
                     Image(systemName: mode.sfSymbol)
                         .help("\(mode.rawValue) View")
                         .tag(mode)
@@ -100,7 +100,7 @@ struct KroutonFinderDiscStageView: View {
             .frame(width: 148)
 
             Menu {
-                ForEach(KroutonFinderSortKey.allCases, id: \.self) { key in
+                ForEach(FinderSortKey.allCases, id: \.self) { key in
                     Button {
                         if blueprint.sortBy == key {
                             blueprint.sortAscending.toggle()
@@ -154,7 +154,7 @@ struct KroutonFinderDiscStageView: View {
             .controlSize(.small)
             .keyboardShortcut("j", modifiers: .command)
             .popover(isPresented: $showViewOptionsPopover, arrowEdge: .bottom) {
-                KroutonFinderViewOptionsPopover(store: store, blueprint: $blueprint) {
+                FinderViewOptionsPopover(store: store, blueprint: $blueprint) {
                     dragOffsets.removeAll()
                     for key in blueprint.itemAnnotations.keys {
                         blueprint.itemAnnotations[key]?.iconX = nil
@@ -172,7 +172,7 @@ struct KroutonFinderDiscStageView: View {
     func tagSwatchStrip(for itemName: String) -> some View {
         let currentTag = annotation(for: itemName).tagColor
         HStack(spacing: 4) {
-            ForEach([KroutonFinderTagColor.red, .orange, .yellow, .green, .blue, .purple, .gray], id: \.self) { tag in
+            ForEach([FinderTagColor.red, .orange, .yellow, .green, .blue, .purple, .gray], id: \.self) { tag in
                 Button {
                     var ann = annotation(for: itemName)
                     ann.tagColor = (ann.tagColor == tag) ? .none : tag

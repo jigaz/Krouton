@@ -1,0 +1,52 @@
+import Foundation
+import SwiftUI
+import os
+
+// MARK: - OSDesktopBridge (desktop services; AppKit calls go through AppKitBridge)
+
+enum OSDesktopBridge {
+    /// Brings Krouton in front of other apps, as clicking its Dock icon does.
+    @MainActor
+    static func bringKroutonForward() {
+        AppKitBridge.activate()
+    }
+
+    static func playAcousticCue(_ cue: SoundCue = .warning) {
+        SoundCuePlayer.shared.play(cue)
+    }
+
+    @MainActor
+    static func copyTextToClipboard(_ text: String) {
+        AppKitBridge.copyToClipboard(text)
+    }
+
+    @MainActor
+    static func revealInFinder(url: URL) {
+        revealURLsInFinder([url])
+    }
+
+    @MainActor
+    static func revealURLsInFinder(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        AppKitBridge.selectInFinder(urls)
+    }
+
+    /// Opens the folder itself in Finder (SwiftUI's openURL does this for a folder).
+    @MainActor
+    static func revealFolderInFinder(path: String) {
+        EnvironmentValues().openURL(URL(fileURLWithPath: path, isDirectory: true))
+    }
+
+    static func isSystemDarkMode() -> Bool {
+        UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+    }
+
+    static func postVoiceOverAnnouncement(_ message: String) {
+        Task { @MainActor in AccessibilityNotification.Announcement(message).post() }
+    }
+
+    static var didBecomeActiveNotification: Notification.Name { Notification.Name("KroutonDidBecomeActive") }
+    static var didResignActiveNotification: Notification.Name { Notification.Name("KroutonDidResignActive") }
+    static var didChangeWindowOcclusionNotification: Notification.Name { Notification.Name("KroutonOcclusion") }
+
+}

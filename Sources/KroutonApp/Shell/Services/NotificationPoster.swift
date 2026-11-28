@@ -24,7 +24,7 @@ final class NotificationPoster {
         progress: Double = 1.0,
         driveName: String = "Optical Drive",
         speedLabel: String = "Max Safe",
-        store: KroutonStateStore
+        store: StateStore
     ) {
         let matchedRow = store.notificationMatrix.first(where: { $0.id == eventID })
         let bannerOn = matchedRow?.bannerEnabled ?? true
@@ -38,7 +38,7 @@ final class NotificationPoster {
         if soundOn, let sound = matchedRow?.sound {
             // A real drive gets its own pitch; tests and events without a drive don't.
             let voice = store.distinctDriveVoices && driveName != "Optical Drive" ? driveName : nil
-            KroutonOSDesktopBridge.playAcousticCue(sound.cue(forDrive: voice))
+            OSDesktopBridge.playAcousticCue(sound.cue(forDrive: voice))
         }
         if store.voiceOverSpokenTelemetry {
             store.announceForVoiceOver("\(title). \(subtitle)")

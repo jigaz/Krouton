@@ -5,9 +5,9 @@ import VideoKit
 
 // MARK: - CopyAndRipWorkspaces — VideoUX
 
-extension KroutonCopyAndRipWorkspaceView {
+extension CopyAndRipWorkspaceView {
     func promptForCopySourceOrFolder(isAudioRipTask: Bool, isShrinkTask: Bool) {
-        KroutonStageImporterBridge.shared.presentImporter(allowedTypes: [.folder], allowsMultiple: false) { urls in
+        StageImporterBridge.shared.presentImporter(allowedTypes: [.folder], allowsMultiple: false) { urls in
             guard let url = urls.first else { return }
             let fm = FileManager.default
             if fm.fileExists(atPath: url.appendingPathComponent(".TOC.plist").path) {
@@ -39,7 +39,7 @@ extension KroutonCopyAndRipWorkspaceView {
         scannedVideoDisc = activeDisc
 
         // Duplicate Disc from a drive, without shrinking, is a sector copy: the rescue engine
-        // (`MMCSectorSource` + `KroutonDiscRescuer`) reads every 2,048-byte sector into an .iso,
+        // (`MMCSectorSource` + `DiscRescuer`) reads every 2,048-byte sector into an .iso,
         // so boot records, UDF 2.50 and file order survive. Only the DVD-9 shrink, and a folder
         // chosen with "Folder…", re-master the files with `hdiutil makehybrid`; so does a DVD-Video
         // copied without its menus, since its navigation files are rewritten.
@@ -58,7 +58,7 @@ extension KroutonCopyAndRipWorkspaceView {
             return
         }
 
-        let token = KroutonRipCancelToken()
+        let token = RipCancelToken()
         ripCancelToken = token
         isRippingCD = true
         ripProgressFraction = 0.02

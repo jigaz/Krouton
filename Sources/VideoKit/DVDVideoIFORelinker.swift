@@ -389,7 +389,7 @@ public enum DVDVideoIFORelinker {
         try proc.run()
         proc.waitUntilExit()
         guard proc.terminationStatus == 0 else {
-            throw KroutonVideoShrinkError.transcodeFailed(exitCode: proc.terminationStatus)
+            throw VideoShrinkError.transcodeFailed(exitCode: proc.terminationStatus)
         }
     }
 }

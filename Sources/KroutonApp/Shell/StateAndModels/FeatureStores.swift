@@ -6,33 +6,33 @@ import SwiftUI
 // MARK: - Label Canvas Undo
 
 /// One state of the label canvas, as Undo and Redo (⌘Z, ⇧⌘Z) step through them.
-struct KroutonLabelCanvasSnapshot: Equatable, Sendable {
+struct LabelCanvasSnapshot: Equatable, Sendable {
     var templateStyle: LabelTemplate
-    var backgroundStyle: KroutonVectorBackgroundStyle
-    var vectorShapes: [KroutonVectorShapeLayer]
-    var primaryRGBA: KroutonRGBAColor
-    var secondaryRGBA: KroutonRGBAColor
+    var backgroundStyle: VectorBackgroundStyle
+    var vectorShapes: [VectorShapeLayer]
+    var primaryRGBA: RGBAColor
+    var secondaryRGBA: RGBAColor
     var gradientMidpoint: Double
     var gradientAngle: Double
-    var gpuSeedPattern: KroutonGPUSeedPattern
-    var kaleidoscopeRig: KroutonKaleidoscopeMirrorRig
+    var gpuSeedPattern: GPUSeedPattern
+    var kaleidoscopeRig: KaleidoscopeMirrorRig
     var kaleidoscopeFacets: Int
     var chamberTumble: Double
-    var planet: KroutonPlanetSettings
-    var bgAdjustments: KroutonBackgroundAdjustments
-    var textElements: [KroutonLabelTextElement]
+    var planet: PlanetSettings
+    var bgAdjustments: BackgroundAdjustments
+    var textElements: [LabelTextElement]
     var selectedTextID: UUID?
-    var workingGeometryOverride: KroutonDiscLabelGeometry?
+    var workingGeometryOverride: DiscLabelGeometry?
 
     @MainActor
-    init(from store: KroutonStateStore, overrideGeometry: KroutonDiscLabelGeometry?) {
+    init(from store: StateStore, overrideGeometry: DiscLabelGeometry?) {
         let (r1, g1, b1, a1) = ColorMath.extractSRGB(store.labelBgPrimaryColor)
         let (r2, g2, b2, a2) = ColorMath.extractSRGB(store.labelBgSecondaryColor)
         self.templateStyle = store.selectedLabelTemplate
         self.backgroundStyle = store.labelBackgroundStyle
         self.vectorShapes = store.labelVectorShapes
-        self.primaryRGBA = KroutonRGBAColor(r: Double(r1), g: Double(g1), b: Double(b1), a: Double(a1))
-        self.secondaryRGBA = KroutonRGBAColor(r: Double(r2), g: Double(g2), b: Double(b2), a: Double(a2))
+        self.primaryRGBA = RGBAColor(r: Double(r1), g: Double(g1), b: Double(b1), a: Double(a1))
+        self.secondaryRGBA = RGBAColor(r: Double(r2), g: Double(g2), b: Double(b2), a: Double(a2))
         self.gradientMidpoint = store.labelGradientMidpoint
         self.gradientAngle = store.labelGradientAngle
         self.gpuSeedPattern = store.labelGPUSeedPattern
@@ -47,7 +47,7 @@ struct KroutonLabelCanvasSnapshot: Equatable, Sendable {
     }
 
     /// Epsilon-tolerant comparison so ColorPicker / Slider float rounding never triggers a false edit after Undo/Redo.
-    func isMeaningfullyDifferent(from other: KroutonLabelCanvasSnapshot) -> Bool {
+    func isMeaningfullyDifferent(from other: LabelCanvasSnapshot) -> Bool {
         if templateStyle != other.templateStyle { return true }
         if backgroundStyle != other.backgroundStyle { return true }
         if vectorShapes != other.vectorShapes { return true }
@@ -76,12 +76,12 @@ struct KroutonLabelCanvasSnapshot: Equatable, Sendable {
         return false
     }
 
-    private static func rgbaNearEqual(_ a: KroutonRGBAColor, _ b: KroutonRGBAColor) -> Bool {
+    private static func rgbaNearEqual(_ a: RGBAColor, _ b: RGBAColor) -> Bool {
         abs(a.r - b.r) < 0.004 && abs(a.g - b.g) < 0.004 && abs(a.b - b.b) < 0.004 && abs(a.a - b.a) < 0.004
     }
 
     @MainActor
-    func apply(to store: KroutonStateStore) -> KroutonDiscLabelGeometry? {
+    func apply(to store: StateStore) -> DiscLabelGeometry? {
         store.selectedLabelTemplate = templateStyle
         store.labelBackgroundStyle = backgroundStyle
         store.labelVectorShapes = vectorShapes
@@ -111,13 +111,13 @@ struct KroutonLabelCanvasSnapshot: Equatable, Sendable {
 @Observable
 @MainActor
 final class LabelWorkspaceStore {
-    var workingGeometryOverride: KroutonDiscLabelGeometry? = nil
+    var workingGeometryOverride: DiscLabelGeometry? = nil
     var transientStatusBanner: String = ""
     var isFreehandDrawMode: Bool = false
     var autoSnapFreehandShapes: Bool = true
     /// The Planet tool's photo picker is showing.
     var isChoosingPlanetPhoto: Bool = false
-    private(set) var timeline: [KroutonLabelCanvasSnapshot] = []
+    private(set) var timeline: [LabelCanvasSnapshot] = []
     private(set) var cursor: Int = -1
     let maxHistoryDepth: Int = 32
     private var suppressRecordingUntil: TimeInterval = 0
@@ -128,20 +128,20 @@ final class LabelWorkspaceStore {
     var canUndo: Bool { cursor > 0 && timeline.indices.contains(cursor - 1) }
     var canRedo: Bool { cursor >= 0 && (cursor + 1) < timeline.count }
 
-    func seedInitialSnapshotIfNeeded(from store: KroutonStateStore) {
+    func seedInitialSnapshotIfNeeded(from store: StateStore) {
         if timeline.isEmpty {
-            let initial = KroutonLabelCanvasSnapshot(from: store, overrideGeometry: workingGeometryOverride)
+            let initial = LabelCanvasSnapshot(from: store, overrideGeometry: workingGeometryOverride)
             timeline = [initial]
             cursor = 0
         }
     }
 
     /// Called before an explicit discrete action or automatically via `.onChange` when canvas state changes.
-    func recordUndoSnapshot(from store: KroutonStateStore, coalesceWindow: TimeInterval = 0.0) {
+    func recordUndoSnapshot(from store: StateStore, coalesceWindow: TimeInterval = 0.0) {
         let now = ProcessInfo.processInfo.systemUptime
         guard now >= suppressRecordingUntil else { return }
         seedInitialSnapshotIfNeeded(from: store)
-        let current = KroutonLabelCanvasSnapshot(from: store, overrideGeometry: workingGeometryOverride)
+        let current = LabelCanvasSnapshot(from: store, overrideGeometry: workingGeometryOverride)
         guard timeline.indices.contains(cursor) else { return }
         guard current.isMeaningfullyDifferent(from: timeline[cursor]) else { return }
 
@@ -160,10 +160,10 @@ final class LabelWorkspaceStore {
         lastEditTimestamp = now
     }
 
-    func undo(into store: KroutonStateStore) {
+    func undo(into store: StateStore) {
         seedInitialSnapshotIfNeeded(from: store)
         // Flush any unrecorded live state into the timeline before stepping back
-        let live = KroutonLabelCanvasSnapshot(from: store, overrideGeometry: workingGeometryOverride)
+        let live = LabelCanvasSnapshot(from: store, overrideGeometry: workingGeometryOverride)
         if timeline.indices.contains(cursor), live.isMeaningfullyDifferent(from: timeline[cursor]) {
             if cursor < timeline.count - 1 {
                 timeline.removeSubrange((cursor + 1)..<timeline.count)
@@ -178,7 +178,7 @@ final class LabelWorkspaceStore {
         workingGeometryOverride = timeline[cursor].apply(to: store)
     }
 
-    func redo(into store: KroutonStateStore) {
+    func redo(into store: StateStore) {
         guard (cursor + 1) < timeline.count else { return }
         cursor += 1
         suppressRecordingUntil = ProcessInfo.processInfo.systemUptime + 0.35
@@ -187,7 +187,7 @@ final class LabelWorkspaceStore {
     }
 }
 
-/// Holds nothing yet: a place for destination queue state to move out of `KroutonStateStore`.
+/// Holds nothing yet: a place for destination queue state to move out of `StateStore`.
 @Observable
 @MainActor
 final class BurnQueueStore {

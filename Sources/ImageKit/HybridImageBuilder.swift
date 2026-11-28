@@ -9,11 +9,11 @@ import os
 // `hdiutil makehybrid` writes one image whose ISO-9660, Joliet and UDF directory
 // trees all point at the same file extents, with subdirectories and long names.
 // Krouton hands it a staged directory and gets back a mountable, burnable .iso.
-// `KroutonHybridImagePlanner` remains useful as a size preview; it does not
+// `HybridImagePlanner` remains useful as a size preview; it does not
 // describe the layout of images built here.
 
 /// What `hdiutil makehybrid` puts in the image.
-public struct KroutonHybridImageOptions: Sendable, Equatable {
+public struct HybridImageOptions: Sendable, Equatable {
     /// The volume name; clipped to each file system's limit.
     public var volumeName: String
     /// Adds an ISO 9660 tree.
@@ -25,8 +25,8 @@ public struct KroutonHybridImageOptions: Sendable, Equatable {
     /// Adds an HFS+ tree, which keeps Mac metadata such as custom icons and resource forks.
     public var includeHFSPlus: Bool
     /// A Finder layout to write as `.DS_Store` into the source folder before the build (see
-    /// `KroutonFinderLayoutBlueprint.serializeDSStore` for its limits).
-    public var finderLayout: KroutonFinderLayoutBlueprint?
+    /// `FinderLayoutBlueprint.serializeDSStore` for its limits).
+    public var finderLayout: FinderLayoutBlueprint?
 
     public init(
         volumeName: String,
@@ -34,7 +34,7 @@ public struct KroutonHybridImageOptions: Sendable, Equatable {
         includeJoliet: Bool = true,
         includeUDF: Bool = true,
         includeHFSPlus: Bool = false,
-        finderLayout: KroutonFinderLayoutBlueprint? = nil
+        finderLayout: FinderLayoutBlueprint? = nil
     ) {
         self.volumeName = volumeName
         self.includeISO9660 = includeISO9660
@@ -46,7 +46,7 @@ public struct KroutonHybridImageOptions: Sendable, Equatable {
 }
 
 /// An image `hdiutil` wrote, with its size and digest.
-public struct KroutonBuiltDiscImage: Sendable, Equatable {
+public struct BuiltDiscImage: Sendable, Equatable {
     /// Where the image is.
     public let url: URL
     /// Its size in bytes.
@@ -56,7 +56,7 @@ public struct KroutonBuiltDiscImage: Sendable, Equatable {
 }
 
 /// Why an image couldn't be built. The descriptions are for the user.
-public enum KroutonHybridImageError: Error, LocalizedError, Sendable, Equatable {
+public enum HybridImageError: Error, LocalizedError, Sendable, Equatable {
     case sourceDirectoryMissing(String)
     case noFilesystemSelected
     case hdiutilFailed(status: Int32, message: String)
@@ -76,7 +76,7 @@ public enum KroutonHybridImageError: Error, LocalizedError, Sendable, Equatable 
 }
 
 /// Lets another task stop a running `hdiutil`. Safe to cancel before, during or after the run.
-public final class KroutonImageBuildCancellation: Sendable {
+public final class ImageBuildCancellation: Sendable {
     private struct State {
         var process: Process?
         var cancelled = false
@@ -115,7 +115,7 @@ public final class KroutonImageBuildCancellation: Sendable {
 
 /// Builds hybrid disc images from a folder with `hdiutil makehybrid` (run as a `Process` with an
 /// argument array).
-public enum KroutonHybridImageBuilder {
+public enum HybridImageBuilder {
     static let hdiutilURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
 
     /// Shortens a volume name to `limit` characters. When it has to cut, it keeps the
@@ -131,10 +131,10 @@ public enum KroutonHybridImageBuilder {
     public static func arguments(
         sourceDirectory: URL,
         outputURL: URL,
-        options: KroutonHybridImageOptions
+        options: HybridImageOptions
     ) throws -> [String] {
         guard options.includeISO9660 || options.includeJoliet || options.includeUDF || options.includeHFSPlus else {
-            throw KroutonHybridImageError.noFilesystemSelected
+            throw HybridImageError.noFilesystemSelected
         }
         let name = options.volumeName.trimmingCharacters(in: .whitespacesAndNewlines)
         let volumeName = name.isEmpty ? "KROUTON_DISC" : name
@@ -142,7 +142,7 @@ public enum KroutonHybridImageBuilder {
         var args = ["makehybrid", "-o", outputURL.path, "-default-volume-name", volumeName]
         if options.includeISO9660 {
             // ECMA-119 volume identifiers: 32 characters from A-Z, 0-9 and underscore.
-            args += ["-iso", "-iso-volume-name", KroutonHybridImagePlanner.sanitizeVolumeIdentifier(volumeName)]
+            args += ["-iso", "-iso-volume-name", HybridImagePlanner.sanitizeVolumeIdentifier(volumeName)]
         }
         if options.includeJoliet {
             args += ["-joliet", "-joliet-volume-name", clippedVolumeName(volumeName, limit: 16)]
@@ -174,13 +174,13 @@ public enum KroutonHybridImageBuilder {
     public static func buildBlocking(
         sourceDirectory: URL,
         outputURL: URL,
-        options: KroutonHybridImageOptions,
-        cancellation: KroutonImageBuildCancellation = KroutonImageBuildCancellation()
-    ) throws -> KroutonBuiltDiscImage {
+        options: HybridImageOptions,
+        cancellation: ImageBuildCancellation = ImageBuildCancellation()
+    ) throws -> BuiltDiscImage {
         let fm = FileManager.default
         var isDirectory: ObjCBool = false
         guard fm.fileExists(atPath: sourceDirectory.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            throw KroutonHybridImageError.sourceDirectoryMissing(sourceDirectory.path)
+            throw HybridImageError.sourceDirectoryMissing(sourceDirectory.path)
         }
         if let blueprint = options.finderLayout {
             let children = (try? fm.contentsOfDirectory(atPath: sourceDirectory.path))?.filter { !$0.hasPrefix(".") } ?? []
@@ -216,7 +216,7 @@ public enum KroutonHybridImageBuilder {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = errorLog
 
-        guard !cancellation.isCancelled else { throw KroutonHybridImageError.cancelled }
+        guard !cancellation.isCancelled else { throw HybridImageError.cancelled }
         try process.run()
         if !cancellation.attach(process) { process.terminate() }
         process.waitUntilExit()
@@ -224,23 +224,23 @@ public enum KroutonHybridImageBuilder {
 
         if cancellation.isCancelled {
             for partial in [outputURL] + alternates { try? fm.removeItem(at: partial) }
-            throw KroutonHybridImageError.cancelled
+            throw HybridImageError.cancelled
         }
         guard process.terminationStatus == 0 else {
             let message = (try? String(contentsOf: errorLogURL, encoding: .utf8))?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            throw KroutonHybridImageError.hdiutilFailed(status: process.terminationStatus, message: String(message.suffix(2000)))
+            throw HybridImageError.hdiutilFailed(status: process.terminationStatus, message: String(message.suffix(2000)))
         }
         if !fm.fileExists(atPath: outputURL.path),
            let written = alternates.first(where: { fm.fileExists(atPath: $0.path) }) {
             try fm.moveItem(at: written, to: outputURL)
         }
         guard fm.fileExists(atPath: outputURL.path) else {
-            throw KroutonHybridImageError.outputMissing(outputURL.path)
+            throw HybridImageError.outputMissing(outputURL.path)
         }
 
         let digest = try sha256(ofFileAt: outputURL)
-        return KroutonBuiltDiscImage(url: outputURL, byteCount: digest.byteCount, sha256Hex: digest.hex)
+        return BuiltDiscImage(url: outputURL, byteCount: digest.byteCount, sha256Hex: digest.hex)
     }
 
     /// Builds the image on a background thread. Cancelling the calling task stops `hdiutil`
@@ -248,9 +248,9 @@ public enum KroutonHybridImageBuilder {
     public static func build(
         sourceDirectory: URL,
         outputURL: URL,
-        options: KroutonHybridImageOptions
-    ) async throws -> KroutonBuiltDiscImage {
-        let cancellation = KroutonImageBuildCancellation()
+        options: HybridImageOptions
+    ) async throws -> BuiltDiscImage {
+        let cancellation = ImageBuildCancellation()
         let worker = Task.detached(priority: .userInitiated) {
             try buildBlocking(sourceDirectory: sourceDirectory, outputURL: outputURL, options: options, cancellation: cancellation)
         }

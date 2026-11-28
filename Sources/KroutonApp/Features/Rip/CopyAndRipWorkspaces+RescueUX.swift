@@ -5,11 +5,11 @@ import SwiftUI
 
 // MARK: - CopyAndRipWorkspaces — RescueUX
 
-extension KroutonCopyAndRipWorkspaceView {
+extension CopyAndRipWorkspaceView {
     /// Copies a damaged data disc to an image, the way GNU ddrescue does, and shows the disc's map.
     var rescueWorkspaceDeck: some View {
         let rescue = store.rescue
-        return KroutonMasteringDeckCard(store: store) {
+        return MasteringDeckCard(store: store) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     Image(systemName: "lifepreserver.fill").foregroundStyle(store.activeAccent)
@@ -27,7 +27,7 @@ extension KroutonCopyAndRipWorkspaceView {
                     Text(".iso in \(rescue.outputFolder.lastPathComponent)")
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                     Button("Choose Folder…") {
-                        KroutonStageImporterBridge.shared.presentImporter(allowedTypes: [.folder], allowsMultiple: false) { urls in
+                        StageImporterBridge.shared.presentImporter(allowedTypes: [.folder], allowsMultiple: false) { urls in
                             if let folder = urls.first { rescue.outputFolder = folder }
                         }
                     }
@@ -68,7 +68,7 @@ extension KroutonCopyAndRipWorkspaceView {
 
     /// The disc from centre to edge, as 160 slices coloured by the worst state inside each.
     @ViewBuilder
-    func rescueMapBar(_ map: KroutonRescueMap?) -> some View {
+    func rescueMapBar(_ map: RescueMap?) -> some View {
         let slices = Self.rescueSlices(map, count: 160)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 0) {
@@ -91,10 +91,10 @@ extension KroutonCopyAndRipWorkspaceView {
         }
     }
 
-    static func rescueSlices(_ map: KroutonRescueMap?, count: Int) -> [KroutonRescueMap.Status] {
+    static func rescueSlices(_ map: RescueMap?, count: Int) -> [RescueMap.Status] {
         guard let map, map.totalBytes > 0 else { return Array(repeating: .nonTried, count: count) }
-        let severity: [KroutonRescueMap.Status: Int] = [.finished: 0, .nonTried: 1, .nonTrimmed: 2, .nonScraped: 2, .badSector: 3]
-        var slices = Array(repeating: KroutonRescueMap.Status.finished, count: count)
+        let severity: [RescueMap.Status: Int] = [.finished: 0, .nonTried: 1, .nonTrimmed: 2, .nonScraped: 2, .badSector: 3]
+        var slices = Array(repeating: RescueMap.Status.finished, count: count)
         var touched = Array(repeating: false, count: count)
         let width = Double(map.totalBytes) / Double(count)
         for block in map.blocks {
@@ -108,7 +108,7 @@ extension KroutonCopyAndRipWorkspaceView {
         return slices
     }
 
-    static func rescueColor(_ status: KroutonRescueMap.Status) -> Color {
+    static func rescueColor(_ status: RescueMap.Status) -> Color {
         switch status {
         case .finished: return .green
         case .nonTried: return .gray.opacity(0.35)

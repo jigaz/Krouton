@@ -7,13 +7,13 @@ import UniformTypeIdentifiers
 
 // MARK: - Destination Queue Column
 
-struct KroutonDestinationRackColumnView: View {
-    var store: KroutonStateStore
+struct DestinationRackColumnView: View {
+    var store: StateStore
     var driveController: DriveController
     @Environment(\.kroutonLayout) var windowLayout
     var isRightQueueCompact: Bool { windowLayout.queue == .narrow }
-    let primarySelectedDrive: KroutonOpticalDriveInfo?
-    var burnSet: KroutonBurnSetController = .shared
+    let primarySelectedDrive: OpticalDriveInfo?
+    var burnSet: BurnSetController = .shared
     @State private var showBurnSetSheet = false
 
     /// Multi-disc sets are built from the staged file list, so they are offered for data workflows only.
@@ -62,7 +62,7 @@ struct KroutonDestinationRackColumnView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     ForEach(store.destinationQueue) { item in
-                        KroutonDestinationCardView(
+                        DestinationCardView(
                             store: store,
                             driveController: driveController,
                             item: item,
@@ -143,7 +143,7 @@ struct KroutonDestinationRackColumnView: View {
         .background(store.enableSecondaryAccentUITints ? store.activeAccent.opacity(0.11) : Color.clear)
         .background(Color.kroutonControlSurface)
         .sheet(isPresented: $showBurnSetSheet) {
-            KroutonBurnSetSheetView(store: store)
+            BurnSetSheetView(store: store)
         }
     }
 }
@@ -154,7 +154,7 @@ struct KroutonDestinationRackColumnView: View {
 /// follows the progress (many updates a second during a burn) and the queue column with its
 /// cards and spanned-disc plan isn't recomputed at each one.
 struct KroutonQueueJobProgressView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     var driveController: DriveController
 
     var body: some View {
@@ -185,7 +185,7 @@ struct KroutonQueueJobProgressView: View {
 
 // MARK: - Network Burner Card Section (Krouton Server)
 struct ServerDriveSectionView: View {
-    var store: KroutonStateStore
+    var store: StateStore
     var driveController: DriveController
     var spoolClient: SpoolRemoteNodeClient = .shared
 
@@ -240,7 +240,7 @@ struct ServerDriveSectionView: View {
                     set: { onUpdateDrive($0) }
                 )) {
                     ForEach(spoolClient.remoteDrives) { drive in
-                        Text("\(drive.name) (\(KroutonSettingsWindowView.describe(drive)))").tag(drive.id)
+                        Text("\(drive.name) (\(SettingsWindowView.describe(drive)))").tag(drive.id)
                     }
                 }
                 .labelsHidden()

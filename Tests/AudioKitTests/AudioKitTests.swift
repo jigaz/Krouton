@@ -24,7 +24,7 @@ final class AudioKitTests: XCTestCase {
             proj.update(tid) {
                 $0.frameCount = (i == 15) ? 30_000 : 22_500
                 if i == 14 {
-                    $0.transitionToNext = KroutonTrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
+                    $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
                 }
             }
         }

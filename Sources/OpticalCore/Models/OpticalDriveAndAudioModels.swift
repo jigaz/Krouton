@@ -8,7 +8,7 @@ import VideoToolbox
 // MARK: - Drives and Mounted Volumes
 
 /// A file system macOS mounted from the disc in a drive.
-public struct KroutonMountedDiscVolume: Identifiable, Hashable, Sendable {
+public struct MountedDiscVolume: Identifiable, Hashable, Sendable {
     /// A stable identifier for the volume.
     public let id: String
     /// The volume's name, as Finder shows it.
@@ -57,7 +57,7 @@ public struct KroutonMountedDiscVolume: Identifiable, Hashable, Sendable {
 /// `laserWavelengthNA`, `sectorBlockSize`, `copyProtectionStatus`) are filled in by
 /// `DriveController` from the media type when the drive doesn't report them; treat them as
 /// descriptions, not measurements.
-public struct KroutonOpticalDriveInfo: Identifiable, Hashable, Sendable {
+public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
     /// A stable identifier for the drive (see `DriveController`).
     public let id: String
     /// The drive maker, as the drive reports it.
@@ -109,7 +109,7 @@ public struct KroutonOpticalDriveInfo: Identifiable, Hashable, Sendable {
     public let sectorBlockSize: String
     public let copyProtectionStatus: String
     /// The file systems macOS mounted from the disc.
-    public let mountedVolumes: [KroutonMountedDiscVolume]
+    public let mountedVolumes: [MountedDiscVolume]
     /// The write speeds to offer, as labels ("8x (11080 KB/s)"), with "Max Safe (Auto)" first.
     public let availableWriteSpeeds: [String]
 
@@ -142,7 +142,7 @@ public struct KroutonOpticalDriveInfo: Identifiable, Hashable, Sendable {
         laserWavelengthNA: String = "780 nm IR (0.45 NA)",
         sectorBlockSize: String = "2,048 Bytes (Mode 1)",
         copyProtectionStatus: String = "Unencrypted ( CSS / AACS Clear )",
-        mountedVolumes: [KroutonMountedDiscVolume] = [],
+        mountedVolumes: [MountedDiscVolume] = [],
         availableWriteSpeeds: [String] = ["Max Safe (Auto)", "24x (4234 KB/s)", "10x (1764 KB/s)", "8x (1411 KB/s)", "4x (705 KB/s)", "2x (353 KB/s)"]
     ) {
         self.id = id
@@ -220,7 +220,7 @@ public struct KroutonOpticalDriveInfo: Identifiable, Hashable, Sendable {
 // MARK: - Audio CD Tracks
 
 /// How a track starts on an audio CD. The raw values are display names and are saved in projects.
-public enum KroutonTrackPregapStyle: String, CaseIterable, Identifiable, Codable, Sendable {
+public enum TrackPregapStyle: String, CaseIterable, Identifiable, Codable, Sendable {
     case standard2s = "2.0s Standard Pre-Gap"
     case gapless0s = "0.0s Gapless (Live)"
     case customPause = "Custom INDEX 00 Pause"
@@ -230,7 +230,7 @@ public enum KroutonTrackPregapStyle: String, CaseIterable, Identifiable, Codable
 
 /// One track of an audio CD as the burn and CUE code see it, flattened from the Audio CD editor's
 /// project.
-public struct KroutonRedBookTrack: Identifiable, Hashable, Sendable, Codable {
+public struct RedBookTrack: Identifiable, Hashable, Sendable, Codable {
     public let id: UUID
     /// The source audio file.
     public let url: URL
@@ -249,7 +249,7 @@ public struct KroutonRedBookTrack: Identifiable, Hashable, Sendable, Codable {
     /// How long the track overlaps the one before it, for `.jamCrossfade`.
     public var crossfadeSeconds: Double
     /// How the track starts.
-    public var transitionStyle: KroutonTrackPregapStyle
+    public var transitionStyle: TrackPregapStyle
     /// Sets the pre-emphasis flag in the track's subcode.
     public var preEmphasisEnabled: Bool
     /// Sets the digital copy permitted flag (SCMS).
@@ -269,7 +269,7 @@ public struct KroutonRedBookTrack: Identifiable, Hashable, Sendable, Codable {
         durationSeconds: Double = 215.0,
         preGapSeconds: Double = 2.0,
         crossfadeSeconds: Double = 0.0,
-        transitionStyle: KroutonTrackPregapStyle = .standard2s,
+        transitionStyle: TrackPregapStyle = .standard2s,
         preEmphasisEnabled: Bool = false,
         copyPermittedSCMS: Bool = true,
         sampleRateHz: Int = 44100,
@@ -319,7 +319,7 @@ public struct KroutonRedBookTrack: Identifiable, Hashable, Sendable, Codable {
 // Many players and car stereos show only ASCII in CD-Text, so Krouton writes plain ASCII.
 
 /// Cleans text for CD-Text and the disc's subcode fields.
-public enum KroutonCDTextSanitizer {
+public enum CDTextSanitizer {
     /// Plain ASCII, at most 60 characters: curly quotes and dashes become their ASCII forms,
     /// accents are dropped, and anything else outside ASCII is replaced.
     public static func sanitize(_ input: String) -> String {

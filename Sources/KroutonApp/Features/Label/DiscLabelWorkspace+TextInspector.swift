@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 // MARK: - Disc Label Text Tool
 
-extension KroutonDiscLabelWorkspaceView {
+extension DiscLabelWorkspaceView {
     // MARK: - Text Tool
 
     func textToolInspector() -> some View {
@@ -123,7 +123,7 @@ extension KroutonDiscLabelWorkspaceView {
 
     @ViewBuilder
     func selectedTextElementControls(index: Int) -> some View {
-        let fallbackElem = KroutonLabelTextElement(text: "", isCurvedArc: true, radiusMM: 42.0, angleDegrees: 0.0)
+        let fallbackElem = LabelTextElement(text: "", isCurvedArc: true, radiusMM: 42.0, angleDegrees: 0.0)
         let currentElem = store.labelTextElements.indices.contains(index) ? store.labelTextElements[index] : fallbackElem
         let colorBinding = Binding<Color>(
             get: {
@@ -133,7 +133,7 @@ extension KroutonDiscLabelWorkspaceView {
             set: { newCol in
                 guard store.labelTextElements.indices.contains(index) else { return }
                 let (r, g, b, a) = ColorMath.extractSRGB(newCol)
-                let nextRGBA = KroutonRGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
+                let nextRGBA = RGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
                 if store.labelTextElements[index].color != nextRGBA {
                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                     store.labelTextElements[index].color = nextRGBA
@@ -290,9 +290,9 @@ extension KroutonDiscLabelWorkspaceView {
         isBottomUpright: Bool = false
     ) {
         let defaultColor = (store.labelBackgroundStyle == .templateDefault)
-            ? KroutonRGBAColor(r: 0.10, g: 0.11, b: 0.14, a: 1.0)
-            : KroutonRGBAColor(r: 0.98, g: 0.98, b: 0.99, a: 1.0)
-        let newItem = KroutonLabelTextElement(
+            ? RGBAColor(r: 0.10, g: 0.11, b: 0.14, a: 1.0)
+            : RGBAColor(r: 0.98, g: 0.98, b: 0.99, a: 1.0)
+        let newItem = LabelTextElement(
             text: text,
             isCurvedArc: true,
             radiusMM: radiusMM,
@@ -310,7 +310,7 @@ extension KroutonDiscLabelWorkspaceView {
 
     @MainActor
     /// Exports the label with the Print tool's settings and shows where it went.
-    func exportLabel(_ kind: KroutonStateStore.LabelExportKind) {
+    func exportLabel(_ kind: StateStore.LabelExportKind) {
         showTransientBanner(store.exportDiscLabel(kind))
     }
 

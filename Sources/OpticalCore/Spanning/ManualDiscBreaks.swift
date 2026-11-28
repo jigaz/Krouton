@@ -7,7 +7,7 @@ public protocol DiscBreakableItem: Identifiable, Sendable {
     var startsNewDisc: Bool { get set }
 }
 
-extension KroutonStagedFileEntry: DiscBreakableItem {}
+extension StagedFileEntry: DiscBreakableItem {}
 
 /// Shared multi-disc spanning utilities reused across Audio CD, Data/Archival, and Burn Set workflows.
 public enum ManualDiscBreaks {
@@ -36,11 +36,11 @@ public enum ManualDiscBreaks {
     /// automatically spawning Disc 2+ when cumulative 2048-byte sectors exceed capacity and
     /// automatically collapsing trailing discs when items are removed.
     public static func planDataDiscs(
-        _ entries: [KroutonStagedFileEntry],
-        medium: KroutonSpanningDiscMedium
-    ) -> DiscPlan<KroutonStagedFileEntry> {
+        _ entries: [StagedFileEntry],
+        medium: SpanningDiscMedium
+    ) -> DiscPlan<StagedFileEntry> {
         let capacity = DiscCapacity(units: max(1, medium.maxDataSectors2048))
-        let planner = DiscPlanner<KroutonStagedFileEntry>(
+        let planner = DiscPlanner<StagedFileEntry>(
             capacity: capacity,
             startsNewDisc: { $0.startsNewDisc }
         ) { entry, _ in

@@ -7,16 +7,16 @@ import SwiftUI
 
 /// The Phase Scope in its own window (Window › Phase Scope Window): one drive's write speed,
 /// spindle speed and buffer fill over the course of a burn, drawn from the drive bank's
-/// telemetry. The small inline version on a destination card is `KroutonMiniPhaseScopeView`.
-struct KroutonFloatingPhaseScopeView: View {
+/// telemetry. The small inline version on a destination card is `MiniPhaseScopeView`.
+struct FloatingPhaseScopeView: View {
     let driveID: String
-    var store: KroutonStateStore
+    var store: StateStore
     var driveController: DriveController
     let onDockInline: () -> Void
 
-    var drive: KroutonOpticalDriveInfo? { driveController.driveForID(driveID) }
-    var telemetry: KroutonDrivePhaseScopeTelemetry {
-        driveController.telemetryForDrive(driveID) ?? KroutonDrivePhaseScopeTelemetry(id: driveID, driveName: drive?.displayName ?? "Optical Burner")
+    var drive: OpticalDriveInfo? { driveController.driveForID(driveID) }
+    var telemetry: DrivePhaseScopeTelemetry {
+        driveController.telemetryForDrive(driveID) ?? DrivePhaseScopeTelemetry(id: driveID, driveName: drive?.displayName ?? "Optical Burner")
     }
 
     var body: some View {
@@ -35,7 +35,7 @@ struct KroutonFloatingPhaseScopeView: View {
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                KroutonDiscArtworkView(
+                DiscArtworkView(
                     mediaType: drive?.mediaType ?? "CD-RW",
                     isMediaPresent: drive?.isMediaPresent ?? true,
                     isErasable: drive?.isMediaErasable ?? true,

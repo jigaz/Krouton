@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 // MARK: - KroutonAuxModalsAndScopes
 
-struct KroutonDiscArtworkView: View {
+struct DiscArtworkView: View {
     let mediaType: String
     let isMediaPresent: Bool
     let isErasable: Bool
@@ -38,8 +38,8 @@ struct KroutonDiscArtworkView: View {
     }
 }
 
-struct KroutonDiscMediaPopover: View {
-    let drive: KroutonOpticalDriveInfo
+struct DiscMediaPopover: View {
+    let drive: OpticalDriveInfo
     let accent: Color
 
     var body: some View {
@@ -51,7 +51,7 @@ struct KroutonDiscMediaPopover: View {
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
-                KroutonDiscArtworkView(mediaType: drive.mediaType, isMediaPresent: drive.isMediaPresent, isErasable: drive.isMediaErasable, isBlank: drive.isMediaBlank)
+                DiscArtworkView(mediaType: drive.mediaType, isMediaPresent: drive.isMediaPresent, isErasable: drive.isMediaErasable, isBlank: drive.isMediaBlank)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(drive.statusBadgeText).font(.system(size: 15, weight: .bold, design: .rounded))
@@ -78,7 +78,7 @@ struct KroutonDiscMediaPopover: View {
                             Text("\(vol.itemCount) Items • \(ByteCountFormatter.string(fromByteCount: vol.usedBytes, countStyle: .file))").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button(KroutonL10n.tr("Open in Finder")) { KroutonOSDesktopBridge.revealFolderInFinder(path: vol.mountPath) }.buttonStyle(.bordered).controlSize(.mini)
+                        Button(KroutonL10n.tr("Open in Finder")) { OSDesktopBridge.revealFolderInFinder(path: vol.mountPath) }.buttonStyle(.bordered).controlSize(.mini)
                     }.padding(9).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 8))
                 }
 
@@ -116,8 +116,8 @@ struct KroutonDiscMediaPopover: View {
 
 /// The report shown after a destination card runs: the drive, the disc, what was written,
 /// the speed and the time taken.
-struct KroutonMasteringReportSheet: View {
-    let report: KroutonBurnSessionReport
+struct MasteringReportSheet: View {
+    let report: BurnSessionReport
     let accent: Color
     let onDismiss: () -> Void
 
@@ -154,11 +154,11 @@ struct KroutonMasteringReportSheet: View {
             HStack {
                 let cert = LabelGeometry.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)
                 Button(KroutonL10n.tr("Copy Archival Certificate")) {
-                    KroutonOSDesktopBridge.copyTextToClipboard(cert.certificateText)
+                    OSDesktopBridge.copyTextToClipboard(cert.certificateText)
                 }
                 .disabled(cert.gradeBadge == "NOT MEASURED") // no error scan yet (open question 6)
                 Button(KroutonL10n.tr("Copy Telemetry Log")) {
-                    KroutonOSDesktopBridge.copyTextToClipboard("\(report.title)\n\(report.summary)\nSectors: \(report.sectorsWrittenLBA) LBA")
+                    OSDesktopBridge.copyTextToClipboard("\(report.title)\n\(report.summary)\nSectors: \(report.sectorsWrittenLBA) LBA")
                 }
                 Spacer()
                 Button(KroutonL10n.tr("Done")) { onDismiss() }.buttonStyle(.borderedProminent).tint(accent).keyboardShortcut(.defaultAction)

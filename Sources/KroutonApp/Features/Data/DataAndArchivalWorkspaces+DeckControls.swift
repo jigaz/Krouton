@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - Data & Archival Deck Header & Bottom Options
 
-extension KroutonDataAndArchivalWorkspaceView {
+extension DataAndArchivalWorkspaceView {
     @ViewBuilder
     var dataDeckTopControlsSection: some View {
         let isAppleOnly = (activeSpec.id == "data-apple-apfs")
@@ -131,7 +131,7 @@ extension KroutonDataAndArchivalWorkspaceView {
                         }
                         .buttonStyle(.plain)
                         .popover(isPresented: $showHybridLBAMapPopover, arrowEdge: .bottom) {
-                            KroutonHybridLBAMapPopoverView(store: store, activeSpec: activeSpec)
+                            HybridLBAMapPopoverView(store: store, activeSpec: activeSpec)
                         }
                         .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectHybridLBA)) { _ in showHybridLBAMapPopover = true }
 

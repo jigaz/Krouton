@@ -6,7 +6,7 @@ import OpticalCore
 /// One rendered track, ready for a Red Book burn: raw 16-bit little-endian stereo PCM at
 /// 44.1 kHz, a whole number of 2,352-byte frames, and the pregap (silence) the drive writes
 /// before it.
-public struct KroutonRenderedAudioTrack: Sendable, Equatable {
+public struct RenderedAudioTrack: Sendable, Equatable {
     /// The track number.
     public let number: Int
     /// The rendered PCM file.
@@ -25,7 +25,7 @@ public struct KroutonRenderedAudioTrack: Sendable, Equatable {
 }
 
 /// Why rendering stopped. The descriptions are for the user.
-public enum KroutonAudioRenderError: Error, LocalizedError, Sendable, Equatable {
+public enum AudioRenderError: Error, LocalizedError, Sendable, Equatable {
     case blocked(String)
     case decodeFailed(String)
     case cancelled
@@ -49,7 +49,7 @@ public enum KroutonAudioRenderError: Error, LocalizedError, Sendable, Equatable 
 /// Programmer's notes: memory stays bounded by decoding a track only while the window touches
 /// it (at most three are ever held, for back-to-back crossfades). Positions are in samples
 /// (588 per frame); every cut is frame-aligned because the layout is.
-public enum KroutonAudioDiscRenderer {
+public enum AudioDiscRenderer {
     static let samplesPerFrame: Int64 = 588
     static let firstTrackPregap: Int64 = 150
 
@@ -61,10 +61,10 @@ public enum KroutonAudioDiscRenderer {
         into directory: URL,
         progress: (Double) -> Void = { _ in },
         isCancelled: () -> Bool = { false }
-    ) throws -> [KroutonRenderedAudioTrack] {
+    ) throws -> [RenderedAudioTrack] {
         let (layout, issues) = project.layout()
         guard let layout else {
-            throw KroutonAudioRenderError.blocked("Some tracks are still being analysed. Wait for their lengths, then burn.")
+            throw AudioRenderError.blocked("Some tracks are still being analysed. Wait for their lengths, then burn.")
         }
         try check(issues: issues, project: project)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -89,7 +89,7 @@ public enum KroutonAudioDiscRenderer {
                 data = try rawRedBookWAVSamples(tracks[j].source)
                     ?? RedBookAudio.decodeAudioFileToRedBookPCM(url: tracks[j].source)
             } catch {
-                throw KroutonAudioRenderError.decodeFailed(tracks[j].source.lastPathComponent)
+                throw AudioRenderError.decodeFailed(tracks[j].source.lastPathComponent)
             }
             var pcm = [Int16](repeating: 0, count: Int(length[j]) * 2)
             data.withUnsafeBytes { raw in
@@ -113,7 +113,7 @@ public enum KroutonAudioDiscRenderer {
             return g
         }
 
-        var rendered: [KroutonRenderedAudioTrack] = []
+        var rendered: [RenderedAudioTrack] = []
         let chunk = spf * 75 // one second
         for i in 0..<n {
             let from = i == 0 ? 0 : layout[i].index01 * spf
@@ -124,7 +124,7 @@ public enum KroutonAudioDiscRenderer {
             defer { try? out.close() }
             var s = from
             while s < to {
-                if isCancelled() { throw KroutonAudioRenderError.cancelled }
+                if isCancelled() { throw AudioRenderError.cancelled }
                 let count = min(chunk, to - s)
                 var mix = [Double](repeating: 0, count: Int(count) * 2)
                 for j in 0..<n where start[j] < s + count && start[j] + length[j] > s {
@@ -153,7 +153,7 @@ public enum KroutonAudioDiscRenderer {
             let pregap: Int64 = i == 0 ? firstTrackPregap
                 : layout[i].index00.map { layout[i].index01 - $0 } ?? 0
             let track = tracks[i]
-            rendered.append(KroutonRenderedAudioTrack(
+            rendered.append(RenderedAudioTrack(
                 number: i + 1, pcm: url, frames: (to - from) / spf, pregapFrames: pregap,
                 title: track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title,
                 performer: track.performer.isEmpty ? project.albumPerformer : track.performer,
@@ -218,21 +218,21 @@ public enum KroutonAudioDiscRenderer {
     /// Stops a burn the layout says would be wrong or impossible.
     static func check(issues: [AudioProjectIssue], project: AudioProject) throws {
         if project.discPlan().discs.count > 1 {
-            throw KroutonAudioRenderError.blocked("This project needs more than one CD. Remove tracks or split it into separate projects, then burn each.")
+            throw AudioRenderError.blocked("This project needs more than one CD. Remove tracks or split it into separate projects, then burn each.")
         }
         for issue in issues {
             switch issue {
             case .noTracks:
-                throw KroutonAudioRenderError.blocked("Add audio tracks first.")
+                throw AudioRenderError.blocked("Add audio tracks first.")
             case .tooManyTracks(let count), .tooManyTracksOnDisc(_, let count):
-                throw KroutonAudioRenderError.blocked("A CD holds at most 99 tracks; this one has \(count).")
+                throw AudioRenderError.blocked("A CD holds at most 99 tracks; this one has \(count).")
             case .trackTooShort(let id, _):
                 let name = project.track(id)?.title ?? "A track"
-                throw KroutonAudioRenderError.blocked("\(name.isEmpty ? "A track" : name) is shorter than the 4 seconds a CD track must last.")
+                throw AudioRenderError.blocked("\(name.isEmpty ? "A track" : name) is shorter than the 4 seconds a CD track must last.")
             case .exceedsCapacity(let frames, let capacity):
-                throw KroutonAudioRenderError.blocked("The tracks run \(frames / 4500) minutes; the disc holds \(capacity / 4500).")
+                throw AudioRenderError.blocked("The tracks run \(frames / 4500) minutes; the disc holds \(capacity / 4500).")
             case .notAnalyzed:
-                throw KroutonAudioRenderError.blocked("Some tracks are still being analysed. Wait for their lengths, then burn.")
+                throw AudioRenderError.blocked("Some tracks are still being analysed. Wait for their lengths, then burn.")
             case .trackExceedsDiscCapacity, .overlapTrimmed, .automaticBreakSplitsContinuousRun:
                 continue
             }
@@ -242,13 +242,13 @@ public enum KroutonAudioDiscRenderer {
 
 // MARK: - BIN/CUE export
 
-extension KroutonAudioDiscRenderer {
+extension AudioDiscRenderer {
     /// Joins rendered tracks into one raw `.bin` and writes the `.cue` beside it, so the disc
     /// can be burned later (Burn Disc Image) or by another app. Track 1's two-second pregap is
     /// left implied, as every burner expects; later pauses are written as silence and marked
     /// with INDEX 00.
     public static func writeBinCue(
-        _ tracks: [KroutonRenderedAudioTrack],
+        _ tracks: [RenderedAudioTrack],
         project: AudioProject,
         cueURL: URL
     ) throws {
@@ -261,7 +261,7 @@ extension KroutonAudioDiscRenderer {
             String(format: "%02d:%02d:%02d", frames / 4500, (frames / 75) % 60, frames % 75)
         }
         func quoted(_ text: String) -> String {
-            "\"" + KroutonCDTextSanitizer.sanitize(text).replacingOccurrences(of: "\"", with: "'") + "\""
+            "\"" + CDTextSanitizer.sanitize(text).replacingOccurrences(of: "\"", with: "'") + "\""
         }
 
         var lines: [String] = []
@@ -275,7 +275,7 @@ extension KroutonAudioDiscRenderer {
         var position: Int64 = 0
         for track in tracks {
             lines.append(String(format: "  TRACK %02d AUDIO", track.number))
-            let isrc = KroutonCDTextSanitizer.sanitizeISRC(track.isrc)
+            let isrc = CDTextSanitizer.sanitizeISRC(track.isrc)
             if isrc.count == 12 { lines.append("    ISRC \(isrc)") }
             if project.writeCDText {
                 if !track.title.isEmpty { lines.append("    TITLE \(quoted(track.title))") }

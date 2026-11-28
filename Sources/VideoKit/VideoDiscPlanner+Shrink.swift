@@ -3,7 +3,7 @@ import Foundation
 // MARK: - DVD-9 -> DVD-5 Shrink
 
 /// Why a shrink couldn't run. The descriptions are for the user.
-public enum KroutonVideoShrinkError: Error, LocalizedError, Sendable, Equatable {
+public enum VideoShrinkError: Error, LocalizedError, Sendable, Equatable {
     case requantizationUnavailable(sourceBytes: Int64, dvd5Bytes: Int64)
     case transcodeFailed(exitCode: Int32)
 
@@ -51,7 +51,7 @@ extension VideoDiscPlanner {
         sourceVideoTSDirectory: URL,
         outputVideoTSDirectory: URL,
         preserveMenus: Bool
-    ) throws -> KroutonDVD9ShrinkPlan {
+    ) throws -> DVD9ShrinkPlan {
         let fm = FileManager.default
         let entries = try fm.contentsOfDirectory(
             at: sourceVideoTSDirectory,
@@ -97,7 +97,7 @@ extension VideoDiscPlanner {
         }
 
         guard let ffmpegURL = DVDVideoIFORelinker.locateFFmpegExecutable() else {
-            throw KroutonVideoShrinkError.requantizationUnavailable(
+            throw VideoShrinkError.requantizationUnavailable(
                 sourceBytes: mainBytes + menuBytes, dvd5Bytes: plan.targetUsableDVD5Bytes
             )
         }

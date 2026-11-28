@@ -12,14 +12,14 @@ private struct Card: BurnPoolCard, Equatable {
     let id = UUID()
     var isPooledBurner = true
     var targetDriveID: String
-    var assignedPoolTicket: KroutonPoolBurnTicket?
-    var pendingApprovalTicket: KroutonPoolBurnTicket?
+    var assignedPoolTicket: PoolBurnTicket?
+    var pendingApprovalTicket: PoolBurnTicket?
     var spannedDiscNumber: Int?
     var completedCopies = 0
 }
 
-private func tickets(discs: Int, copies: Int) -> [KroutonPoolBurnTicket] {
-    KroutonDrivePoolState.buildTickets(spannedVolumeLabels: (1...discs).map { "DISC_\($0)" },
+private func tickets(discs: Int, copies: Int) -> [PoolBurnTicket] {
+    DrivePoolState.buildTickets(spannedVolumeLabels: (1...discs).map { "DISC_\($0)" },
                                        perDiscBytes: [700_000_000], totalCopies: copies)
 }
 
@@ -108,7 +108,7 @@ final class BurnCoordinatorTests: XCTestCase {
         var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
         pool.fill(with: tickets(discs: 1, copies: 3))
         let before = pool.cards
-        let step = KroutonBurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 3, succeeded: false, pool: &pool,
+        let step = BurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 3, succeeded: false, pool: &pool,
                                                         mode: .autoAssign, autoLoadNextDisc: true)
         XCTAssertEqual(step, .finished)
         XCTAssertEqual(pool.cards, before)
@@ -117,7 +117,7 @@ final class BurnCoordinatorTests: XCTestCase {
     @MainActor func testPoolWithAutoLoadWaitsForTheNextBlank() {
         var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
         pool.fill(with: tickets(discs: 1, copies: 3))
-        let step = KroutonBurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 3, succeeded: true, pool: &pool,
+        let step = BurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 3, succeeded: true, pool: &pool,
                                                         mode: .autoAssign, autoLoadNextDisc: true)
         XCTAssertEqual(step, .waitForNextBlank(completedCopy: 1, totalCopies: 3))
         XCTAssertEqual(pool.cards[0].assignedPoolTicket?.copyNumber, 2)
@@ -126,7 +126,7 @@ final class BurnCoordinatorTests: XCTestCase {
     @MainActor func testPoolWithoutAutoLoadOnlyAdvances() {
         var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
         pool.fill(with: tickets(discs: 1, copies: 2))
-        let step = KroutonBurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 2, succeeded: true, pool: &pool,
+        let step = BurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 2, succeeded: true, pool: &pool,
                                                         mode: .autoAssign, autoLoadNextDisc: false)
         XCTAssertEqual(step, .finished)
         XCTAssertEqual(pool.cards[0].assignedPoolTicket?.copyNumber, 2)
@@ -135,7 +135,7 @@ final class BurnCoordinatorTests: XCTestCase {
     @MainActor func testAskOperatorNeverStartsTheNextDiscOnItsOwn() {
         var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
         pool.fill(with: tickets(discs: 2, copies: 1))
-        let step = KroutonBurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 1, succeeded: true, pool: &pool,
+        let step = BurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 1, succeeded: true, pool: &pool,
                                                         mode: .askOperator, autoLoadNextDisc: true)
         XCTAssertEqual(step, .finished)
         XCTAssertEqual(pool.cards[0].pendingApprovalTicket?.spannedDiscNumber, 2)
@@ -143,9 +143,9 @@ final class BurnCoordinatorTests: XCTestCase {
 
     @MainActor func testCopiesWithoutAPoolCountUpThenReset() {
         var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
-        var steps: [KroutonAfterBurnStep] = []
+        var steps: [AfterBurnStep] = []
         for _ in 0..<3 {
-            steps.append(KroutonBurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 3, succeeded: true, pool: &pool,
+            steps.append(BurnCoordinator.stepAfterBurn(of: pool.cards[0], copiesToBurn: 3, succeeded: true, pool: &pool,
                                                               mode: .autoAssign, autoLoadNextDisc: true))
         }
         XCTAssertEqual(steps, [.waitForNextBlank(completedCopy: 1, totalCopies: 3),
@@ -154,13 +154,13 @@ final class BurnCoordinatorTests: XCTestCase {
     }
 
     @MainActor func testASetCantStartWhileTheDriveBankIsBusy() {
-        let coordinator = KroutonBurnCoordinator()
+        let coordinator = BurnCoordinator()
         XCTAssertFalse(coordinator.beginSet(title: "Photos", driveBankIsBusy: true) == nil)
         XCTAssertFalse(coordinator.isSetRunning)
     }
 
     @MainActor func testOnlyOneSetAtATime() {
-        let coordinator = KroutonBurnCoordinator()
+        let coordinator = BurnCoordinator()
         XCTAssertTrue(coordinator.beginSet(title: "Photos", driveBankIsBusy: false) == nil)
         XCTAssertTrue(coordinator.isSetRunning)
         XCTAssertFalse(coordinator.beginSet(title: "Music", driveBankIsBusy: false) == nil)
