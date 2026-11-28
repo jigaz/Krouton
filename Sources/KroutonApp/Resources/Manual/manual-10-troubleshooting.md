@@ -21,7 +21,7 @@ Open Settings with ⌘,. The search field at the top finds a setting by any word
 - Your session, restored at launch: ~/Library/Application Support/app.krouton/Sessions.
 - Temporary staging for burns: in your Caches folder; Krouton removes it after each burn.
 - Audio rips: ~/Music/Krouton Rips.
-- Keys for Krouton Servers: in your login keychain.
+- Keys for Krouton Servers, and the list of servers you paired with: in your login keychain.
 
 ## A project or session from another version
 

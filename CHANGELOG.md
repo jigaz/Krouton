@@ -30,6 +30,8 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- Krouton Server: pairing v1.1. The pairing transcript covers the connection's TLS exporter and both sides sign it with their Ed25519 identity, so a computer can no longer pair in another Mac's name or relay a pairing between two connections. Pairing a new identity never removes another Mac's record. Krouton and krouton-server both refuse pairing v1 with a message to update; servers paired before keep working. New shared vectors: `Vectors/krsp-pairing-v1.1.txt`.
+- App: the list of paired Krouton Servers (each one's TLS pin and identity) moves from UserDefaults to the keychain on first launch, and the old copy is deleted.
 - Code: type and file names say what things are. The baking theme is gone (`DestinationCard`, `DriveController`, `LabelTemplate`, `AppearanceMode`, `IconStyle`, `SidebarGroup`, …), types inside a module drop the `Krouton` prefix, and crowded files are split into files named for what they hold. Saved settings and project files are unaffected. See `dev-notes/naming-and-structure.md`. (#31, #34–#39)
 - CI: the macOS jobs build and check with Xcode 27.2 and Swift 6.4 on the `xcode-27` runner image (`Scripts/ci-select-xcode.sh`), with warnings as errors. (#16)
 - Package: `KroutonApp` is now a library. `swift run Krouton` starts it through the new `KroutonMain` target, and the Xcode project's app target through `XcodeHost/App`. (#17)

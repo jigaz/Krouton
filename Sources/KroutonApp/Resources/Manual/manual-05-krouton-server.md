@@ -23,7 +23,9 @@ Follow the instructions at krouton.app/server for your kind of computer. In shor
 2. In Krouton, open **Settings** (⌘,) and go to **Burners & Network**. Under **Krouton Servers (Burners on Other Computers)**, nearby servers are listed under **Nearby, not paired**. Choose yours and click **Connect**. If it isn't listed, use **Pair by Address** and type its name or IP address, for example burner.local or 192.168.1.20.
 3. Both screens show a six-digit code. If they match, click **The Codes Match** in Krouton and type y on the server. If they don't, click **The Codes Differ**: something between the two computers isn't what it seems, and nothing is saved.
 
-Pairing happens once. From then on the two computers recognise each other by their keys. There are no passwords or accounts.
+Pairing happens once. From then on the two computers recognise each other by their keys. There are no passwords or accounts. While pairing, each side also proves it holds the key it presents, over the very connection the code was made on, so another computer can't pair in this Mac's name.
+
+This version of Krouton pairs only with a Krouton Server from November 2026 or later, and that server pairs only with this version of Krouton or later. If pairing says the other side is too old, update it and pair again. Servers you paired before keep working without pairing again.
 
 ## Burning on the server
 

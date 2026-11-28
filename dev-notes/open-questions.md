@@ -43,8 +43,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
 | 17 | Ship Krouton.app from the Xcode project | Open | Developer ID certificate | Owner |
 | 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Open | A DVD-9 with chapters; a player | Owner |
-| 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
-| 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
+| 19 | Pairing doesn't prove the identity key | Implemented in PR (agent/pairing-v11); owner to confirm v1 refusal | No hardware | Owner |
+| 20 | Paired-server pins in UserDefaults | Implemented in PR (agent/pairing-v11) | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
@@ -243,13 +243,19 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner, whether to ship it as experimental or hide it until fixed.
 
 ### 19. Pairing doesn't prove the identity key or bind the TLS session
-- **Status:** open (found 2026-11-28).
+- **Status:** implemented on branch `agent/pairing-v11` (2026-11-28), waiting for the owner's review. What was done:
+  - Pairing v1.1: `pairStart`/`pairCommit` carry `"version": "1.1"`. The transcript hash is `SHA256("krouton-spool-pairing-v1.1" ‖ TLS exporter ‖ app hello ‖ server hello)`, with the exporter the session proof already uses (label `EXPORTER-krouton-spool-session`, no context, 32 bytes: rustls `export_keying_material` and `sec_protocol_metadata_create_secret`). Each side signs `"krouton-spool-pairing-v1.1|" ‖ role ‖ "|" ‖ hash` with its Ed25519 identity: the server in its `pairHello` reveal (the app verifies before showing the code), the app in `pairConfirm` (the server verifies before storing anything, and tells the operator if it fails).
+  - Pairing v1 is **refused** in both directions with a message to update (not kept for a release as first proposed): an attacker can always choose v1, so accepting it keeps the hole open, and existing pairings don't need it, since session `auth` is unchanged. A v1 attempt doesn't touch the operator's pairing window.
+  - `ClientStore::upsert` replaces only a record of the same identity (proven by the signature) and refuses a TLS key already paired to another identity; it never drops another Mac's record.
+  - Vectors: `krsp-control-v1.txt` regenerated; new `Vectors/krsp-pairing-v1.1.txt` (`KRSP_WRITE_PAIRING_VECTORS=1 cargo test -p krouton-server pairing_vectors`), cross-checked with pyca/cryptography, checked by `krsp/tests/golden.rs` and Suite 29; the v1-only `pairing.salt/code/key` lines left `krsp-golden-v1.txt`. Spec: `control.rs`, `pairing.rs`, `krouton-server/README.md`.
+- **Left:** the owner confirms refusing v1 outright. CLAUDE.md's vector list doesn't yet name the new regeneration command (README does). Not covered by a test: a pairing over the real rustls/Network.framework TLS pair (the end-to-end tests stand in for TLS).
 - **Known:** `krouton-server/crates/krsp/src/pairing.rs` `transcript_salt` hashes the two hellos (identity public key, ephemeral key, nonce), and Swift's `SpoolPairing.complete` derives the code from the same transcript. Nothing signs the transcript with the identity private key, and the TLS exporter isn't part of it. So during an open pairing window, a client can present another Mac's identity public key; once the operator confirms the code, `ClientStore::upsert` (`server-core/src/clients.rs`) replaces the real Mac's record, which unpairs it (jobs are keyed by identity, so it also takes over that Mac's job ownership, though it can't sign later sessions as that Mac). A relay between two TLS sessions is likewise not ruled out by the transcript itself.
 - **Proposal (protocol v1.1):** add the TLS exporter to the transcript salt on both sides, and have each side sign the transcript hash with its identity key in the confirm step; the server rejects a pairing whose signature doesn't verify. Keep v1 accepted for one release, behind a version check. Regenerate `Vectors/krsp-control-v1.txt` (or a `-v1.1` file) and add a Swift/Rust vector for the new transcript.
 - **Who decides:** Owner: the version bump and how long v1 pairing stays accepted.
 
 ### 20. Paired-server pins live in UserDefaults
-- **Status:** open (found 2026-11-28).
+- **Status:** implemented on branch `agent/pairing-v11` (2026-11-28). `SpoolPairedServerStore` keeps the list as one generic-password item (service `app.krouton.spool`, account `paired-servers`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, like `SpoolClientIdentity`'s identity). The first load moves the UserDefaults copy over and deletes it; the item is written even when empty, so UserDefaults is never read again (a list planted there later is ignored and removed). A locked keychain leaves the old copy for the next launch. Settings › Storage & Reset › Forget All Servers also empties the item (`removeAll`). Public API kept (`load`/`save`, plus a `vault:` parameter for tests). Suite 27 checks migration with an in-memory vault.
+- **Left:** if the keychain can't be read at launch the list shows empty for that run, and pairing a server then would overwrite the stored list with just that server.
 - **Known:** `NetworkSpool/SpoolServerDirectory.swift` (about line 42) saves the paired servers, including the TLS pin and identity each burn trusts, as JSON in `UserDefaults` (`app.krouton.pairedBurnServers`). Any process running as the user can rewrite that plist and point Krouton at a server of its choosing. The client's own private keys are a separate question (`SpoolClientIdentity`).
 - **Proposal:** keep the list in the keychain (one generic-password item, or one per server, with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), migrate the UserDefaults copy on first launch and delete it. This keeps working on iOS, so the portable-core rule holds.
 - **Answer by:** check where `SpoolClientIdentity` keeps its keys, and do both together.

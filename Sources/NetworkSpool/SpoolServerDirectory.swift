@@ -1,11 +1,13 @@
 import Foundation
 import Network
 import OpticalCore
+import Security
 
 // MARK: - Paired Servers
 
-/// A Krouton Server this Mac has paired with. Only public material is stored (the server's TLS key
-/// pin and Ed25519 identity), so `UserDefaults` is an appropriate home.
+/// A Krouton Server this Mac has paired with: the TLS key pin and Ed25519 identity every burn to
+/// it trusts. `SpoolPairedServerStore` keeps the list in the keychain, where another process
+/// running as the user can't quietly rewrite it to point Krouton at a server of its choosing.
 public struct SpoolPairedServer: Codable, Sendable, Equatable, Identifiable {
     /// The server's node ID.
     public let nodeID: String
@@ -37,22 +39,125 @@ public struct SpoolPairedServer: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Saves the paired servers in `UserDefaults` as JSON.
+/// Keeps the paired servers in the keychain as one JSON item (service `app.krouton.spool`, account
+/// `paired-servers`, this device only, readable after first unlock), next to this Mac's own keys
+/// (`SpoolClientIdentity`). Versions before 2026-11 kept them in `UserDefaults`; the first load
+/// moves that copy into the keychain and deletes it, and after that `UserDefaults` is never read.
 public enum SpoolPairedServerStore {
-    static let defaultsKey = "app.krouton.pairedBurnServers"
+    /// Where the list's bytes live: the keychain in the app, memory in `krouton-verify`.
+    public struct Vault: Sendable {
+        /// What reading the item found.
+        public enum Read: Sendable, Equatable {
+            /// The stored bytes.
+            case found(Data)
+            /// No item yet.
+            case missing
+            /// The keychain refused (locked, or another error), with its status.
+            case failed(OSStatus)
+        }
 
-    /// The saved servers; empty when there are none or they can't be read.
-    public static func load(from defaults: UserDefaults = .standard) -> [SpoolPairedServer] {
-        guard let data = defaults.data(forKey: defaultsKey),
-              let servers = try? JSONDecoder().decode([SpoolPairedServer].self, from: data) else { return [] }
-        return servers
+        let read: @Sendable () -> Read
+        let write: @Sendable (Data) -> Bool
+        let delete: @Sendable () -> Bool
+
+        public init(read: @escaping @Sendable () -> Read, write: @escaping @Sendable (Data) -> Bool,
+                    delete: @escaping @Sendable () -> Bool) {
+            self.read = read
+            self.write = write
+            self.delete = delete
+        }
+
+        /// The keychain item.
+        public static let keychain = Vault(read: { SpoolPairedServerStore.readKeychain() },
+                                           write: { SpoolPairedServerStore.writeKeychain($0) },
+                                           delete: { SpoolPairedServerStore.deleteKeychain() })
+    }
+
+    /// Where versions before 2026-11 kept the list.
+    static let legacyDefaultsKey = "app.krouton.pairedBurnServers"
+    static let service = "app.krouton.spool"
+    static let account = "paired-servers"
+
+    // MARK: - Load, Save, Remove
+
+    /// The saved servers; empty when there are none or they can't be read. Moves a list left in
+    /// `defaults` by an older version into `vault` once, then deletes it there.
+    public static func load(from defaults: UserDefaults = .standard, vault: Vault = .keychain) -> [SpoolPairedServer] {
+        switch vault.read() {
+        case .found(let data):
+            // A list in UserDefaults now is a leftover, or planted: never trusted.
+            defaults.removeObject(forKey: legacyDefaultsKey)
+            return decode(data)
+        case .failed:
+            // Leave any old copy alone so a later launch can still move it.
+            return []
+        case .missing:
+            let servers = defaults.data(forKey: legacyDefaultsKey).map(decode) ?? []
+            // Written even when empty, so the keychain item exists from now on and UserDefaults
+            // is never consulted again.
+            if let data = try? JSONEncoder().encode(servers), vault.write(data) {
+                defaults.removeObject(forKey: legacyDefaultsKey)
+            }
+            return servers
+        }
     }
 
     /// Saves `servers`, replacing the list.
-    public static func save(_ servers: [SpoolPairedServer], to defaults: UserDefaults = .standard) {
-        if let data = try? JSONEncoder().encode(servers) {
-            defaults.set(data, forKey: defaultsKey)
+    /// - Returns: false if the keychain refused.
+    @discardableResult
+    public static func save(_ servers: [SpoolPairedServer], to defaults: UserDefaults = .standard,
+                            vault: Vault = .keychain) -> Bool {
+        guard let data = try? JSONEncoder().encode(servers), vault.write(data) else { return false }
+        defaults.removeObject(forKey: legacyDefaultsKey)
+        return true
+    }
+
+    /// Forgets every paired server: an empty list in `vault`, and no old copy in `defaults`.
+    /// - Returns: false if the keychain refused.
+    @discardableResult
+    public static func removeAll(from defaults: UserDefaults = .standard, vault: Vault = .keychain) -> Bool {
+        defaults.removeObject(forKey: legacyDefaultsKey)
+        return save([], to: defaults, vault: vault) || vault.delete()
+    }
+
+    static func decode(_ data: Data) -> [SpoolPairedServer] {
+        (try? JSONDecoder().decode([SpoolPairedServer].self, from: data)) ?? []
+    }
+
+    // MARK: - Keychain
+
+    static var itemQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static func readKeychain() -> Vault.Read {
+        var query = itemQuery
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        switch status {
+        case errSecSuccess: return (result as? Data).map(Vault.Read.found) ?? .failed(errSecDecode)
+        case errSecItemNotFound: return .missing
+        default: return .failed(status)
         }
+    }
+
+    static func writeKeychain(_ data: Data) -> Bool {
+        let updated = SecItemUpdate(itemQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updated == errSecSuccess { return true }
+        guard updated == errSecItemNotFound else { return false }
+        var add = itemQuery
+        add[kSecAttrLabel as String] = "Krouton Paired Burn Servers"
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        add[kSecValueData as String] = data
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func deleteKeychain() -> Bool {
+        let status = SecItemDelete(itemQuery as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
 

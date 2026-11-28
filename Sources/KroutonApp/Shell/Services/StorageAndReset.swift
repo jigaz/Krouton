@@ -158,6 +158,9 @@ enum StorageAndReset {
     static func forgetAllServers() async {
         let client = SpoolRemoteNodeClient.shared
         for server in client.pairedServers { await client.forgetServer(server.nodeID) }
+        // Also clears what the client couldn't load (a keychain that was locked at launch) and
+        // any copy an older version left in UserDefaults.
+        SpoolPairedServerStore.removeAll()
     }
 
     /// Forgets the servers and makes this Mac a new identity, so no server recognises it.
