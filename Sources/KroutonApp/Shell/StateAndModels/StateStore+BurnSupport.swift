@@ -172,11 +172,12 @@ extension StateStore {
         let isTemporary = output == nil
         do {
             // Walking a 100 GB BDMV folder and writing the image both stay off the main actor.
-            try await Task.detached(priority: .userInitiated) { () throws -> Void in
+            // Abort cancels the calling task, which stops the writer part-way.
+            try await StateStore.cancellableDetached {
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 if isTemporary { try StateStore.ensureScratchSpace(for: StateStore.folderBytes(root)) }
                 _ = try UDFImageWriter.build(folder: root, output: target, label: label, leaveOut: BDMVFolderCheck.leftOut)
-            }.value
+            }
         } catch {
             // The temporary folder is the caller's to remove only once this returns it.
             if isTemporary { try? FileManager.default.removeItem(at: target.deletingLastPathComponent()) }

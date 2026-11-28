@@ -5,6 +5,7 @@ import CryptoKit
 import Foundation
 import IOKit
 import IOKit.storage
+import ImageKit
 import OpticalCore
 import SwiftUI
 
@@ -147,8 +148,11 @@ extension DriveController {
         outputPathString: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
-        // hdiutil can't be stopped part-way: the bank stays busy until it ends, even after Abort.
+        // The bank stays busy until hdiutil ends; Abort stops it (SIGTERM, then SIGKILL).
         holdBankWork()
+        let cancellation = ImageBuildCancellation()
+        let abortToken = addAbortHandler { cancellation.cancel() }
+        defer { removeAbortHandler(abortToken) }
         jobStartTime = Date()
         speedSamples = []
         activeJobPhase = "Staging Hybrid Volume Tree..."
@@ -183,16 +187,19 @@ extension DriveController {
                 outputPath: expandedPath, sourcePath: tempRoot.path, volumeTitle: volumeTitle, compress: compressImage
             )
 
-            let status = try await Task.detached { () -> Int32 in
-                let proc = Process()
-                proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-                proc.arguments = args
-                proc.standardInput = FileHandle.nullDevice
-                proc.standardOutput = FileHandle.nullDevice
-                try proc.run()
-                proc.waitUntilExit()
-                return proc.terminationStatus
-            }.value
+            let status: Int32
+            do {
+                status = try await ImageToolProcess.runInBackground(
+                    executableURL: URL(fileURLWithPath: "/usr/bin/hdiutil"), arguments: args, cancellation: cancellation)
+            } catch is CancellationError {
+                // Abort: hdiutil was stopped (or never started); what it wrote is removed.
+                for partial in [expandedPath, expandedPath + ".cdr", expandedPath + ".dmg"] {
+                    try? fm.removeItem(atPath: partial)
+                }
+                Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
+                releaseBankWork()
+                return imageAbortedReport(volumeTitle: volumeTitle, outputPath: expandedPath)
+            }
 
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
             let secs = max(1, Int(Date().timeIntervalSince(jobStartTime)))
@@ -265,4 +272,27 @@ extension DriveController {
         }
     }
 
+    /// The report after Abort stopped `hdiutil` building a Disc Image File.
+    private func imageAbortedReport(volumeTitle: String, outputPath: String) -> BurnSessionReport {
+        activeJobPhase = "Operation Aborted by User"
+        activeJobDetail = ""
+        activeJobProgress = 0
+        let report = BurnSessionReport(
+            isSuccess: false,
+            title: "Burn Aborted",
+            summary: "Abort stopped hdiutil while it was building \((outputPath as NSString).lastPathComponent). The unfinished image was deleted.",
+            driveModel: "Apple DiskImages Engine",
+            firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
+            mediaFormattedName: "Virtual Image",
+            volumeName: volumeTitle,
+            sectorsWrittenLBA: 0,
+            bytesWritten: 0,
+            averageSpeedText: "—",
+            peakSpeedText: "—",
+            elapsedDurationText: "00:00",
+            diagnosticAdvice: "Nothing was written to a disc. Create the image again when you're ready."
+        )
+        completionReport = report
+        return report
+    }
 }

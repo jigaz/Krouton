@@ -32,7 +32,7 @@ The pool header switches between:
 
 Turn on **Auto-Load Next Disc** in Settings › Burners & Network to make a hands-free duplicator: Krouton ejects each finished disc and starts the next as soon as you put a fresh blank in.
 
-If another job has the drives when the countdown ends, such as the next card of **Run All**, the copy waits for it and starts when it finishes; the card says so. **Abort** while it waits, or **Cancel Batch**, ends the run. Krouton builds a disc image (UDF, HFS or Blu-ray), an audio CD's tracks or an MP3 CD's folder once for all of a card's copies, and builds it again only if the files or the settings it was made from change. It is deleted when the last copy is done or the run is cancelled.
+If another job has the drives when the countdown ends, the copy waits for it and starts when it finishes; the card says so. **Abort** while it waits, or **Cancel Batch**, ends the run. With **Run All**, a later card doesn't take a drive whose copies are still running, so it never burns on the blank meant for the next copy: it waits until the last copy is done (or the run is cancelled). A card set to any drive uses another drive instead, a blank one first. Krouton builds a disc image (UDF, HFS or Blu-ray), an audio CD's tracks or an MP3 CD's folder once for all of a card's copies, and builds it again only if the files or the settings it was made from change. It is deleted when the last copy is done or the run is cancelled.
 
 Several USB burners on one Mac compete for power and bandwidth. Krouton starts them 10 seconds apart, so their laser calibrations don't all draw power at once, and holds back the next drive while one that is already burning runs short of data.
 
@@ -56,4 +56,4 @@ A quality grade needs a C1/C2 error scan of the disc, which few drives can do an
 
 ## Stopping
 
-**Disc › Abort Active Operation** (⌘.) stops what Krouton is doing. Stopping during a burn usually leaves the disc unusable. A rewritable disc can be erased and used again.
+**Disc › Abort Active Operation** (⌘.) stops what Krouton is doing. Stopping during a burn usually leaves the disc unusable. A rewritable disc can be erased and used again. While Krouton is still building the disc image for a burn, or for a Disc Image File card, Abort stops the build at once and deletes the unfinished image; the report says **Burn Aborted** and nothing is written.

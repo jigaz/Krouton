@@ -12,7 +12,40 @@ extension DriveController {
     /// its steps, when there was nothing for the drive to stop.
     public func abortActiveBurn() {
         abortRequestCount += 1
+        // Bank work that can be stopped part-way (an image tool, an image being built) stops now.
+        for handler in Array(abortHandlers.values) { handler() }
         stopActiveOperation()
+    }
+
+    // MARK: - Stopping Bank Work Part-Way
+
+    /// Calls `handler` when Abort is chosen, until `removeAbortHandler` is called with the
+    /// returned token. Use it for bank work that can stop part-way, such as `hdiutil`
+    /// (`ImageBuildCancellation.cancel`).
+    public func addAbortHandler(_ handler: @escaping @MainActor () -> Void) -> UUID {
+        let token = UUID()
+        abortHandlers[token] = handler
+        return token
+    }
+
+    /// Stops calling the handler `addAbortHandler` returned `token` for.
+    public func removeAbortHandler(_ token: UUID) {
+        abortHandlers[token] = nil
+    }
+
+    /// Runs `work` in a task of its own that Abort cancels, and waits for it. Cancelling that
+    /// task stops `hdiutil` run through ImageKit (`HybridImageBuilder.build`,
+    /// `ImageToolProcess.runInBackground`) and Krouton's image writers part-way, when their
+    /// workers pass the cancellation on. Cancelling the calling task cancels `work` too.
+    public func cancelOnAbort<T: Sendable>(_ work: @escaping @MainActor @Sendable () async -> T) async -> T {
+        let task = Task { @MainActor in await work() }
+        let token = addAbortHandler { task.cancel() }
+        defer { removeAbortHandler(token) }
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     /// Shows the bank as busy while the app builds what a burn will write (a disc image, an

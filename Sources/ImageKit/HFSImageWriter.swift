@@ -68,10 +68,14 @@ public enum HFSImageWriter {
     // MARK: - Build
 
     /// Writes `folder` as an HFS volume named `label` inside an Apple Partition Map at `output`.
-    /// `now` and `timeZone` set the volume's dates, so tests are repeatable.
+    /// `now` and `timeZone` set the volume's dates, so tests are repeatable. `isCancelled` is
+    /// checked before each file and each megabyte; by default it is the calling task's
+    /// cancellation, so cancelling the task stops the build, removes the partial image and
+    /// throws `CancellationError`.
     @discardableResult
     public static func build(folder: URL, output: URL, label: String,
-                             now: Date = Date(), timeZone: TimeZone = .current) throws -> Built {
+                             now: Date = Date(), timeZone: TimeZone = .current,
+                             isCancelled: () -> Bool = { Task.isCancelled }) throws -> Built {
         let stamp = macTime(now, timeZone)
         var items = [Item(name: macName(label, limit: 27, fallback: "Untitled"), url: folder, isDir: true, parent: 0, cnid: 2)]
         try scan(folder, parent: 0, into: &items, timeZone: timeZone)
@@ -114,9 +118,47 @@ public enum HFSImageWriter {
         let extents = try HFSBTree.build(records: [], maxKeyLength: 7, nodeCount: Int(extentsBlocks * blockSize / 512))
 
         // Write.
+        if isCancelled() { throw CancellationError() }
         FileManager.default.createFile(atPath: output.path, contents: nil)
-        let out = try FileHandle(forWritingTo: output)
-        defer { try? out.close() }
+        do {
+            let out = try FileHandle(forWritingTo: output)
+            defer { try? out.close() }
+            try write(items, to: out, catalog: catalog, extents: extents,
+                      geometry: Geometry(blockSize: blockSize, totalBlocks: totalBlocks, usedBlocks: Int(next),
+                                         bitmapSectors: bitmapSectors, firstBlockSector: firstBlockSector,
+                                         volumeSectors: volumeSectors, imageSectors: imageSectors,
+                                         extentsBlocks: extentsBlocks, catalogBlocks: catalogBlocks),
+                      stamp: stamp, isCancelled: isCancelled)
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            throw error
+        }
+        let files = items.filter { !$0.isDir }.count
+        return Built(bytes: imageSectors * 512, files: files, folders: items.count - files - 1)
+    }
+
+    // MARK: - Writing
+
+    /// Where the volume's parts go, worked out by `build`.
+    struct Geometry {
+        var blockSize: UInt64
+        var totalBlocks: UInt64
+        var usedBlocks: Int
+        var bitmapSectors: Int
+        var firstBlockSector: UInt64
+        var volumeSectors: UInt64
+        var imageSectors: UInt64
+        var extentsBlocks: UInt64
+        var catalogBlocks: UInt64
+    }
+
+    /// Writes the partition map, the volume's bitmap, B-trees, forks and master directory blocks.
+    static func write(_ items: [Item], to out: FileHandle, catalog: [UInt8], extents: [UInt8], geometry g: Geometry,
+                      stamp: UInt32, isCancelled: () -> Bool) throws {
+        let blockSize = g.blockSize, totalBlocks = g.totalBlocks, usedBlocks = g.usedBlocks
+        let bitmapSectors = g.bitmapSectors, firstBlockSector = g.firstBlockSector
+        let volumeSectors = g.volumeSectors, imageSectors = g.imageSectors
+        let extentsBlocks = g.extentsBlocks, catalogBlocks = g.catalogBlocks
         try out.truncate(atOffset: imageSectors * 512)
         let base = UInt64(mapBlocks) * 512
         func put(_ offset: UInt64, _ bytes: [UInt8]) throws {
@@ -127,7 +169,6 @@ public enum HFSImageWriter {
         try put(512, mapEntry(count: 2, start: 1, length: UInt32(mapBlocks - 1), name: "Apple", type: "Apple_partition_map", status: 0x3))
         try put(1024, mapEntry(count: 2, start: UInt32(mapBlocks), length: UInt32(volumeSectors), name: "Krouton",
                                type: "Apple_HFS", status: 0x4000_0033))
-        let usedBlocks = Int(next)
         var bitmap = [UInt8](repeating: 0, count: bitmapSectors * 512)
         for b in 0..<usedBlocks { bitmap[b / 8] |= 0x80 >> UInt8(b % 8) }
         try put(base + 3 * 512, bitmap)
@@ -135,7 +176,10 @@ public enum HFSImageWriter {
         try put(blockOffset(0), extents)
         try put(blockOffset(extentsBlocks), catalog)
         for item in items where !item.isDir {
-            if item.dataLength > 0 { try copy(item.url, to: out, at: blockOffset(item.dataStart), length: item.dataLength) }
+            if isCancelled() { throw CancellationError() }
+            if item.dataLength > 0 {
+                try copy(item.url, to: out, at: blockOffset(item.dataStart), length: item.dataLength, isCancelled: isCancelled)
+            }
             if !item.resource.isEmpty { try put(blockOffset(item.resourceStart), item.resource) }
         }
         let systemFolder = blessedFolder(items)
@@ -147,8 +191,6 @@ public enum HFSImageWriter {
         if let systemFolder { mdb.replaceSubrange(92..<96, with: ByteOrder.be32(items[systemFolder].cnid)) }
         try put(base + 2 * 512, mdb)
         try put(base + (volumeSectors - 2) * 512, mdb)
-        let files = items.filter { !$0.isDir }.count
-        return Built(bytes: imageSectors * 512, files: files, folders: items.count - files - 1)
     }
 
     // MARK: - System Folder
@@ -234,12 +276,14 @@ public enum HFSImageWriter {
         return read == size ? buffer : nil
     }
 
-    static func copy(_ url: URL, to out: FileHandle, at offset: UInt64, length: UInt64) throws {
+    static func copy(_ url: URL, to out: FileHandle, at offset: UInt64, length: UInt64,
+                     isCancelled: () -> Bool = { false }) throws {
         guard let input = try? FileHandle(forReadingFrom: url) else { throw HFSError.unreadable(url.lastPathComponent) }
         defer { try? input.close() }
         try out.seek(toOffset: offset)
         var left = length
         while left > 0, let chunk = try input.read(upToCount: Int(min(left, 1 << 20))), !chunk.isEmpty {
+            if isCancelled() { throw CancellationError() }
             try out.write(contentsOf: chunk)
             left -= UInt64(chunk.count)
         }

@@ -25,10 +25,20 @@ extension StateStore {
                 title: "Burners in Use")
             return
         }
-        // Building an image can take many minutes; the bank shows it as busy, so Abort works then too.
+        // Building an image can take many minutes; the bank shows it as busy, and Abort cancels the
+        // build part-way (hdiutil is stopped, Krouton's writers stop between megabytes).
         let abortCount = driveController.beginPreparingBurn("Preparing \(discVolumeTitle) for the Disc...")
-        let outcome = await preparedOrKept(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController)
+        let outcome = await driveController.cancelOnAbort { [self] in
+            await self.preparedOrKept(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController)
+        }
         driveController.endPreparingBurn(since: abortCount)
+        if driveController.abortRequestCount != abortCount {
+            preparedBurnCache.discard(cardID: target.id)
+            outcome?.prepared.removeTemporaryFolder()
+            driveController.completionReport = refusalReport(
+                "The burn was stopped while the disc was being prepared. Nothing was written.", title: "Burn Aborted")
+            return
+        }
         guard let outcome else {
             preparedBurnCache.discard(cardID: target.id)
             return
@@ -44,11 +54,6 @@ extension StateStore {
                 preparedBurnCache.discard(cardID: target.id)
                 prepared.removeTemporaryFolder()
             }
-        }
-        if driveController.abortRequestCount != abortCount {
-            driveController.completionReport = refusalReport(
-                "The burn was stopped while the disc was being prepared. Nothing was written.", title: "Burn Aborted")
-            return
         }
         // The drives weren't polled while the bank was busy; the blank may have been swapped.
         driveController.refreshDrives()
@@ -92,10 +97,13 @@ extension StateStore {
             countdownSeconds: autoLoadCountdownSeconds,
             onFireNextCopy: { [weak self] in
                 guard let self else { return }
-                guard let updatedItem = self.destinationQueue.first(where: { $0.id == cardID }) else {
+                guard var updatedItem = self.destinationQueue.first(where: { $0.id == cardID }) else {
                     self.preparedBurnCache.discard(cardID: cardID)
+                    driveController.endCopyRun(for: driveKey)
                     return
                 }
+                // The copies stay on the drive the run started on, even when the card may use any.
+                if updatedItem.targetDriveID.isEmpty { updatedItem.targetDriveID = driveKey }
                 self.executeSingleDestination(
                     updatedItem,
                     driveController: driveController,

@@ -107,7 +107,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `DecoderPath` — `MediaProbeResult` · a property
 - `HybridExtent` — `HybridLayoutPlan` · its extents
 - `HybridImageError` — `HybridImageBuilder` · thrown
-- `ImageBuildCancellation` — `HybridImageBuilder` · its cancellation token
 - `MasteringWorkspaceKind` — `OpticalWorkflowSpec` · a property
 - `ParityError` — `ParityRecoveryWriter` · thrown
 - `PolarArcGlyphPlacement` — `LabelGeometry` · returned

@@ -22,6 +22,7 @@ extension StateStore {
             // The Auto-Load monitor waits for a free bank before it starts a copy, so this is a
             // job that took the bank in the same moment. Say so rather than drop the copies.
             preparedBurnCache.discard(cardID: target.id)
+            driveController.endCopyRun(for: copyDriveKey(target, driveController))
             driveController.completionReport = refusalReport(
                 "The next copy of \(discVolumeTitle) couldn't start because the drives were busy with another job. Burn the card again for the copies that are left. Nothing was written.",
                 title: "Copy Not Started")
@@ -29,6 +30,7 @@ extension StateStore {
         }
         if stagedFiles.isEmpty && selectedCategory == .burn {
             preparedBurnCache.discard(cardID: target.id)
+            if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) }
             driveController.completionReport = BurnSessionReport(
                 isSuccess: false,
                 title: "File List Is Empty",
@@ -88,7 +90,9 @@ extension StateStore {
         Task { @MainActor in
             for id in cardIDs {
                 guard driveController.abortRequestCount == abortCount else { break }
-                guard let target = destinationQueue.first(where: { $0.id == id }) else { continue }
+                guard let card = destinationQueue.first(where: { $0.id == id }) else { continue }
+                // An Auto-Load copy run keeps its drive, and its blank, until its last copy.
+                guard let target = await waitForDrive(card, driveController: driveController, abortCount: abortCount) else { break }
                 await runTargetDestination(
                     target,
                     driveController: driveController,
@@ -103,6 +107,8 @@ extension StateStore {
         primarySelectedDrive: OpticalDriveInfo?,
         isAutoLoadedCopy: Bool = false
     ) async {
+        // A copy run ends with its last copy; one that waits for the next blank goes on.
+        defer { if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) } }
         let drvName = primarySelectedDrive?.displayName ?? "Optical Drive"
         NotificationPoster.shared.dispatchEvent(
             id: "start", title: "Optical Mastering Started", subtitle: "\(target.kind.title) • \(discVolumeTitle)",
@@ -152,19 +158,27 @@ extension StateStore {
                 let path = NSString(string: target.hardwareOrPath).expandingTildeInPath
                 let output = URL(fileURLWithPath: path).pathExtension.lowercased() == "iso"
                     ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension("iso")
-                do {
-                    let image = try await buildBluRayImage(root: root, output: output)
+                let built = await buildingImage(driveController) { [self] in
+                    try await self.buildBluRayImage(root: root, output: output)
+                }
+                switch built {
+                case nil: return
+                case .success(let image)?:
                     driveController.completionReport = refusalReport(
                         "Wrote \(image.lastPathComponent): UDF 2.50, ready to burn to a BD-R.", title: "Blu-ray Image Saved", ok: true)
-                } catch {
+                case .failure(let error)?:
                     driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Build the Blu-ray Image")
                 }
                 return
             }
+            let built = await buildingImage(driveController, discard: { made in
+                if let folder = made.folder { try? FileManager.default.removeItem(at: folder) }
+            }) { [self] in try await self.burnInputFiles() }
             let input: (files: [StagedFileEntry], folder: URL?)
-            do {
-                input = try await burnInputFiles()
-            } catch {
+            switch built {
+            case nil: return
+            case .success(let value)?: input = value
+            case .failure(let error)?:
                 driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
                 return
             }
@@ -213,6 +227,76 @@ extension StateStore {
                 "Insert an audio CD, choose Rip Audio CD under Copy, then rip again. Nothing was written.",
                 title: "No Audio CD to Rip")
         }
+    }
+
+    // MARK: - Run All and Auto-Load Copy Runs
+
+    /// The drive a card's Auto-Load copies run on: its own, or the selected one.
+    func copyDriveKey(_ card: DestinationCard, _ driveController: DriveController) -> String {
+        card.targetDriveID.isEmpty ? (driveController.selectedDrive?.id ?? "") : card.targetDriveID
+    }
+
+    /// Run All's next card, once it can start. While an Auto-Load copy run holds the card's drive
+    /// (a copy waits for its blank or burns), the card waits for that run to end, so it never
+    /// burns on the blank meant for the next copy. A card that may use any drive takes another
+    /// drive with no copy run instead, a blank one first. Any card waits while another job has
+    /// the bank. Nil when Abort was chosen meanwhile.
+    private func waitForDrive(
+        _ card: DestinationCard, driveController: DriveController, abortCount: Int
+    ) async -> DestinationCard? {
+        var announced = false
+        while driveController.abortRequestCount == abortCount {
+            var target = card
+            let drive = copyDriveKey(card, driveController)
+            let driveIsTaken = card.kind == .physicalBurner && driveController.isInCopyRun(drive)
+            if driveIsTaken, card.targetDriveID.isEmpty, let other = Self.freeDrive(driveController) {
+                target.targetDriveID = other.id
+            } else if driveIsTaken || driveController.isExecutingQueue {
+                if !announced {
+                    announced = true
+                    let name = driveController.driveForID(drive)?.displayName ?? "the drive"
+                    driveController.hardwareStatusLog = driveIsTaken
+                        ? "Run All: \(card.kind.title) waits for the Auto-Load copies on \(name) to finish."
+                        : "Run All: \(card.kind.title) waits for the current job to finish."
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                continue
+            }
+            return target
+        }
+        return nil
+    }
+
+    /// A drive with no Auto-Load copy run, a blank one first.
+    private static func freeDrive(_ driveController: DriveController) -> OpticalDriveInfo? {
+        let free = driveController.availableDrives.filter { !driveController.isInCopyRun($0.id) }
+        return free.first { $0.isMediaPresent && $0.isMediaBlank } ?? free.first
+    }
+
+    // MARK: - Building a Disc Image File
+
+    /// Builds what a Disc Image File card saves while the bank shows it as busy. Abort cancels the
+    /// build part-way (Krouton's writers remove their partial image); then the report says so
+    /// and this returns nil. When the build finished just as Abort came, `discard` gets what it
+    /// made and this returns nil too, unless there is no `discard`: then the result is kept.
+    private func buildingImage<T: Sendable>(
+        _ driveController: DriveController,
+        discard: ((T) -> Void)? = nil,
+        _ work: @escaping @MainActor @Sendable () async throws -> T
+    ) async -> Result<T, any Error>? {
+        let abortCount = driveController.beginBankWork("Preparing \(discVolumeTitle) for the Image...")
+        let result: Result<T, any Error> = await driveController.cancelOnAbort {
+            do { return .success(try await work()) } catch { return .failure(error) }
+        }
+        driveController.endBankWork(since: abortCount)
+        guard driveController.abortRequestCount != abortCount else { return result }
+        if case .success(let made) = result {
+            guard let discard else { return result }
+            discard(made)
+        }
+        driveController.completionReport = refusalReport(
+            "Abort stopped the image while it was being built. The unfinished image was deleted.", title: "Burn Aborted")
+        return nil
     }
 
     // MARK: - Ripping From the Queue

@@ -52,7 +52,9 @@ public enum UDFImageWriter {
 
     /// Writes the image of `folder` to `output`. `now` (Unix seconds) dates the volume. `leaveOut`
     /// drops a file or folder by its path from `folder` (as `BDMV/STREAM/.DS_Store`); by default
-    /// everything goes in, which is what Krouton Server's writer does.
+    /// everything goes in, which is what Krouton Server's writer does. `isCancelled` is checked
+    /// before each megabyte; by default it is the calling task's cancellation, so cancelling the
+    /// task stops the build, removes the partial image and throws `CancellationError`.
     public static func build(
         folder: URL,
         output: URL,
@@ -61,7 +63,7 @@ public enum UDFImageWriter {
         now: UInt64 = UInt64(max(0, Date().timeIntervalSince1970)),
         leaveOut: (_ relativePath: String, _ isDirectory: Bool) -> Bool = { _, _ in false },
         progress: (Double) -> Void = { _ in },
-        isCancelled: () -> Bool = { false }
+        isCancelled: () -> Bool = { Task.isCancelled }
     ) throws -> Built {
         let nodes = try scan(folder, leaveOut: leaveOut)
         let layout = try Layout(nodes: nodes, profile: profile)

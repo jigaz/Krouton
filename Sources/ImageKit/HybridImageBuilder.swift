@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import os
 
 // MARK: - Hybrid Image Builder
 //
@@ -72,44 +71,6 @@ public enum HybridImageError: Error, LocalizedError, Sendable, Equatable {
         case .outputMissing(let path): return "hdiutil reported success but no image was written at \(path)."
         case .cancelled: return "Image mastering was cancelled."
         }
-    }
-}
-
-/// Lets another task stop a running `hdiutil`. Safe to cancel before, during or after the run.
-public final class ImageBuildCancellation: Sendable {
-    private struct State {
-        var process: Process?
-        var cancelled = false
-    }
-    private let state = OSAllocatedUnfairLock(uncheckedState: State())
-
-    /// A token that isn't cancelled.
-    public init() {}
-
-    /// True once `cancel()` was called.
-    public var isCancelled: Bool {
-        state.withLockUnchecked { $0.cancelled }
-    }
-
-    /// Stops the running `hdiutil`, or the next one to start.
-    public func cancel() {
-        let proc: Process? = state.withLockUnchecked { st in
-            st.cancelled = true
-            return st.process
-        }
-        if let proc, proc.isRunning { proc.terminate() }
-    }
-
-    /// Called once the process is running. Returns false if cancellation already happened.
-    fileprivate func attach(_ running: Process) -> Bool {
-        state.withLockUnchecked { st in
-            st.process = running
-            return !st.cancelled
-        }
-    }
-
-    fileprivate func detach() {
-        state.withLockUnchecked { $0.process = nil }
     }
 }
 
@@ -209,27 +170,22 @@ public enum HybridImageBuilder {
         let errorLog = try FileHandle(forWritingTo: errorLogURL)
         defer { try? errorLog.close() }
 
-        let process = Process()
-        process.executableURL = hdiutilURL
-        process.arguments = args
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = errorLog
-
-        guard !cancellation.isCancelled else { throw HybridImageError.cancelled }
-        try process.run()
-        if !cancellation.attach(process) { process.terminate() }
-        process.waitUntilExit()
-        cancellation.detach()
-
+        let status: Int32
+        do {
+            status = try ImageToolProcess.run(
+                executableURL: hdiutilURL, arguments: args, standardError: errorLog, cancellation: cancellation)
+        } catch is CancellationError {
+            for partial in [outputURL] + alternates { try? fm.removeItem(at: partial) }
+            throw HybridImageError.cancelled
+        }
         if cancellation.isCancelled {
             for partial in [outputURL] + alternates { try? fm.removeItem(at: partial) }
             throw HybridImageError.cancelled
         }
-        guard process.terminationStatus == 0 else {
+        guard status == 0 else {
             let message = (try? String(contentsOf: errorLogURL, encoding: .utf8))?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            throw HybridImageError.hdiutilFailed(status: process.terminationStatus, message: String(message.suffix(2000)))
+            throw HybridImageError.hdiutilFailed(status: status, message: String(message.suffix(2000)))
         }
         if !fm.fileExists(atPath: outputURL.path),
            let written = alternates.first(where: { fm.fileExists(atPath: $0.path) }) {
