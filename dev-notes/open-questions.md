@@ -46,7 +46,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
-| 22 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #PRNUM); 2 follow-ups | No hardware | Contributor |
+| 22 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -262,7 +262,7 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner, whether this waits for the single burn path (open question 11).
 
 ### 22. Krouton Server robustness: job ids, the submit race, the RNG
-- **Status:** settled (PR #PRNUM, 2026-11-28), with two follow-ups below.
+- **Status:** settled (PR #46, 2026-11-28), with two follow-ups below.
 - **Found:** job directories are `spool_dir.join(job_id)`, so on APFS and NTFS `ABC` and `abc` were one directory while the job table held two jobs: another paired Mac that knew an id could make `StagedImage::open` discard that job's staged files. `is_safe_identifier` let Windows device names through (`NUL.iso` opens the null device there). `begin_upload` checked the job's state, released the lock and then opened staging, so two submissions of one id could run `StagedImage::open` at the same time, and the free-space check came after a first `open` had already created and sized `image.part`. `RingCrypto::random16` returned zeros when the OS RNG failed. `pair --minutes` clamped silently and options without values were ignored.
 - **Done:**
   - `krsp::control::is_safe_identifier` refuses `CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9` in any case and with any extension, and a trailing dot. The wire format is unchanged; the Swift app sends UUIDs, which pass.
