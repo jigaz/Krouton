@@ -27,7 +27,7 @@ public enum KroutonSectorReadError: Error, LocalizedError, Sendable, Equatable {
 }
 
 /// The size of a data sector's user data.
-public enum KroutonSector {
+public enum DataSector {
     /// 2,048 bytes: the user data of a Mode 1 CD sector, or of a DVD or Blu-ray sector.
     public static let size = 2048
 }
@@ -51,7 +51,7 @@ public struct MMCSectorSource<Transport: MMCTransport>: KroutonSectorSource {
         guard reply.count >= 8 else { throw .driveFailed("The drive's size report was too short") }
         let lastLBA = reply[0..<4].reduce(Int64(0)) { $0 << 8 | Int64($1) }
         let blockLength = reply[4..<8].reduce(0) { $0 << 8 | Int($1) }
-        guard blockLength == KroutonSector.size else {
+        guard blockLength == DataSector.size else {
             throw .driveFailed("The disc uses \(blockLength)-byte sectors; rescue copies 2048-byte data discs")
         }
         return lastLBA + 1
@@ -67,8 +67,8 @@ public struct MMCSectorSource<Transport: MMCTransport>: KroutonSectorSource {
         } catch {
             throw Self.classify(error)
         }
-        guard reply.count == count * KroutonSector.size else {
-            throw .unreadable("The drive returned \(reply.count) of \(count * KroutonSector.size) bytes")
+        guard reply.count == count * DataSector.size else {
+            throw .unreadable("The drive returned \(reply.count) of \(count * DataSector.size) bytes")
         }
         return reply
     }

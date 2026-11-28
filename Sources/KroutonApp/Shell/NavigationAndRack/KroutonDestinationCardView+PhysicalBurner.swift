@@ -18,17 +18,17 @@ extension KroutonDestinationCardView {
 
         // Resolve THIS card's drive strictly from unclaimed drives (never steal a drive in otherUsedDriveIDs!)
         let cardDrive: KroutonOpticalDriveInfo? = {
-            if let exact = driveManager.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
+            if let exact = driveController.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
                 return exact
             }
-            return driveManager.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
+            return driveController.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
         }()
 
         let activeCardDriveID = (item.kind == .networkBurner) ? "network-spool-drive" : (cardDrive?.id ?? "")
         let validSpeeds = cardDrive?.availableWriteSpeeds ?? ["Max Safe (Auto)"]
 
         VStack(alignment: .leading, spacing: 10) {
-                if driveManager.availableDrives.isEmpty {
+                if driveController.availableDrives.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -41,14 +41,14 @@ extension KroutonDestinationCardView {
                     }
                 } else {
                     Menu {
-                        ForEach(driveManager.availableDrives) { d in
+                        ForEach(driveController.availableDrives) { d in
                             let isTakenByOther = otherUsedDriveIDs.contains(d.id)
                             Button {
                                 guard !isTakenByOther else { return }
                                 store.updateQueueItem(cardID) { qItem in
                                     qItem.targetDriveID = d.id
                                     qItem.hardwareOrPath = d.displayName
-                                    driveManager.selectedDrive = d
+                                    driveController.selectedDrive = d
                                 }
                             } label: {
                                 HStack {
@@ -156,16 +156,16 @@ extension KroutonDestinationCardView {
 
         // Resolve THIS card's drive strictly from unclaimed drives (never steal a drive in otherUsedDriveIDs!)
         let cardDrive: KroutonOpticalDriveInfo? = {
-            if let exact = driveManager.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
+            if let exact = driveController.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
                 return exact
             }
-            return driveManager.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
+            return driveController.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
         }()
 
         let activeCardDriveID = (item.kind == .networkBurner) ? "network-spool-drive" : (cardDrive?.id ?? "")
 
         VStack(alignment: .leading, spacing: 10) {
-            if !driveManager.availableDrives.isEmpty {
+            if !driveController.availableDrives.isEmpty {
                 if item.copiesToBurn > 1 && store.autoLoadNextDiscBatchMode {
                     HStack(spacing: 6) {
                         HStack(spacing: 3) {
@@ -184,7 +184,7 @@ extension KroutonDestinationCardView {
                 }
 
                 // Live Hands-Free Auto-Load Next Disc Banner (Appears between copies in a batch)
-                if let batchSt = driveManager.batchStates[activeCardDriveID] {
+                if let batchSt = driveController.batchStates[activeCardDriveID] {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             Image(systemName: batchSt.countdownSecondsRemaining != nil ? "timer" : "opticaldisc.fill")
@@ -200,7 +200,7 @@ extension KroutonDestinationCardView {
                                 // For a blank put in without the tray reporting an eject. The
                                 // Auto-Load monitor still checks it's blank and starts the copy.
                                 Button {
-                                    driveManager.acceptDiscAlreadyInDrive(for: activeCardDriveID)
+                                    driveController.acceptDiscAlreadyInDrive(for: activeCardDriveID)
                                 } label: {
                                     Text("Use the Disc in the Drive")
                                         .font(.system(size: 9, weight: .bold))
@@ -213,7 +213,7 @@ extension KroutonDestinationCardView {
                                 .buttonStyle(.plain)
                             }
                             Button {
-                                driveManager.cancelBatchDuplication(for: activeCardDriveID)
+                                driveController.cancelBatchDuplication(for: activeCardDriveID)
                             } label: {
                                 Text(KroutonL10n.tr("Cancel Batch"))
                                     .font(.system(size: 9, weight: .semibold))

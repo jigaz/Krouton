@@ -6,7 +6,7 @@ import Foundation
 /// What each kind of destination card starts with, and typed access to the settings that
 /// `speedOrCodec` and `hardwareOrPath` hold as text. The text fields stay as they are so
 /// queues saved by earlier versions still decode.
-extension KroutonBakeBatchItem {
+extension DestinationCard {
     static let ripRootFolder = "~/Music/Krouton Rips"
     static let videoExtractFolder = "~/Movies/Krouton Extracts"
     /// The label exports' folder when a card names none.
@@ -33,8 +33,8 @@ extension KroutonBakeBatchItem {
         speedOrCodec = codec.rawValue
     }
 
-    static func audioRip(_ codec: KroutonRipCodec) -> KroutonBakeBatchItem {
-        var card = KroutonBakeBatchItem(kind: .audioRip, hardwareOrPath: "", speedOrCodec: "",
+    static func audioRip(_ codec: KroutonRipCodec) -> DestinationCard {
+        var card = DestinationCard(kind: .audioRip, hardwareOrPath: "", speedOrCodec: "",
                                         simulationMode: false, verifyAfterBurn: false, compressAfterCreation: false)
         card.becomeAudioRip(codec)
         return card
@@ -56,22 +56,22 @@ extension KroutonBakeBatchItem {
 
     // MARK: - Other Cards
 
-    static func videoExtract() -> KroutonBakeBatchItem {
-        KroutonBakeBatchItem(kind: .videoExtract, hardwareOrPath: videoExtractFolder, speedOrCodec: "Lossless MKV Remux",
+    static func videoExtract() -> DestinationCard {
+        DestinationCard(kind: .videoExtract, hardwareOrPath: videoExtractFolder, speedOrCodec: "Lossless MKV Remux",
                              simulationMode: false, verifyAfterBurn: false, compressAfterCreation: false)
     }
 
     /// A Krouton Server card. An empty server means the first paired server, which is also
     /// what the card's picker shows.
-    static func networkBurner() -> KroutonBakeBatchItem {
-        KroutonBakeBatchItem(kind: .networkBurner, hardwareOrPath: "", speedOrCodec: burnSpeedAuto,
+    static func networkBurner() -> DestinationCard {
+        DestinationCard(kind: .networkBurner, hardwareOrPath: "", speedOrCodec: burnSpeedAuto,
                              simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
     }
 
     /// The label cards hold a folder: Label Print Sheet saves a PNG and a PDF there, Vector PDF
     /// Label only the PDF, both named after the disc title.
-    static func label(_ kind: KroutonBurnDestinationKind) -> KroutonBakeBatchItem {
-        KroutonBakeBatchItem(kind: kind, hardwareOrPath: labelExportFolder, speedOrCodec: "",
+    static func label(_ kind: DestinationKind) -> DestinationCard {
+        DestinationCard(kind: kind, hardwareOrPath: labelExportFolder, speedOrCodec: "",
                              simulationMode: false, verifyAfterBurn: false, compressAfterCreation: false)
     }
 
@@ -86,7 +86,7 @@ extension KroutonBakeBatchItem {
 
     /// Repairs a card saved before 2026-11-27, whose preset text promised formats Krouton
     /// doesn't write (an "MP3" rip card wrote AIFF files) or named a placeholder server.
-    func repairingLegacyPresets() -> KroutonBakeBatchItem {
+    func repairingLegacyPresets() -> DestinationCard {
         var card = self
         switch kind {
         case .audioRip:

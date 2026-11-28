@@ -3,7 +3,7 @@ import OpticalCore
 
 // MARK: - VerifyHarness — Suite 33: Published File Formats
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     /// The JSON Schemas at krouton.app/schema (`docs/schema/`) promise other programs what Krouton
     /// writes. This suite encodes real values and checks every key against the schema both ways:
     /// nothing written that the schema doesn't describe, nothing required that isn't written.
@@ -64,7 +64,7 @@ extension KroutonTestHarness {
         return array["items"] as? [String: Any] ?? [:]
     }
 
-    static func compare(_ written: [String: Any], against schema: [String: Any], path: String, into h: inout KroutonTestHarness) {
+    static func compare(_ written: [String: Any], against schema: [String: Any], path: String, into h: inout VerifyHarness) {
         let described = Set((schema["properties"] as? [String: Any] ?? [:]).keys)
         let required = Set(schema["required"] as? [String] ?? [])
         let keys = Set(written.keys)

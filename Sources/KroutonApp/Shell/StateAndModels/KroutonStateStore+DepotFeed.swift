@@ -99,7 +99,7 @@ extension KroutonStateStore {
                 self.depotDownloadProgress.removeValue(forKey: id)
                 if let index = self.depotItems.firstIndex(where: { $0.id == id }) { self.depotItems[index].isDownloaded = true }
                 stageDepotImage(imageURL, for: item, jumpToInspector: jumpToInspector)
-                KroutonNotificationAndCompanionService.shared.dispatchEvent(
+                NotificationPoster.shared.dispatchEvent(
                     id: "depot", title: "Depot Download Checked",
                     subtitle: "\(item.title) matched its SHA-256 and is on the deck.", store: self)
             } catch {
@@ -111,14 +111,14 @@ extension KroutonStateStore {
 
     /// Puts a finished disc image on the deck and opens Burn Disc Image.
     func stageImageForBurning(_ url: URL) {
-        stagedFiles = [KroutonOpticalDriveBank.inspectFileOrFolder(url: url)]
+        stagedFiles = [DriveController.inspectFileOrFolder(url: url)]
         self.leaveDiscOpenForMoreSessions = false
         selectedCategory = .burn
         selectedTaskID = "image-burn"
     }
 
     private func stageDepotImage(_ url: URL, for item: KroutonDepotCatalogItem, jumpToInspector: Bool) {
-        stagedFiles = [KroutonOpticalDriveBank.inspectFileOrFolder(url: url)]
+        stagedFiles = [DriveController.inspectFileOrFolder(url: url)]
         self.stagedDepotItemID = item.id
         self.leaveDiscOpenForMoreSessions = item.feed?.burn?.leaveOpen ?? false
         discVolumeTitle = String(item.id.uppercased().replacingOccurrences(of: "-", with: "_")

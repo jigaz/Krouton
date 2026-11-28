@@ -8,7 +8,7 @@ import SwiftUI
 @Observable
 @MainActor
 final class LabelDocument {
-    var selectedLabelTemplate: KroutonCroutonLabelStyle = .synthGrid
+    var selectedLabelTemplate: LabelTemplate = .synthGrid
     var labelShowTracklistOnDisc: Bool = true
     var labelDiscTitle: String = ""
     var labelSubtitle: String = ""
@@ -50,7 +50,7 @@ final class LabelDocument {
         didSet {
             guard KroutonStateStore.shared?.isHydratingPreferences != true,
                   let data = try? JSONEncoder().encode(labelPresets) else { return }
-            KroutonPreferences.set(String(decoding: data, as: UTF8.self), for: .labelPresets)
+            Defaults.set(String(decoding: data, as: UTF8.self), for: .labelPresets)
         }
     }
     static let defaultLabelPresets: [KroutonDiscLabelGeometry] = [
@@ -63,7 +63,7 @@ final class LabelDocument {
 
     /// The presets saved by `labelPresets`, or the defaults.
     static func savedLabelPresets() -> [KroutonDiscLabelGeometry] {
-        guard let text = KroutonPreferences.string(for: .labelPresets), let data = text.data(using: .utf8),
+        guard let text = Defaults.string(for: .labelPresets), let data = text.data(using: .utf8),
               let saved = try? JSONDecoder().decode([KroutonDiscLabelGeometry].self, from: data), !saved.isEmpty else {
             return defaultLabelPresets
         }

@@ -4,7 +4,7 @@ import Foundation
 
 /// Big- and little-endian integers as bytes, for the disc formats Krouton writes and reads
 /// (ISO 9660 stores both orders, HFS and MMC big-endian, UDF, WAV and .cdi little-endian).
-public enum KroutonBytes {
+public enum ByteOrder {
     /// The two bytes of `v`, most significant first.
     @inlinable public static func be16(_ v: UInt16) -> [UInt8] { [UInt8(v >> 8), UInt8(v & 0xFF)] }
     /// The four bytes of `v`, most significant first.

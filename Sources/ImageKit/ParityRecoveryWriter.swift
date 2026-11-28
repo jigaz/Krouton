@@ -23,7 +23,7 @@ public enum KroutonParityError: Error, LocalizedError, Sendable, Equatable {
 /// Programmer's notes: par2cmdline runs with an explicit argument array (no shell). `-R` takes
 /// the folder recursively and `-B` makes the stored names relative to it, so the set still
 /// matches when the disc mounts elsewhere. `-n1` keeps one recovery file beside the index.
-public enum KroutonParityWriter {
+public enum ParityRecoveryWriter {
     /// The first par2 found in Homebrew's or the system's bin folders, or nil.
     public static func locatePar2() -> URL? {
         for candidate in ["/opt/homebrew/bin/par2", "/usr/local/bin/par2", "/usr/bin/par2"]

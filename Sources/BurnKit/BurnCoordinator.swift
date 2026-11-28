@@ -7,9 +7,9 @@ import OpticalCore
 
 /// Every burn on a drive of this Mac starts here. Krouton burns in two ways:
 ///
-/// - **The destination queue**: one disc at a time through `KroutonOpticalDriveBank`, which
+/// - **The destination queue**: one disc at a time through `DriveController`, which
 ///   writes data discs, disc images, audio CDs, CD-Extra and DiscJuggler images, with copies
-///   and a pool of burner cards (`KroutonBurnQueuePool`).
+///   and a pool of burner cards (`BurnPool`).
 /// - **A multi-disc set**: frozen disc images on every connected burner at once through
 ///   `BurnSetScheduler`, journalled so a set can be resumed.
 ///
@@ -62,7 +62,7 @@ public final class KroutonBurnCoordinator {
 
     /// Burns on a drive of this Mac through the drive bank, and returns its report. Refused,
     /// with a report saying so, while a multi-disc set has the drives.
-    public func burnOnThisMac(_ request: KroutonLocalBurnRequest, bank: KroutonOpticalDriveBank) async -> KroutonBurnSessionReport {
+    public func burnOnThisMac(_ request: KroutonLocalBurnRequest, bank: DriveController) async -> KroutonBurnSessionReport {
         if let runningSetTitle {
             let report = Self.refusal(
                 title: "Burners in Use",
@@ -100,11 +100,11 @@ public final class KroutonBurnCoordinator {
     /// (the card's ticket and finished copies) and returns the step to take.
     ///
     /// - Parameter card: the card as it was when its burn started.
-    public static func stepAfterBurn<Card: KroutonPoolSlotCard>(
+    public static func stepAfterBurn<Card: BurnPoolCard>(
         of card: Card,
         copiesToBurn: Int,
         succeeded: Bool,
-        pool: inout KroutonBurnQueuePool<Card>,
+        pool: inout BurnPool<Card>,
         mode: KroutonPoolDispatchMode,
         autoLoadNextDisc: Bool
     ) -> KroutonAfterBurnStep {

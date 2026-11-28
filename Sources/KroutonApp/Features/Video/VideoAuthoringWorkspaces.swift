@@ -124,7 +124,7 @@ struct KroutonVideoAuthoringWorkspaceView: View {
                                     )
                                 }
                                 ForEach(Array(disc.items.enumerated()), id: \.element.id) { idx, entry in
-                                let vProbe = KroutonMediaPrepEngine.probeFile(entry.url)
+                                let vProbe = MediaProbe.probeFile(entry.url)
 
                                 HStack(spacing: 10) {
                                     Text(String(format: "VTS_%02d", idx + 1)).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent).frame(width: 48, alignment: .leading)

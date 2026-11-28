@@ -25,7 +25,7 @@ public final class KroutonPlanetSource: Sendable {
         var buffer = [UInt8](repeating: 0, count: w * h * 4)
         let drawn: Bool = buffer.withUnsafeMutableBytes { raw in
             guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                      space: KroutonLabelGeometryEngine.sRGBColorSpace,
+                                      space: LabelGeometry.sRGBColorSpace,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
             ctx.interpolationQuality = .high
             ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
@@ -194,7 +194,7 @@ public enum KroutonPlanetProjection {
         }
         guard let provider = CGDataProvider(data: Data(output) as CFData),
               let image = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
-                                  space: KroutonLabelGeometryEngine.sRGBColorSpace,
+                                  space: LabelGeometry.sRGBColorSpace,
                                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                                   provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
         cache.withLock { entries in

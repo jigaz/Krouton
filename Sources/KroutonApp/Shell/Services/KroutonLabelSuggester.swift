@@ -19,7 +19,7 @@ enum KroutonLabelSuggester {
     }
 
     /// Settings › Labels & Printers lets you turn this off.
-    static var isEnabled: Bool { KroutonPreferences.bool(for: .labelSuggestions, default: true) }
+    static var isEnabled: Bool { Defaults.bool(for: .labelSuggestions, default: true) }
 
     static var isAvailable: Bool {
         #if canImport(FoundationModels)

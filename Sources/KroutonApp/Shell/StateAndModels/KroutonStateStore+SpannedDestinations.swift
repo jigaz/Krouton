@@ -20,7 +20,7 @@ extension KroutonStateStore {
             let total = max(1, plan.discs.count)
             return (1...total).map { dNum in
                 let custom = plan.discs.first(where: { $0.number == dNum })?.metadata.volumeLabel
-                return DiscSpanningEngine.resolvedDiscVolumeLabel(
+                return ManualDiscBreaks.resolvedDiscVolumeLabel(
                     baseTitle: discVolumeTitle,
                     customTitle: custom,
                     discNumber: dNum,
@@ -33,7 +33,7 @@ extension KroutonStateStore {
         let total = max(1, plan.discs.count)
         let fallback = (selectedFormatID == .dvdVideo) ? "DVD_VIDEO" : "KROUTON_DISC"
         return (1...total).map { dNum in
-            DiscSpanningEngine.resolvedDiscVolumeLabel(
+            ManualDiscBreaks.resolvedDiscVolumeLabel(
                 baseTitle: discVolumeTitle,
                 customTitle: dataDiscVolumeOverrides[dNum],
                 discNumber: dNum,
@@ -62,7 +62,7 @@ extension KroutonStateStore {
     ///   in the upper active zone (sorted fastest-first) and populates `waitingBurnPool` (the lower
     ///   secondary-tinted waiting zone) with all remaining copies (`Copy 2..20`) or spanned discs (`Disc 2..7`).
     /// - If only `.discImage` cards are used, synchronizes one `.discImage` card per spanned disc.
-    func syncSpannedDestinations(driveManager: KroutonOpticalDriveBank) {
+    func syncSpannedDestinations(driveController: DriveController) {
         guard selectedCategory == .burn || selectedCategory == .depot || selectedCategory == .copy else {
             waitingBurnPool.removeAll()
             return
@@ -86,7 +86,7 @@ extension KroutonStateStore {
                     item.kind == .discImage && (item.spannedDiscNumber ?? 0) > 1
                 }
             }
-            syncBurnPoolTickets(driveManager: driveManager)
+            syncBurnPoolTickets(driveController: driveController)
             savedQueuesByDomain[currentDestinationDomainKey] = destinationQueue
             return
         }
@@ -113,7 +113,7 @@ extension KroutonStateStore {
                 if !destinationQueue.contains(where: { $0.spannedDiscNumber == dNum }) {
                     let stem = sanitizedFileStem(labels[dNum - 1])
                     destinationQueue.append(
-                        KroutonBakeBatchItem(
+                        DestinationCard(
                             kind: .discImage,
                             targetDriveID: "",
                             hardwareOrPath: "~/Desktop/\(stem).\(ext)",
@@ -155,7 +155,7 @@ extension KroutonStateStore {
 
     /// Synchronizes the upper assigned physical burner slots and the lower `waitingBurnPool`
     /// based on spanned disc count, requested copy count, and connected burner write speeds.
-    func syncBurnPoolTickets(driveManager: KroutonOpticalDriveBank) {
+    func syncBurnPoolTickets(driveController: DriveController) {
         let burnerIndices = destinationQueue.indices.filter { destinationQueue[$0].kind == .physicalBurner }
         guard !burnerIndices.isEmpty else {
             waitingBurnPool.removeAll()
@@ -171,7 +171,7 @@ extension KroutonStateStore {
 
         // Sort physical burner cards in fastest-drive-first order (e.g. 24x -> 10x -> 4x)
         let speedByDriveID: [String: Double] = Dictionary(
-            uniqueKeysWithValues: driveManager.availableDrives.map { ($0.id, $0.parsedMaxWriteSpeedX) }
+            uniqueKeysWithValues: driveController.availableDrives.map { ($0.id, $0.parsedMaxWriteSpeedX) }
         )
         destinationQueue.sort { lhs, rhs in
             if lhs.kind == .physicalBurner && rhs.kind == .physicalBurner {
@@ -198,23 +198,23 @@ extension KroutonStateStore {
     }
 
     /// Updates the total copy count for the pool and immediately rebuilds the upper assigned slots & lower waiting tasks.
-    func setPoolTotalCopies(_ copies: Int, driveManager: KroutonOpticalDriveBank) {
+    func setPoolTotalCopies(_ copies: Int, driveController: DriveController) {
         let clamped = max(1, min(99, copies))
         poolTotalCopies = clamped
         for idx in destinationQueue.indices where destinationQueue[idx].kind == .physicalBurner {
             destinationQueue[idx].copiesToBurn = clamped
         }
-        syncBurnPoolTickets(driveManager: driveManager)
+        syncBurnPoolTickets(driveController: driveController)
     }
 
     /// Adds all connected physical optical drives into the upper active pool, sorted fastest-first (e.g. 24x, 10x, 4x).
-    func poolAllConnectedBurners(driveManager: KroutonOpticalDriveBank) {
-        let sortedDrives = driveManager.availableDrives.sorted { $0.parsedMaxWriteSpeedX > $1.parsedMaxWriteSpeedX }
+    func poolAllConnectedBurners(driveController: DriveController) {
+        let sortedDrives = driveController.availableDrives.sorted { $0.parsedMaxWriteSpeedX > $1.parsedMaxWriteSpeedX }
         guard !sortedDrives.isEmpty else { return }
         let usedIDs = Set(destinationQueue.filter { $0.kind == .physicalBurner }.map(\.targetDriveID))
         for drv in sortedDrives where !usedIDs.contains(drv.id) {
             destinationQueue.append(
-                KroutonBakeBatchItem(
+                DestinationCard(
                     kind: .physicalBurner,
                     targetDriveID: drv.id,
                     hardwareOrPath: drv.displayName,
@@ -226,13 +226,13 @@ extension KroutonStateStore {
                 )
             )
         }
-        reconcileUniqueDriveAssignments(driveManager: driveManager)
-        syncBurnPoolTickets(driveManager: driveManager)
+        reconcileUniqueDriveAssignments(driveController: driveController)
+        syncBurnPoolTickets(driveController: driveController)
     }
 
     /// Moves a waiting ticket onto a burner card (or the first idle one when `targetCardID` is
     /// nil); whatever that card held goes back to the waiting tickets.
-    func promoteWaitingTicket(_ ticketID: UUID, toCardID targetCardID: UUID? = nil, driveManager: KroutonOpticalDriveBank) {
+    func promoteWaitingTicket(_ ticketID: UUID, toCardID targetCardID: UUID? = nil, driveController: DriveController) {
         withBurnPool { $0.promote(ticketID, toCardID: targetCardID) }
     }
 
@@ -260,8 +260,8 @@ extension KroutonStateStore {
     /// Runs `body` on the burn pool (the queue's cards, the waiting tickets and the finished
     /// count) and keeps what it changed.
     @discardableResult
-    func withBurnPool<Result>(_ body: (inout KroutonBurnQueuePool<KroutonBakeBatchItem>) -> Result) -> Result {
-        var pool = KroutonBurnQueuePool(cards: destinationQueue, waiting: waitingBurnPool,
+    func withBurnPool<Result>(_ body: (inout BurnPool<DestinationCard>) -> Result) -> Result {
+        var pool = BurnPool(cards: destinationQueue, waiting: waitingBurnPool,
                                         completedTicketCount: completedPoolTicketCount)
         let result = body(&pool)
         if pool.cards != destinationQueue { destinationQueue = pool.cards }

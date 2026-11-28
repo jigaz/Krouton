@@ -5,7 +5,7 @@ import Foundation
 import OpticalCore
 import Vision
 
-extension KroutonLabelGeometryEngine {
+extension LabelGeometry {
     // MARK: - Freehand Shape Recognition
 
     /// Turns a freehand stroke into a shape layer: with `autoSnapGeometry`, a closed stroke close

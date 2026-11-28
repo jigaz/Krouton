@@ -36,7 +36,7 @@ final class VerifyProbeFineStore {
 
 // MARK: - VerifyHarness — Peer Agent Synthesis Suites (Q1–Q6)
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     static func observationNotifiesReader(_ read: () -> Void, after write: () -> Void) -> Bool {
         let fired = OSAllocatedUnfairLock(initialState: false)
         withObservationTracking(read) {

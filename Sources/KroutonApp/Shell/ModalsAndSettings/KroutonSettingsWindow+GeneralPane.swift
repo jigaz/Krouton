@@ -71,7 +71,7 @@ extension KroutonSettingsWindowView {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            KroutonDualHarmonySwitch(
+                            HarmonyToggle(
                                 isOn: Bindable(store).enableSecondaryAccentUITints,
                                 primaryColor: store.activeAccent,
                                 secondaryColor: store.activeSecondaryAccent
@@ -89,7 +89,7 @@ extension KroutonSettingsWindowView {
                     }
                     Spacer()
                     HStack(spacing: 12) {
-                        ForEach(KroutonGarnishStyleMode.allCases) { style in
+                        ForEach(IconStyle.allCases) { style in
                             Button {
                                 store.iconWidgetStyle = style
                             } label: {
@@ -146,7 +146,7 @@ extension KroutonSettingsWindowView {
                         .fontWeight(.medium)
                     Spacer()
                     HStack(spacing: 8) {
-                        ForEach(KroutonRoastAppearanceMode.allCases) { mode in
+                        ForEach(AppearanceMode.allCases) { mode in
                             pillToggleButton(
                                 title: mode.rawValue,
                                 sfSymbol: mode.sfSymbol,
@@ -207,7 +207,7 @@ extension KroutonSettingsWindowView {
                     }
                     Spacer()
                     Picker("", selection: Bindable(store).appLanguage) {
-                        ForEach(KroutonLanguage.allCases) { lang in
+                        ForEach(AppLanguage.allCases) { lang in
                             Text(lang.rawValue).tag(lang)
                         }
                     }

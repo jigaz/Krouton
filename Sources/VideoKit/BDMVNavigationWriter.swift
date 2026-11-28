@@ -76,7 +76,7 @@ public enum KroutonBDMVWriter {
 
     /// `index.bdmv`: First Playback, Top Menu and title 1, all running movie object 0.
     public static func index(format: KroutonBDMVVideoFormat) -> Data {
-        var w = KroutonBEWriter()
+        var w = BigEndianWriter()
         w.ascii("INDX" + version)
         w.u32(78) // indexes start: 40 + AppInfoBDMV (4 + 34)
         w.u32(0)
@@ -105,7 +105,7 @@ public enum KroutonBDMVWriter {
 
     /// Movie object 0: `PlayPL 0`.
     public static func movieObject() -> Data {
-        var w = KroutonBEWriter()
+        var w = BigEndianWriter()
         w.ascii("MOBJ" + version)
         w.u32(0)
         w.zeros(28)
@@ -126,9 +126,9 @@ public enum KroutonBDMVWriter {
     /// `PLAYLIST/00000.mpls`: every clip in order, with a chapter at each clip and every
     /// `seconds` within one.
     public static func playlist(clips: [KroutonBDMVClip], chapterEvery seconds: Double = 300) -> Data {
-        var items = KroutonBEWriter()
+        var items = BigEndianWriter()
         for clip in clips {
-            var item = KroutonBEWriter()
+            var item = BigEndianWriter()
             item.ascii(clip.name)
             item.ascii("M2TS")
             item.u16(1) // not multi-angle; connection condition 1 (not seamless)
@@ -149,7 +149,7 @@ public enum KroutonBDMVWriter {
                 marks.append((UInt16(index), time))
             }
         }
-        var w = KroutonBEWriter()
+        var w = BigEndianWriter()
         w.ascii("MPLS" + version)
         let listStart = 58
         let listLength = 4 + 6 + items.count
@@ -200,7 +200,7 @@ public enum KroutonBDMVWriter {
 
     private static func streamTable(_ clip: KroutonBDMVClip) -> [UInt8] {
         let a = clip.analysis
-        var w = KroutonBEWriter()
+        var w = BigEndianWriter()
         w.u16(0)
         w.u8(1) // primary video
         w.u8(a.audioPID == nil ? 0 : 1)
@@ -218,14 +218,14 @@ public enum KroutonBDMVWriter {
             w.u8(a.audioPresentation << 4 | 1) // 48 kHz
             w.ascii("und")
         }
-        var out = KroutonBEWriter()
+        var out = BigEndianWriter()
         out.u16(UInt16(w.count))
         out.put(w.bytes)
         return out.bytes
     }
 
     private static func streamEntry(pid: UInt16) -> [UInt8] {
-        var w = KroutonBEWriter()
+        var w = BigEndianWriter()
         w.u8(9)
         w.u8(1) // a stream of the play item's own clip
         w.u16(pid)
@@ -239,7 +239,7 @@ public enum KroutonBDMVWriter {
     /// packets).
     public static func clipInfo(_ clip: KroutonBDMVClip) -> Data {
         let a = clip.analysis
-        var info = KroutonBEWriter()
+        var info = BigEndianWriter()
         info.u16(0)
         info.u8(1) // AV stream
         info.u8(1) // main TS of a movie
@@ -252,7 +252,7 @@ public enum KroutonBDMVWriter {
         info.ascii("HDMV")
         info.zeros(25)
 
-        var sequence = KroutonBEWriter()
+        var sequence = BigEndianWriter()
         sequence.u8(0)
         sequence.u8(1) // one ATC sequence
         sequence.u32(0)
@@ -263,7 +263,7 @@ public enum KroutonBDMVWriter {
         sequence.u32(clip.inTime)
         sequence.u32(clip.outTime)
 
-        var program = KroutonBEWriter()
+        var program = BigEndianWriter()
         program.u8(0)
         program.u8(1)
         program.u32(0)
@@ -292,7 +292,7 @@ public enum KroutonBDMVWriter {
         let programStart = sequenceStart + 4 + sequence.count
         let cpiStart = programStart + 4 + program.count
         let markStart = cpiStart + 4 + 2 + epMap.count
-        var w = KroutonBEWriter()
+        var w = BigEndianWriter()
         w.ascii("HDMV" + version)
         w.u32(UInt32(sequenceStart))
         w.u32(UInt32(programStart))
@@ -323,7 +323,7 @@ public enum KroutonBDMVWriter {
                 lastKey = key
             }
         }
-        var w = KroutonBEWriter()
+        var w = BigEndianWriter()
         w.u8(0)
         w.u8(1) // one stream
         w.u16(pid)
@@ -352,7 +352,7 @@ public enum KroutonBDMVWriter {
 // MARK: - Big-Endian Writer
 
 /// Big-endian bytes and bit fields, MSB first.
-struct KroutonBEWriter {
+struct BigEndianWriter {
     private(set) var bytes: [UInt8] = []
     private var accumulator: UInt64 = 0
     private var pending = 0

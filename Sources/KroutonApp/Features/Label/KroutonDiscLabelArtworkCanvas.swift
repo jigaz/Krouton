@@ -172,7 +172,7 @@ struct KroutonDiscLabelArtworkCanvas: View {
                         if activeDragTargetID == nil {
                             let sNX = Double(val.startLocation.x - center.x) / halfD
                             let sNY = Double(val.startLocation.y - center.y) / halfD
-                            activeDragTargetID = KroutonLabelGeometryEngine.nearestVectorShapeID(in: vectorShapes, normalizedX: sNX, normalizedY: sNY)
+                            activeDragTargetID = LabelGeometry.nearestVectorShapeID(in: vectorShapes, normalizedX: sNX, normalizedY: sNY)
                         }
                         if let shapeID = activeDragTargetID {
                             let curNX = Double(val.location.x - center.x) / halfD
@@ -227,12 +227,12 @@ struct KroutonDiscLabelArtworkCanvas: View {
         let midRatio = max(0.08, min(0.92, gradientMidpoint))
         let ang = Angle.degrees(gradientAngle)
 
-        let (r1, g1, b1, _) = KroutonPureColorMath.extractSRGB(bgPrimaryColor)
-        let (r2, g2, b2, _) = KroutonPureColorMath.extractSRGB(bgSecondaryColor)
+        let (r1, g1, b1, _) = ColorMath.extractSRGB(bgPrimaryColor)
+        let (r2, g2, b2, _) = ColorMath.extractSRGB(bgSecondaryColor)
         if backgroundStyle == .tinyPlanetGlobe {
             planetBackground
         } else if (!bgAdjustments.isIdentity && backgroundStyle != .templateDefault) || backgroundStyle == .gpuKaleidoscope {
-            if let cgImg = KroutonLabelGeometryEngine.renderOpticalPlaygroundCGImage(
+            if let cgImg = LabelGeometry.renderOpticalPlaygroundCGImage(
                 style: backgroundStyle,
                 seedPattern: gpuSeedPattern,
                 mirrorRig: kaleidoscopeRig,
@@ -310,7 +310,7 @@ struct KroutonDiscLabelArtworkCanvas: View {
         let pixels = Int(isExportMode ? diameterPoints : min(1_400, diameterPoints * 2))
         if let planetSource, let image = KroutonPlanetProjection.render(
             planetSource, settings: planet, pixels: pixels, hubRatio: innerMM / outerMM) {
-            Image(decorative: KroutonLabelGeometryEngine.applyAdjustments(to: image, bgAdjustments), scale: 1.0)
+            Image(decorative: LabelGeometry.applyAdjustments(to: image, bgAdjustments), scale: 1.0)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFill()

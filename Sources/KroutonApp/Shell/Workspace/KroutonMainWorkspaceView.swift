@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 
 struct KroutonMainWorkspaceView: View {
     var store: KroutonStateStore
-    var driveManager: KroutonOpticalDriveBank
+    var driveController: DriveController
 
     @State var leftColumnLiveWidth: CGFloat = 196
     @State var rightColumnLiveWidth: CGFloat = 315
@@ -26,10 +26,10 @@ struct KroutonMainWorkspaceView: View {
 
     var primarySelectedDrive: KroutonOpticalDriveInfo? {
         if let firstBurnerCard = store.destinationQueue.first(where: { $0.kind == .physicalBurner }),
-           let match = driveManager.driveForID(firstBurnerCard.targetDriveID) {
+           let match = driveController.driveForID(firstBurnerCard.targetDriveID) {
             return match
         }
-        return driveManager.selectedDrive ?? driveManager.availableDrives.first
+        return driveController.selectedDrive ?? driveController.availableDrives.first
     }
 
     var activeDiscCapacityBytes: Int64 {
@@ -52,17 +52,17 @@ struct KroutonMainWorkspaceView: View {
             .preferredColorScheme(store.resolvedColorScheme)
             .environment(\.locale, store.activeLocale)
             .tint(store.activeAccent)
-            .onAppear { store.reconcileUniqueDriveAssignments(driveManager: driveManager) }
-            .onChange(of: driveManager.availableDrives) { _, _ in store.reconcileUniqueDriveAssignments(driveManager: driveManager) }
-            .onChange(of: store.selectedTaskID) { _, _ in store.reconcileUniqueDriveAssignments(driveManager: driveManager) }
-            .onChange(of: store.selectedCategory) { _, _ in store.reconcileUniqueDriveAssignments(driveManager: driveManager) }
-            .sheet(item: Bindable(driveManager).completionReport) { report in
+            .onAppear { store.reconcileUniqueDriveAssignments(driveController: driveController) }
+            .onChange(of: driveController.availableDrives) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
+            .onChange(of: store.selectedTaskID) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
+            .onChange(of: store.selectedCategory) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
+            .sheet(item: Bindable(driveController).completionReport) { report in
                 KroutonMasteringReportSheet(report: report, accent: store.activeAccent) {
-                    driveManager.completionReport = nil
+                    driveController.completionReport = nil
                 }
             }
             .modifier(KroutonStageImporterModifier(store: store))
-            .modifier(KroutonProjectSheetModifier(store: store, driveManager: driveManager))
+            .modifier(KroutonProjectSheetModifier(store: store, driveController: driveController))
             .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("krouton.toggleLeftSidebar"))) { _ in
                 withAnimation(kroutonMotion(.spring(response: 0.32, dampingFraction: 0.78))) { isLeftSidebarCollapsed.toggle() }
             }
@@ -105,10 +105,10 @@ struct KroutonMainWorkspaceView: View {
                     Text(KroutonL10n.tr("KROUTON"))
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
                     Group {
-                        if driveManager.availableDrives.isEmpty {
+                        if driveController.availableDrives.isEmpty {
                             Text("No optical drive connected • Save disc images or burn on a Krouton Server")
                         } else {
-                            Text("\(driveManager.availableDrives.count) Optical Drive(s) Online • \(driveManager.hardwareStatusLog)")
+                            Text("\(driveController.availableDrives.count) Optical Drive(s) Online • \(driveController.hardwareStatusLog)")
                         }
                     }
                     .font(.system(size: 10, design: .monospaced))
@@ -123,7 +123,7 @@ struct KroutonMainWorkspaceView: View {
                 toolbarManualAndToursMenu
 
                 Button {
-                    KroutonWindowManager.shared.openSettingsWindow(store: store, driveManager: driveManager)
+                    WindowRouter.shared.openSettingsWindow(store: store, driveController: driveController)
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "gearshape.fill")
@@ -145,8 +145,8 @@ struct KroutonMainWorkspaceView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "sidebar.right")
-                        if isRightSidebarCollapsed && !driveManager.availableDrives.isEmpty {
-                            Text("\(driveManager.availableDrives.count)")
+                        if isRightSidebarCollapsed && !driveController.availableDrives.isEmpty {
+                            Text("\(driveController.availableDrives.count)")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 1)
@@ -174,22 +174,22 @@ struct KroutonMainWorkspaceView: View {
     private var toolbarManualAndToursMenu: some View {
         Menu {
             Button {
-                KroutonWindowManager.shared.openUserManualWindow()
+                WindowRouter.shared.openUserManualWindow()
             } label: {
                 Label(KroutonL10n.tr("Krouton User Manual & Search..."), systemImage: "book.closed.fill")
             }
             Divider()
             ForEach(KroutonGuidedTutorialID.allCases) { tour in
                 Button {
-                    KroutonGuidedTutorialController.shared.start(tour, store: store, driveManager: driveManager)
+                    TutorialController.shared.start(tour, store: store, driveController: driveController)
                 } label: {
                     Label(tour.title, systemImage: tour.sfSymbol)
                 }
             }
-            if KroutonGuidedTutorialController.shared.isRunning {
+            if TutorialController.shared.isRunning {
                 Divider()
                 Button(role: .destructive) {
-                    KroutonGuidedTutorialController.shared.stop()
+                    TutorialController.shared.stop()
                 } label: {
                     Label(KroutonL10n.tr("Exit Active Guided Tutorial"), systemImage: "xmark.circle")
                 }
@@ -214,7 +214,7 @@ struct KroutonMainWorkspaceView: View {
             Group {
                 switch store.selectedCategory {
                 case .burn:
-                    KroutonBurnStationWorkspaceView(
+                    BurnWorkspaceView(
                         store: store,
                         primarySelectedDrive: primarySelectedDrive,
                         isDropTargeted: $isDropTargeted,
@@ -236,7 +236,7 @@ struct KroutonMainWorkspaceView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             if store.selectedCategory != .label {
-                KroutonCentralWorkspaceCapacityBarView(store: store, activeDiscCapacityBytes: activeDiscCapacityBytes, primarySelectedDrive: primarySelectedDrive)
+                CapacityBarView(store: store, activeDiscCapacityBytes: activeDiscCapacityBytes, primarySelectedDrive: primarySelectedDrive)
             }
         }
         .padding(20)

@@ -5,7 +5,7 @@ import Foundation
 /// Checks a host the user typed before Krouton connects to it: loopback, `.local` names and
 /// private, link-local or unique-local addresses only, with no userinfo or query smuggling.
 /// The address actually reached is checked again after connecting (`SpoolEndpointPolicy`).
-public enum SpoolLANSecurityEngine {
+public enum SpoolHostCheck {
     /// True when the host in `rawEndpoint` (with or without a scheme, port or path) passes the
     /// default `SpoolEndpointPolicy`: an allowed address literal, localhost or a .local name.
     public static func isAllowedLANEndpoint(_ rawEndpoint: String) -> Bool {

@@ -58,7 +58,7 @@ without that Mac can still open a PR and let CI check it.
 ### 1. Does DiscRecording write CD-ROM XA (Mode 2) sectors from our own tracks?
 - **Status:** open.
 - **Needs:** a CD burner and CD-RW discs; a way to read raw sector headers (`cdrdao` or an MMC READ CD).
-- **Known:** The Dreamcast burn (`DriveKit/KroutonOpticalDriveBank+DiscJugglerBurn.swift`) asks for Mode 2 raw (2,336-byte) and Mode 2 Form 1 blocks through producer tracks. The SDK accepts the settings, but nothing has been burned. Video CD and Photo CD need Mode 2 Form 2 (2,324 bytes), and CD-Extra's data session should be Mode 2 too; today it's Mode 1.
+- **Known:** The Dreamcast burn (`DriveKit/DriveController+DiscJugglerBurn.swift`) asks for Mode 2 raw (2,336-byte) and Mode 2 Form 1 blocks through producer tracks. The SDK accepts the settings, but nothing has been burned. Video CD and Photo CD need Mode 2 Form 2 (2,324 bytes), and CD-Extra's data session should be Mode 2 too; today it's Mode 1.
 - **Answer by:** Burn a small Mode 2 Form 1 and a Form 2 track to CD-RW, then read the sector headers back, for example with `cdrdao read-cd` or an MMC READ CD.
 - **Unblocks:** Video CD, Photo CD (Base resolution) and a Blue Book-correct CD-Extra.
 - **Who decides:** Owner, on whether to build the CD-ROM XA writer.
@@ -99,7 +99,7 @@ without that Mac can still open a PR and let CI check it.
 ### 6. The archival quality grade can never be shown
 - **Status:** open (checked 2026-11-28: unchanged).
 - **Needs:** research first; drives that report C1/C2 errors if the answer is to implement scanning.
-- **Known:** `RescueKit/RescueEngine.swift` `evaluateArchivalDiscGrade` grades C1/C2/jitter and prints an "ISO/IEC 10149 & ECMA-267 Compliant" certificate. But every caller (`KroutonAuxModalsAndScopes.swift`, `KroutonMenuCommands.swift`, through a pass-through in `LabelKit/LabelGeometry.swift`) passes no measurements, so the result is always "NOT MEASURED". The grading branch is unreachable, and the standards claim was never checked.
+- **Known:** `RescueKit/RescuePolicy.swift` `evaluateArchivalDiscGrade` grades C1/C2/jitter and prints an "ISO/IEC 10149 & ECMA-267 Compliant" certificate. But every caller (`MasteringReportSheet.swift`, `KroutonMenuCommands.swift`, through a pass-through in `LabelKit/LabelGeometry.swift`) passes no measurements, so the result is always "NOT MEASURED". The grading branch is unreachable, and the standards claim was never checked.
 - **Done 2026-11-28 (PR #32):** the certificate no longer claims "ISO/IEC 10149 & ECMA-267 Compliant" (a test keeps it out), and Copy Archival Certificate is disabled while the grade is NOT MEASURED.
 - **Answer by:** Find out whether any drive Krouton supports can report C1/C2 errors (vendor commands, as used by QPxTool or Opti Drive Control).
 - **Also:** LabelKit wraps two RescueKit functions (`evaluateArchivalDiscGrade`, `buildOpticalRescueMap`). That is the only reason LabelKit depends on RescueKit.
@@ -119,7 +119,7 @@ without that Mac can still open a PR and let CI check it.
   - Label cards save into their own folder (Downloads for new cards); Vector PDF Label writes only the PDF.
   - An unknown kind in a saved project is dropped instead of becoming a disc burner. Cards saved earlier are repaired on restore (`repairingLegacyPresets`).
   - "localhost:7420" is gone; an empty server means the first paired server. The card's picker already showed that server, so card and burn agreed; only the placeholder text was wrong.
-- **Settled since:** item 4, renaming `KroutonBurnDestinationKind`'s raw values. Commit 33ce27f stores short identifiers ("video-extract", "label-print-sheet") and still reads the old values through `init(storedValue:)`. Suite 21 checks the old values stay readable. Builds from before that change can't read the new values.
+- **Settled since:** item 4, renaming `DestinationKind`'s raw values. Commit 33ce27f stores short identifiers ("video-extract", "label-print-sheet") and still reads the old values through `init(storedValue:)`. Suite 21 checks the old values stay readable. Builds from before that change can't read the new values.
 - **Still open:**
   1. Saving an audio CD in the drive as .bin/.cue (raw 2,352-byte reads). Krouton can't yet, so no card offers it.
   2. Letting a queue disc-image card in Copy run the same sector copy as Duplicate Disc (`store.rescue`), instead of refusing.
@@ -136,10 +136,10 @@ without that Mac can still open a PR and let CI check it.
   - The notification service now uses `driveName` to give each drive its own sound (PR #14). It still ignores `progress` and `speedLabel`.
   - `KroutonViewportTier` was replaced by `KroutonWindowLayout` (PR #7, see #14).
 - **Still open:**
-  - **Auto-Label** (`LabelKit/AutoLabelEngine.swift`) harvests artwork, frames it around the hole with Vision, extracts a palette, and builds a tracklist and rim banner. `AutoLabelStoreAdapter` applies only the title and subtitle, yet the summary says "embedded/folder artwork + Vision center-hole framing". PR #17 added title tidying with the on-device model, but the rest is still unused. Since PR #32 the summary says only that the title (and subtitle) were set, and the rim no longer gets "MASTERED WITH KROUTON". Whether to wire in the artwork, palette, tracklist and rim, or delete them: **owner decides.**
+  - **Auto-Label** (`LabelKit/AutoLabelComposer.swift`) harvests artwork, frames it around the hole with Vision, extracts a palette, and builds a tracklist and rim banner. `AutoLabelStoreAdapter` applies only the title and subtitle, yet the summary says "embedded/folder artwork + Vision center-hole framing". PR #17 added title tidying with the on-device model, but the rest is still unused. Since PR #32 the summary says only that the title (and subtitle) were set, and the rim no longer gets "MASTERED WITH KROUTON". Whether to wire in the artwork, palette, tracklist and rim, or delete them: **owner decides.**
   - Head and tail loudness (`AudioAnalysisService`, `headLUFS`/`tailLUFS`) are measured for every track and never read.
   - `KroutonDomainIdentity.spoolDefaultPort` exists, while 7420 is still written out in `SpoolRemoteNodeClient+Pairing.swift`, `SpoolServerDirectory.swift` and `KroutonSettingsWindow+BurnServersCard.swift`.
-  - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageDepot.swift`, the LabelKit wrappers around RescueKit (#6), and `BurnPoolSnapshot` (see `PENDING_INTEGRATION.md`).
+  - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageClassifier.swift`, the LabelKit wrappers around RescueKit (#6), and `BurnPoolSnapshot` (see `PENDING_INTEGRATION.md`).
   - The 120 write-only properties are mostly harmless: fields of hashable cache keys (`LabelGeometry+OpticalPlayground.swift`, 11), file-identity snapshots compared whole (`BurnSetStager`, 6), and result fields. Leave them, or mark them with `// periphery:ignore` once checked.
   - The 56 needlessly public declarations: making them internal also shrinks Suite 28's surface. Do it module by module, with the iOS build of the portable libraries in the loop.
 - **Likely false positives, keep:** `appDelegate` (an adaptor), the App Intents' `description` (read by the system), `burnQueueSubStore` (key paths).
@@ -165,11 +165,11 @@ without that Mac can still open a PR and let CI check it.
 ### 11. A burn coordinator outside the UI store
 - **Status:** partly settled by PR #8 (commit 2f9580b, "One burn coordinator for the queue and multi-disc sets").
 - **Needs:** a Mac with Xcode 27.2; a burner to test each step after the first.
-- **What was done:** `KroutonBurnCoordinator` (`BurnKit/BurnCoordinator.swift`) now starts every burn on this Mac. Queue burns and multi-disc sets can no longer take the drives from each other. What follows a burn is one decision (`stepAfterBurn`). The queue's burn pool moved out of `KroutonStateStore` into `KroutonBurnQueuePool`, with unit tests. Suite 40 keeps every burn going through the coordinator. The hardware calls are unchanged.
+- **What was done:** `KroutonBurnCoordinator` (`BurnKit/BurnCoordinator.swift`) now starts every burn on this Mac. Queue burns and multi-disc sets can no longer take the drives from each other. What follows a burn is one decision (`stepAfterBurn`). The queue's burn pool moved out of `KroutonStateStore` into `BurnPool`, with unit tests. Suite 40 keeps every burn going through the coordinator. The hardware calls are unchanged.
 - **Still open:** the coordinator chooses between two burn paths; it doesn't merge them.
   - Multi-disc sets go `BurnSetScheduler` → `DiscRecordingOpticalDrive`. The scheduler's `OpticalDrive` protocol only has `write(image:)`, so audio tracks, CD-Extra's two sessions, `.cdi` sector layouts and folder burns can't use it yet.
-  - Queue burns go through the drive bank (`KroutonOpticalDriveBank.beginBurn…`, DriveKit). OpticalCore's `BurnClaimLedger` is still mostly unused.
-  - `KroutonOpticalDriveBank+BurnSession.swift` is at 499 of the 500-line limit.
+  - Queue burns go through the drive bank (`DriveController.beginBurn…`, DriveKit). OpticalCore's `BurnClaimLedger` is still mostly unused.
+  - `DriveController+BurnSession.swift` is at 499 of the 500-line limit.
 - **Proposal for the rest:**
   1. Generalize the payload: `enum BurnPayload { image(URL), dataFolder(…), audio(KroutonAudioBurnDisc), sectors(SectorLayout) }`, and `OpticalDrive.write(_ payload:)`. The drive bank's sessions become one `OpticalDrive` implementation; `DiscRecordingOpticalDrive` merges into it.
   2. Run the queue and the pool on top of `BurnClaimLedger`, and publish progress as an `AsyncStream` that a small `@Observable` adaptor in the app mirrors.
@@ -235,7 +235,7 @@ without that Mac can still open a PR and let CI check it.
 ### 18. DVD-9 → DVD-5 shrink: chapters, memory, and no fit check
 - **Status:** open (found 2026-11-28).
 - **Known:**
-  - `VideoKit/VideoAuthoringEngine+Shrink.swift` `executeDVD9ToDVD5ShrinkOnDisk` requantizes each title set with ffmpeg, then reads the whole result into memory (`Data(contentsOf: combinedOut)`, about line 172) and patches copies of it, so a full DVD-5's worth of video is held several times over: roughly 12 GB of memory for one disc.
+  - `VideoKit/VideoDiscPlanner+Shrink.swift` `executeDVD9ToDVD5ShrinkOnDisk` requantizes each title set with ffmpeg, then reads the whole result into memory (`Data(contentsOf: combinedOut)`, about line 172) and patches copies of it, so a full DVD-5's worth of video is held several times over: roughly 12 GB of memory for one disc.
   - `DVDVideoIFORelinker.swift` rebuilds `VTS_C_ADT`, `VTS_VOBU_ADMAP` and the cell offsets from the new VOBUs, and when ffmpeg's output has no NV_PCKs it makes one cell for the whole title (about line 97). The chapter (PTT) table and the program map then point at cells that no longer exist, so chapters are lost.
   - The target bitrate comes from an estimated duration, and nothing checks that the output fits a DVD-5 (4,700,372,992 bytes) before it is offered for burning.
 - **Proposal:** mark the shrink **experimental** in the interface and the manual now. Then: stream the patching through `FileHandle` in VOBU-sized pieces; keep the source's cell and PTT structure (remap cell ranges instead of making one); and refuse to burn an output larger than a DVD-5, saying by how much.
@@ -256,6 +256,6 @@ without that Mac can still open a PR and let CI check it.
 
 ### 21. Queue burns write no crash journal, and nothing shows interrupted burns
 - **Status:** open (found 2026-11-28).
-- **Known:** `KroutonCrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `KroutonSessionPersistence.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `KroutonBurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
+- **Known:** `KroutonCrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `SessionSnapshot.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `KroutonBurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
 - **Proposal:** record a start and an end around `KroutonBurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
 - **Who decides:** Owner, whether this waits for the single burn path (open question 11).

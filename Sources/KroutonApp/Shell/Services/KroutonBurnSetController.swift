@@ -192,7 +192,7 @@ final class KroutonBurnSetController {
         // The set takes every burner; the coordinator refuses while the queue or the drive bank uses one.
         let coordinator = KroutonBurnCoordinator.shared
         if let refusal = coordinator.beginSet(title: startingProgress.set.title,
-                                              driveBankIsBusy: KroutonWindowManager.shared.driveManager.isExecutingQueue) {
+                                              driveBankIsBusy: WindowRouter.shared.driveController.isExecutingQueue) {
             notice = refusal
             phase = .finished
             return

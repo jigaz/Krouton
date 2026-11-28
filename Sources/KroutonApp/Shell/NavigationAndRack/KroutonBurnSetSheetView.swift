@@ -34,7 +34,7 @@ struct KroutonBurnSetSheetView: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(store.activeAccent.opacity(0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: KroutonDesign.Radius.card))
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
             }
             switch controller.phase {
             case .idle:
@@ -100,7 +100,7 @@ struct KroutonBurnSetSheetView: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.kroutonControlSurface)
-                .clipShape(RoundedRectangle(cornerRadius: KroutonDesign.Radius.card))
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
             }
 
             Picker(KroutonL10n.tr("Disc type"), selection: $mediumRaw) {
@@ -170,7 +170,7 @@ struct KroutonBurnSetSheetView: View {
 
     private func sectionTitle(_ text: String) -> some View {
         Text(text)
-            .font(KroutonDesign.Typography.sectionHeader)
+            .font(DesignTokens.Typography.sectionHeader)
             .foregroundStyle(.secondary)
     }
 

@@ -22,8 +22,8 @@ final class KroutonCloudDocuments {
     private(set) var hasLookedUp = false
 
     var isOn: Bool {
-        get { access(keyPath: \.isOn); return KroutonPreferences.bool(for: .projectsInICloudDrive) }
-        set { withMutation(keyPath: \.isOn) { KroutonPreferences.set(newValue, for: .projectsInICloudDrive) } }
+        get { access(keyPath: \.isOn); return Defaults.bool(for: .projectsInICloudDrive) }
+        set { withMutation(keyPath: \.isOn) { Defaults.set(newValue, for: .projectsInICloudDrive) } }
     }
 
     /// Where the project dialogs should start, or nil to leave them alone.

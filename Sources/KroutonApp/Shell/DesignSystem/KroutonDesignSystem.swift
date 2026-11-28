@@ -2,7 +2,7 @@ import Foundation
 import OpticalCore
 import SwiftUI
 
-enum KroutonDesign {
+enum DesignTokens {
     enum Radius {
         static let pill: CGFloat = 999
         static let badge: CGFloat = 6

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 // MARK: - PDF Print Sheet and PNG Export
 
-extension KroutonLabelGeometryEngine {
+extension LabelGeometry {
     /// PDF points per millimetre (72 points an inch, 25.4 mm an inch).
     static let pointsPerMillimeter: CGFloat = 72.0 / 25.4
 

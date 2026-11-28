@@ -239,7 +239,7 @@ extension KroutonDiscLabelWorkspaceView {
         let fadeColor = Binding<Color>(
             get: { Color(red: store.labelPlanet.fadeColor.r, green: store.labelPlanet.fadeColor.g, blue: store.labelPlanet.fadeColor.b) },
             set: { color in
-                let (r, g, b, _) = KroutonPureColorMath.extractSRGB(color)
+                let (r, g, b, _) = ColorMath.extractSRGB(color)
                 store.labelPlanet.fadeColor = KroutonRGBAColor(r: Double(r), g: Double(g), b: Double(b))
             })
         return VStack(alignment: .leading, spacing: 8) {

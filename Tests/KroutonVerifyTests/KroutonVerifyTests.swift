@@ -15,11 +15,11 @@ public func XCTFail(_ msg: String = "", file: StaticString = #file, line: UInt =
 /// Each failed check in a suite becomes its own XCTest failure with the suite's message.
 final class KroutonVerifyTests: XCTestCase {
     private func runSuites(
-        _ suites: (inout KroutonTestHarness) -> Void,
+        _ suites: (inout VerifyHarness) -> Void,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        var harness = KroutonTestHarness()
+        var harness = VerifyHarness()
         harness.printsProgress = false
         suites(&harness)
         for failure in harness.failures {

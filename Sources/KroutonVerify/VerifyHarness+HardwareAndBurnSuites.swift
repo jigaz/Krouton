@@ -14,19 +14,19 @@ import VideoKit
 
 // MARK: - VerifyHarness — HardwareAndBurnSuites
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyHardwareAndBurnSuites() {
 
     self.runSuite("16. RescueKit Optical Bad-Sector Rescue Copy Engine & Archival Disc Quality Grading") { h in
     // 15a. Optical Rescue 3-stage state machine (Clean -> 2x CLV Downshift -> Zero-Pad Substitute)
-    let clean = KroutonLabelGeometryEngine.evaluateSectorRescue(lba: 1000, c2ErrorCount: 0, retryAttempt: 0)
+    let clean = LabelGeometry.evaluateSectorRescue(lba: 1000, c2ErrorCount: 0, retryAttempt: 0)
     h.check(clean.action == .readCleanFullSpeed && clean.nextCursorLBA == 1001, "Clean sector advances LBA by 1 at full speed")
 
-    let retry = KroutonLabelGeometryEngine.evaluateSectorRescue(lba: 1000, c2ErrorCount: 4, retryAttempt: 2, maxRetries: 5)
+    let retry = LabelGeometry.evaluateSectorRescue(lba: 1000, c2ErrorCount: 4, retryAttempt: 2, maxRetries: 5)
     h.check(retry.action == .downshiftRetry2xCLV && retry.recommendedSpindleSpeedX == 2 && retry.nextCursorLBA == 1000,
             "Damaged sector under retry threshold downshifts to 2x CLV and re-reads same LBA")
 
-    let exhausted = KroutonLabelGeometryEngine.evaluateSectorRescue(
+    let exhausted = LabelGeometry.evaluateSectorRescue(
         lba: 1000,
         c2ErrorCount: 12,
         retryAttempt: 5,
@@ -174,7 +174,7 @@ extension KroutonTestHarness {
     // 16a. Scan all 21 production files to ensure Process never invokes a shell (/bin/sh, /bin/zsh, /bin/bash, -c)
     let forbiddenShellPatterns = ["/bin/sh", "/bin/bash", "/bin/zsh", "/usr/bin/env sh", "Darwin.system(", "popen("]
     let fm = FileManager.default
-    let sourcesPath = KroutonTestHarness.repositoryRoot.appendingPathComponent("Sources").path
+    let sourcesPath = VerifyHarness.repositoryRoot.appendingPathComponent("Sources").path
     var scannedFileCount = 0
     if let enumerator = fm.enumerator(atPath: sourcesPath) {
         while let rel = enumerator.nextObject() as? String {

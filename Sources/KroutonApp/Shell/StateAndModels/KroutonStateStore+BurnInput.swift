@@ -51,7 +51,7 @@ extension KroutonStateStore {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let iso = folder.appendingPathComponent(only.url.deletingPathExtension().lastPathComponent).appendingPathExtension("iso")
         try FileManager.default.copyItem(at: only.url, to: iso)
-        return ([KroutonOpticalDriveBank.inspectFileOrFolder(url: iso)], folder)
+        return ([DriveController.inspectFileOrFolder(url: iso)], folder)
     }
 
     /// Adds the `.DS_Store` that gives the disc's root window the Finder View tab's layout.
@@ -65,7 +65,7 @@ extension KroutonStateStore {
         let names = input.files.map(\.name).filter { !$0.hasPrefix(".") }.sorted()
         let store = layout.appendingPathComponent(".DS_Store")
         try finderLayoutBlueprint.serializeDSStore(itemNames: names).write(to: store, options: .atomic)
-        return (input.files.filter { $0.name != ".DS_Store" } + [KroutonOpticalDriveBank.inspectFileOrFolder(url: store)], folder)
+        return (input.files.filter { $0.name != ".DS_Store" } + [DriveController.inspectFileOrFolder(url: store)], folder)
     }
 
     /// Stages the files and writes them as a classic HFS volume in an Apple Partition Map
@@ -79,7 +79,7 @@ extension KroutonStateStore {
         defer { if let old = input.folder { try? FileManager.default.removeItem(at: old) } }
         let tree = folder.appendingPathComponent("Tree", isDirectory: true)
         let items = input.files.map { KroutonBurnStageItem(source: $0.url, name: $0.name) }
-        if let stagingError = await KroutonBurnStager.stage(items, into: tree) {
+        if let stagingError = await BurnFolderStager.stage(items, into: tree) {
             try? FileManager.default.removeItem(at: folder)
             throw KroutonBurnInputError(message: stagingError)
         }
@@ -95,7 +95,7 @@ extension KroutonStateStore {
             throw error
         }
         try? FileManager.default.removeItem(at: tree)
-        return ([KroutonOpticalDriveBank.inspectFileOrFolder(url: image)], folder)
+        return ([DriveController.inspectFileOrFolder(url: image)], folder)
     }
 
     /// The deck's items with VIDEO_TS at the top: a lone folder holding VIDEO_TS stands for its
@@ -108,7 +108,7 @@ extension KroutonStateStore {
         guard files.count == 1, let only = files.first, only.isDirectory else { return nil }
         let children = ((try? FileManager.default.contentsOfDirectory(at: only.url, includingPropertiesForKeys: nil)) ?? [])
             .filter { !$0.lastPathComponent.hasPrefix(".") }
-            .map { KroutonOpticalDriveBank.inspectFileOrFolder(url: $0) }
+            .map { DriveController.inspectFileOrFolder(url: $0) }
         return hasVideoTS(children) ? children : nil
     }
 
@@ -124,7 +124,7 @@ extension KroutonStateStore {
         defer { if let old = input.folder { try? FileManager.default.removeItem(at: old) } }
         let tree = folder.appendingPathComponent("Tree", isDirectory: true)
         let items = input.files.map { KroutonBurnStageItem(source: $0.url, name: $0.name) }
-        if let stagingError = await KroutonBurnStager.stage(items, into: tree) {
+        if let stagingError = await BurnFolderStager.stage(items, into: tree) {
             try? FileManager.default.removeItem(at: folder)
             throw KroutonBurnInputError(message: stagingError)
         }
@@ -145,7 +145,7 @@ extension KroutonStateStore {
             throw error
         }
         try? FileManager.default.removeItem(at: tree)
-        return ([KroutonOpticalDriveBank.inspectFileOrFolder(url: image)], folder)
+        return ([DriveController.inspectFileOrFolder(url: image)], folder)
     }
 
     private func filesWithParity() async throws -> (files: [KroutonStagedFileEntry], folder: URL?) {
@@ -153,14 +153,14 @@ extension KroutonStateStore {
             .appendingPathComponent("KroutonParity_\(UUID().uuidString)", isDirectory: true)
         let tree = folder.appendingPathComponent("Disc", isDirectory: true)
         let items = stagedFiles.map { KroutonBurnStageItem(source: $0.url, name: $0.name) }
-        if let stagingError = await KroutonBurnStager.stage(items, into: tree) {
+        if let stagingError = await BurnFolderStager.stage(items, into: tree) {
             try? FileManager.default.removeItem(at: folder)
             throw KroutonBurnInputError(message: stagingError)
         }
         let percent = Int(mdiscParityPercent)
         do {
             try await Task.detached(priority: .userInitiated) {
-                try KroutonParityWriter.addRecovery(to: tree, percent: percent, par2: KroutonParityWriter.locatePar2())
+                try ParityRecoveryWriter.addRecovery(to: tree, percent: percent, par2: ParityRecoveryWriter.locatePar2())
             }.value
         } catch {
             try? FileManager.default.removeItem(at: folder)
@@ -171,7 +171,7 @@ extension KroutonStateStore {
 
     private static func entries(in tree: URL) -> [KroutonStagedFileEntry] {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: tree.path)) ?? []).sorted()
-        return names.map { KroutonOpticalDriveBank.inspectFileOrFolder(url: tree.appendingPathComponent($0)) }
+        return names.map { DriveController.inspectFileOrFolder(url: tree.appendingPathComponent($0)) }
     }
 
     private func carMP3Files() async throws -> (files: [KroutonStagedFileEntry], folder: URL?) {

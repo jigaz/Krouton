@@ -299,7 +299,7 @@ extension AudioProject {
                 $0.transitionToNext = src.transitionToNext
             }
         }
-        return KroutonAudioEngine.compileCueSheet(
+        return RedBookAudio.compileCueSheet(
             project: subProject,
             layout: discLayout,
             masterBinFilename: binName

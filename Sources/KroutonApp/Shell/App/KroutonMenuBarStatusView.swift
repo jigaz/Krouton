@@ -6,10 +6,10 @@ import SwiftUI
 /// The menu bar item's label: a disc and the progress of what's running.
 struct KroutonMenuBarStatusLabel: View {
     var store: KroutonStateStore
-    var driveManager: KroutonOpticalDriveBank
+    var driveController: DriveController
 
     var body: some View {
-        let items = KroutonLiveStatus.items(store: store, driveManager: driveManager)
+        let items = KroutonLiveStatus.items(store: store, driveController: driveController)
         let text = KroutonLiveStatus.labelText(items)
         HStack(spacing: 3) {
             Image(systemName: items.isEmpty ? "opticaldisc" : "opticaldisc.fill")
@@ -23,11 +23,11 @@ struct KroutonMenuBarStatusLabel: View {
 /// What opens from the menu bar item: each task with its progress, and a way back to the window.
 struct KroutonMenuBarStatusView: View {
     var store: KroutonStateStore
-    var driveManager: KroutonOpticalDriveBank
+    var driveController: DriveController
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let items = KroutonLiveStatus.items(store: store, driveManager: driveManager)
+        let items = KroutonLiveStatus.items(store: store, driveController: driveController)
         VStack(alignment: .leading, spacing: 12) {
             if items.isEmpty {
                 Label(KroutonL10n.tr("Nothing is running"), systemImage: "checkmark.circle")

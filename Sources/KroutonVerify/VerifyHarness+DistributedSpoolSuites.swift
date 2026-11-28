@@ -15,7 +15,7 @@ struct SpoolLoopbackRun {
 
 // MARK: - VerifyHarness — Suite 27: Krouton Server Client (framing, resume, faults)
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyDistributedSpoolSuite() {
         self.runSuite("27. Krouton Server Client: Framing, Resumable Upload, Pairing, Control Channel & Folder Bundles") { h in
             Self.verifySpoolFraming(&h)
@@ -34,7 +34,7 @@ extension KroutonTestHarness {
 
     // MARK: - Framing (including every single header split point 1..<64 from Abacus RouteLLM)
 
-    static func verifySpoolFraming(_ h: inout KroutonTestHarness) {
+    static func verifySpoolFraming(_ h: inout VerifyHarness) {
         let extent = SpoolFrame(
             header: SpoolFrameHeader(kind: .extentData, extentIndex: 7, firstLBA: 28, sectorSize: 2352,
                                      digest: [UInt8](repeating: 0xAB, count: 32)),
@@ -98,7 +98,7 @@ extension KroutonTestHarness {
 
     // MARK: - Manifest, Bitmap & Commit Journal
 
-    static func verifySpoolManifestAndJournal(_ h: inout KroutonTestHarness) {
+    static func verifySpoolManifestAndJournal(_ h: inout VerifyHarness) {
         let image = spoolTestImage()
         guard let manifest = SpoolTransferManifest(image: image, sectorSize: 2352, sectorsPerExtent: 4) else {
             h.check(false, "Test image must produce a manifest")
@@ -139,7 +139,7 @@ extension KroutonTestHarness {
 
     // MARK: - End-to-End Loopback With Faults
 
-    static func verifySpoolLoopbackFaults(_ h: inout KroutonTestHarness) {
+    static func verifySpoolLoopbackFaults(_ h: inout VerifyHarness) {
         let image = spoolTestImage()
         guard let manifest = SpoolTransferManifest(image: image, sectorSize: 2352, sectorsPerExtent: 4) else { return }
         let frame = SpoolFrameHeader.byteCount + manifest.extentBytes

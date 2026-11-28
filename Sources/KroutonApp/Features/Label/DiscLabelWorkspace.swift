@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// The label workspace's tools, one per button on the tool rail. The raw values are the
 /// tools' names as shown.
-enum KroutonStage1Tool: String, CaseIterable, Identifiable {
+enum LabelTool: String, CaseIterable, Identifiable {
     case select     = "Select"
     case text       = "Text Tool"
     case shapes     = "Vector Shapes"
@@ -50,7 +50,7 @@ enum KroutonStage1Tool: String, CaseIterable, Identifiable {
 /// `store.labelWorkspaceSubStore`.
 struct KroutonDiscLabelWorkspaceView: View {
     var store: KroutonStateStore
-    @State var activeTool: KroutonStage1Tool = .background
+    @State var activeTool: LabelTool = .background
     @State var newPresetName: String = ""
     @State var workingGeometryOverride: KroutonDiscLabelGeometry? = nil
 
@@ -155,7 +155,7 @@ struct KroutonDiscLabelWorkspaceView: View {
                                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                                     if let idx = store.labelVectorShapes.firstIndex(where: { $0.id == shapeID }),
                                        store.labelVectorShapes.indices.contains(idx) {
-                                        store.labelVectorShapes[idx] = KroutonLabelGeometryEngine.recenterVectorShape(
+                                        store.labelVectorShapes[idx] = LabelGeometry.recenterVectorShape(
                                             store.labelVectorShapes[idx],
                                             toNormalizedX: nx,
                                             normalizedY: ny
@@ -165,9 +165,9 @@ struct KroutonDiscLabelWorkspaceView: View {
                                 } : nil,
                                 onCommitFreehandStroke: (activeTool == .shapes && store.labelWorkspaceSubStore.isFreehandDrawMode) ? { pts in
                                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-                                    let (cr, cg, cb, _) = KroutonPureColorMath.extractSRGB(store.activeAccent)
+                                    let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
                                     let stroke = KroutonRGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.95)
-                                    let recognized = KroutonLabelGeometryEngine.recognizeAndVectorizeDrawnStroke(
+                                    let recognized = LabelGeometry.recognizeAndVectorizeDrawnStroke(
                                         rawPoints: pts,
                                         autoSnapGeometry: store.labelWorkspaceSubStore.autoSnapFreehandShapes,
                                         strokeColor: stroke

@@ -8,7 +8,7 @@ import Foundation
 /// (formats × functionality × UI) was drawn from it.
 ///
 /// Programmer's notes (audit, November 2026):
-/// - Every local burn goes through `KroutonOpticalDriveBank.startPhysicalDataBurn`, which writes
+/// - Every local burn goes through `DriveController.startPhysicalDataBurn`, which writes
 ///   either a data disc (DiscRecording: ISO 9660 + Joliet, plus UDF 1.02 on DVD/BD, plus HFS+)
 ///   or, when exactly one burnable image is staged, that image sector for sector.
 ///   There is no Mode 2 Form 2 writer, so the formats that
@@ -67,7 +67,7 @@ extension KroutonFormatID {
             return .dataDisc
         case .mdiscVault:
             // A data disc with par2 recovery files beside the data when the PAR2 slider is above
-            // Off (`KroutonParityWriter`, needs par2 from Homebrew).
+            // Off (`ParityRecoveryWriter`, needs par2 from Homebrew).
             return .dataDisc
         case .dvdVideo:
             // VIDEO_TS as ISO 9660 level 1 + UDF 1.02 with the files in player order, by

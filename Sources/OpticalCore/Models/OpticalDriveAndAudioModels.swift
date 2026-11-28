@@ -55,10 +55,10 @@ public struct KroutonMountedDiscVolume: Identifiable, Hashable, Sendable {
 ///
 /// Several descriptive fields (`mediaManufacturer`, `bookStandard`, `dyeChemistry`,
 /// `laserWavelengthNA`, `sectorBlockSize`, `copyProtectionStatus`) are filled in by
-/// `KroutonOpticalDriveBank` from the media type when the drive doesn't report them; treat them as
+/// `DriveController` from the media type when the drive doesn't report them; treat them as
 /// descriptions, not measurements.
 public struct KroutonOpticalDriveInfo: Identifiable, Hashable, Sendable {
-    /// A stable identifier for the drive (see `KroutonOpticalDriveBank`).
+    /// A stable identifier for the drive (see `DriveController`).
     public let id: String
     /// The drive maker, as the drive reports it.
     public let vendor: String

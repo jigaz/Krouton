@@ -111,7 +111,7 @@ extension KroutonWorkspaceCommands {
             Button(KroutonL10n.tr("Rip Audio CD")) {
                 wm.store.selectedCategory = .copy
                 wm.store.selectedTaskID = "copy-rip-audio"
-                wm.store.syncDefaultDestinationForCategory(.copy, taskID: "copy-rip-audio", driveManager: wm.driveManager)
+                wm.store.syncDefaultDestinationForCategory(.copy, taskID: "copy-rip-audio", driveController: wm.driveController)
             }
             .keyboardShortcut("5", modifiers: .command)
 
@@ -182,38 +182,38 @@ extension KroutonWorkspaceCommands {
     var windowAndHelpMenuCommands: some Commands {
         CommandGroup(after: .windowArrangement) {
             Button(KroutonL10n.tr("Show Main Window")) {
-                KroutonWindowManager.shared.openMainWindow()
+                WindowRouter.shared.openMainWindow()
             }
             .keyboardShortcut("0", modifiers: .command)
 
             Button(KroutonL10n.tr("Track Montage Editor")) {
-                KroutonWindowManager.shared.openTrackMontageWindow()
+                WindowRouter.shared.openTrackMontageWindow()
             }
             .keyboardShortcut("m", modifiers: [.command, .option])
 
             Button(KroutonL10n.tr("Phase Scope Window")) {
-                let firstID = wm.driveManager.availableDrives.first?.id ?? "network-spool-drive"
-                KroutonWindowManager.shared.openFloatingPhaseScopeWindow(driveID: firstID)
+                let firstID = wm.driveController.availableDrives.first?.id ?? "network-spool-drive"
+                WindowRouter.shared.openFloatingPhaseScopeWindow(driveID: firstID)
             }
             .keyboardShortcut("p", modifiers: [.command, .option])
         }
 
         CommandGroup(replacing: .help) {
             Button(KroutonL10n.tr("Krouton Manual")) {
-                KroutonWindowManager.shared.openUserManualWindow()
+                WindowRouter.shared.openUserManualWindow()
             }
             .keyboardShortcut("?", modifiers: .command)
 
             Menu(KroutonL10n.tr("Guided Tours")) {
                 ForEach(KroutonGuidedTutorialID.allCases) { tour in
                     Button(KroutonL10n.tr(tour.title)) {
-                        KroutonWindowManager.shared.startGuidedTutorialOnMainWorkspace(tour)
+                        WindowRouter.shared.startGuidedTutorialOnMainWorkspace(tour)
                     }
                 }
-                if KroutonGuidedTutorialController.shared.isRunning {
+                if TutorialController.shared.isRunning {
                     Divider()
                     Button(KroutonL10n.tr("End Guided Tour")) {
-                        KroutonGuidedTutorialController.shared.stop()
+                        TutorialController.shared.stop()
                     }
                 }
             }

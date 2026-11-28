@@ -4,13 +4,13 @@ import VideoKit
 
 // MARK: - VerifyHarness — Suite 36: AVCHD / Blu-ray on DVD
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyAVCHDSuite() {
         self.runSuite("36. AVCHD on DVD: Stream Analysis, BDMV Files and the UDF 2.50 Image") { h in
             Self.verifyStreamAnalysis(&h)
             Self.verifyNavigationFiles(&h)
             Self.verifyUDFImageVector(&h)
-            h.check(AVCHDOnDVDAuthoringEngine.encodeArguments(
+            h.check(AVCHDAuthoring.encodeArguments(
                 source: URL(fileURLWithPath: "/in.mov"), output: URL(fileURLWithPath: "/out.m2ts"),
                 format: .pal, videoKbps: 15_000).contains { $0.contains("fake-interlaced=1") },
                 "25 fps material must be encoded as fake-interlaced 1080i, the only 25 fps 1080 format Blu-ray allows")
@@ -18,10 +18,10 @@ extension KroutonTestHarness {
                     && KroutonBDMVVideoFormat.nearest(framesPerSecond: 23.976) == .film
                     && KroutonBDMVVideoFormat.nearest(framesPerSecond: 60) == .hd60,
                     "Source frame rates must map to the nearest Blu-ray format")
-            h.check((try? AVCHDOnDVDAuthoringEngine.fittingBitrate(seconds: 3600, capacityBytes: 4_700_000_000)) ?? 0 > 4_000
-                    && (try? AVCHDOnDVDAuthoringEngine.fittingBitrate(seconds: 600, capacityBytes: 4_700_000_000)) == 18_000,
+            h.check((try? AVCHDAuthoring.fittingBitrate(seconds: 3600, capacityBytes: 4_700_000_000)) ?? 0 > 4_000
+                    && (try? AVCHDAuthoring.fittingBitrate(seconds: 600, capacityBytes: 4_700_000_000)) == 18_000,
                     "An hour fits a DVD below 18 Mbit/s; ten minutes gets the full 18 Mbit/s")
-            h.check((try? AVCHDOnDVDAuthoringEngine.fittingBitrate(seconds: 4 * 3600, capacityBytes: 4_700_000_000)) == nil,
+            h.check((try? AVCHDAuthoring.fittingBitrate(seconds: 4 * 3600, capacityBytes: 4_700_000_000)) == nil,
                     "Four hours must be refused rather than encoded unwatchably")
             Self.authorRealSample(&h)
         }
@@ -31,14 +31,14 @@ extension KroutonTestHarness {
     /// in CI, runs the real pipeline: ffmpeg, the BDMV files and the UDF image, into
     /// `$KROUTON_AVCHD_OUT/disc` and `disc.iso`, for `Scripts/check-avchd-disc.py` to read back
     /// with libbluray and hdiutil.
-    private static func authorRealSample(_ h: inout KroutonTestHarness) {
+    private static func authorRealSample(_ h: inout VerifyHarness) {
         let env = ProcessInfo.processInfo.environment
         guard let inputs = env["KROUTON_AVCHD_INPUTS"], let out = env["KROUTON_AVCHD_OUT"] else { return }
         let sources = inputs.split(separator: ",").map { URL(fileURLWithPath: String($0)) }
         let folder = URL(fileURLWithPath: out).appendingPathComponent("disc")
         try? FileManager.default.removeItem(at: folder)
         do {
-            let disc = try AVCHDOnDVDAuthoringEngine.author(sources: sources, into: folder, capacityBytes: 4_700_000_000)
+            let disc = try AVCHDAuthoring.author(sources: sources, into: folder, capacityBytes: 4_700_000_000)
             h.check(disc.clips.count == sources.count && disc.clips.allSatisfy { $0.analysis.entryPoints.count > 1 },
                     "Every sample must become a clip with key frames")
             for clip in disc.clips {
@@ -95,7 +95,7 @@ extension KroutonTestHarness {
 
     // MARK: - Checks
 
-    private static func verifyStreamAnalysis(_ h: inout KroutonTestHarness) {
+    private static func verifyStreamAnalysis(_ h: inout VerifyHarness) {
         let bytes = syntheticM2TS(frames: 48, start: 900_000, keyEvery: 24)
         var analyzer = KroutonM2TSAnalyzer()
         let analysis = (try? analyzer.feed(bytes)).flatMap { try? analyzer.finish() }
@@ -115,7 +115,7 @@ extension KroutonTestHarness {
         UInt32(b[at]) << 24 | UInt32(b[at + 1]) << 16 | UInt32(b[at + 2]) << 8 | UInt32(b[at + 3])
     }
 
-    private static func verifyNavigationFiles(_ h: inout KroutonTestHarness) {
+    private static func verifyNavigationFiles(_ h: inout VerifyHarness) {
         var analysis = KroutonM2TSAnalysis()
         analysis.videoPID = 0x1011
         analysis.videoCoding = 0x1B
@@ -181,7 +181,7 @@ extension KroutonTestHarness {
 
     /// The Swift UDF 2.50 writer must make exactly the image Krouton Server's Rust writer makes
     /// from the same folder (`Vectors/udf-bd-v1.sha256`), which CI mounts on three systems.
-    private static func verifyUDFImageVector(_ h: inout KroutonTestHarness) {
+    private static func verifyUDFImageVector(_ h: inout VerifyHarness) {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent("krouton-udf-vector-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: base) }
@@ -218,7 +218,7 @@ extension KroutonTestHarness {
 
     /// The DVD-Video profile against `Vectors/udf-dvd-v1.sha256`, from the same folder as the
     /// server's `dvd_tree`: ISO 9660 level 1 + UDF 1.02, VIDEO_TS in player order.
-    private static func verifyDVDVideoVector(_ h: inout KroutonTestHarness) {
+    private static func verifyDVDVideoVector(_ h: inout VerifyHarness) {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent("krouton-dvd-vector-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: base) }

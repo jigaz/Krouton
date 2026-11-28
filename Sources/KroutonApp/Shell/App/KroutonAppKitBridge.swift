@@ -44,7 +44,7 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.regular)
-        let store = KroutonWindowManager.shared.store
+        let store = WindowRouter.shared.store
         applyDynamicDockIcon(for: store)
         store.loadDepotFeed()
         bindBurnTelemetryAndPowerGuard()
@@ -54,7 +54,7 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
         appearanceObserver = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.applyDynamicDockIcon(for: KroutonWindowManager.shared.store)
+                self.applyDynamicDockIcon(for: WindowRouter.shared.store)
             }
         }
 
@@ -65,14 +65,14 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.applyDynamicDockIcon(for: KroutonWindowManager.shared.store)
+                self.applyDynamicDockIcon(for: WindowRouter.shared.store)
             }
         }
 
         NSApplication.shared.activate(ignoringOtherApps: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             if NSApplication.shared.windows.filter({ $0.isVisible }).isEmpty {
-                KroutonWindowManager.shared.openMainWindow()
+                WindowRouter.shared.openMainWindow()
             }
             NSApplication.shared.activate(ignoringOtherApps: true)
             NSApplication.shared.windows.first?.makeKeyAndOrderFront(nil)
@@ -139,7 +139,7 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func bindDockIconObservation() {
-        let store = KroutonWindowManager.shared.store
+        let store = WindowRouter.shared.store
         withObservationTracking {
             _ = store.iconWidgetStyle
             _ = store.selectedAccentIndex
@@ -161,7 +161,7 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func bindBurnTelemetryAndPowerGuard() {
-        let dm = KroutonWindowManager.shared.driveManager
+        let dm = WindowRouter.shared.driveController
         withObservationTracking {
             if dm.isExecutingQueue {
                 KroutonPowerAndBurnAssertion.shared.acquire(reason: dm.activeJobPhase.isEmpty ? "Krouton Optical Burn" : dm.activeJobPhase)
@@ -186,20 +186,20 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let dm = KroutonWindowManager.shared.driveManager
+        let dm = WindowRouter.shared.driveController
         if dm.isExecutingQueue {
-            let store = KroutonWindowManager.shared.store
+            let store = WindowRouter.shared.store
             store.rejectedDropNotice = KroutonL10n.tr("Krouton is still running the destination queue. Abort it first (Disc › Abort Active Operation), then quit: a burn stopped halfway can ruin the disc.")
             KroutonOSDesktopBridge.playAcousticCue()
-            KroutonWindowManager.shared.openMainWindow()
+            WindowRouter.shared.openMainWindow()
             NSApplication.shared.activate(ignoringOtherApps: true)
             return .terminateCancel
         }
         if isMultiDiscSetActive {
-            let store = KroutonWindowManager.shared.store
+            let store = WindowRouter.shared.store
             store.rejectedDropNotice = KroutonL10n.tr("Krouton is still burning a multi-disc set. Stop it first (Stop After Current Discs in the Multi-Disc Set window), then quit: a burn stopped halfway can ruin the disc.")
             KroutonOSDesktopBridge.playAcousticCue()
-            KroutonWindowManager.shared.openMainWindow()
+            WindowRouter.shared.openMainWindow()
             NSApplication.shared.activate(ignoringOtherApps: true)
             return .terminateCancel
         }
@@ -208,7 +208,7 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        let store = KroutonWindowManager.shared.store
+        let store = WindowRouter.shared.store
         for url in urls where FileManager.default.fileExists(atPath: url.path) {
             let ext = url.pathExtension.lowercased()
             if ["iso", "dmg", "cdr", "bin", "cue", "mds", "nrg"].contains(ext) {
@@ -216,17 +216,17 @@ final class KroutonAppDelegate: NSObject, NSApplicationDelegate {
                 store.selectedTaskID = KroutonFormatID.imageBurn.rawValue
             }
             if !store.stagedFiles.contains(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
-                let entry = KroutonOpticalDriveBank.inspectFileOrFolder(url: url)
+                let entry = DriveController.inspectFileOrFolder(url: url)
                 store.stagedFiles.append(entry)
             }
         }
-        KroutonWindowManager.shared.openMainWindow()
+        WindowRouter.shared.openMainWindow()
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
-            KroutonWindowManager.shared.openMainWindow()
+            WindowRouter.shared.openMainWindow()
         }
         NSApplication.shared.activate(ignoringOtherApps: true)
         return true

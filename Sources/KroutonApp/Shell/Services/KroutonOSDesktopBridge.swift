@@ -11,8 +11,8 @@ enum KroutonOSDesktopBridge {
         KroutonAppKitBridge.activate()
     }
 
-    static func playAcousticCue(_ cue: KroutonAcousticCue = .warning) {
-        KroutonAcousticEngine.shared.play(cue)
+    static func playAcousticCue(_ cue: SoundCue = .warning) {
+        SoundCuePlayer.shared.play(cue)
     }
 
     @MainActor

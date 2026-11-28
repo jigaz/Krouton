@@ -13,7 +13,7 @@ import Foundation
 //      owner, must have a production caller, so the entry dies with the API it belongs to.
 // Wiring a feature, or deleting it, is the only way to make an entry go away.
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyIntegrationReachabilitySuite() {
         let sources = Self.repositoryRoot.appendingPathComponent("Sources")
         let listURL = Self.repositoryRoot.appendingPathComponent("PENDING_INTEGRATION.md")

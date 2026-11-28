@@ -3,7 +3,7 @@ import OpticalCore
 import os
 
 // Session persistence for Krouton. The app wires these up at launch, at quit and
-// around burns in KroutonSessionPersistence.swift.
+// around burns in SessionSnapshot.swift.
 //
 // Four pieces, each independent:
 //

@@ -9,18 +9,18 @@ import SwiftUI
 
 extension KroutonStateStore {
     func executeSingleDestination(
-        _ target: KroutonBakeBatchItem,
-        driveManager: KroutonOpticalDriveBank,
+        _ target: DestinationCard,
+        driveController: DriveController,
         primarySelectedDrive: KroutonOpticalDriveInfo?,
         isAutoLoadedCopy: Bool = false
     ) {
-        if driveManager.isExecutingQueue {
+        if driveController.isExecutingQueue {
             guard !isAutoLoadedCopy else { return }
-            driveManager.abortActiveBurn()
+            driveController.abortActiveBurn()
             return
         }
         if stagedFiles.isEmpty && selectedCategory == .burn {
-            driveManager.completionReport = KroutonBurnSessionReport(
+            driveController.completionReport = KroutonBurnSessionReport(
                 isSuccess: false,
                 title: "File List Is Empty",
                 summary: "There are no files or folders staged in the central workspace.",
@@ -40,22 +40,22 @@ extension KroutonStateStore {
         Task { @MainActor in
             await runTargetDestination(
                 target,
-                driveManager: driveManager,
+                driveController: driveController,
                 primarySelectedDrive: primarySelectedDrive,
                 isAutoLoadedCopy: isAutoLoadedCopy
             )
         }
     }
     func executeDestinationQueue(
-        driveManager: KroutonOpticalDriveBank,
+        driveController: DriveController,
         primarySelectedDrive: KroutonOpticalDriveInfo?
     ) {
-        if driveManager.isExecutingQueue {
-            driveManager.abortActiveBurn()
+        if driveController.isExecutingQueue {
+            driveController.abortActiveBurn()
             return
         }
         if stagedFiles.isEmpty && selectedCategory == .burn {
-            driveManager.completionReport = KroutonBurnSessionReport(
+            driveController.completionReport = KroutonBurnSessionReport(
                 isSuccess: false,
                 title: "File List Is Empty",
                 summary: "There are no files or folders staged in the central workspace.",
@@ -74,35 +74,35 @@ extension KroutonStateStore {
         }
         // Abort ends the whole run, not only the card that was burning. Each card is read as it is
         // when its turn comes, after the cards before it changed the pool.
-        let abortCount = driveManager.abortRequestCount
+        let abortCount = driveController.abortRequestCount
         let cardIDs = destinationQueue.map(\.id)
         Task { @MainActor in
             for id in cardIDs {
-                guard driveManager.abortRequestCount == abortCount else { break }
+                guard driveController.abortRequestCount == abortCount else { break }
                 guard let target = destinationQueue.first(where: { $0.id == id }) else { continue }
                 await runTargetDestination(
                     target,
-                    driveManager: driveManager,
+                    driveController: driveController,
                     primarySelectedDrive: primarySelectedDrive
                 )
             }
         }
     }
     func runTargetDestination(
-        _ target: KroutonBakeBatchItem,
-        driveManager: KroutonOpticalDriveBank,
+        _ target: DestinationCard,
+        driveController: DriveController,
         primarySelectedDrive: KroutonOpticalDriveInfo?,
         isAutoLoadedCopy: Bool = false
     ) async {
         let drvName = primarySelectedDrive?.displayName ?? "Optical Drive"
-        KroutonNotificationAndCompanionService.shared.dispatchEvent(
+        NotificationPoster.shared.dispatchEvent(
             id: "start", title: "Optical Mastering Started", subtitle: "\(target.kind.title) • \(discVolumeTitle)",
             progress: 0.05, driveName: drvName, speedLabel: target.speedOrCodec, store: self
         )
         defer {
-            let rep = driveManager.completionReport
+            let rep = driveController.completionReport
             let ok = rep?.isSuccess ?? true
-            KroutonNotificationAndCompanionService.shared.dispatchEvent(
+            NotificationPoster.shared.dispatchEvent(
                 id: ok ? "done" : "err", title: rep?.title ?? "Mastering Task Complete",
                 subtitle: rep?.summary ?? "\(target.kind.title) finished for \(discVolumeTitle)",
                 progress: ok ? 1.0 : 0.0, driveName: drvName, speedLabel: target.speedOrCodec, store: self
@@ -110,19 +110,19 @@ extension KroutonStateStore {
         }
         // Formats Krouton can't make yet stop here, before anything is staged or written.
         if let refusal = burnRefusal(for: target.kind) {
-            driveManager.completionReport = refusalReport(refusal)
+            driveController.completionReport = refusalReport(refusal)
             return
         }
         switch target.kind {
         case .networkBurner:
-            await runNetworkBurn(target, driveManager: driveManager)
+            await runNetworkBurn(target, driveController: driveController)
         case .physicalBurner:
-            await runPhysicalBurn(target, driveManager: driveManager, primarySelectedDrive: primarySelectedDrive,
+            await runPhysicalBurn(target, driveController: driveController, primarySelectedDrive: primarySelectedDrive,
                                   isAutoLoadedCopy: isAutoLoadedCopy)
         case .discImage:
             // Outside Burn there's no deck to image, and a queue card doesn't read the disc.
             if selectedCategory == .copy {
-                driveManager.completionReport = refusalReport(
+                driveController.completionReport = refusalReport(
                     "To save the disc in the drive as an .iso, use Duplicate Disc in Copy: it copies every sector. Nothing was written.",
                     title: "Copy the Disc From the Workspace")
                 return
@@ -130,11 +130,11 @@ extension KroutonStateStore {
             if activeBurnSupport == .audioCD {
                 do {
                     let cue = try await saveAudioDiscImage(path: target.hardwareOrPath)
-                    driveManager.completionReport = refusalReport(
+                    driveController.completionReport = refusalReport(
                         "Wrote \(cue.lastPathComponent) and its .bin: the audio CD as it will play, ready for Burn Disc Image.",
                         title: "Audio CD Image Saved", ok: true)
                 } catch {
-                    driveManager.completionReport = refusalReport(error.localizedDescription, title: "Could Not Save the Audio CD Image")
+                    driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Save the Audio CD Image")
                 }
                 return
             }
@@ -144,10 +144,10 @@ extension KroutonStateStore {
                     ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension("iso")
                 do {
                     let image = try await buildBluRayImage(root: root, output: output)
-                    driveManager.completionReport = refusalReport(
+                    driveController.completionReport = refusalReport(
                         "Wrote \(image.lastPathComponent): UDF 2.50, ready to burn to a BD-R.", title: "Blu-ray Image Saved", ok: true)
                 } catch {
-                    driveManager.completionReport = refusalReport(error.localizedDescription, title: "Could Not Build the Blu-ray Image")
+                    driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Build the Blu-ray Image")
                 }
                 return
             }
@@ -155,7 +155,7 @@ extension KroutonStateStore {
             do {
                 input = try await burnInputFiles()
             } catch {
-                driveManager.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
+                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
                 return
             }
             defer { if let folder = input.folder { try? FileManager.default.removeItem(at: folder) } }
@@ -166,14 +166,14 @@ extension KroutonStateStore {
                 do {
                     try? FileManager.default.removeItem(at: output)
                     try FileManager.default.moveItem(at: image, to: output)
-                    driveManager.completionReport = refusalReport(
+                    driveController.completionReport = refusalReport(
                         "Wrote \(output.lastPathComponent), ready for Burn Disc Image.", title: "Disc Image Saved", ok: true)
                 } catch {
-                    driveManager.completionReport = refusalReport(error.localizedDescription, title: "Could Not Save the UDF Image")
+                    driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Save the UDF Image")
                 }
                 return
             }
-            let _ = await driveManager.createDiscImageFile(
+            let _ = await driveController.createDiscImageFile(
                 stagedFiles: input.files,
                 volumeTitle: discVolumeTitle,
                 outputPathString: target.hardwareOrPath,
@@ -183,7 +183,7 @@ extension KroutonStateStore {
             executeLabelDestinationExport(target)
         case .videoExtract:
             // Extraction runs from the workspace, where the titles are chosen; a queue card can't pick them.
-            driveManager.completionReport = KroutonBurnSessionReport(
+            driveController.completionReport = KroutonBurnSessionReport(
                 isSuccess: false, title: "Extract From the Workspace",
                 summary: "Choose the titles in the Video Disc Extractor and click Extract. Nothing was written.",
                 driveModel: primarySelectedDrive?.displayName ?? "Optical Drive", firmwareRevision: "-",
@@ -193,7 +193,7 @@ extension KroutonStateStore {
             )
         case .audioRip:
             if selectedCategory == .copy && selectedCopyTaskID == .ripAudioCD,
-               let liveCD = KroutonRealCDExtractor.scanMountedAudioCD() {
+               let liveCD = MountedAudioCDReader.scanMountedAudioCD() {
                 let rawOut = target.hardwareOrPath.isEmpty ? "~/Music/Krouton Rips" : target.hardwareOrPath
                 let expanded = (rawOut as NSString).expandingTildeInPath
                 let outDir = URL(fileURLWithPath: expanded).appendingPathComponent(liveCD.albumTitle.replacingOccurrences(of: "/", with: "-"))
@@ -203,14 +203,14 @@ extension KroutonStateStore {
                     DispatchQueue.global(qos: .userInitiated).async {
                         var s: Int64 = 0, ok = 0, fail = 0
                         for trk in liveCD.tracks {
-                            if let r = try? KroutonRealCDExtractor.extractSingleTrack(track: trk, codec: codec, outputDirectory: outDir) { s += r.bytesWritten; ok += 1 } else { fail += 1 }
+                            if let r = try? MountedAudioCDReader.extractSingleTrack(track: trk, codec: codec, outputDirectory: outDir) { s += r.bytesWritten; ok += 1 } else { fail += 1 }
                         }
                         cont.resume(returning: (s, ok, fail))
                     }
                 }
                 let elapsed = max(1, Int(Date().timeIntervalSince(t0)))
                 let avgX = max(0.1, Double(liveCD.totalPCMBytes) / Double(elapsed) / 176_400.0)
-                driveManager.completionReport = KroutonBurnSessionReport(
+                driveController.completionReport = KroutonBurnSessionReport(
                     isSuccess: failedTracks == 0 && okTracks > 0,
                     title: failedTracks == 0 ? "Audio CD Extraction Complete (\(okTracks) Tracks)" : "Audio CD Partial Extraction (\(okTracks)/\(liveCD.tracks.count) Tracks)",
                     summary: "Extracted \(okTracks)/\(liveCD.tracks.count) Red Book tracks (\(failedTracks) errors) from \(liveCD.mountPath) (DiscID \(liveCD.musicBrainzDiscID)) to \(outDir.path).",
@@ -232,7 +232,7 @@ extension KroutonStateStore {
             }
             // Before 2026-11-26 this fell through to building an ISO of the deck in a temporary
             // folder that nothing ever read.
-            driveManager.completionReport = refusalReport(
+            driveController.completionReport = refusalReport(
                 "Insert an audio CD, choose Rip Audio CD under Copy, then rip again. Nothing was written.",
                 title: "No Audio CD to Rip")
         }

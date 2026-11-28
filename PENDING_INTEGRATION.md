@@ -29,10 +29,10 @@ deleting a type whose plan offers "wire it in" as the first choice.
 
 ## Burn pool
 
-- `BurnClaimLedger` — project owner · 2027-01-31 · claim tickets from the destination queue's burn pool (the queue doesn't use it yet; a tutorial line used to name it), or delete it with `BurnPoolSnapshot` (OpticalCore/Burning/BurnPoolQueue.swift)
-- `BurnPoolSnapshot` — project owner · 2027-01-31 · show `BurnClaimLedger.snapshot` in the burn-set sheet, or delete it with the ledger (OpticalCore/Burning/BurnPoolQueue.swift)
+- `BurnClaimLedger` — project owner · 2027-01-31 · claim tickets from the destination queue's burn pool (the queue doesn't use it yet; a tutorial line used to name it), or delete it with `BurnPoolSnapshot` (OpticalCore/Burning/BurnPoolTickets.swift)
+- `BurnPoolSnapshot` — project owner · 2027-01-31 · show `BurnClaimLedger.snapshot` in the burn-set sheet, or delete it with the ledger (OpticalCore/Burning/BurnPoolTickets.swift)
 - `DriveBufferSample` — project owner · 2027-01-31 · feed DiscRecording's buffer-fill readings into the scheduler's arbiter (`record`), or delete it (BurnKit/BurnPowerAndBandwidthArbiter.swift)
-- `KroutonPoolDriveDescriptor` — project owner · 2027-01-31 · route the card pool through `KroutonDrivePoolState.populateAndAssignInitialSlots`, or delete it with that function (OpticalCore/Burning/BurnPoolQueue.swift)
+- `KroutonPoolDriveDescriptor` — project owner · 2027-01-31 · route the card pool through `KroutonDrivePoolState.populateAndAssignInitialSlots`, or delete it with that function (OpticalCore/Burning/BurnPoolTickets.swift)
 
 ## Engines behind features the app already offers
 
@@ -41,9 +41,9 @@ These need a device or a listening test before they are wired in.
 - `DiscRepacker` — project owner · 2027-01-31 · add "Repack to use fewer discs", for data spans only (OpticalCore/Spanning/DiscPlanner.swift)
 - `KroutonConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Models/OpticalMasteringDomainModels.swift)
 - `KroutonDiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
-- `KroutonTrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/AudioEngine.swift)
-- `KroutonIdentifiedTrackMetadata` — project owner · 2027-01-31 · what `KroutonTrackAutoIdentifier` returns; goes with it (AudioKit/AudioEngine.swift)
-- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/HonestTrackData.swift)
+- `KroutonTrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/RedBookAudio.swift)
+- `KroutonIdentifiedTrackMetadata` — project owner · 2027-01-31 · what `KroutonTrackAutoIdentifier` returns; goes with it (AudioKit/RedBookAudio.swift)
+- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/TrackMetadata.swift)
 
 ## Decided 2026-11-25
 
@@ -81,12 +81,12 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `AudioAnalysisError` — `AudioAnalysisService` · thrown
 - `AudioDiscPlan` — `AudioProject` · returned by `discPlan()`, which the audio workspace and spanning use
 - `AudioDiscWarning` — `AudioDiscPlan` · its warnings, shown in the audio workspace
-- `AudioMasteredDiscResult` — `KroutonAudioEngine` · returned
+- `AudioMasteredDiscResult` — `RedBookAudio` · returned
 - `AutoLabelComposition` — `AutoLabelComposer` · returned
 - `BurnJournaling` — `BurnSetScheduler` · the journal it writes to
 - `BurnTransitionError` — `DiscJob` · thrown
 - `CDTextError` — `CDTextBlockCompiler` · thrown
-- `DiscImageParsedCueSheet` — `KroutonDiscImageDepot` · returned
+- `DiscImageParsedCueSheet` — `DiscImageClassifier` · returned
 - `DiscImageParsedTrack` — `DiscImageParsedCueSheet` · its tracks
 - `DiscJobState` — `DiscJob` · its state
 - `DVDVideoRelinkedCellRange` — `DVDVideoIFORelinker` · returned
@@ -99,25 +99,25 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `KroutonBuiltDiscImage` — `KroutonHybridImageBuilder` · returned
 - `KroutonBurnMediaDecision` — `KroutonBurnMediaPolicy` · returned
 - `KroutonCarAudioError` — `KroutonCarAudioDiscPreparer` · thrown
-- `KroutonCDTextPack` — `KroutonAudioEngine` · returned
+- `KroutonCDTextPack` — `RedBookAudio` · returned
 - `KroutonColumnBreakpoint` — `KroutonWindowLayout` · its breakpoints
 - `KroutonColumnSize` — `KroutonWindowLayout` · its column sizes
 - `KroutonConnectedDrive` — `KroutonDiscImageBurner` · returned
-- `KroutonDVD9MenuShrinkBlueprint` — `KroutonVideoAuthoringEngine` · returned
+- `KroutonDVD9MenuShrinkBlueprint` — `VideoDiscPlanner` · returned
 - `KroutonFinderBackgroundKind` — `KroutonFinderLayoutBlueprint` · a property
-- `KroutonHeatTier` — `KroutonStreamProbeResult` · a property
+- `DecoderPath` — `MediaProbeResult` · a property
 - `KroutonHybridExtent` — `KroutonHybridLayoutPlan` · its extents
 - `KroutonHybridImageError` — `KroutonHybridImageBuilder` · thrown
 - `KroutonImageBuildCancellation` — `KroutonHybridImageBuilder` · its cancellation token
 - `KroutonMasteringWorkspaceKind` — `KroutonOpticalWorkflowSpec` · a property
-- `KroutonParityError` — `KroutonParityWriter` · thrown
-- `KroutonPolarArcGlyphPlacement` — `KroutonLabelGeometryEngine` · returned
+- `KroutonParityError` — `ParityRecoveryWriter` · thrown
+- `KroutonPolarArcGlyphPlacement` — `LabelGeometry` · returned
 - `KroutonRawSectorMode` — `KroutonDiscImageCueTrack` · a property
-- `KroutonRescueSectorStatus` — `KroutonRescueEngine` · returned
-- `KroutonRippedTrackResult` — `KroutonRealCDExtractor` · returned
+- `KroutonRescueSectorStatus` — `RescuePolicy` · returned
+- `KroutonRippedTrackResult` — `MountedAudioCDReader` · returned
 - `KroutonSectorRescueAction` — `KroutonSectorRescueDecision` · a property
 - `KroutonShrunkDVD5CellEntry` — `KroutonDVD9MenuShrinkBlueprint` · its cells
-- `KroutonStreamProbeResult` — `KroutonMediaPrepEngine` · returned
+- `MediaProbeResult` — `MediaProbe` · returned
 - `LaunchVerdict` — `RunLock` · returned
 - `RestoreDecision` — `restoreDecision` · returned by the function
 - `Sourced` — `TrackMetadata` · its fields

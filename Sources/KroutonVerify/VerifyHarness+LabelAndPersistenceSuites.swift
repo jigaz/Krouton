@@ -14,7 +14,7 @@ import VideoKit
 
 // MARK: - VerifyHarness — LabelAndPersistenceSuites
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyLabelAndPersistenceSuites() {
         runVerifyLabelAndSessionSuitesPart()
         runVerifyMultiDiscSpanningSuitePart()
@@ -22,25 +22,25 @@ extension KroutonTestHarness {
 
     private mutating func runVerifyLabelAndSessionSuitesPart() {
     self.runSuite("19. AudioKit Splice Overlap Math, Equal-Power Crossfade & CD-Text CRC-16") { h in
-        let gainMid = KroutonAudioEngine.equalPowerCrossfadeGains(progress: 0.5)
+        let gainMid = RedBookAudio.equalPowerCrossfadeGains(progress: 0.5)
         let powerSum = gainMid.fadeOut * gainMid.fadeOut + gainMid.fadeIn * gainMid.fadeIn
         h.check(abs(powerSum - 1.0) < 1e-6, "Equal-power crossfade midpoint must preserve unity acoustic power (sin^2 + cos^2 == 1.0)")
 
-        let crc = KroutonAudioEngine.computeCDTextInvertedCRC16([0x80, 0x00, 0x01, 0x00, 0x4B, 0x52, 0x4F, 0x55, 0x54, 0x4F, 0x4E, 0x00, 0x00, 0x00, 0x00, 0x00])
+        let crc = RedBookAudio.computeCDTextInvertedCRC16([0x80, 0x00, 0x01, 0x00, 0x4B, 0x52, 0x4F, 0x55, 0x54, 0x4F, 0x4E, 0x00, 0x00, 0x00, 0x00, 0x00])
         h.check(crc != 0, "18-byte Sony/Philips Red Book CD-Text pack CRC-16-CCITT must compute non-zero checksum")
     }
 
     self.runSuite("20. LabelKit Polar 300-DPI Geometry, Photo Adjustments & 1:1 Vector PDF Print Sheet") { h in
         let dim120 = KroutonDiscHubGeometry.fullFace120mmHub22mm.canvasPixelDimension(dpi: 300.0)
         h.check(dim120 == 1417, "120mm disc at 300 DPI must equal 1417 pixels")
-        let glyphs = KroutonLabelGeometryEngine.computePolarArcGlyphLayout(
+        let glyphs = LabelGeometry.computePolarArcGlyphLayout(
             text: "KROUTON ARCHIVAL EDITION",
             centerX: 180.0,
             centerY: 180.0,
             radiusPoints: 136.0
         )
         h.check(glyphs.count == "KROUTON ARCHIVAL EDITION".count,
-                "KroutonLabelGeometryEngine.layoutPolarArcText must position one polar glyph per character")
+                "LabelGeometry.layoutPolarArcText must position one polar glyph per character")
     }
 
     self.runSuite("21. Persistence SessionStore, RunLock Crash Recovery, L10n Catalog & @dynamicMemberLookup") { h in
@@ -50,7 +50,7 @@ extension KroutonTestHarness {
     }
 
 
-    private static func verifyPersistenceL10nAndDynamicMemberSuite(_ h: inout KroutonTestHarness) {
+    private static func verifyPersistenceL10nAndDynamicMemberSuite(_ h: inout VerifyHarness) {
         let tmpDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonPersistVerify_\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tmpDir) }
@@ -90,7 +90,7 @@ extension KroutonTestHarness {
             let sourceLanguage: String
             let strings: [String: Entry]
         }
-        let catalogURL = KroutonTestHarness.repositoryRoot
+        let catalogURL = VerifyHarness.repositoryRoot
             .appendingPathComponent("Sources/KroutonApp/Resources/Localizable.xcstrings")
         let catalog = (try? Data(contentsOf: catalogURL)).flatMap { try? JSONDecoder().decode(StringCatalog.self, from: $0) }
         h.check(catalog?.sourceLanguage == "en" && (catalog?.strings.count ?? 0) >= 600,
@@ -163,12 +163,12 @@ extension KroutonTestHarness {
                 && router.persistedKeys["krouton.pref.labelTemplate"] == "vinyl",
                 "@dynamicMemberLookup mutations must persist harmonyEnabled, appLanguage, rememberLastTask, and labelTemplate")
 
-        let forwardingURL = KroutonTestHarness.repositoryRoot
+        let forwardingURL = VerifyHarness.repositoryRoot
             .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/KroutonStateStore+SubStoreForwarding.swift")
         let forwardingSrc = (try? String(contentsOf: forwardingURL, encoding: .utf8)) ?? ""
         h.lint(forwardingSrc.contains("WritableKeyPath<AppearancePreferences, T>")
                && forwardingSrc.contains("WritableKeyPath<LabelDocument, T>")
-               && forwardingSrc.contains("WritableKeyPath<DepotCatalogue, T>")
+               && forwardingSrc.contains("WritableKeyPath<DepotCatalog, T>")
                && forwardingSrc.contains("WritableKeyPath<RipSettings, T>"),
                "KroutonStateStore+SubStoreForwarding.swift must route all 4 sub-stores via @dynamicMemberLookup key-path subscripts")
 
@@ -182,7 +182,7 @@ extension KroutonTestHarness {
         }
     }
 
-    private static func verifySpanningSuite22PartA(_ h: inout KroutonTestHarness) throws {
+    private static func verifySpanningSuite22PartA(_ h: inout VerifyHarness) throws {
         // 1. AudioDiscPlan: Auto-Spawn Disc 2 at Capacity, Per-Disc Track Numbering,
         //    Crossfade Suppression Across Physical Disc Breaks, and Persistent Disc 2 Metadata Memory
         var spanProj = AudioProject(albumTitle: "LIVE AT THE FILLMORE", albumPerformer: "THE KROUTONS")
@@ -274,7 +274,7 @@ extension KroutonTestHarness {
                 "Fully analysed AudioDiscPlan with no oversize tracks must be burnable and non-provisional")
     }
 
-    private static func verifySpanningSuite22PartB(_ h: inout KroutonTestHarness) throws {
+    private static func verifySpanningSuite22PartB(_ h: inout VerifyHarness) throws {
         // 4. Provisional plan invariant: unmeasured track holds everything on 1 provisional disc with nil layout
         var provProj = AudioProject(albumTitle: "PROVISIONAL SET", albumPerformer: "ARTIST")
         let _ = provProj.append([URL(fileURLWithPath: "/tmp/p1.wav"), URL(fileURLWithPath: "/tmp/p2.wav")])
@@ -349,15 +349,15 @@ extension KroutonTestHarness {
                     "After Disc 2 succeeds on attempt 2, BurnSetProgress.isComplete must be true with attempts == 2")
         }
 
-        // 8. Shared DiscSpanningEngine.planDataDiscs (auto-spawn Disc 2 at capacity, auto-collapse on removal, manual disc break)
+        // 8. Shared ManualDiscBreaks.planDataDiscs (auto-spawn Disc 2 at capacity, auto-collapse on removal, manual disc break)
         let f1 = KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/part1.bin"), name: "part1.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         let f2 = KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/part2.bin"), name: "part2.bin", isDirectory: false, byteSize: 450_000_000, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         let dataEntries = [f1, f2]
-        let cdPlan = DiscSpanningEngine.planDataDiscs(dataEntries, medium: .cd80Min700MB)
+        let cdPlan = ManualDiscBreaks.planDataDiscs(dataEntries, medium: .cd80Min700MB)
         h.check(cdPlan.discs.count == 2 && cdPlan.discs[1].startedBecause == .capacity,
                 "Two 450 MB files on 700 MB CD-R must auto-spawn Disc 2 with startedBecause == .capacity")
 
-        let shrunkPlan = DiscSpanningEngine.planDataDiscs([f1], medium: .cd80Min700MB)
+        let shrunkPlan = ManualDiscBreaks.planDataDiscs([f1], medium: .cd80Min700MB)
         h.check(shrunkPlan.discs.count == 1,
                 "Removing second 450 MB file must automatically collapse Disc 2 back to 1 disc")
 
@@ -365,12 +365,12 @@ extension KroutonTestHarness {
             KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/a.txt"), name: "a.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now),
             KroutonStagedFileEntry(url: URL(fileURLWithPath: "/tmp/b.txt"), name: "b.txt", isDirectory: false, byteSize: 4096, itemCount: 1, posixPermissions: "0644", modifiedDate: .now)
         ]
-        DiscSpanningEngine.toggleManualDiscBreak(before: manualEntries[1].id, in: &manualEntries)
-        let manualDataPlan = DiscSpanningEngine.planDataDiscs(manualEntries, medium: .dvd5Single)
+        ManualDiscBreaks.toggleManualDiscBreak(before: manualEntries[1].id, in: &manualEntries)
+        let manualDataPlan = ManualDiscBreaks.planDataDiscs(manualEntries, medium: .dvd5Single)
         h.check(manualDataPlan.discs.count == 2 && manualDataPlan.discs[1].startedBecause == .manual,
                 "Manual disc break on second data item must split onto Disc 2 with startedBecause == .manual")
-        DiscSpanningEngine.toggleManualDiscBreak(before: manualEntries[1].id, in: &manualEntries)
-        h.check(DiscSpanningEngine.planDataDiscs(manualEntries, medium: .dvd5Single).discs.count == 1,
+        ManualDiscBreaks.toggleManualDiscBreak(before: manualEntries[1].id, in: &manualEntries)
+        h.check(ManualDiscBreaks.planDataDiscs(manualEntries, medium: .dvd5Single).discs.count == 1,
                 "Toggling manual disc break off must merge Disc 2 back into Disc 1")
 
         // 9. KroutonFinderLayoutBlueprint binary .DS_Store serialization
@@ -381,11 +381,11 @@ extension KroutonTestHarness {
                 "KroutonFinderLayoutBlueprint.serializeDSStore must emit valid Bud1 header and record payload")
 
         // 10. Automatic per-disc volume & destination filename resolution (single-disc vs multi-disc D01/D02)
-        let singleLbl = DiscSpanningEngine.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 1)
-        let d1Lbl = DiscSpanningEngine.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 2)
-        let d2Lbl = DiscSpanningEngine.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 2, totalDiscs: 2)
-        let customD2 = DiscSpanningEngine.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: "DISC_TWO_BONUS", discNumber: 2, totalDiscs: 2)
+        let singleLbl = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 1)
+        let d1Lbl = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 1, totalDiscs: 2)
+        let d2Lbl = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: nil, discNumber: 2, totalDiscs: 2)
+        let customD2 = ManualDiscBreaks.resolvedDiscVolumeLabel(baseTitle: "SUMMER_MIX", customTitle: "DISC_TWO_BONUS", discNumber: 2, totalDiscs: 2)
         h.check(singleLbl == "SUMMER_MIX" && d1Lbl == "SUMMER_MIX_D01" && d2Lbl == "SUMMER_MIX_D02" && customD2 == "DISC_TWO_BONUS",
-                "DiscSpanningEngine.resolvedDiscVolumeLabel must format single-disc titles cleanly and multi-disc titles as _D01/_D02 unless overridden")
+                "ManualDiscBreaks.resolvedDiscVolumeLabel must format single-disc titles cleanly and multi-disc titles as _D01/_D02 unless overridden")
     }
 }

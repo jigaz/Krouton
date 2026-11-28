@@ -5,7 +5,7 @@ import Foundation
 /// Two kinds of result are counted separately so the summary means what it says:
 ///   - `check`: a behaviour assertion. Code ran and produced this value.
 ///   - `lint`: a source-text rule (file size, banned symbol, required directory). No code ran.
-struct KroutonTestHarness {
+struct VerifyHarness {
     var passed = 0
     var lintPassed = 0
     var failed = 0
@@ -42,7 +42,7 @@ struct KroutonTestHarness {
         if printsProgress { print("  ❌ FAIL: \(message)") }
     }
 
-    mutating func runSuite(_ title: String, _ block: (inout KroutonTestHarness) throws -> Void) {
+    mutating func runSuite(_ title: String, _ block: (inout VerifyHarness) throws -> Void) {
         let beforeFail = failed
         do {
             try block(&self)

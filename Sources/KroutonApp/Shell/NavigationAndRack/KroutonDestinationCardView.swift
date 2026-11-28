@@ -10,13 +10,13 @@ import UniformTypeIdentifiers
 
 /// One card in the destination queue (the right-hand column): where the deck goes, such as a
 /// burner on this Mac, a Krouton Server, a disc image file, a rip folder or a label export.
-/// The card's settings live in its `KroutonBakeBatchItem`; every change goes through
+/// The card's settings live in its `DestinationCard`; every change goes through
 /// `store.updateQueueItem`, keyed by the card's `id`.
 struct KroutonDestinationCardView: View {
     var store: KroutonStateStore
-    var driveManager: KroutonOpticalDriveBank
+    var driveController: DriveController
     var spoolClient: SpoolRemoteNodeClient = .shared
-    let item: KroutonBakeBatchItem
+    let item: DestinationCard
     @Environment(\.kroutonLayout) var windowLayout
     var isRightQueueCompact: Bool { windowLayout.queue == .narrow }
     let primarySelectedDrive: KroutonOpticalDriveInfo?
@@ -35,15 +35,15 @@ struct KroutonDestinationCardView: View {
 
         // This card's drive comes only from the unclaimed ones, never from another card.
         let cardDrive: KroutonOpticalDriveInfo? = {
-            if let exact = driveManager.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
+            if let exact = driveController.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
                 return exact
             }
-            return driveManager.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
+            return driveController.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
         }()
 
         let activeCardDriveID = (item.kind == .networkBurner) ? "network-spool-drive" : (cardDrive?.id ?? "")
 
-        let scopeTel = driveManager.telemetryForDrive(activeCardDriveID)
+        let scopeTel = driveController.telemetryForDrive(activeCardDriveID)
         let isFloatingOpen = scopeTel?.isFloatingWindowOpen ?? false
         let isInlineVisible = ((scopeTel?.isActive ?? false) || (scopeTel?.isManuallyPinnedInline ?? false)) && !isFloatingOpen
 
@@ -56,9 +56,9 @@ struct KroutonDestinationCardView: View {
                 physicalBurnerDriveAndSpeedSection
                 physicalBurnerBatchAndOptionsSection
             } else if item.kind == .networkBurner {
-                NetworkSpoolDriveCardSectionView(
+                ServerDriveSectionView(
                     store: store,
-                    driveManager: driveManager,
+                    driveController: driveController,
                     item: item,
                     activeCardDriveID: activeCardDriveID,
                     isFloatingOpen: isFloatingOpen,
@@ -108,7 +108,7 @@ struct KroutonDestinationCardView: View {
                 // Only with two or more cards: with one, it would repeat the column's main button.
                 if store.destinationQueue.count > 1 {
                     Button {
-                        store.executeSingleDestination(item, driveManager: driveManager, primarySelectedDrive: primarySelectedDrive)
+                        store.executeSingleDestination(item, driveController: driveController, primarySelectedDrive: primarySelectedDrive)
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: store.cardActionSymbol(for: item.kind))
@@ -127,7 +127,7 @@ struct KroutonDestinationCardView: View {
                     }
                     .buttonStyle(.plain)
                     .fixedSize()
-                    .disabled(driveManager.isExecutingQueue)
+                    .disabled(driveController.isExecutingQueue)
                     .help("Run only this card (\(item.kind.title))")
                 }
             }
@@ -138,7 +138,7 @@ struct KroutonDestinationCardView: View {
                let scopeTel = scopeTel,
                isInlineVisible {
                 KroutonMiniPhaseScopeView(telemetry: scopeTel, accent: store.uiSecondaryAccent) {
-                    KroutonWindowManager.shared.openFloatingPhaseScopeWindow(driveID: activeCardDriveID)
+                    WindowRouter.shared.openFloatingPhaseScopeWindow(driveID: activeCardDriveID)
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -150,29 +150,29 @@ struct KroutonDestinationCardView: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(store.uiSecondaryAccent.opacity(0.35), lineWidth: 1))
         .contextMenu {
             Button(KroutonL10n.tr("Run This Card Only")) {
-                store.executeSingleDestination(item, driveManager: driveManager, primarySelectedDrive: primarySelectedDrive)
+                store.executeSingleDestination(item, driveController: driveController, primarySelectedDrive: primarySelectedDrive)
             }
             .keyboardShortcut("b", modifiers: .command)
-            .disabled(driveManager.isExecutingQueue)
+            .disabled(driveController.isExecutingQueue)
             if item.kind == .physicalBurner || item.kind == .networkBurner {
                 Button(KroutonL10n.tr("Phase Scope Window")) {
-                    KroutonWindowManager.shared.openFloatingPhaseScopeWindow(driveID: activeCardDriveID)
+                    WindowRouter.shared.openFloatingPhaseScopeWindow(driveID: activeCardDriveID)
                 }.keyboardShortcut("p", modifiers: [.command, .option])
                 Button(KroutonL10n.tr("Reset Phase Scope")) {
-                    driveManager.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
+                    driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
                 }.keyboardShortcut("p", modifiers: [.command, .shift])
                 Button(KroutonL10n.tr("Eject Disc")) {
-                    driveManager.ejectDrive(id: activeCardDriveID)
+                    driveController.ejectDrive(id: activeCardDriveID)
                 }.keyboardShortcut("e", modifiers: .command)
                 Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                     Button(KroutonL10n.tr("Quick Erase")) {
-                        driveManager.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: false) { _ in }
+                        driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: false) { _ in }
                     }
                     Button(KroutonL10n.tr("Full Erase")) {
-                        driveManager.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: true) { _ in }
+                        driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: true) { _ in }
                     }
                 }
-                .disabled(driveManager.isExecutingQueue)
+                .disabled(driveController.isExecutingQueue)
             }
             Divider()
             Button(KroutonL10n.tr("Copy Drive or Path")) {
@@ -290,7 +290,7 @@ extension KroutonDestinationCardView {
     func copiesStepperView(cardID: UUID) -> some View {
         Stepper(value: Binding(
             get: { max(item.copiesToBurn, store.poolTotalCopies) },
-            set: { n in store.setPoolTotalCopies(n, driveManager: driveManager) }
+            set: { n in store.setPoolTotalCopies(n, driveController: driveController) }
         ), in: 1...99) {
             let count = max(item.copiesToBurn, store.poolTotalCopies)
             Text("\(count)×").font(.system(size: 10.5, weight: count > 1 ? .bold : .semibold, design: .monospaced)).lineLimit(1)

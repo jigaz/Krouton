@@ -75,13 +75,13 @@ final class KroutonAVCHDController {
     nonisolated private static func make(
         sources: [URL], name: String, capacity: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
-        progress: @escaping AVCHDOnDVDAuthoringEngine.Progress
+        progress: @escaping AVCHDAuthoring.Progress
     ) -> Result<URL, any Error> {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("Krouton-AVCHD-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: work) }
         do {
-            let disc: KroutonAVCHDDisc = try AVCHDOnDVDAuthoringEngine.author(
+            let disc: KroutonAVCHDDisc = try AVCHDAuthoring.author(
                 sources: sources, into: work, capacityBytes: capacity,
                 progress: { f, text in progress(f * 0.9, text) }, isCancelled: isCancelled)
             try fm.createDirectory(at: outputFolder, withIntermediateDirectories: true)

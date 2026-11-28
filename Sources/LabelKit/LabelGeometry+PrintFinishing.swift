@@ -7,7 +7,7 @@ import os
 
 // MARK: - Print finishing for printable discs
 
-extension KroutonLabelGeometryEngine {
+extension LabelGeometry {
     /// `CIContext` is not `Sendable`: held behind a lock.
     private static let finishingContext = OSAllocatedUnfairLock(uncheckedState: CIContext(options: [
         .workingColorSpace: sRGBColorSpace, .outputColorSpace: sRGBColorSpace,

@@ -14,7 +14,7 @@ actor MemoryBurnJournal: BurnJournaling {
     }
 }
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyBurnSetSchedulerSuite() {
         self.runSuite("30. Burn Set Scheduler: Retry Only What Failed, One Disc Per Drive, Staggered Spin-Up") { h in
             let discs = (1...4).map {

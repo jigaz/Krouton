@@ -20,7 +20,7 @@ extension KroutonStateStore {
     }
 
     /// Why a destination of this kind can't run on the current deck, or nil if it can.
-    func burnRefusal(for kind: KroutonBurnDestinationKind) -> String? {
+    func burnRefusal(for kind: DestinationKind) -> String? {
         guard [.physicalBurner, .networkBurner, .discImage].contains(kind), let support = activeBurnSupport else { return nil }
         switch support {
         case .notYet(let reason):
@@ -42,8 +42,8 @@ extension KroutonStateStore {
                 return "Krouton Server burns .iso images. Burn this .\(ext) image on a drive connected to this Mac."
             }
             // Recognised-but-unburnable images (.cdi, .wbfs…) are refused by the drive bank with their own advice.
-            let known = ext == "gcm" || KroutonOpticalDriveBank.burnableImageExtensions.contains(ext)
-                || KroutonOpticalDriveBank.unburnableImageExtensions[ext] != nil
+            let known = ext == "gcm" || DriveController.burnableImageExtensions.contains(ext)
+                || DriveController.unburnableImageExtensions[ext] != nil
             return known ? nil : "Krouton can't burn a .\(ext) file as a disc image. Add an .iso, .cue/.bin, .dmg, .cdr or .toc."
         case .bluRayVideo:
             if case .failure(let error) = bluRayVideoRoot() { return error.message }
@@ -99,7 +99,7 @@ extension KroutonStateStore {
     /// CD-Extra: adds files and folders to the data session, once each.
     func addCDExtraDataFiles(_ urls: [URL]) {
         for url in urls where !cdExtraDataFiles.contains(where: { $0.url == url }) {
-            cdExtraDataFiles.append(KroutonOpticalDriveBank.inspectFileOrFolder(url: url))
+            cdExtraDataFiles.append(DriveController.inspectFileOrFolder(url: url))
         }
     }
 
@@ -144,7 +144,7 @@ extension KroutonStateStore {
             return fm.fileExists(atPath: url.appendingPathComponent("BDMV").path, isDirectory: &isDir) && isDir.boolValue
         }
         func checked(_ root: URL) -> Result<URL, KroutonBluRayRootError> {
-            KroutonBDMVFolder.problem(root: root).map { .failure(KroutonBluRayRootError(message: $0)) } ?? .success(root)
+            BDMVFolderCheck.problem(root: root).map { .failure(KroutonBluRayRootError(message: $0)) } ?? .success(root)
         }
         if stagedFiles.count == 1, let only = stagedFiles.first, only.isDirectory, hasBDMV(only.url) {
             return checked(only.url)
@@ -175,7 +175,7 @@ extension KroutonStateStore {
             try await Task.detached(priority: .userInitiated) { () throws -> Void in
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 if isTemporary { try KroutonStateStore.ensureScratchSpace(for: KroutonStateStore.folderBytes(root)) }
-                _ = try KroutonUDFImageWriter.build(folder: root, output: target, label: label, leaveOut: KroutonBDMVFolder.leftOut)
+                _ = try KroutonUDFImageWriter.build(folder: root, output: target, label: label, leaveOut: BDMVFolderCheck.leftOut)
             }.value
         } catch {
             // The temporary folder is the caller's to remove only once this returns it.

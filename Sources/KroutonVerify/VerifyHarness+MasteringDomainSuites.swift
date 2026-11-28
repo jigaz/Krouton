@@ -14,7 +14,7 @@ import VideoKit
 
 // MARK: - VerifyHarness — MasteringDomainSuites
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyMasteringDomainModelsSuite() {
         self.runSuite("15. Mastering & Extraction Domain Models (TOC, Video Titles, Track Montage & Config Round-Trip)") { h in
             try Self.verifyMasteringDomainPartA(&h)
@@ -22,7 +22,7 @@ extension KroutonTestHarness {
         }
     }
 
-    private static func verifyMasteringDomainPartA(_ h: inout KroutonTestHarness) throws {
+    private static func verifyMasteringDomainPartA(_ h: inout VerifyHarness) throws {
     h.check(KroutonRipTrackItem.defaultRedBookTOC.isEmpty, "Default Red Book TOC must be empty (no fake tracks)")
     h.check(KroutonRipTrackItem.musicBrainzMatchedTOC.isEmpty, "MusicBrainz fallback TOC must be empty")
     h.check(KroutonVideoExtractTitleItem.defaultVideoTitles.isEmpty, "Default Video Titles must be empty")
@@ -36,9 +36,9 @@ extension KroutonTestHarness {
 
     // Verify krouton.app Web Endpoints, Unified KroutonKrutCoreSpec Wire Ticket, Cross-FS Guard & ChaCha20-Poly1305
     h.check(KroutonWebEndpoints.homeURLString == "https://krouton.app", "Home URL must be https://krouton.app")
-    h.check(KroutonKrutSecurityEngine.isSafeRelativePath("Audio/Track01.wav"), "Relative child path must be allowed")
-    h.check(!KroutonKrutSecurityEngine.isSafeRelativePath("../../etc/passwd"), "Path traversal '..' must be blocked")
-    let winPath = KroutonKrutSecurityEngine.normalizeCrossFilesystemPath("Subfolder\\Track_01.flac")
+    h.check(KrutSecurity.isSafeRelativePath("Audio/Track01.wav"), "Relative child path must be allowed")
+    h.check(!KrutSecurity.isSafeRelativePath("../../etc/passwd"), "Path traversal '..' must be blocked")
+    let winPath = KrutSecurity.normalizeCrossFilesystemPath("Subfolder\\Track_01.flac")
     h.check(winPath == "Subfolder/Track_01.flac", "Windows backslash path must normalize to POSIX forward slash")
 
     let coreSpec = KroutonKrutCoreSpec(
@@ -57,9 +57,9 @@ extension KroutonTestHarness {
 
     let sampleKrut = Data("{\"schemaVersion\":\"1.0\",\"discVolumeTitle\":\"KROUTON_VAULT\"}".utf8)
     let salt = Data("krouton-2026-krut-salt-32bytes!!".utf8)
-    let sealed = try KroutonKrutSecurityEngine.sealKrutPayload(sampleKrut, passphrase: "correct-horse-battery", salt: salt)
-    h.check(KroutonKrutSecurityEngine.openKrutPayload(sealed, passphrase: "correct-horse-battery", salt: salt) == sampleKrut, "ChaCha20-Poly1305 decrypt")
-    h.check(KroutonKrutSecurityEngine.openKrutPayload(sealed, passphrase: "wrong-pass", salt: salt) == nil, "ChaCha20-Poly1305 wrong password reject")
+    let sealed = try KrutSecurity.sealKrutPayload(sampleKrut, passphrase: "correct-horse-battery", salt: salt)
+    h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "correct-horse-battery", salt: salt) == sampleKrut, "ChaCha20-Poly1305 decrypt")
+    h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "wrong-pass", salt: salt) == nil, "ChaCha20-Poly1305 wrong password reject")
 
     // Verify First-Class KroutonEmbeddedLabelSpec & Freehand Drawn Stroke -> Crisp Vector Circle Recognition
     var embeddedLabel = KroutonEmbeddedLabelSpec(
@@ -80,7 +80,7 @@ extension KroutonTestHarness {
         let ang = Double(i) * (2.0 * Double.pi / 24.0)
         return KroutonNormalizedPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
     }
-    let snappedCircle = KroutonLabelGeometryEngine.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
+    let snappedCircle = LabelGeometry.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
     h.check(snappedCircle.kind == .circle && snappedCircle.isClosed && snappedCircle.points.count == 36, "Freehand circular stroke must auto-snap to 36-vertex vector circle")
     embeddedLabel.vectorShapeLayers = [snappedCircle]
     embeddedLabel.backgroundStyle = .linearGradient
@@ -89,10 +89,10 @@ extension KroutonTestHarness {
     h.check(lblDecoded == embeddedLabel && lblDecoded.vectorShapeLayers.count == 1, "KroutonEmbeddedLabelSpec round-trip with editable vector shapes & gradient")
 
     // Verify Metal GPU Kaleidoscope Workspace, 360° Tiny Planet Globe & 8x Polar Mandala Symmetry
-    let sym8 = KroutonLabelGeometryEngine.replicateShapeWithPolarSymmetry(baseShape: snappedCircle, symmetryCount: 8)
+    let sym8 = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: snappedCircle, symmetryCount: 8)
     h.check(sym8.count == 8 && sym8[0].points.count == 36, "8x Polar Symmetry must generate 8 radially rotated vector shapes")
 
-    let kalImg = KroutonLabelGeometryEngine.renderGPUKaleidoscopeCGImage(
+    let kalImg = LabelGeometry.renderGPUKaleidoscopeCGImage(
         style: .gpuKaleidoscope,
         seedPattern: .neonLaserPrism,
         primaryColor: KroutonRGBAColor(r: 0.12, g: 0.25, b: 0.85),
@@ -106,19 +106,19 @@ extension KroutonTestHarness {
     verifyPanoramaPlanet(&h)
 
     // Verify Apple Pages Shape Palette (`capsule`, `arrow`, `diamond`) & Arrange Transform Engine
-    let arrowShape = KroutonLabelGeometryEngine.makeParametricVectorShape(kind: .arrow)
-    let scaledRotatedArrow = KroutonLabelGeometryEngine.transformVectorShape(arrowShape, scaleFactor: 1.25, rotateDegrees: 45.0, flipHorizontal: true)
+    let arrowShape = LabelGeometry.makeParametricVectorShape(kind: .arrow)
+    let scaledRotatedArrow = LabelGeometry.transformVectorShape(arrowShape, scaleFactor: 1.25, rotateDegrees: 45.0, flipHorizontal: true)
     h.check(scaledRotatedArrow.points.count == arrowShape.points.count && scaledRotatedArrow.points != arrowShape.points, "Pages Arrange transform must scale, rotate & flip vector shape")
 
         // Phase A Verification: Real AVFoundation 44.1kHz PCM Audio Decoder & Multi-Extent ISO-9660 Writer
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonPhaseAVerify", isDirectory: true)
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         let toneURL = tempDir.appendingPathComponent("Test440Hz.wav")
-        try KroutonAudioEngine.synthesizeTestToneWAV(at: toneURL, durationSeconds: 0.15)
-        let decodedPCM = try KroutonAudioEngine.decodeAudioFileToRedBookPCM(url: toneURL, maxSeconds: 1.0)
+        try RedBookAudio.synthesizeTestToneWAV(at: toneURL, durationSeconds: 0.15)
+        let decodedPCM = try RedBookAudio.decodeAudioFileToRedBookPCM(url: toneURL, maxSeconds: 1.0)
         h.check(!decodedPCM.isEmpty && decodedPCM.count % 2352 == 0, "AVAssetReader decoded PCM must be non-empty and sector-aligned to 2,352 bytes")
 
-        let masteredAudio = try KroutonAudioEngine.masterRedBookAudioTracksToDisk(
+        let masteredAudio = try RedBookAudio.masterRedBookAudioTracksToDisk(
             sourceURLs: [toneURL],
             albumTitle: "KROUTON_PHASE_A",
             performer: "KROUTON_DSP",
@@ -167,7 +167,7 @@ extension KroutonTestHarness {
         h.check(proj.track(id2) == snapTrack2, "move must never mutate any other track's fields")
     }
 
-    private static func verifyMasteringDomainPartB(_ h: inout KroutonTestHarness) throws {
+    private static func verifyMasteringDomainPartB(_ h: inout VerifyHarness) throws {
         // Verify SpliceOverlapMath Invariants
         var xSpec = KroutonTrackTransitionSpec()
         xSpec.overlapSeconds = 2.0

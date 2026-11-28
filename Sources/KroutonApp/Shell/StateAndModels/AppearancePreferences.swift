@@ -5,9 +5,9 @@ import SwiftUI
 // MARK: - Preference Keys
 
 /// Every key Krouton stores in `UserDefaults`. Code reads and writes them only through
-/// `KroutonPreferences`, never with a string of its own, so iCloud sync and Reset Settings
+/// `Defaults`, never with a string of its own, so iCloud sync and Reset Settings
 /// see every one. The raw values are stored on disk: don't change them.
-enum KroutonPreferenceKey: String, CaseIterable, Sendable {
+enum DefaultsKey: String, CaseIterable, Sendable {
     case selectedAccentIndex = "krouton.pref.selectedAccentIndex"
     case harmonyEnabled = "krouton.pref.harmonyEnabled"
     case appearanceMode = "krouton.pref.appearanceMode"
@@ -36,38 +36,38 @@ enum KroutonPreferenceKey: String, CaseIterable, Sendable {
 
 /// Typed access to the saved preferences. `set` also hands the change to
 /// `KroutonCloudSettings`, which sends it to iCloud when settings sync is on.
-enum KroutonPreferences {
-    static func string(for key: KroutonPreferenceKey) -> String? {
+enum Defaults {
+    static func string(for key: DefaultsKey) -> String? {
         UserDefaults.standard.string(forKey: key.rawValue)
     }
-    static func bool(for key: KroutonPreferenceKey, default defaultValue: Bool = false) -> Bool {
+    static func bool(for key: DefaultsKey, default defaultValue: Bool = false) -> Bool {
         UserDefaults.standard.object(forKey: key.rawValue) != nil
             ? UserDefaults.standard.bool(forKey: key.rawValue)
             : defaultValue
     }
-    static func integer(for key: KroutonPreferenceKey) -> Int? {
+    static func integer(for key: DefaultsKey) -> Int? {
         UserDefaults.standard.object(forKey: key.rawValue) != nil
             ? UserDefaults.standard.integer(forKey: key.rawValue)
             : nil
     }
-    static func set(_ value: Any?, for key: KroutonPreferenceKey) {
+    static func set(_ value: Any?, for key: DefaultsKey) {
         UserDefaults.standard.set(value, forKey: key.rawValue)
         KroutonCloudSettings.didChange(key, to: value)
     }
     /// A value from iCloud: stored here without being sent back.
-    static func setLocally(_ value: Any?, for key: KroutonPreferenceKey) {
+    static func setLocally(_ value: Any?, for key: DefaultsKey) {
         UserDefaults.standard.set(value, forKey: key.rawValue)
     }
-    static func object(for key: KroutonPreferenceKey) -> Any? {
+    static func object(for key: DefaultsKey) -> Any? {
         UserDefaults.standard.object(forKey: key.rawValue)
     }
-    static func has(_ key: KroutonPreferenceKey) -> Bool {
+    static func has(_ key: DefaultsKey) -> Bool {
         UserDefaults.standard.object(forKey: key.rawValue) != nil
     }
     /// Removes every Krouton preference, so each one reads as its default again. The app's own
     /// language list goes too, which means following the system's languages from the next launch.
     static func removeAll() {
-        for key in KroutonPreferenceKey.allCases { UserDefaults.standard.removeObject(forKey: key.rawValue) }
+        for key in DefaultsKey.allCases { UserDefaults.standard.removeObject(forKey: key.rawValue) }
     }
 }
 
@@ -75,17 +75,17 @@ enum KroutonPreferences {
 
 /// The sub-store for Settings › General and Accessibility & Language: appearance, accent
 /// colour, icon style, language, units, VoiceOver and contrast, and whether the last session
-/// reopens at launch. Loaded from and saved to `KroutonPreferences`.
+/// reopens at launch. Loaded from and saved to `Defaults`.
 @Observable
 @MainActor
 final class AppearancePreferences {
     var enableSecondaryAccentUITints: Bool = false
-    var appearanceMode: KroutonRoastAppearanceMode = .auto
+    var appearanceMode: AppearanceMode = .auto
     var selectedAccentIndex: Int = 8
-    var iconWidgetStyle: KroutonGarnishStyleMode = .defaultStyle
+    var iconWidgetStyle: IconStyle = .defaultStyle
     var folderColorMode: KroutonStageFolderColorMode = .automatic
     var sidebarIconSize: KroutonTrackIconSizeMode = .medium
-    var appLanguage: KroutonLanguage = .english
+    var appLanguage: AppLanguage = .english
     var voiceOverSpokenTelemetry: Bool = true
     var a11yIncreaseContrast: Bool = false
     var rememberLastTaskOnLaunch: Bool = true
@@ -112,37 +112,37 @@ final class AppearancePreferences {
     }
 
     func load() {
-        if let acc = KroutonPreferences.integer(for: .selectedAccentIndex) {
+        if let acc = Defaults.integer(for: .selectedAccentIndex) {
             selectedAccentIndex = acc
         }
-        if KroutonPreferences.has(.harmonyEnabled) {
-            enableSecondaryAccentUITints = KroutonPreferences.bool(for: .harmonyEnabled)
+        if Defaults.has(.harmonyEnabled) {
+            enableSecondaryAccentUITints = Defaults.bool(for: .harmonyEnabled)
         }
-        if let rawApp = KroutonPreferences.string(for: .appearanceMode),
-           let mode = KroutonRoastAppearanceMode(rawValue: rawApp) {
+        if let rawApp = Defaults.string(for: .appearanceMode),
+           let mode = AppearanceMode(rawValue: rawApp) {
             appearanceMode = mode
         }
-        if let rawStyle = KroutonPreferences.string(for: .iconWidgetStyle),
-           let style = KroutonGarnishStyleMode(rawValue: rawStyle) {
+        if let rawStyle = Defaults.string(for: .iconWidgetStyle),
+           let style = IconStyle(rawValue: rawStyle) {
             iconWidgetStyle = style
         }
-        if let rawFolder = KroutonPreferences.string(for: .folderColorMode),
+        if let rawFolder = Defaults.string(for: .folderColorMode),
            let fMode = KroutonStageFolderColorMode(rawValue: rawFolder) {
             folderColorMode = fMode
         }
-        if let rawSize = KroutonPreferences.string(for: .sidebarIconSize),
+        if let rawSize = Defaults.string(for: .sidebarIconSize),
            let sSize = KroutonTrackIconSizeMode(rawValue: rawSize) {
             sidebarIconSize = sSize
         }
-        if let rawLang = KroutonPreferences.string(for: .appLanguage),
-           let lang = KroutonLanguage(rawValue: rawLang) {
+        if let rawLang = Defaults.string(for: .appLanguage),
+           let lang = AppLanguage(rawValue: rawLang) {
             appLanguage = lang
         }
-        if KroutonPreferences.has(.useBase10Units) {
-            useBase10Units = KroutonPreferences.bool(for: .useBase10Units)
+        if Defaults.has(.useBase10Units) {
+            useBase10Units = Defaults.bool(for: .useBase10Units)
         }
-        if KroutonPreferences.has(.rememberLastTask) {
-            rememberLastTaskOnLaunch = KroutonPreferences.bool(for: .rememberLastTask)
+        if Defaults.has(.rememberLastTask) {
+            rememberLastTaskOnLaunch = Defaults.bool(for: .rememberLastTask)
         }
     }
 

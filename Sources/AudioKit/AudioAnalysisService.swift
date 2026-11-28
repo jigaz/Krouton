@@ -95,7 +95,7 @@ public actor AudioAnalysisService {
             defer { self.releaseDecodeSlot() }
             // Detached so the decode itself runs in parallel, not on this actor.
             return try await Task.detached(priority: .userInitiated) {
-                try await Self.analyse(url)
+                try await Self.analyze(url)
             }.value
         }
         inFlight[key] = task
@@ -136,7 +136,7 @@ public actor AudioAnalysisService {
 
     // MARK: - The work (runs detached)
 
-    private static func analyse(_ url: URL) async throws -> TrackAnalysis {
+    private static func analyze(_ url: URL) async throws -> TrackAnalysis {
         let file: AVAudioFile
         do { file = try AVAudioFile(forReading: url) } catch {
             throw AudioAnalysisError.unreadable(url, reason: error.localizedDescription)

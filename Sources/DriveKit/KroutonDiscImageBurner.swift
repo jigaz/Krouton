@@ -62,7 +62,7 @@ public enum KroutonDiscImageBurner {
 
     /// The burners connected now.
     public static func connectedDrives() -> [KroutonConnectedDrive] {
-        KroutonOpticalDriveBank.identifiedDevices().map { entry in
+        DriveController.identifiedDevices().map { entry in
             let info = entry.device.info() as? [String: Any] ?? [:]
             let vendor = (info[DRDeviceVendorNameKey] as? String ?? "").trimmingCharacters(in: .whitespaces)
             let product = (info[DRDeviceProductNameKey] as? String ?? "Optical Drive").trimmingCharacters(in: .whitespaces)
@@ -84,7 +84,7 @@ public enum KroutonDiscImageBurner {
             if Task.isCancelled || abort.isRequested { throw BurnFailure.cancelledByUser }
             let device = try device(for: driveID)
             if let media = presentMedia(in: device) {
-                let mediaType = KroutonOpticalDriveBank.formatHumanMediaType(media[DRDeviceMediaTypeKey] as? String ?? "Disc")
+                let mediaType = DriveController.formatHumanMediaType(media[DRDeviceMediaTypeKey] as? String ?? "Disc")
                 if (media[DRDeviceMediaIsBlankKey] as? Bool) ?? false {
                     let freeBlocks = (media[DRDeviceMediaBlocksFreeKey] as? NSNumber)?.int64Value ?? 0
                     return KroutonBlankDiscInfo(mediaType: mediaType, capacityBytes: freeBlocks * 2048)
@@ -149,7 +149,7 @@ public enum KroutonDiscImageBurner {
             }
             if state == DRStatusStateFailed {
                 if abortSentAt != nil { throw BurnFailure.cancelledByUser }
-                if !KroutonOpticalDriveBank.identifiedDevices().contains(where: { $0.id == driveID }) {
+                if !DriveController.identifiedDevices().contains(where: { $0.id == driveID }) {
                     throw BurnFailure.driveDisconnected
                 }
                 let errInfo = status[DRErrorStatusKey] as? [String: Any]
@@ -217,7 +217,7 @@ public enum KroutonDiscImageBurner {
     // MARK: - Helpers
 
     private static func device(for driveID: String) throws -> DRDevice {
-        guard let match = KroutonOpticalDriveBank.identifiedDevices().first(where: { $0.id == driveID }) else {
+        guard let match = DriveController.identifiedDevices().first(where: { $0.id == driveID }) else {
             throw BurnFailure.driveDisconnected
         }
         return match.device

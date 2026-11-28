@@ -7,7 +7,7 @@ import SwiftUI
 // MARK: - Destination Queue Management & Execution Helpers on KroutonStateStore
 @MainActor
 extension KroutonStateStore {
-    func updateQueueItem(_ id: UUID, mutate: @escaping (inout KroutonBakeBatchItem) -> Void) {
+    func updateQueueItem(_ id: UUID, mutate: @escaping (inout DestinationCard) -> Void) {
         guard let idx = destinationQueue.firstIndex(where: { $0.id == id }) else { return }
         mutate(&destinationQueue[idx])
         savedQueuesByDomain[currentDestinationDomainKey] = destinationQueue
@@ -32,7 +32,7 @@ extension KroutonStateStore {
     }
     /// The destination kinds each task offers. Ripping and video extraction offer no disc-image
     /// card: Krouton can't yet save an audio CD as .bin/.cue, and a queue card can't read a disc.
-    var allowedDestinationsForCurrentCategory: [KroutonBurnDestinationKind] {
+    var allowedDestinationsForCurrentCategory: [DestinationKind] {
         switch selectedCategory {
         case .depot:
             return [.physicalBurner, .networkBurner]
@@ -54,7 +54,7 @@ extension KroutonStateStore {
             return [.discPrinter, .pdfVector]
         }
     }
-    func reconcileUniqueDriveAssignments(driveManager: KroutonOpticalDriveBank) {
+    func reconcileUniqueDriveAssignments(driveController: DriveController) {
         let allowed = allowedDestinationsForCurrentCategory
         var claimedIDs = Set<String>()
         for idx in destinationQueue.indices {
@@ -65,7 +65,7 @@ extension KroutonStateStore {
                 case .audioRip:
                     destinationQueue[idx].becomeAudioRip()
                 case .videoExtract, .discPrinter, .pdfVector:
-                    let preset = fallbackKind == .videoExtract ? KroutonBakeBatchItem.videoExtract() : KroutonBakeBatchItem.label(fallbackKind)
+                    let preset = fallbackKind == .videoExtract ? DestinationCard.videoExtract() : DestinationCard.label(fallbackKind)
                     destinationQueue[idx].targetDriveID = ""
                     destinationQueue[idx].hardwareOrPath = preset.hardwareOrPath
                     destinationQueue[idx].speedOrCodec = preset.speedOrCodec
@@ -77,22 +77,22 @@ extension KroutonStateStore {
                 case .networkBurner:
                     destinationQueue[idx].targetDriveID = ""
                     destinationQueue[idx].hardwareOrPath = ""
-                    destinationQueue[idx].speedOrCodec = KroutonBakeBatchItem.burnSpeedAuto
+                    destinationQueue[idx].speedOrCodec = DestinationCard.burnSpeedAuto
                 case .physicalBurner:
                     break
                 }
             }
             // 2. Enforce strict 1-drive-per-card exclusivity across all .physicalBurner cards
             guard destinationQueue[idx].kind == .physicalBurner else { continue }
-            guard !driveManager.availableDrives.isEmpty else { continue }
+            guard !driveController.availableDrives.isEmpty else { continue }
             let currentID = destinationQueue[idx].targetDriveID
-            let isValidDrive = driveManager.availableDrives.contains(where: { $0.id == currentID })
+            let isValidDrive = driveController.availableDrives.contains(where: { $0.id == currentID })
             if isValidDrive && !claimedIDs.contains(currentID) {
                 claimedIDs.insert(currentID)
-                if let matched = driveManager.availableDrives.first(where: { $0.id == currentID }) {
+                if let matched = driveController.availableDrives.first(where: { $0.id == currentID }) {
                     destinationQueue[idx].hardwareOrPath = matched.displayName
                 }
-            } else if let nextFree = driveManager.availableDrives.first(where: { !claimedIDs.contains($0.id) }) {
+            } else if let nextFree = driveController.availableDrives.first(where: { !claimedIDs.contains($0.id) }) {
                 destinationQueue[idx].targetDriveID = nextFree.id
                 destinationQueue[idx].hardwareOrPath = nextFree.displayName
                 claimedIDs.insert(nextFree.id)
@@ -108,12 +108,12 @@ extension KroutonStateStore {
                     destinationQueue[idx].kind = .networkBurner
                     destinationQueue[idx].targetDriveID = ""
                     destinationQueue[idx].hardwareOrPath = ""
-                    destinationQueue[idx].speedOrCodec = KroutonBakeBatchItem.burnSpeedAuto
+                    destinationQueue[idx].speedOrCodec = DestinationCard.burnSpeedAuto
                 }
             }
         }
     }
-    func cardActionTitle(for kind: KroutonBurnDestinationKind) -> String {
+    func cardActionTitle(for kind: DestinationKind) -> String {
         switch kind {
         case .physicalBurner, .networkBurner: return "Burn Disc"
         case .discImage: return "Save Image"
@@ -123,7 +123,7 @@ extension KroutonStateStore {
         case .pdfVector: return "Save PDF"
         }
     }
-    func cardActionSymbol(for kind: KroutonBurnDestinationKind) -> String {
+    func cardActionSymbol(for kind: DestinationKind) -> String {
         switch kind {
         case .physicalBurner, .networkBurner: return "flame.fill"
         case .discImage: return "internaldrive.fill"
@@ -178,7 +178,7 @@ extension KroutonStateStore {
         case .copy:
             switch selectedCopyTaskID {
             case .ripAudioCD:
-                if let cd = KroutonRealCDExtractor.scanMountedAudioCD() { return "Audio Rip Ready • \(cd.tracks.count) Red Book Tracks (\(ByteCountFormatter.string(fromByteCount: cd.totalPCMBytes, countStyle: .file)))" }
+                if let cd = MountedAudioCDReader.scanMountedAudioCD() { return "Audio Rip Ready • \(cd.tracks.count) Red Book Tracks (\(ByteCountFormatter.string(fromByteCount: cd.totalPCMBytes, countStyle: .file)))" }
                 return "Audio Rip Ready • Insert Red Book Audio CD"
             case .extractVideoDisc:
                 return "Video Extract • \(stagedFiles.count) Source(s) (\(ByteCountFormatter.string(fromByteCount: totalStagedBytes, countStyle: .file)))"
@@ -190,7 +190,7 @@ extension KroutonStateStore {
         }
     }
     /// Maps any (category, taskID) pair to its logical Destination Domain bucket
-    static func destinationDomainKey(category: KroutonMasteringStation, taskID: String) -> String {
+    static func destinationDomainKey(category: SidebarGroup, taskID: String) -> String {
         switch category {
         case .burn, .depot:
             return "domain.opticalBurn"
@@ -219,11 +219,11 @@ extension KroutonStateStore {
     /// 2. If switching within the same domain (e.g. Audio CD -> DVD-Video -> Hybrid Data), keeps compatible
     ///    USB Burner & LAN Server cards and updates any .discImage extension (.cue <-> .iso <-> .dmg)!
     /// 3. If switching to a different domain (e.g. Label -> Audio CD -> Label), restores the saved queue for that domain!
-    func syncDefaultDestinationForCategory(_ category: KroutonMasteringStation, taskID: String, driveManager: KroutonOpticalDriveBank) {
+    func syncDefaultDestinationForCategory(_ category: SidebarGroup, taskID: String, driveController: DriveController) {
         let targetDomain = Self.destinationDomainKey(category: category, taskID: taskID)
         let allowed = allowedDestinationsForCurrentCategory
         // 1. Check if we already have a saved queue for the target domain (or compatible cards in the current queue)
-        let candidateQueue: [KroutonBakeBatchItem] = {
+        let candidateQueue: [DestinationCard] = {
             if let saved = savedQueuesByDomain[targetDomain], !saved.isEmpty {
                 return saved
             }
@@ -250,19 +250,19 @@ extension KroutonStateStore {
             }
             if !restored.isEmpty {
                 destinationQueue = restored
-                reconcileUniqueDriveAssignments(driveManager: driveManager)
+                reconcileUniqueDriveAssignments(driveController: driveController)
                 savedQueuesByDomain[targetDomain] = destinationQueue
                 return
             }
         }
         // 2. First time visiting this domain: seed its default destination card
-        let firstDrive = driveManager.availableDrives.first
+        let firstDrive = driveController.availableDrives.first
         let currentDriveName = firstDrive?.displayName ?? "Optical Drive"
         let currentDriveID = firstDrive?.id ?? ""
         switch category {
         case .burn, .depot:
             destinationQueue = [
-                KroutonBakeBatchItem(kind: .physicalBurner, targetDriveID: currentDriveID, hardwareOrPath: currentDriveName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                DestinationCard(kind: .physicalBurner, targetDriveID: currentDriveID, hardwareOrPath: currentDriveName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
             ]
         case .copy:
             if KroutonCopyTaskID(rawValue: taskID) == .ripAudioCD {
@@ -271,7 +271,7 @@ extension KroutonStateStore {
                 destinationQueue = [.videoExtract()]
             } else {
                 destinationQueue = [
-                    KroutonBakeBatchItem(kind: .physicalBurner, targetDriveID: currentDriveID, hardwareOrPath: currentDriveName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    DestinationCard(kind: .physicalBurner, targetDriveID: currentDriveID, hardwareOrPath: currentDriveName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
                 ]
             }
         case .label:
@@ -279,13 +279,13 @@ extension KroutonStateStore {
         }
         savedQueuesByDomain[targetDomain] = destinationQueue
     }
-    func appendContextAwareDestination(driveManager: KroutonOpticalDriveBank) {
+    func appendContextAwareDestination(driveController: DriveController) {
         switch selectedCategory {
         case .depot:
             let usedDriveIDs = Set(destinationQueue.filter { $0.kind == .physicalBurner }.map { $0.targetDriveID })
-            if let nextUnusedDrive = driveManager.availableDrives.first(where: { !usedDriveIDs.contains($0.id) }) {
+            if let nextUnusedDrive = driveController.availableDrives.first(where: { !usedDriveIDs.contains($0.id) }) {
                 destinationQueue.append(
-                    KroutonBakeBatchItem(kind: .physicalBurner, targetDriveID: nextUnusedDrive.id, hardwareOrPath: nextUnusedDrive.displayName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    DestinationCard(kind: .physicalBurner, targetDriveID: nextUnusedDrive.id, hardwareOrPath: nextUnusedDrive.displayName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
                 )
             } else {
                 destinationQueue.append(
@@ -294,9 +294,9 @@ extension KroutonStateStore {
             }
         case .burn:
             let usedDriveIDs = Set(destinationQueue.filter { $0.kind == .physicalBurner }.map { $0.targetDriveID })
-            if let nextUnusedDrive = driveManager.availableDrives.first(where: { !usedDriveIDs.contains($0.id) }) {
+            if let nextUnusedDrive = driveController.availableDrives.first(where: { !usedDriveIDs.contains($0.id) }) {
                 destinationQueue.append(
-                    KroutonBakeBatchItem(kind: .physicalBurner, targetDriveID: nextUnusedDrive.id, hardwareOrPath: nextUnusedDrive.displayName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    DestinationCard(kind: .physicalBurner, targetDriveID: nextUnusedDrive.id, hardwareOrPath: nextUnusedDrive.displayName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
                 )
             } else if selectedFormatID == .imageBurn {
                 destinationQueue.append(
@@ -305,7 +305,7 @@ extension KroutonStateStore {
             } else {
                 let imgTarget = defaultDiscImageTarget
                 destinationQueue.append(
-                    KroutonBakeBatchItem(kind: .discImage, targetDriveID: "", hardwareOrPath: imgTarget.path, speedOrCodec: imgTarget.description, simulationMode: false, verifyAfterBurn: true, compressAfterCreation: true)
+                    DestinationCard(kind: .discImage, targetDriveID: "", hardwareOrPath: imgTarget.path, speedOrCodec: imgTarget.description, simulationMode: false, verifyAfterBurn: true, compressAfterCreation: true)
                 )
             }
         case .copy:
@@ -323,7 +323,7 @@ extension KroutonStateStore {
             } else {
                 let imgTarget = defaultDiscImageTarget
                 destinationQueue.append(
-                    KroutonBakeBatchItem(kind: .discImage, targetDriveID: "", hardwareOrPath: imgTarget.path, speedOrCodec: imgTarget.description, simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    DestinationCard(kind: .discImage, targetDriveID: "", hardwareOrPath: imgTarget.path, speedOrCodec: imgTarget.description, simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
                 )
             }
         case .label:

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct KroutonStyledIconBadge: View {
     let sfSymbol: String
     let tintColor: Color
-    let style: KroutonGarnishStyleMode
+    let style: IconStyle
     var isSelectedRow: Bool = false
     var onAccentText: Color = .white
     var size: CGFloat = 24
@@ -16,7 +16,7 @@ struct KroutonStyledIconBadge: View {
     init(
         sfSymbol: String,
         tintColor: Color,
-        style: KroutonGarnishStyleMode,
+        style: IconStyle,
         isSelectedRow: Bool = false,
         onAccentText: Color = .white,
         size: CGFloat = 24,

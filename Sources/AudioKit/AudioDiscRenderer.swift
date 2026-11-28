@@ -87,7 +87,7 @@ public enum KroutonAudioDiscRenderer {
             do {
                 // A WAV already in CD format is read as raw bytes, so its samples are exact.
                 data = try rawRedBookWAVSamples(tracks[j].source)
-                    ?? KroutonAudioEngine.decodeAudioFileToRedBookPCM(url: tracks[j].source)
+                    ?? RedBookAudio.decodeAudioFileToRedBookPCM(url: tracks[j].source)
             } catch {
                 throw KroutonAudioRenderError.decodeFailed(tracks[j].source.lastPathComponent)
             }
@@ -231,7 +231,7 @@ public enum KroutonAudioDiscRenderer {
                 throw KroutonAudioRenderError.blocked("\(name.isEmpty ? "A track" : name) is shorter than the 4 seconds a CD track must last.")
             case .exceedsCapacity(let frames, let capacity):
                 throw KroutonAudioRenderError.blocked("The tracks run \(frames / 4500) minutes; the disc holds \(capacity / 4500).")
-            case .notAnalysed:
+            case .notAnalyzed:
                 throw KroutonAudioRenderError.blocked("Some tracks are still being analysed. Wait for their lengths, then burn.")
             case .trackExceedsDiscCapacity, .overlapTrimmed, .automaticBreakSplitsContinuousRun:
                 continue

@@ -14,7 +14,7 @@ import VideoKit
 
 // MARK: - VerifyHarness — AudioAndVideoSuites
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyAudioAndVideoSuites() {
         runVerifyAudioSuitesPart()
         runVerifyVideoSuitesPart()
@@ -25,11 +25,11 @@ extension KroutonTestHarness {
 
     self.runSuite("8. Container Stream Probing") { h in
 
-    let mkvProbe = KroutonMediaPrepEngine.probeFile(URL(fileURLWithPath: "/tmp/concert.mkv"))
+    let mkvProbe = MediaProbe.probeFile(URL(fileURLWithPath: "/tmp/concert.mkv"))
     h.check(mkvProbe.fileExtension == "MKV" && mkvProbe.shortHardwareBadge.hasPrefix("Matroska") && !mkvProbe.isHardwareAccelerated,
             "MKV probe names the container from the extension and claims no decoder")
 
-    let flacProbe = KroutonMediaPrepEngine.probeFile(URL(fileURLWithPath: "/tmp/master.flac"))
+    let flacProbe = MediaProbe.probeFile(URL(fileURLWithPath: "/tmp/master.flac"))
     h.check(flacProbe.accelerationTier == .accelerateSIMD, "FLAC Accelerate SIMD tier")
     }
 
@@ -67,13 +67,13 @@ extension KroutonTestHarness {
     // 11a. Equal-power crossfade energy conservation (fadeOut^2 + fadeIn^2 == 1.0)
     for step in 0...10 {
         let t = Double(step) / 10.0
-        let (outG, inG) = KroutonAudioEngine.equalPowerCrossfadeGains(progress: t)
+        let (outG, inG) = RedBookAudio.equalPowerCrossfadeGains(progress: t)
         let energySum = (outG * outG) + (inG * inG)
         h.check(abs(energySum - 1.0) < 1e-9, "Equal-power crossfade energy must equal 1.0 at t=\(t)")
     }
 
     // 11b. 18-Byte Sony/Philips CD-Text Pack & CRC-16 CCITT verification
-    let packs = KroutonAudioEngine.buildCDTextPacks(
+    let packs = RedBookAudio.buildCDTextPacks(
         packType: 0x80,
         trackNumber: 1,
         text: "KROUTON OVERDRIVE SUITE"
@@ -82,7 +82,7 @@ extension KroutonTestHarness {
     for p in packs {
         let raw = p.raw18Bytes
         h.check(raw.count == 18, "Each Sony/Philips CD-Text pack must be exactly 18 bytes")
-        let recomputedCRC = KroutonAudioEngine.computeCDTextInvertedCRC16(Array(raw.prefix(16)))
+        let recomputedCRC = RedBookAudio.computeCDTextInvertedCRC16(Array(raw.prefix(16)))
         h.check(recomputedCRC == p.crc16Inverted, "CD-Text CRC-16 CCITT must match inverted header+payload checksum")
     }
 
@@ -113,7 +113,7 @@ extension KroutonTestHarness {
             transitionStyle: .gapless0s
         )
     ]
-    let cue = KroutonAudioEngine.compileRedBookCueSheet(
+    let cue = RedBookAudio.compileRedBookCueSheet(
         albumTitle: "Krouton Red Book Master",
         albumPerformer: "Krouton Studio Ensemble",
         mcnCatalog: "0123456789012",
@@ -135,24 +135,24 @@ extension KroutonTestHarness {
     h.check(KroutonVideoTargetMedium.bd25SingleLayer.capacityBytes == 25_025_314_816, "Exact BD-25 byte capacity")
 
     // Short 30-minute program on DVD-5 should clamp strictly to the 9,800 kbps DVD-Video hardware ceiling
-    let shortDVD = KroutonVideoAuthoringEngine.computeBitrateBudget(durationSeconds: 1800, audioKbps: 448, medium: .dvd5SingleLayer)
+    let shortDVD = VideoDiscPlanner.computeBitrateBudget(durationSeconds: 1800, audioKbps: 448, medium: .dvd5SingleLayer)
     h.check(shortDVD.targetVideoKbps == 9_800, "Short DVD program must clamp to 9,800 kbps DVD-Video spec ceiling")
     h.check(shortDVD.vbvBufferKilobits == 1_835 && shortDVD.isSpecCompliant, "DVD VBV buffer must be 1,835 kb")
 
     // 2.5-hour (9000s) feature film on DVD-5 must compute a custom VBR target below 9,800 kbps to fit 100% of disc
-    let featureDVD = KroutonVideoAuthoringEngine.computeBitrateBudget(durationSeconds: 9000, audioKbps: 448, medium: .dvd5SingleLayer)
+    let featureDVD = VideoDiscPlanner.computeBitrateBudget(durationSeconds: 9000, audioKbps: 448, medium: .dvd5SingleLayer)
     h.check(featureDVD.targetVideoKbps > 3_000 && featureDVD.targetVideoKbps < 4_200, "150-min DVD-5 target video bitrate in [3000, 4200] kbps")
     h.check(featureDVD.estimatedDiscFillRatio > 0.98, "150-min DVD-5 bitrate budget should utilize >98% of disc capacity")
 
     // DVD-9 (7.2 GB main + 0.8 GB extras) -> DVD-5 shrink test with and without extras
     let mainBytes: Int64 = 6_800_000_000
     let extraBytes: Int64 = 900_000_000
-    let shrinkWithExtras = KroutonVideoAuthoringEngine.planDVD9ToDVD5Shrink(
+    let shrinkWithExtras = VideoDiscPlanner.planDVD9ToDVD5Shrink(
         mainFeatureBytes: mainBytes,
         menusAndExtrasBytes: extraBytes,
         preserveMenusAndExtras: true
     )
-    let shrinkMainOnly = KroutonVideoAuthoringEngine.planDVD9ToDVD5Shrink(
+    let shrinkMainOnly = VideoDiscPlanner.planDVD9ToDVD5Shrink(
         mainFeatureBytes: mainBytes,
         menusAndExtrasBytes: extraBytes,
         preserveMenusAndExtras: false
@@ -170,7 +170,7 @@ extension KroutonTestHarness {
         KroutonDVD9CellDescriptor(cellID: 2, originalStartSectorLBA: 1_200_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: true), // Layer 0 -> Layer 1 break cell!
         KroutonDVD9CellDescriptor(cellID: 3, originalStartSectorLBA: 2_300_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: false)
     ]
-    let blueprint = KroutonVideoAuthoringEngine.buildDVD9ToDVD5MenuShrinkBlueprint(
+    let blueprint = VideoDiscPlanner.buildDVD9ToDVD5MenuShrinkBlueprint(
         ifoTableBytes: 65_536,
         menuVobBytes: 450_000_000,
         preserveMenus: true,

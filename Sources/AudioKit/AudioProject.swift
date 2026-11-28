@@ -93,7 +93,7 @@ public enum AudioProjectIssue: Equatable, Sendable {
     case noTracks
     case tooManyTracks(Int)
     case tooManyTracksOnDisc(discNumber: Int, count: Int)
-    case notAnalysed(trackID: UUID)
+    case notAnalyzed(trackID: UUID)
     /// Shorter than the Red Book minimum of 4 s.
     case trackTooShort(trackID: UUID, frames: Int64)
     case trackExceedsDiscCapacity(trackID: UUID, frames: Int64, capacity: Int64)
@@ -265,7 +265,7 @@ public struct AudioProject: Equatable, Codable, Sendable {
         if tracks.count > Self.maximumTracks { issues.append(.tooManyTracks(tracks.count)) }
 
         let missing = tracks.filter { $0.frameCount == nil }
-        if !missing.isEmpty { return (nil, issues + missing.map { .notAnalysed(trackID: $0.id) }) }
+        if !missing.isEmpty { return (nil, issues + missing.map { .notAnalyzed(trackID: $0.id) }) }
 
         var result: [AudioTrackLayout] = []
         var audioStart: Int64 = 0
@@ -364,7 +364,7 @@ extension AudioProject {
     /// Returns nil when any track has not been analysed yet (`layout().layout == nil`).
     public func compileCueSheet(masterBinFilename: String = "KROUTON_AUDIO_MASTER.BIN") -> String? {
         guard let resolvedLayout = layout().layout else { return nil }
-        return KroutonAudioEngine.compileCueSheet(
+        return RedBookAudio.compileCueSheet(
             project: self,
             layout: resolvedLayout,
             masterBinFilename: masterBinFilename
@@ -392,7 +392,7 @@ extension AudioProject {
     }
 }
 
-extension KroutonAudioEngine {
+extension RedBookAudio {
     /// Compiles a Red Book .cue sheet directly from `AudioProject` and `[AudioTrackLayout]`.
     /// Every INDEX 00 and INDEX 01 comes straight from `AudioTrackLayout`, so the transition after track N
     /// sets track (N+1)'s pregap or overlap splice point.

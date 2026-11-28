@@ -14,7 +14,7 @@ extension KroutonStateStore {
         mcnCatalog: String = "",
         tracks: [KroutonRedBookTrack] = []
     ) -> String {
-        audioController.project.compileCueSheet() ?? KroutonAudioEngine.compileRedBookCueSheet(
+        audioController.project.compileCueSheet() ?? RedBookAudio.compileRedBookCueSheet(
             albumTitle: albumTitle,
             albumPerformer: albumPerformer,
             mcnCatalog: mcnCatalog,
@@ -39,7 +39,7 @@ extension KroutonStateStore {
         audioKbps: Int = 448,
         medium: KroutonVideoTargetMedium = .dvd5SingleLayer
     ) -> KroutonVideoBitrateBudget {
-        KroutonVideoAuthoringEngine.computeBitrateBudget(
+        VideoDiscPlanner.computeBitrateBudget(
             durationSeconds: max(60.0, durationSeconds),
             audioKbps: audioKbps,
             medium: medium
@@ -50,7 +50,7 @@ extension KroutonStateStore {
         if !albumTitle.isEmpty { discVolumeTitle = albumTitle }
         if !performer.isEmpty { discPerformer = performer }
         Task { @MainActor in
-            _ = await AutoLabelEngine.generateAndApply(to: self)
+            _ = await AutoLabelStoreAdapter.generateAndApply(to: self)
         }
     }
 }

@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 struct KroutonRedBookAudioWorkspaceView: View {
     var store: KroutonStateStore
     var auditioner = SpliceAudioAuditioner.shared
-    var montageState = TrackMontageWindowState.shared
+    var montageState = SpliceWindowState.shared
     @Environment(\.undoManager) var undoManager
 
     let spec: KroutonOpticalWorkflowSpec
@@ -286,7 +286,7 @@ struct KroutonRedBookAudioWorkspaceView: View {
         let spans = project.discPlan().discs
         HStack(spacing: 12) {
             if let totalFrames = project.totalFrames {
-                Text("\(project.tracks.count) Tracks across \(spans.count) Disc\(spans.count == 1 ? "" : "s") • \(KroutonAudioEngine.formatFramesToMMSSFF(totalFrames)) Total")
+                Text("\(project.tracks.count) Tracks across \(spans.count) Disc\(spans.count == 1 ? "" : "s") • \(RedBookAudio.formatFramesToMMSSFF(totalFrames)) Total")
                     .kroutonReadout(emphasised: spans.count > 1)
             } else {
                 Text("\(project.tracks.count) Tracks • Analysing length…")

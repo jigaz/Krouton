@@ -75,7 +75,7 @@ enum KroutonCLIRunner {
             return (0, (["ID                  TECHNICAL FORMAT                        LASER & SIZES"] + lines).joined(separator: "\n"))
 
         case "drives":
-            let bank = KroutonOpticalDriveBank()
+            let bank = DriveController()
             bank.refreshDrives()
             let drives = bank.availableDrives
             if wantsJSON {
@@ -115,9 +115,9 @@ enum KroutonCLIRunner {
             guard FileManager.default.fileExists(atPath: url.path) else {
                 return (1, "Error: File not found at \(url.path)")
             }
-            let rep = DiscImageDepotOperations.inspectImageFile(at: url)
+            let rep = DiscImageInspector.inspectImageFile(at: url)
             let c = rep.classification
-            let digest: String? = rest.contains("--sha256") ? KroutonElToritoBootInspector.computeSHA256Hex(url: url) : ""
+            let digest: String? = rest.contains("--sha256") ? SectorInspector.computeSHA256Hex(url: url) : ""
             guard let sha = digest else { return (1, "Error: couldn't read \(url.path) to compute its SHA-256") }
             if wantsJSON {
                 var dict: [String: Any] = [
@@ -166,9 +166,9 @@ enum KroutonCLIRunner {
             let entries: [KroutonStagedFileEntry] = paths.compactMap { p in
                 let u = URL(fileURLWithPath: (p as NSString).expandingTildeInPath)
                 guard FileManager.default.fileExists(atPath: u.path) else { return nil }
-                return KroutonOpticalDriveBank.inspectFileOrFolder(url: u)
+                return DriveController.inspectFileOrFolder(url: u)
             }
-            let plan = DiscSpanningEngine.planDataDiscs(entries, medium: medium)
+            let plan = ManualDiscBreaks.planDataDiscs(entries, medium: medium)
             if wantsJSON {
                 let dict: [String: Any] = [
                     "medium": medium.rawValue,
