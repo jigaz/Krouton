@@ -13,7 +13,12 @@ public struct BurnStageItem: Sendable, Equatable {
     }
 }
 
-/// Copies the files of a data burn into a temporary folder, so the burn reads a fixed copy.
+/// Copies the files and folders of one data burn into a temporary folder, so the burn reads a
+/// fixed copy. Each item is copied whole with `FileManager.copyItem`, which clones on APFS;
+/// nothing is read or hashed. Use it for a single-disc burn that reads its files from a folder.
+///
+/// For a multi-disc burn set, whose discs carry SHA-256 manifests, use `BurnSetStager` (BurnKit)
+/// instead: it stages file by file, hashes the exact bytes it froze, and builds each disc's image.
 public enum BurnFolderStager {
     /// Copies `items` into a new directory at `stageURL`, off the caller's actor.
     /// Returns nil on success, otherwise a message suitable for the burn report.
