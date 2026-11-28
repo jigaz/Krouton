@@ -49,6 +49,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
+| 25 | Resource pass: video encode and label rendering | Implemented (agent/res-video-gpu); hardware checks left | A Mac with Apple silicon; a Blu-ray player | Owner for the AVCHD encoder rule |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -331,3 +332,17 @@ without that Mac can still open a PR and let CI check it.
   - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
 - **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
 
+### 25. Resource pass: video encode and label rendering
+- **Status:** implemented on `agent/res-video-gpu` (2026-11-28); needs a run on Apple silicon and a player check.
+- **Done:**
+  - AVCHD: `AVCHDAuthoring.encodePlan` picks `h264_videotoolbox` (`-allow_sw 0`, High profile, `-level:v 41`, `-g` one second, `-maxrate` 18 Mbit/s, AUDs from `-bsf:v h264_metadata=aud=insert`) when VideoToolbox can open a hardware H.264 session (`VideoKit/VideoHardware.swift`), the format is progressive (1080p23.976/24, 720p50/59.94) and the clips fit at the 18 Mbit/s ceiling. The 1-second rate limit then bounds the size by what was planned. Everything else, and any hardware failure, runs the x264 arguments unchanged (a test compares them byte for byte). `-hwaccel videotoolbox` decodes sources when the Mac has a hardware decoder. ffmpeg and ffprobe run at user-initiated QoS; the DVD shrink's MPEG-2 encode (no hardware encoder exists) says `-threads 0`, which is ffmpeg's default.
+  - Streaming: M2TS analysis and VOB reads already streamed in 1 MiB pieces; each read now drains an autorelease pool, so a background thread can't keep every chunk until the file ends. Title extraction reads with `F_NOCACHE`.
+  - Label: the background is its own `Equatable` view (`DiscLabelBackgroundLayer`), keyed by `LabelBackgroundRequest`, so dragging text or a shape no longer re-evaluates it, and the planet's Core Image adjustments, which ran on every canvas redraw, are cached (`PlanetProjection.render(..., adjustments:)`). On screen a slider drag shows the last image while `LabelBackgroundRenderer` (an actor) renders the next one off the main actor, skipping requests whose task was cancelled; the first draw, a style change and the print render are synchronous, as before. Text and shapes are composited with `drawingGroup()` on screen only; the print render draws them as before.
+  - Caches (`LabelRenderCache`): least recently used, with byte budgets (36 MB kaleidoscope, 24 MB planet, 16 MB adjusted planet). A render larger than the budget (a 1,200 dpi print: 128 MB) isn't kept; before, the last three such planet renders stayed in memory. All empty on a dispatch memory-pressure warning and when the label workspace closes.
+- **Left:**
+  - Nobody has run the hardware path: the CI runners are VMs without a media engine, so `AVCHDEncodeTests.testMediaEngineStreamIsBlurayShaped` skips there. Run `swift test --filter AVCHDEncodeTests` on Apple silicon (it checks profile 100, level 41, AUDs, key frames), then burn a short 24p disc and play it.
+  - The media engine writes one slice per picture and no HRD parameters; x264's `bluray-compat` writes four slices and `nal-hrd=vbr`, as the Blu-ray spec asks. Players we know of don't check, but strict ones may. **Owner decides** whether that's acceptable, or the hardware path should be limited to 720p (where the slice rule doesn't apply) or dropped.
+  - 1080i (25 and 29.97 fps sources, phone video included) stays on x264: VideoToolbox can't flag frames "fake interlaced".
+  - The Panorama Planet projection is CPU (`concurrentPerform`). A Metal kernel would need a compiled `.metallib` in the package and wouldn't match today's pixels exactly.
+  - Outside this area: the store keeps the decoded preview `PlanetSource` (2,400 pixels wide, about 11 MB) while other workspaces are showing; it could be decoded again from `labelPlanetPhotoURL` when the label workspace opens.
+- **Who decides:** Owner for the AVCHD encoder rule; Contributor for the rest.

@@ -5,8 +5,8 @@ import VideoToolbox
 // MARK: - Media Engine
 
 /// What the Mac's media engine can do, asked of VideoToolbox once per launch. Apple silicon
-/// and T2 Macs have hardware H.264; most virtual machines (CI runners among them) don't, and
-/// then every encode stays on ffmpeg's software codecs, as before.
+/// Macs, and most Intel Macs (Quick Sync or the T2), have hardware H.264; most virtual machines
+/// (CI runners among them) don't, and then every encode stays on ffmpeg's software codecs.
 enum VideoHardware {
     /// A hardware H.264 encoder answers: the same check ffmpeg's `-allow_sw 0` makes, so
     /// `h264_videotoolbox` is only asked for when it can open.

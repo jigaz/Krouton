@@ -2,7 +2,6 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import OpticalCore
-import os
 
 // MARK: - Panorama source
 
@@ -131,13 +130,47 @@ public enum PlanetProjection {
 
     // MARK: - Rendering
 
-    private struct CacheKey: Hashable {
+    struct CacheKey: Hashable, Sendable {
         let source: UUID
         let settings: PlanetSettings
         let pixels: Int
         let hubRatio: Double
     }
-    private static let cache = OSAllocatedUnfairLock<[(CacheKey, CGImage)]>(initialState: [])
+
+    struct AdjustedKey: Hashable, Sendable {
+        let planet: CacheKey
+        let adjustments: BackgroundAdjustments
+    }
+
+    /// Three previews at the largest zoom (1,400 pixels square, 7.5 MB each). A print render
+    /// larger than the budget isn't kept: it's made once and saved.
+    static let cache = LabelRenderCache<CacheKey>(maxEntries: 3, maxBytes: 24 << 20)
+    /// The same projections with the background adjustments applied, so a redraw of the canvas
+    /// doesn't run Core Image over the planet again.
+    static let adjustedCache = LabelRenderCache<AdjustedKey>(maxEntries: 2, maxBytes: 16 << 20)
+
+    /// The render `render(_:settings:pixels:hubRatio:adjustments:)` would return, if it is
+    /// already cached; nil without rendering otherwise.
+    static func cachedRender(_ source: PlanetSource, settings s: PlanetSettings, pixels: Int, hubRatio: Double,
+                             adjustments: BackgroundAdjustments) -> CGImage? {
+        let planet = CacheKey(source: source.identity, settings: s, pixels: max(16, min(8_192, pixels)), hubRatio: hubRatio)
+        if adjustments.isIdentity { return cache.image(for: planet) }
+        return adjustedCache.image(for: AdjustedKey(planet: planet, adjustments: adjustments))
+    }
+
+    /// The planet with `adjustments` applied: the same pixels as
+    /// `LabelGeometry.applyAdjustments(to: render(...), adjustments)`, cached.
+    public static func render(_ source: PlanetSource, settings s: PlanetSettings, pixels: Int, hubRatio: Double,
+                              adjustments: BackgroundAdjustments) -> CGImage? {
+        guard !adjustments.isIdentity else { return render(source, settings: s, pixels: pixels, hubRatio: hubRatio) }
+        let key = AdjustedKey(planet: CacheKey(source: source.identity, settings: s, pixels: max(16, min(8_192, pixels)), hubRatio: hubRatio),
+                              adjustments: adjustments)
+        if let hit = adjustedCache.image(for: key) { return hit }
+        guard let planet = render(source, settings: s, pixels: pixels, hubRatio: hubRatio) else { return nil }
+        let adjusted = LabelGeometry.applyAdjustments(to: planet, adjustments)
+        adjustedCache.insert(adjusted, for: key)
+        return adjusted
+    }
 
     /// Renders the disc as a square `pixels` wide. `hubRatio` is the hub diameter over the disc
     /// diameter (used when `startAtHub` is on).
@@ -145,7 +178,7 @@ public enum PlanetProjection {
                               pixels: Int, hubRatio: Double) -> CGImage? {
         let n = max(16, min(8_192, pixels))
         let key = CacheKey(source: source.identity, settings: s, pixels: n, hubRatio: hubRatio)
-        if let hit = cache.withLock({ $0.first { $0.0 == key }?.1 }) { return hit }
+        if let hit = cache.image(for: key) { return hit }
 
         let aa = max(1, min(3, s.antialias))
         let hub = s.startAtHub ? min(0.6, max(0, hubRatio)) : 0
@@ -197,11 +230,7 @@ public enum PlanetProjection {
                                   space: LabelGeometry.sRGBColorSpace,
                                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                                   provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
-        cache.withLock { entries in
-            entries.removeAll { $0.0 == key }
-            entries.append((key, image))
-            if entries.count > 3 { entries.removeFirst() }
-        }
+        cache.insert(image, for: key)
         return image
     }
 

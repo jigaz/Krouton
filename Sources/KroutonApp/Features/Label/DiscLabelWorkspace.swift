@@ -216,6 +216,9 @@ struct DiscLabelWorkspaceView: View {
                 .background(Color.primary.opacity(0.03))
             }
         }
+        // The cached background renders (up to about 60 MB at the largest zoom) aren't needed
+        // once another workspace is showing; coming back renders the current one again.
+        .onDisappear { LabelGeometry.purgeRenderCaches() }
     }
 
     // MARK: - Subviews
