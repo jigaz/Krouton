@@ -1,4 +1,5 @@
 import Foundation
+import OpticalCore
 
 // MARK: - BDMV Navigation Files
 
@@ -76,7 +77,7 @@ public enum BDMVWriter {
 
     /// `index.bdmv`: First Playback, Top Menu and title 1, all running movie object 0.
     public static func index(format: BDMVVideoFormat) -> Data {
-        var w = BigEndianWriter()
+        var w = ByteOrder.Writer()
         w.ascii("INDX" + version)
         w.u32(78) // indexes start: 40 + AppInfoBDMV (4 + 34)
         w.u32(0)
@@ -105,7 +106,7 @@ public enum BDMVWriter {
 
     /// Movie object 0: `PlayPL 0`.
     public static func movieObject() -> Data {
-        var w = BigEndianWriter()
+        var w = ByteOrder.Writer()
         w.ascii("MOBJ" + version)
         w.u32(0)
         w.zeros(28)
@@ -126,9 +127,9 @@ public enum BDMVWriter {
     /// `PLAYLIST/00000.mpls`: every clip in order, with a chapter at each clip and every
     /// `seconds` within one.
     public static func playlist(clips: [BDMVClip], chapterEvery seconds: Double = 300) -> Data {
-        var items = BigEndianWriter()
+        var items = ByteOrder.Writer()
         for clip in clips {
-            var item = BigEndianWriter()
+            var item = ByteOrder.Writer()
             item.ascii(clip.name)
             item.ascii("M2TS")
             item.u16(1) // not multi-angle; connection condition 1 (not seamless)
@@ -149,7 +150,7 @@ public enum BDMVWriter {
                 marks.append((UInt16(index), time))
             }
         }
-        var w = BigEndianWriter()
+        var w = ByteOrder.Writer()
         w.ascii("MPLS" + version)
         let listStart = 58
         let listLength = 4 + 6 + items.count
@@ -200,7 +201,7 @@ public enum BDMVWriter {
 
     private static func streamTable(_ clip: BDMVClip) -> [UInt8] {
         let a = clip.analysis
-        var w = BigEndianWriter()
+        var w = ByteOrder.Writer()
         w.u16(0)
         w.u8(1) // primary video
         w.u8(a.audioPID == nil ? 0 : 1)
@@ -218,14 +219,14 @@ public enum BDMVWriter {
             w.u8(a.audioPresentation << 4 | 1) // 48 kHz
             w.ascii("und")
         }
-        var out = BigEndianWriter()
+        var out = ByteOrder.Writer()
         out.u16(UInt16(w.count))
         out.put(w.bytes)
         return out.bytes
     }
 
     private static func streamEntry(pid: UInt16) -> [UInt8] {
-        var w = BigEndianWriter()
+        var w = ByteOrder.Writer()
         w.u8(9)
         w.u8(1) // a stream of the play item's own clip
         w.u16(pid)
@@ -239,7 +240,7 @@ public enum BDMVWriter {
     /// packets).
     public static func clipInfo(_ clip: BDMVClip) -> Data {
         let a = clip.analysis
-        var info = BigEndianWriter()
+        var info = ByteOrder.Writer()
         info.u16(0)
         info.u8(1) // AV stream
         info.u8(1) // main TS of a movie
@@ -252,7 +253,7 @@ public enum BDMVWriter {
         info.ascii("HDMV")
         info.zeros(25)
 
-        var sequence = BigEndianWriter()
+        var sequence = ByteOrder.Writer()
         sequence.u8(0)
         sequence.u8(1) // one ATC sequence
         sequence.u32(0)
@@ -263,7 +264,7 @@ public enum BDMVWriter {
         sequence.u32(clip.inTime)
         sequence.u32(clip.outTime)
 
-        var program = BigEndianWriter()
+        var program = ByteOrder.Writer()
         program.u8(0)
         program.u8(1)
         program.u32(0)
@@ -292,7 +293,7 @@ public enum BDMVWriter {
         let programStart = sequenceStart + 4 + sequence.count
         let cpiStart = programStart + 4 + program.count
         let markStart = cpiStart + 4 + 2 + epMap.count
-        var w = BigEndianWriter()
+        var w = ByteOrder.Writer()
         w.ascii("HDMV" + version)
         w.u32(UInt32(sequenceStart))
         w.u32(UInt32(programStart))
@@ -323,7 +324,7 @@ public enum BDMVWriter {
                 lastKey = key
             }
         }
-        var w = BigEndianWriter()
+        var w = ByteOrder.Writer()
         w.u8(0)
         w.u8(1) // one stream
         w.u16(pid)
@@ -346,37 +347,5 @@ public enum BDMVWriter {
             w.bits(UInt64(point.sourcePacket & 0x1_FFFF), 17)
         }
         return w.bytes
-    }
-}
-
-// MARK: - Big-Endian Writer
-
-/// Big-endian bytes and bit fields, MSB first.
-struct BigEndianWriter {
-    private(set) var bytes: [UInt8] = []
-    private var accumulator: UInt64 = 0
-    private var pending = 0
-
-    var count: Int { bytes.count }
-    var data: Data { Data(bytes) }
-
-    mutating func u8(_ v: UInt8) { bytes.append(v) }
-    mutating func u16(_ v: UInt16) { bytes += [UInt8(v >> 8), UInt8(v & 0xFF)] }
-    mutating func u32(_ v: UInt32) { bytes += [UInt8(v >> 24), UInt8(v >> 16 & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v & 0xFF)] }
-    mutating func zeros(_ n: Int) { bytes += [UInt8](repeating: 0, count: n) }
-    mutating func ascii(_ s: String) { bytes += Array(s.utf8) }
-    mutating func put(_ b: [UInt8]) { bytes += b }
-
-    /// Appends the low `count` bits of `value`; whole bytes are flushed as they fill.
-    mutating func bits(_ value: UInt64, _ count: Int) {
-        for shift in stride(from: count - 1, through: 0, by: -1) {
-            accumulator = accumulator << 1 | (value >> UInt64(shift) & 1)
-            pending += 1
-            if pending == 8 {
-                bytes.append(UInt8(accumulator & 0xFF))
-                accumulator = 0
-                pending = 0
-            }
-        }
     }
 }

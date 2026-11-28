@@ -54,7 +54,10 @@ public enum BurnSetPlanError: Error, LocalizedError, Sendable, Equatable {
     }
 }
 
-/// Splits files across discs for a burn set (see the comment at the top of this file).
+/// Splits files across discs for a burn set (see the comment at the top of this file). The
+/// splitting itself is `DiscPlanner`'s; this adds what a burn set needs around it: folders expanded
+/// to files, a per-file cost in bytes, room kept for each disc's manifests, and errors for the user.
+/// The data workspace plans with `DiscPlanner(dataMedium:)` instead.
 public enum BurnSetPlanner {
     /// The data sector size planning rounds to.
     public static let sectorSize: Int64 = 2048

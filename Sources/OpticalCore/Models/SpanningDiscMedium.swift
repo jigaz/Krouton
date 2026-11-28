@@ -111,6 +111,8 @@ public enum SpanningDiscMedium: String, CaseIterable, Identifiable, Codable, Sen
     }
 }
 
+// MARK: - Per-Disc Volume Metadata
+
 /// Per-disc names for a multi-disc set: the album title and performer for CD-Text, the UPC/EAN
 /// catalog number, and the volume label.
 public struct DiscVolumeMetadata: Equatable, Codable, Sendable {
@@ -135,5 +137,27 @@ public struct DiscVolumeMetadata: Equatable, Codable, Sendable {
         self.upc = upc
         self.volumeLabel = volumeLabel
         self.writeCDText = writeCDText
+    }
+
+    /// The label the workspace shows for disc `discNumber`: `customTitle` when the user set one,
+    /// otherwise the title as typed (or `fallback`), with `_D01`, `_D02`… when there is more than
+    /// one disc. The text is kept as the user wrote it.
+    ///
+    /// A burn set's discs are labelled by `SpanManifest.volumeLabel` instead, which makes an
+    /// ISO 9660 identifier (A-Z, 0-9, underscore, at most 32 characters).
+    public static func resolvedVolumeLabel(
+        baseTitle: String,
+        customTitle: String?,
+        discNumber: Int,
+        totalDiscs: Int,
+        fallback: String = "KROUTON_DISC"
+    ) -> String {
+        if let custom = customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        let trimmed = baseTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let seed = trimmed.isEmpty ? fallback : trimmed
+        guard totalDiscs > 1 else { return seed }
+        return String(format: "%@_D%02d", seed, discNumber)
     }
 }

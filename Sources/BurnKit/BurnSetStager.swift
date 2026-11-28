@@ -87,6 +87,10 @@ public struct StagedInputFile: Sendable, Equatable {
 
 /// Freezes a burn set: copies (or clones) every source once while hashing it, writes the set's
 /// manifests to each disc, and builds one hybrid image per disc with `hdiutil makehybrid`.
+///
+/// Use it when the discs must carry digests (a spanned set, see `SpanManifest`). A single-disc
+/// data burn that reads a plain folder uses `BurnFolderStager` (DriveKit), which copies whole
+/// items without hashing.
 public enum BurnSetStager {
     /// How each disc describes itself (see `SpanManifest`).
     public enum ManifestMode: Sendable {
