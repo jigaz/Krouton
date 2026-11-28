@@ -259,7 +259,7 @@ extension StateStore {
                         ? "Run All: \(card.kind.title) waits for the Auto-Load copies on \(name) to finish."
                         : "Run All: \(card.kind.title) waits for the current job to finish."
                 }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(250))
                 continue
             }
             return target

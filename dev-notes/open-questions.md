@@ -49,7 +49,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
-| 25 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
+| 25 | Resource use: the app, rescue, persistence and the server client | Partly settled (agent/res-app) | Mac with Instruments | Contributor |
+| 26 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -327,23 +328,39 @@ without that Mac can still open a PR and let CI check it.
   - `StagedFileEntry.sectorsLBA` rounds each file of a folder up (`measuredSectors`, filled by `inspectFileOrFolder`, saved in `.krut`) and counts a sector per directory; a folder known only by its total gets an upper bound (`itemCount` is a folder's visible files, not its subfolders).
 - **Left:**
   - Other callers still read the disk on the main actor: `AppKitBridge.application(_:open:)`, the Depot staging (`StateStore+DepotFeed.swift`), `StateStore+BurnInput.swift` and the burn path (`+DestinationExecution`, `+PhysicalBurn`, left alone while the burn-path work is open), and the Shortcuts intent.
-  - The planet photo's 720-pixel thumbnail is still made on the main actor (only the full preview moved), because `CGImage` crossing actors needs a check on the SDK in use.
+  - ~~The planet photo's 720-pixel thumbnail is still made on the main actor~~ Done in agent/res-app (question 25): `ThumbnailCache` decodes it off the main actor into a `Sendable` pixel buffer and makes the `CGImage` on the main actor, so no `CGImage` crosses actors.
   - The bookmarks are not security-scoped (`FileReference`'s note): a sandboxed build needs `.withSecurityScope` on both sides.
   - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
 - **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
 
-### 25. Audio resources: streaming decode and Accelerate
+### 25. Resource use: the app, rescue, persistence and the server client
+- **Status:** partly settled (agent/res-app, 2026-11-28; the owner's resource pass). Each change says what it saves; none changes what users see except to make it quicker.
+- **Done:**
+  - **Upload copies (NetworkSpool).** An extent was copied five times on its way out (read into `Data`, into a zeroed array, header+payload, `flatMap`, `Data`); now `pread` fills the payload array and `send(frames:)` appends it once into a pre-sized buffer. That is three fewer copies: about 84 MB less memory traffic per 28 MB window sent. `feedUpload` hands decoded frames to the sender (`receive(frames:)`) instead of encoding them again for a second parse. `pending` is kept reversed (`popLast`), so a 6,000-extent BD-25 no longer does an O(n) `removeFirst` per extent. Wire unchanged; Suite 27 checks the order and resend-first.
+  - **Telemetry.** Krouton Server telemetry appended a graph point per packet for the whole burn (and the write back copied it each time); `appendBoundedSample` merges points within 0.3 % and keeps at most 400.
+  - **Rescue map.** `RescueMap.mark` rebuilt and sorted the whole block list on every read; it now binary-searches the touched blocks and replaces them in place (O(log n + k) plus a memmove), checked against a byte model.
+  - **File previews.** The Finder stage decoded each staged file at full size in `body` on the main actor at every redraw (a 24 MP photo is ~96 MB decoded). `ThumbnailCache` (`NSCache`, 48 MB cost limit) decodes once per file and size with `CGImageSourceCreateThumbnailAtIndex` off the main actor; `FileThumbnailView` cancels with its cell. The Planet tool's copy uses it too.
+  - **Planet photo.** The preview (2,400 wide) and export (8,192) asked ImageIO for up to 16,384 pixels and then shrank; they now ask for the size they keep (`planetDecodeMaxPixel`, which reads the header and EXIF orientation). Peak for a 16k × 8k panorama drops from ~512 MB to ~11 MB for the preview.
+  - **Memory pressure.** `MemoryPressureRelief` (one `DispatchSource` memory-pressure source, warning and critical, started by `KroutonApp.init`) empties the previews and the prepared sound cues.
+  - **Idle cost.** `SoundCuePlayer`'s `AVAudioEngine` ran from the first cue to quit (an audio render thread and the device held open); it stops 2 s after a cue. The crossfade audition's 60 Hz timer made a `Task` per tick and wrote the playhead each time; it now ticks in place with tolerance and writes only visible steps, and its 45 s track edges decode off the main actor. Tolerance on the Krouton Server keep-alive (20 s ± 5), Run All's wait loop and the session-save debounce.
+- **Left (outside this area, reported to the lead):**
+  - `LabelKit`: `PlanetProjection.render`'s and `renderOpticalPlaygroundCGImage`'s render caches are small rings (3 images, up to 1,440² each) with no way to empty them on memory pressure; `LabelGeometry.applyAdjustments` runs in the canvas's `body` uncached. A `purgeCaches()` for `MemoryPressureRelief` to call would return up to ~25 MB.
+  - `DriveKit`: drive polling and any per-sample arrays there were not reviewed.
+- **Left (in this area):** the Finder preview cache keys on path and size, so a file changed while staged keeps its old preview until memory pressure or relaunch; an `@Observable` over-tracking audit of the progress views needs Instruments' SwiftUI template on a Mac; `ProjectFile`, the Depot feed and `SessionStore` still read their (small JSON) files whole, which is fine at their size.
+- **Answer by:** Instruments (Allocations, SwiftUI, Energy Log) on a Mac: stage a folder of large photos in the Finder stage and scroll; play a notification sound and check the audio thread goes away after it; upload a BD-25 to a server and compare the allocations per extent.
+- **Who decides:** Contributor.
+
+### 26. Audio resources: streaming decode and Accelerate
 - **Status:** implemented on `agent/res-audio` (resource pass, 2026-11-28); a listening check is left.
 - **Done:**
   - `AudioDiscRenderer` streams each track through `RedBookSampleStream` (ExtAudioFile, one reused buffer) only while the render's one-second window touches it, instead of decoding whole tracks into `Data` and then `[Int16]` (up to three tracks, two copies each: roughly 100 MB per 5-minute track). Peak memory is now a few hundred kilobytes per sounding track. Mixing, gain, clipping and the 16-bit rounding are vDSP (`MixBuffers`, `AudioDiscMixing.swift`). A CD-format WAV is still read as its own 16-bit samples with no converter, so it comes out bit for bit.
   - Sample-rate conversion is Core Audio's (ExtAudioFile's converter, mastering complexity and max quality for the burn). The AVAssetReader decoder and `masterRedBookAudioTracksToDisk` (whole disc in memory, unquoted cue text, only krouton-verify used it) are gone; Suite 37 already checks the real render and BIN/CUE path.
-  - The Splice audition now converts its windows to 44.1 kHz (`StereoPCM.window`); before, a 48 kHz file played about 8% slow and flat. Its 60 Hz playhead timer has a tolerance.
+  - The Splice audition now converts its windows to 44.1 kHz (`StereoPCM.window`); before, a 48 kHz file played about 8% slow and flat. (The off-main decode and timer tolerance came with PR #57.)
   - `AccurateRipVerifier` streams each ripped track through a ring of the last 2 × range + skip samples (`SlidingCRCAccumulator`) instead of holding the track, the next track and a padded copy (about 150 MB for 5-minute tracks).
   - vDSP: `PeakPyramid` (`vDSP_minv`/`maxv`, `vDSP_vmin`/`vmax`), analysis frame peaks (`vDSP_maxmgv`), `LoudnessMeter` (`vDSP.Biquad` K-weighting in chunks, `vDSP_vmaD`, `vDSP_meanvD`), `predictedOverlapPeak`. `AcceleratedDSPTests` compares each with the scalar code it replaced (kept in `ScalarDSPReference.swift`) on sine, noise, silence and full-scale signals.
   - Checked: the audition's render callback doesn't allocate (the mailbox only tries its lock; the cursor lock is never contended).
 - **Left:**
   - Listen to a burn or BIN/CUE rendered from 48 kHz and MP3 sources against one from before; samples differ by the converter, not by more than rounding elsewhere.
-  - The audition still decodes its two windows on the main actor when Play is pressed (owned by the app's audio controller; moving it off needs an async start).
   - `SpliceOverlapMath.peakUpperBound` works per CD frame (at most 2,250 values) and its cost is the curve evaluation, so it was left scalar.
   - Crossfade gains are evaluated per sample (`CrossfadeRenderParams.gains`), only inside overlaps; vForce could do the curves if a profile shows it matters.
 

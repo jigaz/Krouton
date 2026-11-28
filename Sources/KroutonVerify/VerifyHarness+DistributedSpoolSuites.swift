@@ -153,6 +153,18 @@ extension VerifyHarness {
         _ = try? guardSender.receive(bitmapFrame.encoded() + unsolicitedAck.encoded()) { _ in [] }
         h.check(!guardSender.acknowledged.contains(15), "An unsolicited .extentAck for an extent not in flight must be ignored")
 
+        // Extents go in disc order, a rejected one goes next, and decoded frames fed straight in
+        // (`receive(frames:)`, what the connection does) act like the same bytes.
+        var orderSender = SpoolUploadSender(manifest: manifest, maxInFlight: 3)
+        _ = orderSender.connect()
+        let credit3 = SpoolFrame.signal(.credit, extentIndex: 3)
+        let firstSent = orderSender.receive(frames: [bitmapFrame, credit3]) { _ in [] }.map { Int($0.header.extentIndex) }
+        let afterReject = orderSender.receive(frames: [SpoolFrame.signal(.extentReject, extentIndex: 1),
+                                                       SpoolFrame.signal(.credit, extentIndex: 1)]) { _ in [] }
+            .map { Int($0.header.extentIndex) }
+        h.check(firstSent == [0, 1, 2] && afterReject == [1] && orderSender.retransmissions == 1,
+                "The sender must send extents in order and resend a rejected extent before the rest")
+
         let clean = runSpoolLoopback(image: image, senderManifest: manifest, receiverManifest: manifest, faults: .init())
         h.check(clean.sender.phase == .complete && clean.staged == image && clean.reconnects == 0
                 && clean.sender.extentsSent == manifest.extentCount && clean.sender.peakInFlight <= 3,
