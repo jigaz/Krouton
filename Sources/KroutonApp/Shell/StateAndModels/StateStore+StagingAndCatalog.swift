@@ -270,11 +270,11 @@ extension StateStore {
 
     func dataDiscPlan(forFormatID formatID: String) -> DiscPlan<StagedFileEntry> {
         let medium = resolvedDataDiscMedium(forFormatID: formatID)
-        return ManualDiscBreaks.planDataDiscs(stagedFiles, medium: medium)
+        return DiscPlanner<StagedFileEntry>(dataMedium: medium).plan(stagedFiles)
     }
 
     func toggleDataManualDiscBreak(before entryID: UUID) {
-        ManualDiscBreaks.toggleManualDiscBreak(before: entryID, in: &stagedFiles)
+        stagedFiles.toggleManualDiscBreak(before: entryID)
     }
 
     func dataDiscVolumeBinding(forDisc discNumber: Int) -> Binding<String> {
