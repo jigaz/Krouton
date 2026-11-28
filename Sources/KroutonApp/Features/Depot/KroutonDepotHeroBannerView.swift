@@ -79,7 +79,7 @@ struct KroutonDepotHeroBannerView: View {
                                 .lineLimit(1)
                             Spacer(minLength: 4)
                             Text(item.sizeDisplay)
-                                .font(KroutonDesign.Typography.microMono)
+                                .font(DesignTokens.Typography.microMono)
                                 .foregroundStyle(.white.opacity(0.75))
                                 .lineLimit(1)
                         }

@@ -7,23 +7,23 @@ import UniformTypeIdentifiers
 // MARK: - Settings › Burners & Network
 
 extension KroutonSettingsWindowView {
-    /// The drives connected to this Mac (from `KroutonOpticalDriveBank`), paired Krouton
+    /// The drives connected to this Mac (from `DriveController`), paired Krouton
     /// Servers, and Auto-Load for burning several copies in a row.
     var burnersNetworkPane: some View {
         VStack(alignment: .leading, spacing: 18) {
             settingsCard(title: "Burners Connected to This Mac") {
                 HStack {
-                    Text(driveManager.hardwareStatusLog)
+                    Text(driveController.hardwareStatusLog)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                     Spacer()
                     pillToggleButton(title: "Rescan", sfSymbol: "arrow.clockwise", isSelected: false) {
-                        driveManager.refreshDrives()
+                        driveController.refreshDrives()
                     }
                 }
                 Divider()
 
-                if driveManager.availableDrives.isEmpty {
+                if driveController.availableDrives.isEmpty {
                     HStack {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
@@ -31,7 +31,7 @@ extension KroutonSettingsWindowView {
                             .font(.caption)
                     }
                 } else {
-                    ForEach(Array(driveManager.availableDrives.enumerated()), id: \.element.id) { idx, drive in
+                    ForEach(Array(driveController.availableDrives.enumerated()), id: \.element.id) { idx, drive in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Image(systemName: drive.isNetworkNode ? "server.rack" : "opticaldiscdrive.fill")
@@ -62,14 +62,14 @@ extension KroutonSettingsWindowView {
 
                                 if drive.isMediaErasable {
                                     pillToggleButton(title: "Quick Erase", sfSymbol: "eraser.fill", isSelected: false) {
-                                        driveManager.eraseRewritableDisc(driveID: drive.id, fullErase: false) { _ in }
+                                        driveController.eraseRewritableDisc(driveID: drive.id, fullErase: false) { _ in }
                                     }
                                 }
                                 pillToggleButton(title: "Eject", sfSymbol: "eject.fill", isSelected: false) {
-                                    driveManager.ejectDrive(id: drive.id)
+                                    driveController.ejectDrive(id: drive.id)
                                 }
                             }
-                            if idx < driveManager.availableDrives.count - 1 {
+                            if idx < driveController.availableDrives.count - 1 {
                                 Divider()
                             }
                         }

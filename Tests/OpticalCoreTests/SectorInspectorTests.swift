@@ -19,12 +19,12 @@ final class SectorInspectorTests: XCTestCase {
         let url = try temporaryImage(bytes: (2 << 20) + 123)
         defer { try? FileManager.default.removeItem(at: url) }
         let expected = SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-        XCTAssertEqual(KroutonElToritoBootInspector.computeSHA256Hex(url: url), expected)
+        XCTAssertEqual(SectorInspector.computeSHA256Hex(url: url), expected)
     }
 
     func testSHA256OfAnUnreadableFileIsNil() {
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent("krouton_missing_\(UUID().uuidString).iso")
-        XCTAssertTrue(KroutonElToritoBootInspector.computeSHA256Hex(url: missing) == nil)
+        XCTAssertTrue(SectorInspector.computeSHA256Hex(url: missing) == nil)
     }
 
     func testHexDumpShowsRealBytesAndNothingPastTheEnd() throws {
@@ -32,22 +32,22 @@ final class SectorInspectorTests: XCTestCase {
         let url = try temporaryImage(bytes: 2 * 2048 + 20)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let first = KroutonElToritoBootInspector.readSectorHexDump(url: url, lba: 1)
+        let first = SectorInspector.readSectorHexDump(url: url, lba: 1)
         XCTAssertEqual(first.count, 16)
         XCTAssertEqual(first.first?.offsetHex, "00000800")
         XCTAssertTrue(first.first?.hexBytes.hasPrefix("00 01 02") == true)
-        XCTAssertTrue(KroutonElToritoBootInspector.sectorDumpUnavailableReason(url: url, lba: 1) == nil)
+        XCTAssertTrue(SectorInspector.sectorDumpUnavailableReason(url: url, lba: 1) == nil)
 
-        let tail = KroutonElToritoBootInspector.readSectorHexDump(url: url, lba: 2)
+        let tail = SectorInspector.readSectorHexDump(url: url, lba: 2)
         XCTAssertEqual(tail.count, 2)
         XCTAssertEqual(tail.last?.asciiText.count, 4)
 
-        XCTAssertTrue(KroutonElToritoBootInspector.readSectorHexDump(url: url, lba: 3).isEmpty)
-        XCTAssertTrue(KroutonElToritoBootInspector.sectorDumpUnavailableReason(url: url, lba: 3)?.contains("past the end") == true)
+        XCTAssertTrue(SectorInspector.readSectorHexDump(url: url, lba: 3).isEmpty)
+        XCTAssertTrue(SectorInspector.sectorDumpUnavailableReason(url: url, lba: 3)?.contains("past the end") == true)
     }
 
     func testProbeNamesOnlyTheContainer() {
-        let probe = KroutonMediaPrepEngine.probeFile(URL(fileURLWithPath: "/tmp/concert.mkv"))
+        let probe = MediaProbe.probeFile(URL(fileURLWithPath: "/tmp/concert.mkv"))
         XCTAssertEqual(probe.fileExtension, "MKV")
         XCTAssertTrue(probe.shortHardwareBadge.hasPrefix("Matroska"))
         XCTAssertFalse(probe.isHardwareAccelerated)

@@ -6,7 +6,7 @@ import OpticalCore
 import Vision
 import os
 
-extension KroutonLabelGeometryEngine {
+extension LabelGeometry {
     /// Up to 12 outline layers traced from the image's top-level contours with Vision
     /// (`VNDetectContoursRequest`), in label coordinates.
     public static func traceImageContoursWithVision(
@@ -87,7 +87,7 @@ extension KroutonLabelGeometryEngine {
     /// `CIContext` is not `Sendable` in the macOS 26 SDK, so the shared context lives behind a lock
     /// (the same pattern `HybridImageBuilder` uses); renders through it are serialized.
     private static let sharedMetalCIContext = OSAllocatedUnfairLock(uncheckedState:
-        CIContext(options: [.useSoftwareRenderer: false, .workingColorSpace: KroutonLabelGeometryEngine.sRGBColorSpace, .outputColorSpace: KroutonLabelGeometryEngine.sRGBColorSpace])
+        CIContext(options: [.useSoftwareRenderer: false, .workingColorSpace: LabelGeometry.sRGBColorSpace, .outputColorSpace: LabelGeometry.sRGBColorSpace])
     )
 
     /// Replicates a drawn vector shape N times radially around the (0,0) spindle center

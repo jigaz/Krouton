@@ -22,18 +22,18 @@ extension Notification.Name {
 /// Every keyboard shortcut here must be listed in `manual-09-keyboard-shortcuts.md`
 /// (`Scripts/build-manual.py --check` fails otherwise).
 struct KroutonWorkspaceCommands: Commands {
-    var wm: KroutonWindowManager
+    var wm: WindowRouter
 
-    init(wm: KroutonWindowManager) {
+    init(wm: WindowRouter) {
         self.wm = wm
     }
 
     /// The certificate for the disc in the first drive. Krouton passes no error-scan figures yet,
     /// so this is always "NOT MEASURED" and the menu item stays off.
     var archivalCertificate: KroutonArchivalQualityCertificate {
-        let drv = wm.driveManager.availableDrives.first
+        let drv = wm.driveController.availableDrives.first
         let lba = max(150, Int64((drv?.usedBytes ?? wm.store.totalStagedBytes) / 2048))
-        return KroutonLabelGeometryEngine.evaluateArchivalDiscGrade(
+        return LabelGeometry.evaluateArchivalDiscGrade(
             driveModel: drv?.displayName ?? "Optical Drive",
             mediaType: drv?.mediaType ?? "Optical Media",
             sectorsWrittenLBA: lba
@@ -54,7 +54,7 @@ struct KroutonWorkspaceCommands: Commands {
     var appSettingsCommands: some Commands {
         CommandGroup(replacing: .appSettings) {
             Button(KroutonL10n.tr("Settings…")) {
-                KroutonWindowManager.shared.openSettingsWindow(store: wm.store, driveManager: wm.driveManager)
+                WindowRouter.shared.openSettingsWindow(store: wm.store, driveController: wm.driveController)
             }
             .keyboardShortcut(",", modifiers: .command)
         }
@@ -93,7 +93,7 @@ struct KroutonWorkspaceCommands: Commands {
             .keyboardShortcut("a", modifiers: [.command, .shift])
 
             Button(KroutonL10n.tr("Add Destination Card")) {
-                wm.store.appendContextAwareDestination(driveManager: wm.driveManager)
+                wm.store.appendContextAwareDestination(driveController: wm.driveController)
             }
             .keyboardShortcut("d", modifiers: [.command, .shift])
 
@@ -182,20 +182,20 @@ struct KroutonWorkspaceCommands: Commands {
             Button(KroutonL10n.tr("Run Destination Queue")) {
                 // The same run as the BURN button: one card after another, and Abort ends it all.
                 // The drive matches the main window's: the first burner card's, else the selected one.
-                let dm = wm.driveManager
+                let dm = wm.driveController
                 let firstBurner = wm.store.destinationQueue.first(where: { $0.kind == .physicalBurner })
                 let primaryDrive = firstBurner.flatMap { dm.driveForID($0.targetDriveID) }
                     ?? dm.selectedDrive ?? dm.availableDrives.first
-                wm.store.executeDestinationQueue(driveManager: dm, primarySelectedDrive: primaryDrive)
+                wm.store.executeDestinationQueue(driveController: dm, primarySelectedDrive: primaryDrive)
             }
             .keyboardShortcut("b", modifiers: .command)
-            .disabled(wm.driveManager.isExecutingQueue || wm.store.destinationQueue.isEmpty)
+            .disabled(wm.driveController.isExecutingQueue || wm.store.destinationQueue.isEmpty)
 
             Button(KroutonL10n.tr("Abort Active Operation")) {
-                wm.driveManager.abortActiveBurn()
+                wm.driveController.abortActiveBurn()
             }
             .keyboardShortcut(".", modifiers: .command)
-            .disabled(!wm.driveManager.isExecutingQueue)
+            .disabled(!wm.driveController.isExecutingQueue)
 
             Divider()
 
@@ -221,17 +221,17 @@ struct KroutonWorkspaceCommands: Commands {
             Divider()
 
             Button(KroutonL10n.tr("Rescan Optical Drives")) {
-                wm.driveManager.refreshDrives()
+                wm.driveController.refreshDrives()
             }
             .keyboardShortcut("r", modifiers: .command)
 
             Button(KroutonL10n.tr("Reset Phase Scope")) {
-                if let firstID = wm.driveManager.availableDrives.first?.id {
-                    wm.driveManager.runPhaseScopeTestSweep(for: firstID, keepPinnedAfterSweep: true)
+                if let firstID = wm.driveController.availableDrives.first?.id {
+                    wm.driveController.runPhaseScopeTestSweep(for: firstID, keepPinnedAfterSweep: true)
                 }
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
-            .disabled(wm.driveManager.availableDrives.isEmpty)
+            .disabled(wm.driveController.availableDrives.isEmpty)
 
             Toggle(KroutonL10n.tr("Leave Disc Open for More Sessions"), isOn: Bindable(wm.store).leaveDiscOpenForMoreSessions)
 
@@ -245,38 +245,38 @@ struct KroutonWorkspaceCommands: Commands {
             Divider()
 
             Button(KroutonL10n.tr("Eject Disc")) {
-                wm.driveManager.ejectDrive(id: wm.driveManager.availableDrives.first?.id)
+                wm.driveController.ejectDrive(id: wm.driveController.availableDrives.first?.id)
             }
             .keyboardShortcut("e", modifiers: .command)
-            .disabled(wm.driveManager.availableDrives.isEmpty)
+            .disabled(wm.driveController.availableDrives.isEmpty)
 
             Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                 Button(KroutonL10n.tr("Quick Erase")) {
-                    wm.driveManager.eraseRewritableDisc(
-                        driveID: wm.driveManager.selectedDrive?.id ?? wm.driveManager.availableDrives.first?.id,
+                    wm.driveController.eraseRewritableDisc(
+                        driveID: wm.driveController.selectedDrive?.id ?? wm.driveController.availableDrives.first?.id,
                         fullErase: false
                     ) { _ in }
                 }
                 Button(KroutonL10n.tr("Full Erase")) {
-                    wm.driveManager.eraseRewritableDisc(
-                        driveID: wm.driveManager.selectedDrive?.id ?? wm.driveManager.availableDrives.first?.id,
+                    wm.driveController.eraseRewritableDisc(
+                        driveID: wm.driveController.selectedDrive?.id ?? wm.driveController.availableDrives.first?.id,
                         fullErase: true
                     ) { _ in }
                 }
             }
-            .disabled(wm.driveManager.availableDrives.isEmpty || wm.driveManager.isExecutingQueue)
+            .disabled(wm.driveController.availableDrives.isEmpty || wm.driveController.isExecutingQueue)
         }
     }
 
     func selectBurnFormat(_ format: KroutonFormatID) {
         wm.store.selectedCategory = .burn
         wm.store.selectedTaskID = format.rawValue
-        wm.store.syncDefaultDestinationForCategory(.burn, taskID: format.rawValue, driveManager: wm.driveManager)
+        wm.store.syncDefaultDestinationForCategory(.burn, taskID: format.rawValue, driveController: wm.driveController)
     }
 
     func selectCopyTask(_ task: KroutonCopyTaskID) {
         wm.store.selectedCategory = .copy
         wm.store.selectedTaskID = task.rawValue
-        wm.store.syncDefaultDestinationForCategory(.copy, taskID: task.rawValue, driveManager: wm.driveManager)
+        wm.store.syncDefaultDestinationForCategory(.copy, taskID: task.rawValue, driveController: wm.driveController)
     }
 }

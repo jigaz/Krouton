@@ -256,8 +256,8 @@ public struct MMCSense: Sendable, Equatable, CustomStringConvertible {
 }
 
 enum MMCBytes {
-    static func u16(_ d: [UInt8], _ i: Int) -> UInt16 { KroutonBytes.readBE16(d, i) }
-    static func u32(_ d: [UInt8], _ i: Int) -> UInt32 { KroutonBytes.readBE32(d, i) }
+    static func u16(_ d: [UInt8], _ i: Int) -> UInt16 { ByteOrder.readBE16(d, i) }
+    static func u32(_ d: [UInt8], _ i: Int) -> UInt32 { ByteOrder.readBE32(d, i) }
 }
 
 // MARK: - Transport

@@ -14,7 +14,7 @@ extension SpoolRemoteNodeClient {
     @discardableResult
     public func pair(host: String, port: UInt16 = 7420, bonjourName: String? = nil) async -> SpoolPairedServer? {
         let label = bonjourName ?? host
-        if bonjourName == nil, !SpoolLANSecurityEngine.isAllowedLANEndpoint(host) {
+        if bonjourName == nil, !SpoolHostCheck.isAllowedLANEndpoint(host) {
             statusBannerText = "\(host) is not a local network address or .local name"
             return nil
         }

@@ -16,7 +16,7 @@ final class DiscImageDepotTests: XCTestCase {
         XCTAssertEqual(iso.count % 2352, 0)
         try iso.write(to: source)
         let output = dir.appendingPathComponent("plain.iso")
-        let written = try DiscImageDepotOperations.extractRawBinToISO(sourceURL: source, outputISOURL: output)
+        let written = try DiscImageInspector.extractRawBinToISO(sourceURL: source, outputISOURL: output)
         XCTAssertEqual(written, Int64(iso.count))
         XCTAssertEqual(try Data(contentsOf: output), iso)
     }

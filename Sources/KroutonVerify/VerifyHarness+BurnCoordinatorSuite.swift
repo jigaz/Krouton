@@ -6,15 +6,15 @@ import Foundation
 /// used to take the drives without asking the other. `KroutonBurnCoordinator` now starts every
 /// burn, so neither can start on drives the other is using. This suite keeps every burn going
 /// through it; BurnKitTests (BurnCoordinatorTests) test what it decides.
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyBurnCoordinatorSuite() {
         self.runSuite("40. Burn Coordinator: One Way to the Drives, Queue Pool Tested Outside the App") { h in
             try Self.checkEveryBurnGoesThroughTheCoordinator(&h)
         }
     }
 
-    private static func checkEveryBurnGoesThroughTheCoordinator(_ h: inout KroutonTestHarness) throws {
-        let sources = KroutonTestHarness.repositoryRoot.appendingPathComponent("Sources")
+    private static func checkEveryBurnGoesThroughTheCoordinator(_ h: inout VerifyHarness) throws {
+        let sources = VerifyHarness.repositoryRoot.appendingPathComponent("Sources")
         let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
         var bankCallers: [String] = []

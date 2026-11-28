@@ -7,16 +7,16 @@ import OpticalCore
 
 /// The planet traces each disc pixel back to the photo: the centre to its bottom row, the
 /// horizon radius to its horizon, the rim towards its top; a tunnel the other way round.
-extension KroutonTestHarness {
-static func verifyPanoramaPlanet(_ h: inout KroutonTestHarness) {
+extension VerifyHarness {
+static func verifyPanoramaPlanet(_ h: inout VerifyHarness) {
     var s = KroutonPlanetSettings()
     s.projection = .polar
     s.horizonRadius = 0.5
     s.horizonInPhoto = 0.5
-    let centre = KroutonPlanetProjection.photoPoint(t: 0, turns: 0, settings: s)
+    let center = KroutonPlanetProjection.photoPoint(t: 0, turns: 0, settings: s)
     let horizon = KroutonPlanetProjection.photoPoint(t: 0.5, turns: 0.25, settings: s)
     let rim = KroutonPlanetProjection.photoPoint(t: 1, turns: 0.5, settings: s)
-    h.check(abs(centre.v - 1) < 1e-9 && abs(horizon.v - 0.5) < 1e-9 && abs(rim.v) < 1e-9 && abs(horizon.u - 0.25) < 1e-9,
+    h.check(abs(center.v - 1) < 1e-9 && abs(horizon.v - 0.5) < 1e-9 && abs(rim.v) < 1e-9 && abs(horizon.u - 0.25) < 1e-9,
             "Polar planet: centre = photo bottom, horizon radius = photo horizon, rim = photo top, angle = column")
     s.orientation = .tunnel
     h.check(abs(KroutonPlanetProjection.photoPoint(t: 0, turns: 0, settings: s).v) < 1e-9, "Tunnel: the centre is the photo's top")
@@ -54,14 +54,14 @@ static func verifyPanoramaPlanet(_ h: inout KroutonTestHarness) {
         let middle = pixel(disc, 50, 52), edge = pixel(disc, 50, 2)
         h.check(middle.1 > 150 && middle.2 < 60 && edge.2 > 150 && edge.1 < 60,
                 "Rendered planet: grass in the middle of the disc, sky at the rim")
-        let light = KroutonLabelGeometryEngine.applyInk(to: disc, density: 0.5, blackLift: 0)
+        let light = LabelGeometry.applyInk(to: disc, density: 0.5, blackLift: 0)
         h.check(pixel(light, 50, 52).0 > 110, "Ink density 50% moves every colour half way to white")
-        let bled = KroutonLabelGeometryEngine.addBleed(to: disc, outerMM: 120, innerMM: 18, bleedOuterMM: 1.2, bleedInnerMM: 0.5)
+        let bled = LabelGeometry.addBleed(to: disc, outerMM: 120, innerMM: 18, bleedOuterMM: 1.2, bleedInnerMM: 0.5)
         h.check(bled.width == 102 && bled.height == 102, "A 1.2 mm bleed widens a 120 mm, 100-pixel label by 1 pixel a side")
     } else {
         h.check(false, "The panorama planet must render")
     }
-    h.check(KroutonLabelGeometryEngine.alignmentTestPDF(outerMM: 118, innerMM: 22, offsetXMM: 0.5, offsetYMM: -0.3) != nil,
+    h.check(LabelGeometry.alignmentTestPDF(outerMM: 118, innerMM: 22, offsetXMM: 0.5, offsetYMM: -0.3) != nil,
             "The alignment test sheet must draw")
 }
 }

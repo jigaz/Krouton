@@ -3,12 +3,12 @@ import NetworkSpool
 
 // MARK: - VerifyHarness — Suite 27 (continued): Folder Bundles for Server-Side Mastering
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     /// A folder sent to Krouton Server must reach it exactly as the Rust reader expects:
     /// `Vectors/krsp-bundle-v1.tar` is the Rust writer's output, and both the Swift writer and a walk
     /// of the same folder on disk must reproduce it byte for byte. The name rules must agree line by
     /// line with `Vectors/krsp-bundle-names-v1.txt`.
-    static func verifyKroutonServerBundles(_ h: inout KroutonTestHarness) {
+    static func verifyKroutonServerBundles(_ h: inout VerifyHarness) {
         let vectors = Self.repositoryRoot.appendingPathComponent("Vectors")
         let golden = (try? Data(contentsOf: vectors.appendingPathComponent("krsp-bundle-v1.tar"))) ?? Data()
         h.check(golden.count >= 4096 && golden.count % 2048 == 0, "The bundle vector must load and be sector-aligned")
@@ -107,7 +107,7 @@ extension KroutonTestHarness {
         return "byte \(offset) (block name “\(name(data))” vs “\(name(expected))”)"
     }
 
-    static func verifyBundleNameVectors(_ h: inout KroutonTestHarness, _ url: URL) {
+    static func verifyBundleNameVectors(_ h: inout VerifyHarness, _ url: URL) {
         let lines = ((try? String(contentsOf: url, encoding: .utf8)) ?? "")
             .components(separatedBy: "\n")
             .filter { $0.hasPrefix("accept ") || $0.hasPrefix("reject ") }
@@ -127,7 +127,7 @@ extension KroutonTestHarness {
         h.check(disagreements.isEmpty, "The app and the server must accept and reject the same names: \(disagreements.prefix(3))")
     }
 
-    static func verifyBundleRefusals(_ h: inout KroutonTestHarness) {
+    static func verifyBundleRefusals(_ h: inout VerifyHarness) {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("krouton-bundle-bad-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: root) }

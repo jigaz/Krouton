@@ -8,7 +8,7 @@ import NetworkSpool
 // (crates/krsp/tests/golden.rs). An independent Python implementation produced it. If this suite
 // and the Rust tests both pass, the app and the server agree byte for byte.
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifySpooldGoldenVectorSuite() {
         let url = Self.repositoryRoot.appendingPathComponent("Vectors/krsp-golden-v1.txt")
         let vectors = Self.goldenVectors(at: url)
@@ -21,7 +21,7 @@ extension KroutonTestHarness {
 
     // MARK: - Frames, Manifest, Bitmap & Journal
 
-    static func verifyGoldenFramesAndManifest(_ h: inout KroutonTestHarness, _ v: [String: String]) {
+    static func verifyGoldenFramesAndManifest(_ h: inout VerifyHarness, _ v: [String: String]) {
         let extent = SpoolFrameHeader(kind: .extentData, extentIndex: 7, firstLBA: 28, sectorSize: 2352,
                                       payloadLength: 2352 * 2, digest: [UInt8](repeating: 0xAB, count: 32))
         h.check(Self.goldenHex(extent.encoded()) == v["frame.extent_header"], "Extent header bytes match the reference")
@@ -54,7 +54,7 @@ extension KroutonTestHarness {
 
     // MARK: - Identity, Pin, Pairing & Session Proof
 
-    static func verifyGoldenIdentityAndPairing(_ h: inout KroutonTestHarness, _ v: [String: String]) {
+    static func verifyGoldenIdentityAndPairing(_ h: inout VerifyHarness, _ v: [String: String]) {
         guard let alice = try? Curve25519.Signing.PrivateKey(rawRepresentation: Data(Self.goldenBytes(v["pairing.alice_seed"]))),
               let bob = try? Curve25519.Signing.PrivateKey(rawRepresentation: Data(Self.goldenBytes(v["identity.bob_seed"]))),
               let aliceEph = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: Data(Self.goldenBytes(v["pairing.alice_ephemeral_secret"]))),

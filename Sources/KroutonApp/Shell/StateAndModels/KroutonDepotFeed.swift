@@ -293,7 +293,7 @@ enum KroutonDepotDownloader {
         }
         // The image (and a .cue sheet's .bin tracks) come out of the archive into the same folder.
         let wanted = [member] + (image.companions ?? [])
-        try DiscImageDepotOperations.extractArchiveMembers(wanted, from: downloaded, into: folder)
+        try DiscImageInspector.extractArchiveMembers(wanted, from: downloaded, into: folder)
         try? fm.removeItem(at: downloaded)
         for path in wanted {
             let extracted = folder.appendingPathComponent(path)

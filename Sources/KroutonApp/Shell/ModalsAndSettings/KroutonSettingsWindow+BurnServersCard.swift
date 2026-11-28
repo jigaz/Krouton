@@ -42,7 +42,7 @@ extension KroutonSettingsWindowView {
                 Spacer()
                 pillToggleButton(title: "Save Log…", sfSymbol: "doc.text", isSelected: false) {
                     let artifact = spoolClient.exportEventLog()
-                    spoolExportDocument = SpoolPlainTextFileDocument(text: artifact.contentText)
+                    spoolExportDocument = PlainTextFileDocument(text: artifact.contentText)
                     spoolExportDefaultFilename = artifact.defaultFilename
                     isShowingSpoolFileExporter = true
                 }

@@ -17,12 +17,12 @@ extension KroutonStateStore {
     ///   disc with VIDEO_TS first and in player order, as hdiutil can't promise;
     /// - anything else: an ISO 9660 + Joliet + UDF image of the staged files (`hdiutil makehybrid`).
     /// `burnRefusal(for:)` has already stopped formats the server can't burn, audio CDs included.
-    func runNetworkBurn(_ target: KroutonBakeBatchItem, driveManager: KroutonOpticalDriveBank) async {
+    func runNetworkBurn(_ target: DestinationCard, driveController: DriveController) async {
         let telemetryKey = "network-spool-drive"
-        driveManager.setManualInlinePin(for: telemetryKey, isPinned: true)
+        driveController.setManualInlinePin(for: telemetryKey, isPinned: true)
         let started = Date()
         if activeFormatSpec().formatID == .dvdVideo, SpoolRemoteNodeClient.shared.serverWelcome?.buildsDiscsFromFolders != false {
-            await runNetworkFolderBurn(target, driveManager: driveManager, started: started)
+            await runNetworkFolderBurn(target, driveController: driveController, started: started)
             return
         }
         // MP3 conversion, PAR2, the Finder layout, large-file UDF and .gcm renaming happen here.
@@ -30,14 +30,14 @@ extension KroutonStateStore {
         do {
             input = try await burnInputFiles()
         } catch {
-            driveManager.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc", summary: error.localizedDescription,
+            driveController.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc", summary: error.localizedDescription,
                                                           server: "", drive: "", bytes: 0, started: started)
             return
         }
         defer { if let folder = input.folder { try? FileManager.default.removeItem(at: folder) } }
-        let sole = KroutonOpticalDriveBank.soleDiscImage(in: input.files)
+        let sole = DriveController.soleDiscImage(in: input.files)
         if let sole, !["iso", "cdr"].contains(sole.pathExtension.lowercased()) {
-            driveManager.completionReport = networkReport(ok: false, title: "Burn This Image on This Mac",
+            driveController.completionReport = networkReport(ok: false, title: "Burn This Image on This Mac",
                                                           summary: "Krouton Server burns .iso images; .\(sole.pathExtension) images burn on a drive connected to this Mac.",
                                                           server: "", drive: "", bytes: 0, started: started)
             return
@@ -50,7 +50,7 @@ extension KroutonStateStore {
                 built = try await buildBluRayImage(root: root)
             } catch {
                 // Not "Add files": the writer's reason (no scratch space, an unreadable file) is the one to show.
-                driveManager.completionReport = networkReport(ok: false, title: "Could Not Build the Blu-ray Image",
+                driveController.completionReport = networkReport(ok: false, title: "Could Not Build the Blu-ray Image",
                                                               summary: error.localizedDescription,
                                                               server: "", drive: "", bytes: 0, started: started)
                 return
@@ -59,7 +59,7 @@ extension KroutonStateStore {
             built = await masterImageForNetworkBurn(input.files)
         }
         guard let image = built else {
-            driveManager.completionReport = networkReport(ok: false, title: "Could Not Build the Disc Image",
+            driveController.completionReport = networkReport(ok: false, title: "Could Not Build the Disc Image",
                                                           summary: "Add files to the disc, then try again.",
                                                           server: "", drive: "", bytes: 0, started: started)
             return
@@ -71,9 +71,9 @@ extension KroutonStateStore {
         let outcome: SpoolRemoteBurnOutcome = await SpoolRemoteNodeClient.shared.burnImage(
             at: image, label: discVolumeTitle, serverID: target.hardwareOrPath, driveID: target.targetDriveID,
             needs: networkDiscFamilies,
-            options: options, telemetry: driveManager, telemetryKey: telemetryKey
+            options: options, telemetry: driveController, telemetryKey: telemetryKey
         )
-        driveManager.completionReport = networkReport(
+        driveController.completionReport = networkReport(
             ok: outcome.succeeded,
             title: outcome.succeeded ? "Burned on \(outcome.serverName)" : "Remote Burn Did Not Finish",
             summary: outcome.message, server: outcome.serverName, drive: outcome.driveName, bytes: bytes, started: started,
@@ -88,18 +88,18 @@ extension KroutonStateStore {
     }
 
     /// Copies the deck into a temporary folder and sends that folder for the server to master.
-    private func runNetworkFolderBurn(_ target: KroutonBakeBatchItem, driveManager: KroutonOpticalDriveBank, started: Date) async {
+    private func runNetworkFolderBurn(_ target: DestinationCard, driveController: DriveController, started: Date) async {
         let tree = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonNetworkFolder_\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tree) }
         guard let entries = dvdVideoItems(stagedFiles) else {
-            driveManager.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc",
+            driveController.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc",
                                                           summary: "Add the folder that holds VIDEO_TS (or VIDEO_TS and AUDIO_TS themselves).",
                                                           server: "", drive: "", bytes: 0, started: started)
             return
         }
         let items = entries.map { KroutonBurnStageItem(source: $0.url, name: $0.name) }
-        if let stagingError = await KroutonBurnStager.stage(items, into: tree) {
-            driveManager.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc", summary: stagingError,
+        if let stagingError = await BurnFolderStager.stage(items, into: tree) {
+            driveController.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc", summary: stagingError,
                                                           server: "", drive: "", bytes: 0, started: started)
             return
         }
@@ -109,9 +109,9 @@ extension KroutonStateStore {
         let outcome = await SpoolRemoteNodeClient.shared.burnFolder(
             at: tree, label: discVolumeTitle, serverID: target.hardwareOrPath, driveID: target.targetDriveID,
             needs: networkDiscFamilies,
-            options: options, telemetry: driveManager, telemetryKey: "network-spool-drive"
+            options: options, telemetry: driveController, telemetryKey: "network-spool-drive"
         )
-        driveManager.completionReport = networkReport(
+        driveController.completionReport = networkReport(
             ok: outcome.succeeded,
             title: outcome.succeeded ? "Burned on \(outcome.serverName)" : "Remote Burn Did Not Finish",
             summary: outcome.message, server: outcome.serverName, drive: outcome.driveName, bytes: bytes, started: started,
@@ -127,8 +127,8 @@ extension KroutonStateStore {
         let tree = root.appendingPathComponent("Tree", isDirectory: true)
         let output = root.appendingPathComponent("disc.iso")
         let items = files.map { KroutonBurnStageItem(source: $0.url, name: $0.name) }
-        if let stagingError = await KroutonBurnStager.stage(items, into: tree) {
-            KroutonDiagnostics.masteringLogger.error("Network burn staging failed: \(stagingError, privacy: .public)")
+        if let stagingError = await BurnFolderStager.stage(items, into: tree) {
+            DiagnosticLog.masteringLogger.error("Network burn staging failed: \(stagingError, privacy: .public)")
             try? FileManager.default.removeItem(at: root)
             return nil
         }
@@ -141,7 +141,7 @@ extension KroutonStateStore {
             try? FileManager.default.removeItem(at: tree)
             return built.url
         } catch {
-            KroutonDiagnostics.masteringLogger.error("Network burn mastering failed: \(error.localizedDescription, privacy: .public)")
+            DiagnosticLog.masteringLogger.error("Network burn mastering failed: \(error.localizedDescription, privacy: .public)")
             try? FileManager.default.removeItem(at: root)
             return nil
         }
@@ -174,7 +174,7 @@ extension KroutonStateStore {
         case .dvdVideo: return "DVD-Video (ISO 9660 + UDF 1.02, mastered by the server)"
         case .dataUDFModern: return "UDF 2.50 data disc"
         case .bd25, .bd50, .bdUHD: return "Blu-ray video (UDF 2.50)"
-        default: return activeBurnSupport == .discImage || stagedFiles.count == 1 && KroutonOpticalDriveBank.soleDiscImage(in: stagedFiles) != nil
+        default: return activeBurnSupport == .discImage || stagedFiles.count == 1 && DriveController.soleDiscImage(in: stagedFiles) != nil
             ? "Disc image, as it is" : "Data disc (ISO 9660 + Joliet + UDF)"
         }
     }

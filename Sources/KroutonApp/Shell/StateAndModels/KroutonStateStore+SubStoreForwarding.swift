@@ -24,12 +24,12 @@ extension KroutonStateStore {
             let oldTemplate = label.selectedLabelTemplate
             label[keyPath: keyPath] = newValue
             if label.selectedLabelTemplate != oldTemplate && !isHydratingPreferences {
-                KroutonPreferences.set(label.selectedLabelTemplate.rawValue, for: .labelTemplate)
+                Defaults.set(label.selectedLabelTemplate.rawValue, for: .labelTemplate)
             }
         }
     }
 
-    subscript<T>(dynamicMember keyPath: ReferenceWritableKeyPath<DepotCatalogue, T>) -> T {
+    subscript<T>(dynamicMember keyPath: ReferenceWritableKeyPath<DepotCatalog, T>) -> T {
         get { depot[keyPath: keyPath] }
         set { depot[keyPath: keyPath] = newValue }
     }
@@ -43,25 +43,25 @@ extension KroutonStateStore {
         rip[keyPath: keyPath]
     }
 
-    private func syncAppearanceSideEffects(oldHarmony: Bool, oldLanguage: KroutonLanguage) {
+    private func syncAppearanceSideEffects(oldHarmony: Bool, oldLanguage: AppLanguage) {
         if appearance.enableSecondaryAccentUITints != oldHarmony {
             if !isHydratingPreferences {
-                KroutonPreferences.set(appearance.enableSecondaryAccentUITints, for: .harmonyEnabled)
+                Defaults.set(appearance.enableSecondaryAccentUITints, for: .harmonyEnabled)
             }
         }
         if appearance.appLanguage != oldLanguage {
             if !isHydratingPreferences {
                 KroutonL10n.applyLanguagePreference(isoCode: appearance.appLanguage == .system ? nil : appearance.appLanguage.isoCode)
-                KroutonPreferences.set(appearance.appLanguage.rawValue, for: .appLanguage)
+                Defaults.set(appearance.appLanguage.rawValue, for: .appLanguage)
             }
         }
         guard !isHydratingPreferences else { return }
-        KroutonPreferences.set(appearance.appearanceMode.rawValue, for: .appearanceMode)
-        KroutonPreferences.set(appearance.selectedAccentIndex, for: .selectedAccentIndex)
-        KroutonPreferences.set(appearance.iconWidgetStyle.rawValue, for: .iconWidgetStyle)
-        KroutonPreferences.set(appearance.folderColorMode.rawValue, for: .folderColorMode)
-        KroutonPreferences.set(appearance.sidebarIconSize.rawValue, for: .sidebarIconSize)
-        KroutonPreferences.set(appearance.rememberLastTaskOnLaunch, for: .rememberLastTask)
-        KroutonPreferences.set(appearance.useBase10Units, for: .useBase10Units)
+        Defaults.set(appearance.appearanceMode.rawValue, for: .appearanceMode)
+        Defaults.set(appearance.selectedAccentIndex, for: .selectedAccentIndex)
+        Defaults.set(appearance.iconWidgetStyle.rawValue, for: .iconWidgetStyle)
+        Defaults.set(appearance.folderColorMode.rawValue, for: .folderColorMode)
+        Defaults.set(appearance.sidebarIconSize.rawValue, for: .sidebarIconSize)
+        Defaults.set(appearance.rememberLastTaskOnLaunch, for: .rememberLastTask)
+        Defaults.set(appearance.useBase10Units, for: .useBase10Units)
     }
 }

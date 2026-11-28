@@ -13,7 +13,7 @@ extension KroutonCopyAndRipWorkspaceView {
         isScanningTOC = true
         store.refreshOpticalDrives()
         if isAudioRipTask {
-            if let liveCD = KroutonRealCDExtractor.scanMountedAudioCD(preferredMountPath: copySourceOverrideLabel) {
+            if let liveCD = MountedAudioCDReader.scanMountedAudioCD(preferredMountPath: copySourceOverrideLabel) {
                 mountedCDSnapshot = liveCD
                 if store.cdTextAlbumTitle.isEmpty || store.cdTextAlbumTitle.hasPrefix("Audio CD") {
                     store.cdTextAlbumTitle = liveCD.albumTitle
@@ -113,7 +113,7 @@ extension KroutonCopyAndRipWorkspaceView {
 
     func startHardwareAudioCDExtraction(onlyTrackNumber: Int?) {
         guard !isRippingCD else { return }
-        let snap = mountedCDSnapshot ?? KroutonRealCDExtractor.scanMountedAudioCD()
+        let snap = mountedCDSnapshot ?? MountedAudioCDReader.scanMountedAudioCD()
         guard let cd = snap else {
             copyStatusBanner = "Insert an Audio CD into your optical drive first (/Volumes/Audio CD/.TOC.plist not found)."
             return
@@ -159,7 +159,7 @@ extension KroutonCopyAndRipWorkspaceView {
         isRippingCD = true
         ripProgressFraction = 0.01
         copyStatusBanner = "Spinning up optical drive for \(selected.count) track(s) -> \(outDir.lastPathComponent)..."
-        KroutonNotificationAndCompanionService.shared.dispatchEvent(
+        NotificationPoster.shared.dispatchEvent(
             id: "start",
             title: "Audio CD Extraction Started",
             subtitle: "Ripping \(selected.count) track(s) from \(cd.albumTitle) to \(chosenCodec.title)",
@@ -199,7 +199,7 @@ extension KroutonCopyAndRipWorkspaceView {
                     }
                 }
                 do {
-                    let res = try KroutonRealCDExtractor.extractSingleTrack(
+                    let res = try MountedAudioCDReader.extractSingleTrack(
                         track: trk, codec: chosenCodec, outputDirectory: outDir,
                         fileStem: RipSettings.ripFileStem(
                             tokens: namingTokens, number: trk.trackNumber,
@@ -287,7 +287,7 @@ extension KroutonCopyAndRipWorkspaceView {
                 } else {
                     copyStatusBanner = "Ripped \(okCount)/\(selected.count) Track(s) (\(cancelCount) cancelled, \(errCount) errors)"
                 }
-                KroutonNotificationAndCompanionService.shared.dispatchEvent(
+                NotificationPoster.shared.dispatchEvent(
                     id: errCount == 0 ? "done" : "err",
                     title: errCount == 0 ? "Audio CD Extraction Complete" : "Audio CD Extraction Notice",
                     subtitle: copyStatusBanner,

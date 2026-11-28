@@ -9,7 +9,7 @@ import VideoKit
 // MARK: - KroutonStateStore
 
 /// The app's state: what is on the deck, which task is chosen, the destination queue, and
-/// every setting the interface shows. There is one, owned by `KroutonWindowManager.shared`
+/// every setting the interface shows. There is one, owned by `WindowRouter.shared`
 /// and passed to the views.
 ///
 /// Most feature state lives in sub-stores held as `let` properties (`appearance`, `label`,
@@ -23,11 +23,11 @@ import VideoKit
 @dynamicMemberLookup
 final class KroutonStateStore {
     // MARK: - Sub-Stores
-    let labelWorkspaceSubStore = KroutonLabelWorkspaceSubStore()
-    let burnQueueSubStore = KroutonBurnQueueSubStore()
+    let labelWorkspaceSubStore = LabelWorkspaceStore()
+    let burnQueueSubStore = BurnQueueStore()
 
     let appearance = AppearancePreferences()
-    let depot = DepotCatalogue()
+    let depot = DepotCatalog()
     let label = LabelDocument()
     let rip = RipSettings()
     let rescue = KroutonRescueController()
@@ -37,18 +37,18 @@ final class KroutonStateStore {
     var isHydratingPreferences: Bool = false
 
     // MARK: - Navigation, Deck and Destination Queue
-    var savedQueuesByDomain: [String: [KroutonBakeBatchItem]] = [:]
+    var savedQueuesByDomain: [String: [DestinationCard]] = [:]
     var selectedSettingsPane: KroutonSettingsCategory = .general
-    var selectedCategory: KroutonMasteringStation = .burn {
+    var selectedCategory: SidebarGroup = .burn {
         didSet {
             guard !isHydratingPreferences, self.rememberLastTaskOnLaunch else { return }
-            KroutonPreferences.set(selectedCategory.rawValue, for: .lastCategory)
+            Defaults.set(selectedCategory.rawValue, for: .lastCategory)
         }
     }
     var selectedTaskID: String = KroutonFormatID.dataHybrid.rawValue {
         didSet {
             guard !isHydratingPreferences, self.rememberLastTaskOnLaunch else { return }
-            KroutonPreferences.set(selectedTaskID, for: .lastTaskID)
+            Defaults.set(selectedTaskID, for: .lastTaskID)
             KroutonCrashRecoveryController.shared.saveCurrentState(from: self)
         }
     }
@@ -91,20 +91,20 @@ final class KroutonStateStore {
     var finderLayoutBlueprint = KroutonFinderLayoutBlueprint()
     var discFormats: [KroutonOpticalWorkflowSpec] = KroutonOpticalWorkflowCatalog.defaultFormats
 
-    var notificationMatrix: [KroutonKitchenEventRow] = KroutonStateStore.defaultNotificationMatrix {
-        didSet { if !isHydratingPreferences { KroutonPreferences.saveNotificationEvents(notificationMatrix) } }
+    var notificationMatrix: [NotificationEventSetting] = KroutonStateStore.defaultNotificationMatrix {
+        didSet { if !isHydratingPreferences { Defaults.saveNotificationEvents(notificationMatrix) } }
     }
     /// Each drive's notifications sound at its own pitch (Settings › Notifications).
     var distinctDriveVoices: Bool = true {
-        didSet { if !isHydratingPreferences { KroutonPreferences.set(distinctDriveVoices, for: .distinctDriveVoices) } }
+        didSet { if !isHydratingPreferences { Defaults.set(distinctDriveVoices, for: .distinctDriveVoices) } }
     }
     /// Auto-Label tidies raw titles with the on-device model (Settings › Labels & Printers).
     var labelSuggestionsEnabled: Bool = true {
-        didSet { if !isHydratingPreferences { KroutonPreferences.set(labelSuggestionsEnabled, for: .labelSuggestions) } }
+        didSet { if !isHydratingPreferences { Defaults.set(labelSuggestionsEnabled, for: .labelSuggestions) } }
     }
     /// When the menu bar shows Krouton's progress (Settings › Notifications).
     var menuBarStatusMode: KroutonLiveStatus.MenuBarMode = .whileWorking {
-        didSet { if !isHydratingPreferences { KroutonPreferences.set(menuBarStatusMode.rawValue, for: .menuBarStatus) } }
+        didSet { if !isHydratingPreferences { Defaults.set(menuBarStatusMode.rawValue, for: .menuBarStatus) } }
     }
 
     var poolDispatchMode: KroutonPoolDispatchMode = .autoAssign
@@ -112,13 +112,13 @@ final class KroutonStateStore {
     var waitingBurnPool: [KroutonPoolBurnTicket] = []
     var completedPoolTicketCount: Int = 0
 
-    var destinationQueue: [KroutonBakeBatchItem] = KroutonStateStore.defaultDestinationQueue
+    var destinationQueue: [DestinationCard] = KroutonStateStore.defaultDestinationQueue
 
     // MARK: - Colour Scheme and Accent
-    func refreshOpticalDrives() { KroutonWindowManager.shared.driveManager.refreshDrives() }
-    func ejectActiveOpticalDisc() { KroutonWindowManager.shared.driveManager.ejectDrive(id: KroutonWindowManager.shared.driveManager.availableDrives.first?.id) }
+    func refreshOpticalDrives() { WindowRouter.shared.driveController.refreshDrives() }
+    func ejectActiveOpticalDisc() { WindowRouter.shared.driveController.ejectDrive(id: WindowRouter.shared.driveController.availableDrives.first?.id) }
 
-    func multicolorPresetID(forTaskID taskID: String, category: KroutonMasteringStation) -> Int {
+    func multicolorPresetID(forTaskID taskID: String, category: SidebarGroup) -> Int {
         switch category {
         case .depot: return 4
         case .copy:  return 1
@@ -148,7 +148,7 @@ final class KroutonStateStore {
             ?? KroutonAccentColorPreset.allPresets[0]
     }
 
-    func effectiveColorForTask(id taskID: String, category: KroutonMasteringStation) -> Color {
+    func effectiveColorForTask(id taskID: String, category: SidebarGroup) -> Color {
         if self.selectedAccentIndex == -1 {
             let pid = multicolorPresetID(forTaskID: taskID, category: category)
             let p = KroutonAccentColorPreset.allPresets.first(where: { $0.id == pid }) ?? resolvedAccentPreset
@@ -179,22 +179,22 @@ final class KroutonStateStore {
         isHydratingPreferences = true
         defer { isHydratingPreferences = false }
         appearance.load()
-        notificationMatrix = KroutonPreferences.notificationEvents(defaults: Self.defaultNotificationMatrix)
-        distinctDriveVoices = KroutonPreferences.bool(for: .distinctDriveVoices, default: true)
-        labelSuggestionsEnabled = KroutonPreferences.bool(for: .labelSuggestions, default: true)
+        notificationMatrix = Defaults.notificationEvents(defaults: Self.defaultNotificationMatrix)
+        distinctDriveVoices = Defaults.bool(for: .distinctDriveVoices, default: true)
+        labelSuggestionsEnabled = Defaults.bool(for: .labelSuggestions, default: true)
         label.labelPresets = LabelDocument.savedLabelPresets()
         label.selectedLabelPresetIndex = min(label.selectedLabelPresetIndex, max(0, label.labelPresets.count - 1))
-        menuBarStatusMode = KroutonPreferences.string(for: .menuBarStatus).flatMap(KroutonLiveStatus.MenuBarMode.init(rawValue:)) ?? .whileWorking
-        if let rawTpl = KroutonPreferences.string(for: .labelTemplate),
-           let tpl = KroutonCroutonLabelStyle(rawValue: rawTpl) {
+        menuBarStatusMode = Defaults.string(for: .menuBarStatus).flatMap(KroutonLiveStatus.MenuBarMode.init(rawValue:)) ?? .whileWorking
+        if let rawTpl = Defaults.string(for: .labelTemplate),
+           let tpl = LabelTemplate(rawValue: rawTpl) {
             label.selectedLabelTemplate = tpl
         }
         if appearance.rememberLastTaskOnLaunch {
-            if let rawCat = KroutonPreferences.string(for: .lastCategory),
-               let cat = KroutonMasteringStation(rawValue: rawCat) {
+            if let rawCat = Defaults.string(for: .lastCategory),
+               let cat = SidebarGroup(rawValue: rawCat) {
                 selectedCategory = cat
             }
-            if let lastTask = KroutonPreferences.string(for: .lastTaskID), !lastTask.isEmpty {
+            if let lastTask = Defaults.string(for: .lastTaskID), !lastTask.isEmpty {
                 selectedTaskID = lastTask
             }
         }

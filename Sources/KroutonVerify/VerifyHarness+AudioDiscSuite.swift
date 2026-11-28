@@ -9,7 +9,7 @@ import VideoKit
 /// The render must cut the program exactly where the layout says, put the pause in track 2's
 /// pregap, and keep the crossfade inside the tracks with no gap; the BIN/CUE export must hold
 /// the same program, pause included.
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyAudioDiscSuite() {
         self.runSuite("37. Audio CD: Project Rendered to Red Book Tracks, Pauses and Crossfades Exact") { h in
             let dir = FileManager.default.temporaryDirectory
@@ -20,7 +20,7 @@ extension KroutonTestHarness {
             var urls: [URL] = []
             for i in 1...3 {
                 let url = dir.appendingPathComponent("tone\(i).wav")
-                try KroutonAudioEngine.synthesizeTestToneWAV(at: url, durationSeconds: 5.0)
+                try RedBookAudio.synthesizeTestToneWAV(at: url, durationSeconds: 5.0)
                 urls.append(url)
             }
             var project = AudioProject(albumTitle: "Verify", albumPerformer: "Krouton", upc: "012345678905")
@@ -82,7 +82,7 @@ extension KroutonTestHarness {
 
     /// The MP3 CD folder: names in play order, Joliet-safe, the playlist, no hidden files, and
     /// the encoder settings each switch stands for.
-    private static func verifyCarMP3Preparer(_ h: inout KroutonTestHarness, dir: URL, tones: [URL]) throws {
+    private static func verifyCarMP3Preparer(_ h: inout VerifyHarness, dir: URL, tones: [URL]) throws {
         var options = KroutonCarAudioOptions()
         let odd = URL(fileURLWithPath: "/tmp/AC/DC: Back?In*Black.flac")
         h.check(KroutonCarAudioDiscPreparer.discName(for: odd, index: 6, options: options) == "007 - DC_ Back_In_Black.mp3",
@@ -118,7 +118,7 @@ extension KroutonTestHarness {
     }
 
     /// Tags go into each container's own place, and the audio bytes are left alone.
-    private static func verifyTagWriter(_ h: inout KroutonTestHarness, dir: URL, tone: URL) throws {
+    private static func verifyTagWriter(_ h: inout VerifyHarness, dir: URL, tone: URL) throws {
         var tags = KroutonAudioTags()
         tags.title = "Solar Echoes"
         tags.artist = "Krouton"
@@ -153,7 +153,7 @@ extension KroutonTestHarness {
     /// A synthetic three-track disc whose "database" was made from reads shifted by 6 samples:
     /// the verifier must find that offset and match every track, and must not match a rip
     /// with one sample changed.
-    private static func verifyAccurateRip(_ h: inout KroutonTestHarness, dir: URL) throws {
+    private static func verifyAccurateRip(_ h: inout VerifyHarness, dir: URL) throws {
         let lengths = [20_000, 15_000, 22_000]
         var rng: UInt64 = 0x9E37_79B9_7F4A_7C15
         func next() -> UInt32 { rng = rng &* 6364136223846793005 &+ 1442695040888963407; return UInt32(truncatingIfNeeded: rng >> 32) }

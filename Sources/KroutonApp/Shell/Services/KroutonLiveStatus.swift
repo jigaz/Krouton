@@ -25,16 +25,16 @@ enum KroutonLiveStatus {
     }
 
     /// Whether anything `items` would list is running, reading only the running flags.
-    static func isAnythingRunning(store: KroutonStateStore, driveManager: KroutonOpticalDriveBank) -> Bool {
-        driveManager.isExecutingQueue || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
+    static func isAnythingRunning(store: KroutonStateStore, driveController: DriveController) -> Bool {
+        driveController.isExecutingQueue || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
     }
 
-    static func items(store: KroutonStateStore, driveManager: KroutonOpticalDriveBank) -> [Item] {
+    static func items(store: KroutonStateStore, driveController: DriveController) -> [Item] {
         var items: [Item] = []
-        if driveManager.isExecutingQueue {
-            let progress = min(1, max(0, driveManager.activeJobProgress))
-            items.append(Item(id: "burn", title: driveManager.activeJobPhase.isEmpty ? KroutonL10n.tr("Burning") : driveManager.activeJobPhase,
-                              detail: driveManager.activeJobDetail, fraction: progress > 0 ? progress : nil, symbol: "opticaldisc"))
+        if driveController.isExecutingQueue {
+            let progress = min(1, max(0, driveController.activeJobProgress))
+            items.append(Item(id: "burn", title: driveController.activeJobPhase.isEmpty ? KroutonL10n.tr("Burning") : driveController.activeJobPhase,
+                              detail: driveController.activeJobDetail, fraction: progress > 0 ? progress : nil, symbol: "opticaldisc"))
         }
         if store.rescue.isRunning {
             let map = store.rescue.map

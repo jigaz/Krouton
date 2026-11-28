@@ -86,7 +86,7 @@ final class DriveBurnPreflightTests: XCTestCase {
         try Data("payload".utf8).write(to: source)
 
         let goodStage = tmp.appendingPathComponent("stage-ok")
-        let ok = await KroutonBurnStager.stage(
+        let ok = await BurnFolderStager.stage(
             [KroutonBurnStageItem(source: source, name: "One.txt"), KroutonBurnStageItem(source: source, name: "Two.txt")],
             into: goodStage
         )
@@ -94,13 +94,13 @@ final class DriveBurnPreflightTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: goodStage.appendingPathComponent("One.txt").path))
         XCTAssertTrue(fm.fileExists(atPath: goodStage.appendingPathComponent("Two.txt").path))
 
-        let clash = await KroutonBurnStager.stage(
+        let clash = await BurnFolderStager.stage(
             [KroutonBurnStageItem(source: source, name: "Notes.txt"), KroutonBurnStageItem(source: source, name: "NOTES.TXT")],
             into: tmp.appendingPathComponent("stage-clash")
         )
         XCTAssertTrue(clash != nil)
 
-        let missing = await KroutonBurnStager.stage(
+        let missing = await BurnFolderStager.stage(
             [KroutonBurnStageItem(source: tmp.appendingPathComponent("gone.bin"), name: "gone.bin")],
             into: tmp.appendingPathComponent("stage-missing")
         )

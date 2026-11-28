@@ -112,7 +112,7 @@ struct KroutonAudioCuePopoverView: View {
             return "Red Book maximum is 99 tracks (found \(count))."
         case .tooManyTracksOnDisc(let discNumber, let count):
             return "Disc \(discNumber) exceeds the 99-track Red Book limit (\(count) tracks)."
-        case .notAnalysed:
+        case .notAnalyzed:
             return "Analysing track durations and peaks…"
         case .trackTooShort(_, let frames):
             return "Track is shorter than the 4-second Red Book minimum (\(frames) frames)."
@@ -218,7 +218,7 @@ struct KroutonVideoBitratePopoverView: View {
         )
         let mainBytes: Int64 = stagedBytes
         let extrasBytes: Int64 = 0
-        let shrinkPlan = KroutonVideoAuthoringEngine.planDVD9ToDVD5Shrink(
+        let shrinkPlan = VideoDiscPlanner.planDVD9ToDVD5Shrink(
             mainFeatureBytes: mainBytes,
             menusAndExtrasBytes: extrasBytes,
             preserveMenusAndExtras: store.preserveMenusAndExtras
@@ -287,7 +287,7 @@ struct KroutonVideoBitratePopoverView: View {
                 let sectors = max(1, entry.byteSize / 2048)
                 return KroutonDVD9CellDescriptor(cellID: idx + 1, originalStartSectorLBA: 0, originalSectorCountLBA: sectors, hadDualLayerBreakPause: totalLBA > 2_086_912 && idx == 0)
             }
-            let blueprint = KroutonVideoAuthoringEngine.buildDVD9ToDVD5MenuShrinkBlueprint(
+            let blueprint = VideoDiscPlanner.buildDVD9ToDVD5MenuShrinkBlueprint(
                 menuVobBytes: extrasBytes,
                 preserveMenus: store.preserveMenusAndExtras,
                 sourceCells: sampleCells

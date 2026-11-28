@@ -27,7 +27,7 @@ final class DVDShrinkGuardTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: paths.root) }
         var refused = false
         do {
-            try KroutonVideoAuthoringEngine.executeDVD9ToDVD5ShrinkOnDisk(
+            try VideoDiscPlanner.executeDVD9ToDVD5ShrinkOnDisk(
                 sourceVideoTSDirectory: paths.source, outputVideoTSDirectory: paths.output, preserveMenus: false
             )
         } catch {
@@ -40,7 +40,7 @@ final class DVDShrinkGuardTests: XCTestCase {
     func testTitleThatAlreadyFitsIsCopiedByteForByte() throws {
         let paths = try makeVideoTS(mainFeatureBytes: 64 * 1024)
         defer { try? FileManager.default.removeItem(at: paths.root) }
-        let plan = try KroutonVideoAuthoringEngine.executeDVD9ToDVD5ShrinkOnDisk(
+        let plan = try VideoDiscPlanner.executeDVD9ToDVD5ShrinkOnDisk(
             sourceVideoTSDirectory: paths.source, outputVideoTSDirectory: paths.output, preserveMenus: true
         )
         XCTAssertFalse(plan.requiresRequantization)

@@ -8,8 +8,8 @@ import SwiftUI
 /// a search field, and the guided tours.
 struct KroutonUserManualWindowView: View {
     var store: KroutonStateStore
-    var driveManager: KroutonOpticalDriveBank
-    var tutorialController = KroutonGuidedTutorialController.shared
+    var driveController: DriveController
+    var tutorialController = TutorialController.shared
 
     @State private var selectedChapter: KroutonManualChapter = .gettingStarted
     @State private var searchQuery: String = ""
@@ -88,7 +88,7 @@ struct KroutonUserManualWindowView: View {
 
                         ForEach(KroutonGuidedTutorialID.allCases) { tour in
                             Button {
-                                KroutonWindowManager.shared.startGuidedTutorialOnMainWorkspace(tour)
+                                WindowRouter.shared.startGuidedTutorialOnMainWorkspace(tour)
                             } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: tour.sfSymbol)
@@ -138,7 +138,7 @@ struct KroutonUserManualWindowView: View {
                         Spacer()
                         if let tour = selectedChapter.associatedTutorial {
                             Button {
-                                KroutonWindowManager.shared.startGuidedTutorialOnMainWorkspace(tour)
+                                WindowRouter.shared.startGuidedTutorialOnMainWorkspace(tour)
                             } label: {
                                 Label("Start the Guided Tour", systemImage: "sparkles")
                                     .font(.system(size: 12, weight: .bold))

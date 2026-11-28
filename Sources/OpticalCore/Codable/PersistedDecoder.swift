@@ -134,7 +134,7 @@ private struct KeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
     func decodeIfPresent(_ type: UInt64.Type, forKey key: Key) throws -> UInt64? { try optional(type, key) }
 
     private func optional<T: Decodable>(_ type: T.Type, _ key: Key) throws -> T? {
-        try decodeIfPresent(KroutonPrimitive<T>.self, forKey: key)?.value
+        try decodeIfPresent(PersistedPrimitive<T>.self, forKey: key)?.value
     }
 
     func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool { try decode(type, key) }
@@ -154,7 +154,7 @@ private struct KeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
 
     /// Primitives go through the context too, so a missing or mistyped one takes the default.
     private func decode<T: Decodable>(_ type: T.Type, _ key: Key) throws -> T {
-        try decode(KroutonPrimitive<T>.self, forKey: key).value
+        try decode(PersistedPrimitive<T>.self, forKey: key).value
     }
 
     func nestedContainer<NestedKey: CodingKey>(keyedBy type: NestedKey.Type, forKey key: Key) throws -> KeyedDecodingContainer<NestedKey> {
@@ -173,7 +173,7 @@ private struct KeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
 }
 
 /// A primitive read through `KroutonPersistedDecodingContext.decode`, so the repair rules apply.
-private struct KroutonPrimitive<T>: Decodable, _KroutonPrimitiveWrapper {
+private struct PersistedPrimitive<T>: Decodable, _KroutonPrimitiveWrapper {
     static var wrappedType: Any.Type { T.self }
     let value: T
     init(from decoder: Decoder) throws {
@@ -219,20 +219,20 @@ private struct UnkeyedContainer: UnkeyedDecodingContainer {
         return value
     }
 
-    mutating func decode(_ type: Bool.Type) throws -> Bool { try decode(KroutonPrimitive<Bool>.self).value }
-    mutating func decode(_ type: String.Type) throws -> String { try decode(KroutonPrimitive<String>.self).value }
-    mutating func decode(_ type: Double.Type) throws -> Double { try decode(KroutonPrimitive<Double>.self).value }
-    mutating func decode(_ type: Float.Type) throws -> Float { try decode(KroutonPrimitive<Float>.self).value }
-    mutating func decode(_ type: Int.Type) throws -> Int { try decode(KroutonPrimitive<Int>.self).value }
-    mutating func decode(_ type: Int8.Type) throws -> Int8 { try decode(KroutonPrimitive<Int8>.self).value }
-    mutating func decode(_ type: Int16.Type) throws -> Int16 { try decode(KroutonPrimitive<Int16>.self).value }
-    mutating func decode(_ type: Int32.Type) throws -> Int32 { try decode(KroutonPrimitive<Int32>.self).value }
-    mutating func decode(_ type: Int64.Type) throws -> Int64 { try decode(KroutonPrimitive<Int64>.self).value }
-    mutating func decode(_ type: UInt.Type) throws -> UInt { try decode(KroutonPrimitive<UInt>.self).value }
-    mutating func decode(_ type: UInt8.Type) throws -> UInt8 { try decode(KroutonPrimitive<UInt8>.self).value }
-    mutating func decode(_ type: UInt16.Type) throws -> UInt16 { try decode(KroutonPrimitive<UInt16>.self).value }
-    mutating func decode(_ type: UInt32.Type) throws -> UInt32 { try decode(KroutonPrimitive<UInt32>.self).value }
-    mutating func decode(_ type: UInt64.Type) throws -> UInt64 { try decode(KroutonPrimitive<UInt64>.self).value }
+    mutating func decode(_ type: Bool.Type) throws -> Bool { try decode(PersistedPrimitive<Bool>.self).value }
+    mutating func decode(_ type: String.Type) throws -> String { try decode(PersistedPrimitive<String>.self).value }
+    mutating func decode(_ type: Double.Type) throws -> Double { try decode(PersistedPrimitive<Double>.self).value }
+    mutating func decode(_ type: Float.Type) throws -> Float { try decode(PersistedPrimitive<Float>.self).value }
+    mutating func decode(_ type: Int.Type) throws -> Int { try decode(PersistedPrimitive<Int>.self).value }
+    mutating func decode(_ type: Int8.Type) throws -> Int8 { try decode(PersistedPrimitive<Int8>.self).value }
+    mutating func decode(_ type: Int16.Type) throws -> Int16 { try decode(PersistedPrimitive<Int16>.self).value }
+    mutating func decode(_ type: Int32.Type) throws -> Int32 { try decode(PersistedPrimitive<Int32>.self).value }
+    mutating func decode(_ type: Int64.Type) throws -> Int64 { try decode(PersistedPrimitive<Int64>.self).value }
+    mutating func decode(_ type: UInt.Type) throws -> UInt { try decode(PersistedPrimitive<UInt>.self).value }
+    mutating func decode(_ type: UInt8.Type) throws -> UInt8 { try decode(PersistedPrimitive<UInt8>.self).value }
+    mutating func decode(_ type: UInt16.Type) throws -> UInt16 { try decode(PersistedPrimitive<UInt16>.self).value }
+    mutating func decode(_ type: UInt32.Type) throws -> UInt32 { try decode(PersistedPrimitive<UInt32>.self).value }
+    mutating func decode(_ type: UInt64.Type) throws -> UInt64 { try decode(PersistedPrimitive<UInt64>.self).value }
 
     mutating func nestedContainer<NestedKey: CodingKey>(keyedBy type: NestedKey.Type) throws -> KeyedDecodingContainer<NestedKey> {
         defer { currentIndex += 1 }

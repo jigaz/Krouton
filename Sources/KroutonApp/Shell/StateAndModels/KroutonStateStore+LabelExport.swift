@@ -69,11 +69,11 @@ extension KroutonStateStore {
         let renderer = ImageRenderer(content: exportCanvas)
         renderer.scale = 1.0
         guard let rendered = renderer.cgImage else { return "Krouton couldn't render the label." }
-        let inked = KroutonLabelGeometryEngine.applyInk(to: rendered, density: print.inkDensity, blackLift: print.blackLift)
-        let bled = KroutonLabelGeometryEngine.addBleed(
+        let inked = LabelGeometry.applyInk(to: rendered, density: print.inkDensity, blackLift: print.blackLift)
+        let bled = LabelGeometry.addBleed(
             to: inked, outerMM: preset.outerDiameterMM, innerMM: preset.innerDiameterMM,
             bleedOuterMM: print.bleedOuterMM, bleedInnerMM: print.bleedInnerMM)
-        let files = KroutonLabelGeometryEngine.writeDiscLabelExportFiles(
+        let files = LabelGeometry.writeDiscLabelExportFiles(
             discCGImage: bled,
             presetName: preset.name,
             outerDiameterMM: preset.outerDiameterMM,
@@ -101,7 +101,7 @@ extension KroutonStateStore {
     @MainActor
     func exportAlignmentTest() -> String {
         let preset = activeLabelGeometry
-        guard let data = KroutonLabelGeometryEngine.alignmentTestPDF(
+        guard let data = LabelGeometry.alignmentTestPDF(
             outerMM: preset.outerDiameterMM, innerMM: preset.innerDiameterMM,
             offsetXMM: preset.offsetXMM, offsetYMM: preset.offsetYMM) else { return "Krouton couldn't draw the test sheet." }
         let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
@@ -117,7 +117,7 @@ extension KroutonStateStore {
     /// A label destination card: Label Print Sheet saves a PNG and a PDF, Vector PDF Label only
     /// the PDF, into the card's folder.
     @MainActor
-    func executeLabelDestinationExport(_ card: KroutonBakeBatchItem) {
+    func executeLabelDestinationExport(_ card: DestinationCard) {
         let folder = card.labelExportFolderURL
         self.labelWorkspaceSubStore.transientStatusBanner = exportDiscLabel(card.kind == .discPrinter ? .pngAndPDF : .pdf, to: folder)
     }

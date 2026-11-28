@@ -13,7 +13,7 @@ struct ScriptedMMCDrive: MMCTransport {
     }
 }
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyDirectDriveSuite() {
         self.runSuite("32. Direct Drive Commands: MMC Blocks, Replies and Sense Without DiscRecording") { h in
             h.check(MMCCommand.inquiry(allocation: 96).cdb == [0x12, 0, 0, 0, 96, 0], "INQUIRY is a 6-byte CDB with the allocation in bytes 3-4")

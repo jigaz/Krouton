@@ -24,7 +24,7 @@ struct SpliceWorkspaceView: View {
 
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
-    @State private var montageState = TrackMontageWindowState.shared
+    @State private var montageState = SpliceWindowState.shared
 
     @State private var comparison = ABComparison()
     @State private var showSum = false
@@ -139,13 +139,13 @@ struct SpliceWorkspaceView: View {
                     onStepTransition: onStepTransition,
                     onToggleFloatingWindow: {
                         if isFloatingWindow {
-                            montageState.triggerFooshTransition(openingFloating: false) {
+                            montageState.animatePopOut(openingFloating: false) {
                                 montageState.isFloatingWindowOpen = false
                                 dismissWindow(id: "track-montage")
                             }
                         } else {
                             openWindow(id: "track-montage")
-                            montageState.triggerFooshTransition(openingFloating: true) {
+                            montageState.animatePopOut(openingFloating: true) {
                                 montageState.isFloatingWindowOpen = true
                             }
                         }
@@ -199,7 +199,7 @@ struct SpliceWorkspaceView: View {
                                     dragStartHeightScale = montageState.heightScale
                                 }
                                 let base = dragStartHeightScale ?? 1.0
-                                let deltaScale = Double(val.translation.height / TrackMontageWindowState.baseCanvasHeight)
+                                let deltaScale = Double(val.translation.height / SpliceWindowState.baseCanvasHeight)
                                 montageState.heightScale = min(2.0, max(0.5, base + deltaScale))
                             }
                             .onEnded { _ in
@@ -223,7 +223,7 @@ struct SpliceWorkspaceView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .modifier(KroutonGPUFooshTransitionModifier(phase: montageState.fooshPhase, isFloatingSurface: isFloatingWindow))
+            .modifier(SplicePopOutTransition(phase: montageState.popOutPhase, isFloatingSurface: isFloatingWindow))
         }
     }
 }
@@ -241,9 +241,9 @@ struct ABComparison: Equatable {
 }
 
 /// Independent Floating Window View for the Track Montage Editor (Normal Resizable & Fullscreen-Capable Window)
-struct KroutonFloatingTrackMontageWindowView: View {
+struct SpliceFloatingWindowView: View {
     var store: KroutonStateStore
-    @State private var montageState = TrackMontageWindowState.shared
+    @State private var montageState = SpliceWindowState.shared
     @State private var auditioner = SpliceAudioAuditioner.shared
 
     init(store: KroutonStateStore) {

@@ -20,7 +20,7 @@ public struct AudioMasteredDiscResult: Sendable, Equatable {
 
 // MARK: - Decoding and Mastering
 
-extension KroutonAudioEngine {
+extension RedBookAudio {
     /// The file's first audio track, loaded synchronously (it blocks the calling thread).
     @available(macOS, deprecated: 15.0)
     private static func loadFirstAudioTrackSync(from asset: AVURLAsset) -> AVAssetTrack? {
@@ -276,7 +276,7 @@ public struct KroutonRippedTrackResult: Sendable {
 
 /// Rips audio CDs from the volume macOS mounts (its AIFF files and `.TOC.plist`), not by reading
 /// the drive directly.
-public enum KroutonRealCDExtractor {
+public enum MountedAudioCDReader {
     /// The mounted audio CD, at `preferredMountPath` or the first found under /Volumes; nil when
     /// there is none.
     public static func scanMountedAudioCD(preferredMountPath: String? = nil) -> KroutonMountedAudioCDSnapshot? {
@@ -332,7 +332,7 @@ public enum KroutonRealCDExtractor {
                 : baseName
             descriptors.append(KroutonMountedCDTrackDescriptor(
                 trackNumber: tNum, sourceAIFFURL: aiffURL, startBlockLBA: startLBA,
-                frameCount75fps: frames, durationMMSSFF: KroutonAudioEngine.formatFramesToMMSSFF(Int64(frames)),
+                frameCount75fps: frames, durationMMSSFF: RedBookAudio.formatFramesToMMSSFF(Int64(frames)),
                 byteSize: fSize, preEmphasis: preEmp, title: cleanTitle,
                 performer: volName
             ))
@@ -404,7 +404,7 @@ public enum KroutonRealCDExtractor {
             Thread.sleep(forTimeInterval: Double(attempt) * 0.25)
         }
         guard openStatus == noErr, let srcRef = inFile else {
-            throw NSError(domain: "KroutonRealCDExtractor", code: Int(openStatus), userInfo: [NSLocalizedDescriptionKey: "Cannot open optical track \(track.sourceAIFFURL.lastPathComponent) (OSStatus \(openStatus))"])
+            throw NSError(domain: "MountedAudioCDReader", code: Int(openStatus), userInfo: [NSLocalizedDescriptionKey: "Cannot open optical track \(track.sourceAIFFURL.lastPathComponent) (OSStatus \(openStatus))"])
         }
 
         var clientDesc = AudioStreamBasicDescription(
@@ -425,7 +425,7 @@ public enum KroutonRealCDExtractor {
         let createStatus = ExtAudioFileCreateWithURL(destURL as CFURL, fileTypeID, &outDesc, nil, AudioFileFlags.eraseFile.rawValue, &outFile)
         guard createStatus == noErr, let dstRef = outFile else {
             ExtAudioFileDispose(srcRef)
-            throw NSError(domain: "KroutonRealCDExtractor", code: Int(createStatus), userInfo: [NSLocalizedDescriptionKey: "Cannot create output file \(destURL.lastPathComponent) (OSStatus \(createStatus))"])
+            throw NSError(domain: "MountedAudioCDReader", code: Int(createStatus), userInfo: [NSLocalizedDescriptionKey: "Cannot create output file \(destURL.lastPathComponent) (OSStatus \(createStatus))"])
         }
         ExtAudioFileSetProperty(dstRef, kExtAudioFileProperty_ClientDataFormat, UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &clientDesc)
 
@@ -446,7 +446,7 @@ public enum KroutonRealCDExtractor {
                 ExtAudioFileDispose(dstRef)
                 ExtAudioFileDispose(srcRef)
                 try? fm.removeItem(at: destURL)
-                throw NSError(domain: "KroutonRealCDExtractor", code: -999, userInfo: [NSLocalizedDescriptionKey: "Cancelled"])
+                throw NSError(domain: "MountedAudioCDReader", code: -999, userInfo: [NSLocalizedDescriptionKey: "Cancelled"])
             }
             let remainingFrames = UInt32(min(Int64(framesPerChunk), maxAudioFrames - framesReadTotal))
             var numFrames = remainingFrames
@@ -478,7 +478,7 @@ public enum KroutonRealCDExtractor {
 
         guard bytesProcessed > 0 else {
             try? fm.removeItem(at: destURL)
-            throw NSError(domain: "KroutonRealCDExtractor", code: -5, userInfo: [NSLocalizedDescriptionKey: "Zero PCM frames readable on track \(track.trackNumber) (optical media error)"])
+            throw NSError(domain: "MountedAudioCDReader", code: -5, userInfo: [NSLocalizedDescriptionKey: "Zero PCM frames readable on track \(track.trackNumber) (optical media error)"])
         }
 
         let finalSize = (try? fm.attributesOfItem(atPath: destURL.path)[.size] as? Int64) ?? bytesProcessed

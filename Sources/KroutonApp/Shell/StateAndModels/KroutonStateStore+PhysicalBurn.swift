@@ -12,40 +12,40 @@ extension KroutonStateStore {
     /// staged. `KroutonBurnCoordinator` runs the burn and decides what follows: the card's next
     /// pool ticket or copy and, with Auto-Load on, waiting for the next blank.
     func runPhysicalBurn(
-        _ target: KroutonBakeBatchItem,
-        driveManager: KroutonOpticalDriveBank,
+        _ target: DestinationCard,
+        driveController: DriveController,
         primarySelectedDrive: KroutonOpticalDriveInfo?,
         isAutoLoadedCopy: Bool
     ) async {
         // Checked before the image is built: a set holds the drives for as long as it burns.
         if let setTitle = KroutonBurnCoordinator.shared.runningSetTitle {
-            driveManager.completionReport = refusalReport(
+            driveController.completionReport = refusalReport(
                 "The multi-disc set \(setTitle) is burning on this Mac's drives. Wait for it to finish, or stop it, then burn again. Nothing was written.",
                 title: "Burners in Use")
             return
         }
         // Building an image can take many minutes; the bank shows it as busy, so Abort works then too.
-        let abortCount = driveManager.beginPreparingBurn("Preparing \(discVolumeTitle) for the Disc...")
-        let prepared = await preparePhysicalBurn(driveManager: driveManager)
-        driveManager.endPreparingBurn(since: abortCount)
+        let abortCount = driveController.beginPreparingBurn("Preparing \(discVolumeTitle) for the Disc...")
+        let prepared = await preparePhysicalBurn(driveController: driveController)
+        driveController.endPreparingBurn(since: abortCount)
         guard let prepared else { return }
         defer { if let folder = prepared.temporaryFolder { try? FileManager.default.removeItem(at: folder) } }
-        if driveManager.abortRequestCount != abortCount {
-            driveManager.completionReport = refusalReport(
+        if driveController.abortRequestCount != abortCount {
+            driveController.completionReport = refusalReport(
                 "The burn was stopped while the disc was being prepared. Nothing was written.", title: "Burn Aborted")
             return
         }
         // The drives weren't polled while the bank was busy; the blank may have been swapped.
-        driveManager.refreshDrives()
+        driveController.refreshDrives()
         let filesToBurn = prepared.files
         let audioDisc = prepared.audioDisc
-        if audioDisc == nil, let tooBig = discTooSmallMessage(filesToBurn, driveID: target.targetDriveID, driveManager: driveManager) {
-            driveManager.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
+        if audioDisc == nil, let tooBig = discTooSmallMessage(filesToBurn, driveID: target.targetDriveID, driveController: driveController) {
+            driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
         if let audioDisc, !audioDisc.dataSessionFiles.isEmpty,
-           let tooBig = cdExtraTooBigMessage(audioDisc, driveID: target.targetDriveID, driveManager: driveManager) {
-            driveManager.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
+           let tooBig = cdExtraTooBigMessage(audioDisc, driveID: target.targetDriveID, driveController: driveController) {
+            driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
         let request = KroutonLocalBurnRequest(
@@ -59,16 +59,16 @@ extension KroutonStateStore {
             leaveDiscOpen: self.leaveDiscOpenForMoreSessions,
             audioDisc: audioDisc,
             isoLevel1: activeBurnSupport != nil && activeFormatSpec().formatID == .dataRetroISO)
-        let report = await KroutonBurnCoordinator.shared.burnOnThisMac(request, bank: driveManager)
+        let report = await KroutonBurnCoordinator.shared.burnOnThisMac(request, bank: driveController)
         let step = withBurnPool { pool in
             KroutonBurnCoordinator.stepAfterBurn(
                 of: target, copiesToBurn: target.copiesToBurn, succeeded: report.isSuccess, pool: &pool,
                 mode: self.poolDispatchMode, autoLoadNextDisc: self.autoLoadNextDiscBatchMode)
         }
         guard case .waitForNextBlank(let completedCopy, let totalCopies) = step else { return }
-        let driveKey = target.targetDriveID.isEmpty ? (driveManager.selectedDrive?.id ?? "") : target.targetDriveID
-        notifyInsertNextBlank(driveName: driveManager.availableDrives.first { $0.id == driveKey }?.displayName ?? "Optical Drive")
-        driveManager.startBatchAutoLoadMonitor(
+        let driveKey = target.targetDriveID.isEmpty ? (driveController.selectedDrive?.id ?? "") : target.targetDriveID
+        notifyInsertNextBlank(driveName: driveController.availableDrives.first { $0.id == driveKey }?.displayName ?? "Optical Drive")
+        driveController.startBatchAutoLoadMonitor(
             for: driveKey,
             completedCopy: completedCopy,
             totalCopies: totalCopies,
@@ -77,7 +77,7 @@ extension KroutonStateStore {
             guard let self, let updatedItem = self.destinationQueue.first(where: { $0.id == target.id }) else { return }
             self.executeSingleDestination(
                 updatedItem,
-                driveManager: driveManager,
+                driveController: driveController,
                 primarySelectedDrive: primarySelectedDrive,
                 isAutoLoadedCopy: true
             )
@@ -87,13 +87,13 @@ extension KroutonStateStore {
     /// What a local burn writes, built from the deck: the files (or one image), or an audio CD's
     /// rendered tracks. Blu-ray video becomes a UDF 2.50 image first. On failure it says why in
     /// the bank's report, removes what it made and returns nil.
-    private func preparePhysicalBurn(driveManager: KroutonOpticalDriveBank) async -> PreparedPhysicalBurn? {
+    private func preparePhysicalBurn(driveController: DriveController) async -> PreparedPhysicalBurn? {
         var prepared: PreparedPhysicalBurn
         do {
             let input = try await burnInputFiles()
             prepared = PreparedPhysicalBurn(files: input.files, audioDisc: nil, temporaryFolder: input.folder)
         } catch {
-            driveManager.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
+            driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
             return nil
         }
         let removeInputFolder = { [folder = prepared.temporaryFolder] in
@@ -107,7 +107,7 @@ extension KroutonStateStore {
                 prepared = PreparedPhysicalBurn(files: [], audioDisc: audioBurnDisc(rendered.tracks), temporaryFolder: rendered.folder)
             } catch {
                 removeInputFolder()
-                driveManager.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Audio CD")
+                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Audio CD")
                 return nil
             }
         }
@@ -116,11 +116,11 @@ extension KroutonStateStore {
             do {
                 let image = try await buildBluRayImage(root: root)
                 removeInputFolder()
-                prepared = PreparedPhysicalBurn(files: [KroutonOpticalDriveBank.inspectFileOrFolder(url: image)], audioDisc: nil,
+                prepared = PreparedPhysicalBurn(files: [DriveController.inspectFileOrFolder(url: image)], audioDisc: nil,
                                                 temporaryFolder: image.deletingLastPathComponent())
             } catch {
                 removeInputFolder()
-                driveManager.completionReport = refusalReport(error.localizedDescription, title: "Could Not Build the Blu-ray Image")
+                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Build the Blu-ray Image")
                 return nil
             }
         }
@@ -129,7 +129,7 @@ extension KroutonStateStore {
 
     /// Auto-Load has ejected a finished copy and waits for the next blank.
     private func notifyInsertNextBlank(driveName: String) {
-        KroutonNotificationAndCompanionService.shared.dispatchEvent(
+        NotificationPoster.shared.dispatchEvent(
             id: "swap", title: "Insert the Next Blank",
             subtitle: "\(discVolumeTitle) finished; the next copy starts when a blank goes in.",
             driveName: driveName, store: self)
@@ -141,8 +141,8 @@ extension KroutonStateStore {
     /// CD-Extra: the audio, the second session's overhead and the data against the blank's
     /// room (80 minutes when the drive doesn't say).
     private func cdExtraTooBigMessage(_ disc: KroutonAudioBurnDisc, driveID: String,
-                                      driveManager: KroutonOpticalDriveBank) -> String? {
-        let drive = driveManager.availableDrives.first { $0.id == driveID } ?? driveManager.selectedDrive
+                                      driveController: DriveController) -> String? {
+        let drive = driveController.availableDrives.first { $0.id == driveID } ?? driveController.selectedDrive
         let known = drive.map { $0.isMediaBlank && $0.freeBytes > 0 } ?? false
         let capacityFrames = known ? (drive?.freeBytes ?? 0) / 2_048 : 360_000
         return KroutonCDExtraLayout.overflowMessage(
@@ -151,11 +151,11 @@ extension KroutonStateStore {
     }
 
     private func discTooSmallMessage(_ files: [KroutonStagedFileEntry], driveID: String,
-                                     driveManager: KroutonOpticalDriveBank) -> String? {
-        let drive = driveManager.availableDrives.first { $0.id == driveID } ?? driveManager.selectedDrive
+                                     driveController: DriveController) -> String? {
+        let drive = driveController.availableDrives.first { $0.id == driveID } ?? driveController.selectedDrive
         guard let drive, drive.isMediaPresent, drive.isMediaBlank, drive.freeBytes > 0 else { return nil }
         let content = files.reduce(Int64(0)) { $0 + $1.byteSize }
-        let isImage = KroutonOpticalDriveBank.soleDiscImage(in: files) != nil
+        let isImage = DriveController.soleDiscImage(in: files) != nil
         let needed = isImage ? content : content + content / 50 + 4_194_304
         guard needed > drive.freeBytes else { return nil }
         let format = { (n: Int64) in ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }

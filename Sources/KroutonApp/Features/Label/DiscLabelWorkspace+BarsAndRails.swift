@@ -38,7 +38,7 @@ extension KroutonDiscLabelWorkspaceView {
 
             Button {
                 Task { @MainActor in
-                    let summary = await AutoLabelEngine.generateAndApply(to: store)
+                    let summary = await AutoLabelStoreAdapter.generateAndApply(to: store)
                     showTransientBanner(summary)
                 }
             } label: {
@@ -81,7 +81,7 @@ extension KroutonDiscLabelWorkspaceView {
 
     func photoshopLeftToolRail() -> some View {
         VStack(spacing: 10) {
-            ForEach(KroutonStage1Tool.allCases) { tool in
+            ForEach(LabelTool.allCases) { tool in
                 let isSelected = (activeTool == tool)
                 Button {
                     activeTool = tool

@@ -5,11 +5,11 @@ import OpticalCore
 
 // MARK: - VerifyHarness — Suite 27 (continued): Endpoint Policy, Pairing, Session Proof & Telemetry
 
-extension KroutonTestHarness {
+extension VerifyHarness {
 
     // MARK: - Endpoint Policy (SSRF, DNS rebinding, query smuggling, VPN overlays)
 
-    static func verifySpoolEndpointPolicy(_ h: inout KroutonTestHarness) {
+    static func verifySpoolEndpointPolicy(_ h: inout VerifyHarness) {
         let strict = SpoolEndpointPolicy()
         let cases: [(String, SpoolHostVerdict)] = [
             ("10.0.0.1", .allowedLiteral(.privateLAN)),
@@ -34,11 +34,11 @@ extension KroutonTestHarness {
             h.check(strict.evaluate(host: host) == expected, "Endpoint policy: \(host) must be \(expected)")
         }
 
-        h.check(!SpoolLANSecurityEngine.isAllowedLANEndpoint("http://evil.com?.local")
-                && !SpoolLANSecurityEngine.isAllowedLANEndpoint("http://evil.com#.local")
-                && !SpoolLANSecurityEngine.isAllowedLANEndpoint("http://user@192.168.1.10:7420")
-                && !SpoolLANSecurityEngine.isAllowedLANEndpoint("http://010.0.0.1:7420"),
-                "SpoolLANSecurityEngine must block query/fragment .local smuggling, userinfo, and octal IPv4")
+        h.check(!SpoolHostCheck.isAllowedLANEndpoint("http://evil.com?.local")
+                && !SpoolHostCheck.isAllowedLANEndpoint("http://evil.com#.local")
+                && !SpoolHostCheck.isAllowedLANEndpoint("http://user@192.168.1.10:7420")
+                && !SpoolHostCheck.isAllowedLANEndpoint("http://010.0.0.1:7420"),
+                "SpoolHostCheck must block query/fragment .local smuggling, userinfo, and octal IPv4")
 
         let tailnet = SpoolEndpointPolicy(allowsOverlayCGNAT: true)
         h.check(tailnet.evaluate(host: "100.100.10.1") == .allowedLiteral(.overlayCGNAT),
@@ -52,7 +52,7 @@ extension KroutonTestHarness {
 
     // MARK: - Pairing, Session Proof & Telemetry
 
-    static func verifySpoolPairingAndTelemetry(_ h: inout KroutonTestHarness) {
+    static func verifySpoolPairingAndTelemetry(_ h: inout VerifyHarness) {
         guard let alice = try? Curve25519.Signing.PrivateKey(rawRepresentation: Data(repeating: 0x11, count: 32)),
               let bob = try? Curve25519.Signing.PrivateKey(rawRepresentation: Data(repeating: 0x22, count: 32)),
               let aliceEph = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 0x33, count: 32)),

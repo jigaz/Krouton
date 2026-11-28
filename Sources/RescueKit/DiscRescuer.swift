@@ -92,9 +92,9 @@ public struct KroutonDiscRescuer: Sendable {
     /// the returned map says how far it got either way.
     public func run(resuming previous: KroutonRescueMap? = nil, progress: Progress = { _ in }) async throws -> KroutonRescueMap {
         let sectors = try await source.sectorCount()
-        let total = sectors * Int64(KroutonSector.size)
+        let total = sectors * Int64(DataSector.size)
         var map = previous.flatMap { $0.totalBytes == total ? $0 : nil } ?? KroutonRescueMap(totalBytes: total)
-        let size = Int64(KroutonSector.size)
+        let size = Int64(DataSector.size)
 
         // 1. Copy.
         map.phase = .copying
@@ -173,7 +173,7 @@ public struct KroutonDiscRescuer: Sendable {
     }
 
     private func readEachSector(in status: KroutonRescueMap.Status, map: inout KroutonRescueMap, progress: Progress) async throws {
-        let size = Int64(KroutonSector.size)
+        let size = Int64(DataSector.size)
         for block in map.blocks(status) {
             for lba in (block.position / size)..<(block.end / size) {
                 try Task.checkCancellation()
@@ -198,7 +198,7 @@ public struct KroutonDiscRescuer: Sendable {
             case .driveFailed: throw error
             }
         }
-        let size = Int64(KroutonSector.size)
+        let size = Int64(DataSector.size)
         try sink.write(bytes, atByte: lba * size)
         map.mark((lba * size)..<((lba + Int64(count)) * size), as: .finished)
         return true

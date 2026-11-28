@@ -50,7 +50,7 @@ struct KroutonListOpticalDrivesIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let bank = KroutonOpticalDriveBank()
+        let bank = DriveController()
         bank.refreshDrives()
         let drives = bank.availableDrives
         if drives.isEmpty {
@@ -87,7 +87,7 @@ struct KroutonInspectDiscImageIntent: AppIntent {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw NSError(domain: "KroutonShortcuts", code: 404, userInfo: [NSLocalizedDescriptionKey: "Disc image not found at \(expanded)"])
         }
-        let report = DiscImageDepotOperations.inspectImageFile(at: url)
+        let report = DiscImageInspector.inspectImageFile(at: url)
         let c = report.classification
         var parts: [String] = [
             "Image: \(url.lastPathComponent)",
@@ -100,7 +100,7 @@ struct KroutonInspectDiscImageIntent: AppIntent {
             parts.append("CUE Tracks: \(report.cueTracks.count)")
         }
         if computeSHA256 {
-            let sha = KroutonElToritoBootInspector.computeSHA256Hex(url: url)
+            let sha = SectorInspector.computeSHA256Hex(url: url)
             parts.append("SHA-256: \(sha ?? "couldn't read the image")")
         }
         let summary = parts.joined(separator: "\n")
@@ -129,10 +129,10 @@ struct KroutonPlanMultiDiscSpanIntent: AppIntent {
             let path = (raw as NSString).expandingTildeInPath
             let url = URL(fileURLWithPath: path)
             guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-            return KroutonOpticalDriveBank.inspectFileOrFolder(url: url)
+            return DriveController.inspectFileOrFolder(url: url)
         }
         let medium = targetDiscSize.spanningMedium
-        let plan = DiscSpanningEngine.planDataDiscs(entries, medium: medium)
+        let plan = ManualDiscBreaks.planDataDiscs(entries, medium: medium)
         let totalBytes = entries.reduce(Int64(0)) { $0 + $1.byteSize }
         let totalStr = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
         let capStr = ByteCountFormatter.string(fromByteCount: medium.maxPayloadBytes, countStyle: .file)
@@ -187,12 +187,12 @@ struct KroutonOpenWorkspaceIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let store = KroutonWindowManager.shared.store
+        let store = WindowRouter.shared.store
         if store.discFormats.contains(where: { $0.id == formatID }) {
             store.selectedCategory = .burn
             store.selectedTaskID = formatID
         }
-        KroutonWindowManager.shared.openMainWindow()
+        WindowRouter.shared.openMainWindow()
         return .result(dialog: IntentDialog(stringLiteral: "Opened Krouton workspace: \(formatID)"))
     }
 }

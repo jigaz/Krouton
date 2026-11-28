@@ -128,9 +128,9 @@ extension KroutonDiscLabelWorkspaceView {
     func shapeStampButton(_ title: String, icon: String, kind: KroutonVectorShapeKind, cy: Double, r: Double) -> some View {
         Button {
             store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-            let (cr, cg, cb, _) = KroutonPureColorMath.extractSRGB(store.activeAccent)
+            let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
             let stroke = KroutonRGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.92)
-            let shape = KroutonLabelGeometryEngine.makeParametricVectorShape(
+            let shape = LabelGeometry.makeParametricVectorShape(
                 kind: kind,
                 centerX: 0.0,
                 centerY: cy,
@@ -160,9 +160,9 @@ extension KroutonDiscLabelWorkspaceView {
     func opticalBadgeButton(_ title: String, subtitle: String, badgeText: String, kind: KroutonVectorShapeKind) -> some View {
         Button {
             store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-            let (cr, cg, cb, _) = KroutonPureColorMath.extractSRGB(store.activeAccent)
+            let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
             let stroke = KroutonRGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.90)
-            let shape = KroutonLabelGeometryEngine.makeParametricVectorShape(
+            let shape = LabelGeometry.makeParametricVectorShape(
                 kind: kind,
                 centerX: 0.0,
                 centerY: 0.50,
@@ -212,7 +212,7 @@ extension KroutonDiscLabelWorkspaceView {
             },
             set: { newCol in
                 guard store.labelVectorShapes.indices.contains(index) else { return }
-                let (r, g, b, a) = KroutonPureColorMath.extractSRGB(newCol)
+                let (r, g, b, a) = ColorMath.extractSRGB(newCol)
                 let nextRGBA = KroutonRGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
                 store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                 store.labelVectorShapes[index].strokeColor = nextRGBA
@@ -243,7 +243,7 @@ extension KroutonDiscLabelWorkspaceView {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
                     let base = store.labelVectorShapes[index]
-                    let ring = KroutonLabelGeometryEngine.replicateShapeWithPolarSymmetry(baseShape: base, symmetryCount: 4)
+                    let ring = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: base, symmetryCount: 4)
                     store.labelVectorShapes.append(contentsOf: ring.dropFirst())
                 }
                 .buttonStyle(.bordered)
@@ -271,17 +271,17 @@ extension KroutonDiscLabelWorkspaceView {
                 Button(KroutonL10n.tr("-Scale")) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-                    store.labelVectorShapes[index] = KroutonLabelGeometryEngine.transformVectorShape(store.labelVectorShapes[index], scaleFactor: 0.88)
+                    store.labelVectorShapes[index] = LabelGeometry.transformVectorShape(store.labelVectorShapes[index], scaleFactor: 0.88)
                 }.buttonStyle(.bordered).controlSize(.mini)
                 Button(KroutonL10n.tr("+Scale")) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-                    store.labelVectorShapes[index] = KroutonLabelGeometryEngine.transformVectorShape(store.labelVectorShapes[index], scaleFactor: 1.14)
+                    store.labelVectorShapes[index] = LabelGeometry.transformVectorShape(store.labelVectorShapes[index], scaleFactor: 1.14)
                 }.buttonStyle(.bordered).controlSize(.mini)
                 Button(KroutonL10n.tr("Rot 15°")) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-                    store.labelVectorShapes[index] = KroutonLabelGeometryEngine.transformVectorShape(store.labelVectorShapes[index], rotateDegrees: 15.0)
+                    store.labelVectorShapes[index] = LabelGeometry.transformVectorShape(store.labelVectorShapes[index], rotateDegrees: 15.0)
                 }.buttonStyle(.bordered).controlSize(.mini)
             }
         }

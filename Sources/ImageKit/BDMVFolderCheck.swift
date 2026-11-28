@@ -10,7 +10,7 @@ import Foundation
 /// A folder copied from a commercial disc without decrypting has its streams still encrypted
 /// with AACS, which a BD-R can't carry: every aligned unit of 32 source packets starts with a
 /// copy-permission indicator (the top two bits of its first byte) that is 0 only when clear.
-public enum KroutonBDMVFolder {
+public enum BDMVFolderCheck {
     /// Why `root` (the folder holding `BDMV`) won't play as a Blu-ray disc, or nil when it will.
     public static func problem(root: URL) -> String? {
         let fm = FileManager.default

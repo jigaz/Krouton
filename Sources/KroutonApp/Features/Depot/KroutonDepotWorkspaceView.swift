@@ -231,7 +231,7 @@ struct KroutonDepotWorkspaceView: View {
                         spacing: 10
                     ) {
                         ForEach(filteredDepotItems) { item in
-                            KroutonDepotAppStoreCardView(store: store, item: item, isSelectedInHero: item.id == heroItem.id)
+                            DepotItemCardView(store: store, item: item, isSelectedInHero: item.id == heroItem.id)
                         }
                     }
                     .padding(.bottom, 8)

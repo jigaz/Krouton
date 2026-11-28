@@ -142,7 +142,7 @@ public struct KroutonKrutCoreSpec: Codable, Hashable, Sendable {
 // MARK: - Project Path Checks and Payload Sealing
 
 /// Path checks for files named inside a project, and passphrase sealing of `.krut` payloads.
-public enum KroutonKrutSecurityEngine {
+public enum KrutSecurity {
     /// False for absolute paths, paths starting with `~`, and paths with a `..` component
     /// (backslashes count as separators). Drive letters such as `C:` are not checked.
     public static func isSafeRelativePath(_ relPath: String) -> Bool {

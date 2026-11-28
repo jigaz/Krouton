@@ -136,12 +136,12 @@ extension KroutonSettingsWindowView {
                 .fixedSize()
                 Divider()
                 HStack {
-                    Text(KroutonNotificationAndCompanionService.shared.lastDispatchedBannerText)
+                    Text(NotificationPoster.shared.lastDispatchedBannerText)
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.secondary)
                     Spacer()
                     pillToggleButton(title: "Send Test Notification", sfSymbol: "bell.badge.fill", isSelected: false) {
-                        KroutonNotificationAndCompanionService.shared.dispatchEvent(
+                        NotificationPoster.shared.dispatchEvent(
                             id: "done", title: "Krouton Test Notification",
                             subtitle: "Notifications are working.", store: store
                         )
@@ -164,7 +164,7 @@ extension KroutonSettingsWindowView {
                     Text(KroutonL10n.tr("Hear an Announcement"))
                     Spacer()
                     pillToggleButton(title: "Speak", sfSymbol: "speaker.wave.3.fill", isSelected: false) {
-                        let drv = driveManager.selectedDrive?.displayName ?? "no burner"
+                        let drv = driveController.selectedDrive?.displayName ?? "no burner"
                         store.announceForVoiceOver("Krouton announcements are on. Selected burner: \(drv).")
                         KroutonOSDesktopBridge.playAcousticCue()
                     }
@@ -172,7 +172,7 @@ extension KroutonSettingsWindowView {
             }
 
             settingsCard(title: "Sound Lab") {
-                KroutonAcousticSoundboardCardView(accent: store.activeAccent)
+                SoundCueBoardView(accent: store.activeAccent)
             }
 
             settingsCard(title: "Display") {
@@ -189,7 +189,7 @@ extension KroutonSettingsWindowView {
                         .fontWeight(.semibold)
                     Spacer()
                     Picker("", selection: Bindable(store).appLanguage) {
-                        ForEach(KroutonLanguage.allCases) { lang in
+                        ForEach(AppLanguage.allCases) { lang in
                             Text(lang.rawValue).tag(lang)
                         }
                     }

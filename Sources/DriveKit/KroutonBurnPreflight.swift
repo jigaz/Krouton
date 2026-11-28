@@ -121,7 +121,7 @@ public struct KroutonBurnStageItem: Sendable, Equatable {
 }
 
 /// Copies the files of a data burn into a temporary folder, so the burn reads a fixed copy.
-public enum KroutonBurnStager {
+public enum BurnFolderStager {
     /// Copies `items` into a new directory at `stageURL`, off the caller's actor.
     /// Returns nil on success, otherwise a message suitable for the burn report.
     /// Cancelling the calling task stops the copy before the next item.

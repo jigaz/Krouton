@@ -14,10 +14,10 @@ import VideoKit
 
 // MARK: - VerifyHarness — Architecture, Hygiene & Catalog Suites
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyArchitectureAndShellSuites() {
         let fm = FileManager.default
-        let rootURL = KroutonTestHarness.repositoryRoot
+        let rootURL = VerifyHarness.repositoryRoot
         let sourcesURL = rootURL.appendingPathComponent("Sources")
 
         var allSwiftFiles: [URL] = []
@@ -236,7 +236,7 @@ extension KroutonTestHarness {
             }
 
             for fileURL in allSwiftFiles {
-                let relPath = fileURL.path.replacingOccurrences(of: KroutonTestHarness.repositoryRoot.path + "/", with: "")
+                let relPath = fileURL.path.replacingOccurrences(of: VerifyHarness.repositoryRoot.path + "/", with: "")
                 let src = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
                 let lines = src.components(separatedBy: .newlines)
 
@@ -244,10 +244,10 @@ extension KroutonTestHarness {
                 if relPath.hasPrefix("Sources/KroutonApp/")
                     && relPath != "Sources/KroutonApp/Shell/StateAndModels/AppearancePreferences.swift"
                     && relPath != "Sources/KroutonApp/Shell/NavigationAndRack/KroutonBurnSetSheetView.swift"
-                    && relPath != "Sources/KroutonApp/Shell/Services/KroutonNotificationAndCompanionService.swift"
+                    && relPath != "Sources/KroutonApp/Shell/Services/NotificationPoster.swift"
                     && relPath != "Sources/KroutonApp/Shell/Services/KroutonOSDesktopBridge.swift" {
                     let hasRawDefaults = lines.contains { $0.contains("UserDefaults.standard") || $0.contains("krouton.pref.") }
-                    h.lint(!hasRawDefaults, "\(relPath) must route preferences through typed KroutonPreferences")
+                    h.lint(!hasRawDefaults, "\(relPath) must route preferences through typed Defaults")
                 }
 
                 // 11. Modern @Observable Gate (zero legacy ObservableObject / @Published / @ObservedObject / @StateObject regressions)
@@ -275,16 +275,16 @@ extension KroutonTestHarness {
 
     private mutating func runSuite3CatalogRouting() {
     self.runSuite("3. Functional Kit Modules & Type-Safe Optical Workflow Catalog Routing") { h in
-    h.check(KroutonAudioEngine.version == "0.1.0-alpha.1", "AudioKit version")
-    h.check(KroutonVideoAuthoringEngine.version == "0.1.0-alpha.1", "VideoKit version")
+    h.check(RedBookAudio.version == "0.1.0-alpha.1", "AudioKit version")
+    h.check(VideoDiscPlanner.version == "0.1.0-alpha.1", "VideoKit version")
     h.check(KroutonHybridImagePlanner.version == "0.1.0-alpha.1", "ImageKit Hybrid Planner version")
-    h.check(KroutonDiscImageDepot.version == "0.1.0-alpha.1", "ImageKit Depot version")
-    h.check(KroutonLabelGeometryEngine.version == "0.1.0-alpha.1", "LabelKit version")
+    h.check(DiscImageClassifier.version == "0.1.0-alpha.1", "ImageKit Depot version")
+    h.check(LabelGeometry.version == "0.1.0-alpha.1", "LabelKit version")
     let autoTrack = KroutonTrackAutoIdentifier.identifyTrack(url: URL(fileURLWithPath: "/tmp/01 - Solar Echoes.wav"), trackNumber: 1, fallbackPerformer: "Krouton Studio")
     h.check(!autoTrack.title.isEmpty && !autoTrack.performer.isEmpty, "KroutonTrackAutoIdentifier must parse track metadata conservatively")
     let pyramid = PeakPyramid(mono: [Float](repeating: 0.42, count: 1176))
     h.check(!pyramid.levels.isEmpty && pyramid.levels[0].maxima.count == 2, "PeakPyramid must compute 588-sample Red Book frame peaks")
-    h.check(SpoolLANSecurityEngine.isAllowedLANEndpoint("http://192.168.1.50:7420") && !SpoolLANSecurityEngine.isAllowedLANEndpoint("https://example.com:7420"), "SpoolLANSecurityEngine must enforce RFC-1918 / mDNS LAN boundary")
+    h.check(SpoolHostCheck.isAllowedLANEndpoint("http://192.168.1.50:7420") && !SpoolHostCheck.isAllowedLANEndpoint("https://example.com:7420"), "SpoolHostCheck must enforce RFC-1918 / mDNS LAN boundary")
 
     let formats = KroutonOpticalWorkflowCatalog.defaultFormats
     h.check(formats.count == 28, "Expected 28 canonical optical recipes, found \(formats.count)")
@@ -321,7 +321,7 @@ extension KroutonTestHarness {
     }
 
     private static func verifyDynamicMenuAndShortcutContracts(
-        _ h: inout KroutonTestHarness,
+        _ h: inout VerifyHarness,
         allSwiftFiles: [URL],
         clusterSourceByPrefix: [String: String]
     ) {

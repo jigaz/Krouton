@@ -49,7 +49,7 @@ extension KroutonCopyAndRipWorkspaceView {
                         }
                     } else {
                         Button {
-                            rescue.start(driveID: primarySelectedDrive?.id, driveManager: KroutonWindowManager.shared.driveManager)
+                            rescue.start(driveID: primarySelectedDrive?.id, driveController: WindowRouter.shared.driveController)
                         } label: {
                             Label(rescue.canResume ? "Resume Rescue" : "Start Rescue", systemImage: "play.circle.fill")
                         }

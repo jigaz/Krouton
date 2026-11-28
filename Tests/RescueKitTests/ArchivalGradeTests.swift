@@ -6,7 +6,7 @@ import RescueKit
 
 final class ArchivalGradeTests: XCTestCase {
     func testNoMeasurementsMeansNoGrade() {
-        let cert = KroutonRescueEngine.evaluateArchivalDiscGrade(driveModel: "PIONEER BDR-XD08", mediaType: "BD-R", sectorsWrittenLBA: 1000)
+        let cert = RescuePolicy.evaluateArchivalDiscGrade(driveModel: "PIONEER BDR-XD08", mediaType: "BD-R", sectorsWrittenLBA: 1000)
         XCTAssertEqual(cert.gradeBadge, "NOT MEASURED")
         XCTAssertTrue(cert.certificateText.contains("NOT MEASURED"))
         XCTAssertFalse(cert.certificateText.contains("ARCHIVAL MASTER"))
@@ -14,14 +14,14 @@ final class ArchivalGradeTests: XCTestCase {
     }
 
     func testPartialMeasurementsAlsoMeanNoGrade() {
-        let cert = KroutonRescueEngine.evaluateArchivalDiscGrade(
+        let cert = RescuePolicy.evaluateArchivalDiscGrade(
             driveModel: "D", mediaType: "M", sectorsWrittenLBA: 1, c1Rate: 0.5, c2Count: nil, jitterPercent: 5.0
         )
         XCTAssertEqual(cert.gradeBadge, "NOT MEASURED")
     }
 
     func testRealMeasurementsStillGrade() {
-        let cert = KroutonRescueEngine.evaluateArchivalDiscGrade(
+        let cert = RescuePolicy.evaluateArchivalDiscGrade(
             driveModel: "D", mediaType: "M", sectorsWrittenLBA: 1, c1Rate: 0.8, c2Count: 0, jitterPercent: 6.1
         )
         XCTAssertEqual(cert.gradeBadge, "A+ ARCHIVAL MASTER")

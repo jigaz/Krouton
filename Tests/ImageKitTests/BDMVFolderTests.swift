@@ -35,26 +35,26 @@ final class BDMVFolderTests: XCTestCase {
     }
 
     func testAnAuthoredFolderPasses() {
-        XCTAssertNil(KroutonBDMVFolder.problem(root: root))
+        XCTAssertNil(BDMVFolderCheck.problem(root: root))
     }
 
     func testAFolderMissingWhatPlayersReadIsRefused() throws {
         try FileManager.default.removeItem(at: root.appendingPathComponent("BDMV/index.bdmv"))
-        XCTAssertTrue(KroutonBDMVFolder.problem(root: root)?.contains("index.bdmv") == true)
-        XCTAssertTrue(KroutonBDMVFolder.problem(root: root.deletingLastPathComponent())?.contains("no BDMV") == true)
+        XCTAssertTrue(BDMVFolderCheck.problem(root: root)?.contains("index.bdmv") == true)
+        XCTAssertTrue(BDMVFolderCheck.problem(root: root.deletingLastPathComponent())?.contains("no BDMV") == true)
     }
 
     func testEncryptedVideoIsRefused() throws {
         try stream(copyPermission: 3).write(to: root.appendingPathComponent("BDMV/STREAM/00000.m2ts"))
-        XCTAssertTrue(KroutonBDMVFolder.problem(root: root)?.contains("encrypted") == true)
+        XCTAssertTrue(BDMVFolderCheck.problem(root: root)?.contains("encrypted") == true)
     }
 
     func testHiddenFilesAndKeyFoldersStayOffTheDisc() throws {
-        XCTAssertTrue(KroutonBDMVFolder.leftOut(relativePath: "BDMV/STREAM/.DS_Store", isDirectory: false))
-        XCTAssertTrue(KroutonBDMVFolder.leftOut(relativePath: "BDMV/STREAM/._00000.m2ts", isDirectory: false))
-        XCTAssertTrue(KroutonBDMVFolder.leftOut(relativePath: "AACS", isDirectory: true))
-        XCTAssertFalse(KroutonBDMVFolder.leftOut(relativePath: "BDMV/AACS", isDirectory: true))
-        XCTAssertFalse(KroutonBDMVFolder.leftOut(relativePath: "BDMV/STREAM/00000.m2ts", isDirectory: false))
+        XCTAssertTrue(BDMVFolderCheck.leftOut(relativePath: "BDMV/STREAM/.DS_Store", isDirectory: false))
+        XCTAssertTrue(BDMVFolderCheck.leftOut(relativePath: "BDMV/STREAM/._00000.m2ts", isDirectory: false))
+        XCTAssertTrue(BDMVFolderCheck.leftOut(relativePath: "AACS", isDirectory: true))
+        XCTAssertFalse(BDMVFolderCheck.leftOut(relativePath: "BDMV/AACS", isDirectory: true))
+        XCTAssertFalse(BDMVFolderCheck.leftOut(relativePath: "BDMV/STREAM/00000.m2ts", isDirectory: false))
 
         try Data([1]).write(to: root.appendingPathComponent("BDMV/STREAM/.DS_Store"))
         try FileManager.default.createDirectory(at: root.appendingPathComponent("AACS"), withIntermediateDirectories: true)
@@ -62,7 +62,7 @@ final class BDMVFolderTests: XCTestCase {
         let image = root.deletingLastPathComponent().appendingPathComponent("disc.iso")
         let all = try KroutonUDFImageWriter.build(folder: root, output: image, label: "MOVIE", now: 1_795_000_000)
         let kept = try KroutonUDFImageWriter.build(folder: root, output: image, label: "MOVIE", now: 1_795_000_000,
-                                                   leaveOut: KroutonBDMVFolder.leftOut)
+                                                   leaveOut: BDMVFolderCheck.leftOut)
         XCTAssertEqual(all.files - kept.files, 2)
         XCTAssertEqual(all.folders - kept.folders, 1)
     }

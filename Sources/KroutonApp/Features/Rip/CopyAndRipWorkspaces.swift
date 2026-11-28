@@ -281,7 +281,7 @@ struct KroutonCopyAndRipWorkspaceView: View {
 
     var shrinkDVDVideoWorkspaceDeck: some View {
         let sourceBytes = max(store.totalStagedBytes, scannedVideoDisc?.totalBytes ?? 0)
-        let plan = KroutonVideoAuthoringEngine.planDVD9ToDVD5Shrink(mainFeatureBytes: sourceBytes, menusAndExtrasBytes: 0, preserveMenusAndExtras: store.preserveMenusAndExtras)
+        let plan = VideoDiscPlanner.planDVD9ToDVD5Shrink(mainFeatureBytes: sourceBytes, menusAndExtrasBytes: 0, preserveMenusAndExtras: store.preserveMenusAndExtras)
         return VStack(alignment: .leading, spacing: 10) {
             KroutonMasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {

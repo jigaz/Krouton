@@ -52,7 +52,7 @@ enum KroutonStorageAndReset {
     /// cache (`beginPreparingBurn`), before the coordinator counts it as burning.
     static func isBusy(_ store: KroutonStateStore) -> Bool {
         let coordinator = KroutonBurnCoordinator.shared
-        return KroutonWindowManager.shared.driveManager.isExecutingQueue
+        return WindowRouter.shared.driveController.isExecutingQueue
             || coordinator.isQueueBurning || coordinator.isSetRunning || KroutonBurnSetController.shared.isBusy
             || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
     }
@@ -125,11 +125,11 @@ enum KroutonStorageAndReset {
     /// workspace and paired servers stay.
     static func resetSettings(_ store: KroutonStateStore) {
         let syncing = KroutonCloudSettings.isOn
-        KroutonPreferences.removeAll()
+        Defaults.removeAll()
         // Keeping settings in iCloud is this Mac's choice, not a setting to reset; the copy in
         // iCloud is reset with this Mac's.
         if syncing {
-            KroutonPreferences.setLocally(true, for: .syncSettingsWithICloud)
+            Defaults.setLocally(true, for: .syncSettingsWithICloud)
             KroutonCloudSettings.resetCloudCopy()
         }
         store.appearance.resetToDefaults()
@@ -200,25 +200,25 @@ enum KroutonStorageAndReset {
 
 extension KroutonStateStore {
     /// What Settings › Notifications starts with, and what Reset Settings goes back to.
-    nonisolated static var defaultNotificationMatrix: [KroutonKitchenEventRow] {
+    nonisolated static var defaultNotificationMatrix: [NotificationEventSetting] {
         [
-            KroutonKitchenEventRow(id: "start", eventTitle: "Burn or rip started", eventSubtitle: "When a destination card starts or a rip begins", bannerEnabled: true, soundEnabled: false,
+            NotificationEventSetting(id: "start", eventTitle: "Burn or rip started", eventSubtitle: "When a destination card starts or a rip begins", bannerEnabled: true, soundEnabled: false,
                                    sound: KroutonNotificationSound(source: "spindle")),
-            KroutonKitchenEventRow(id: "done", eventTitle: "Burn or rip finished", eventSubtitle: "When a destination card or a rip finishes without error", bannerEnabled: true, soundEnabled: true,
+            NotificationEventSetting(id: "done", eventTitle: "Burn or rip finished", eventSubtitle: "When a destination card or a rip finishes without error", bannerEnabled: true, soundEnabled: true,
                                    sound: KroutonNotificationSound(source: "toaster-ding")),
-            KroutonKitchenEventRow(id: "err", eventTitle: "Burn or rip failed", eventSubtitle: "When a destination card or a rip stops with an error", bannerEnabled: true, soundEnabled: true,
+            NotificationEventSetting(id: "err", eventTitle: "Burn or rip failed", eventSubtitle: "When a destination card or a rip stops with an error", bannerEnabled: true, soundEnabled: true,
                                    sound: KroutonNotificationSound(source: "burnt-toast")),
-            KroutonKitchenEventRow(id: "swap", eventTitle: "Insert the next blank", eventSubtitle: "Auto-Load is waiting for a blank disc", bannerEnabled: true, soundEnabled: true,
+            NotificationEventSetting(id: "swap", eventTitle: "Insert the next blank", eventSubtitle: "Auto-Load is waiting for a blank disc", bannerEnabled: true, soundEnabled: true,
                                    sound: KroutonNotificationSound(source: "tray-lock")),
-            KroutonKitchenEventRow(id: "depot", eventTitle: "Depot download checked", eventSubtitle: "An image was downloaded and matched its SHA-256", bannerEnabled: true, soundEnabled: true,
+            NotificationEventSetting(id: "depot", eventTitle: "Depot download checked", eventSubtitle: "An image was downloaded and matched its SHA-256", bannerEnabled: true, soundEnabled: true,
                                    sound: KroutonNotificationSound(source: "calibration"))
         ]
     }
 
     /// One disc burner card: the queue a new workspace starts with.
-    nonisolated static var defaultDestinationQueue: [KroutonBakeBatchItem] {
+    nonisolated static var defaultDestinationQueue: [DestinationCard] {
         [
-            KroutonBakeBatchItem(
+            DestinationCard(
                 kind: .physicalBurner,
                 hardwareOrPath: "",
                 speedOrCodec: "Max Safe (Auto)",

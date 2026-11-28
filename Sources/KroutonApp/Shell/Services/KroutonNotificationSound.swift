@@ -39,7 +39,7 @@ struct KroutonNotificationSound: Hashable, Codable, Sendable {
         let id: String
         let name: String
         let symbol: String
-        let cue: KroutonAcousticCue
+        let cue: SoundCue
     }
 
     /// Krouton's own voices, synthesised in memory or shaped from a system sound.
@@ -72,15 +72,15 @@ struct KroutonNotificationSound: Hashable, Codable, Sendable {
 
     /// The cue to play. With `driveName`, each drive gets its own interval, so you can tell by ear
     /// which of several burners finished or needs a disc.
-    func cue(forDrive driveName: String? = nil) -> KroutonAcousticCue {
-        var cue: KroutonAcousticCue
+    func cue(forDrive driveName: String? = nil) -> SoundCue {
+        var cue: SoundCue
         if source.hasPrefix("system:") {
             cue = .osSound(String(source.dropFirst(7)))
         } else {
             cue = Self.voices.first { $0.id == source }?.cue ?? .success
         }
         let semitones = pitch + (driveName.map(Self.driveInterval) ?? 0)
-        cue.dsp = KroutonAcousticCue.DSPConfig(
+        cue.dsp = SoundCue.DSPConfig(
             rate: cue.dsp.rate * pow(2, semitones / 12),
             reversed: reversed ? !cue.dsp.reversed : cue.dsp.reversed,
             gain: cue.dsp.gain,
@@ -101,12 +101,12 @@ struct KroutonNotificationSound: Hashable, Codable, Sendable {
 
 // MARK: - Saved Notifications
 
-extension KroutonPreferences {
+extension Defaults {
     /// Settings › Notifications as saved: each event's banner, sound and voice. Events this version
     /// adds keep their defaults; ones it no longer has are dropped.
-    static func notificationEvents(defaults: [KroutonKitchenEventRow]) -> [KroutonKitchenEventRow] {
+    static func notificationEvents(defaults: [NotificationEventSetting]) -> [NotificationEventSetting] {
         guard let text = string(for: .notificationEvents), let data = text.data(using: .utf8),
-              let saved = try? JSONDecoder().decode([KroutonKitchenEventRow.Saved].self, from: data) else { return defaults }
+              let saved = try? JSONDecoder().decode([NotificationEventSetting.Saved].self, from: data) else { return defaults }
         let byID = Dictionary(saved.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return defaults.map { row in
             guard let mine = byID[row.id] else { return row }
@@ -118,13 +118,13 @@ extension KroutonPreferences {
         }
     }
 
-    static func saveNotificationEvents(_ rows: [KroutonKitchenEventRow]) {
-        let saved = rows.map { KroutonKitchenEventRow.Saved(id: $0.id, bannerEnabled: $0.bannerEnabled, soundEnabled: $0.soundEnabled, sound: $0.sound) }
+    static func saveNotificationEvents(_ rows: [NotificationEventSetting]) {
+        let saved = rows.map { NotificationEventSetting.Saved(id: $0.id, bannerEnabled: $0.bannerEnabled, soundEnabled: $0.soundEnabled, sound: $0.sound) }
         if let data = try? JSONEncoder().encode(saved) { set(String(decoding: data, as: UTF8.self), for: .notificationEvents) }
     }
 }
 
-extension KroutonKitchenEventRow {
+extension NotificationEventSetting {
     /// What is saved of a row; the titles come from this version.
     struct Saved: Codable {
         let id: String

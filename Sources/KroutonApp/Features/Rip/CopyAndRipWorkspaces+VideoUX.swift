@@ -53,7 +53,7 @@ extension KroutonCopyAndRipWorkspaceView {
             store.rescue.outputFolder = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
             store.rescue.imageName = activeDisc.volumeTitle.replacingOccurrences(of: "/", with: "-")
             store.rescue.retryPasses = 1
-            store.rescue.start(driveID: primarySelectedDrive?.id, driveManager: KroutonWindowManager.shared.driveManager)
+            store.rescue.start(driveID: primarySelectedDrive?.id, driveController: WindowRouter.shared.driveController)
             copyStatusBanner = "Copying every sector to \(store.rescue.imageURL.lastPathComponent) on the Desktop…"
             return
         }
@@ -84,7 +84,7 @@ extension KroutonCopyAndRipWorkspaceView {
                         tempShrinkRoot = tmp
                         let vtsIn = URL(fileURLWithPath: activeDisc.mountPath).appendingPathComponent("VIDEO_TS")
                         let vtsOut = tmp.appendingPathComponent("VIDEO_TS")
-                        _ = try KroutonVideoAuthoringEngine.executeDVD9ToDVD5ShrinkOnDisk(
+                        _ = try VideoDiscPlanner.executeDVD9ToDVD5ShrinkOnDisk(
                             sourceVideoTSDirectory: FileManager.default.fileExists(atPath: vtsIn.path) ? vtsIn : URL(fileURLWithPath: activeDisc.mountPath),
                             outputVideoTSDirectory: vtsOut,
                             preserveMenus: preserveMenus
@@ -96,7 +96,7 @@ extension KroutonCopyAndRipWorkspaceView {
                         if FileManager.default.fileExists(atPath: vtsIn.appendingPathComponent("VIDEO_TS.IFO").path) {
                             let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonDVDPlayAll_\(UUID().uuidString)")
                             tempShrinkRoot = tmp
-                            _ = try KroutonVideoAuthoringEngine.copyDVDWithoutMenus(
+                            _ = try VideoDiscPlanner.copyDVDWithoutMenus(
                                 sourceVideoTSDirectory: vtsIn,
                                 outputVideoTSDirectory: tmp.appendingPathComponent("VIDEO_TS")
                             )

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - VerifyHarness — Suite 31: Portable Core
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     /// Libraries an iPad build of Krouton would share with the Mac app. They may depend only on
     /// each other, import nothing macOS-only, and touch macOS-only symbols only inside
     /// `#if os(macOS)`. CI also compiles them for iPadOS (`.github/workflows/ci.yml`), which catches

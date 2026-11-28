@@ -144,7 +144,7 @@ extension KroutonRedBookAudioWorkspaceView {
             // 6. Analysed Red Book Length (MM:SS:FF)
             Group {
                 if let frames = track.frameCount {
-                    Text(KroutonAudioEngine.formatFramesToMMSSFF(frames))
+                    Text(RedBookAudio.formatFramesToMMSSFF(frames))
                         .kroutonReadout(emphasised: true)
                 } else if case .failed? = state {
                     Text("Unreadable").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.red)

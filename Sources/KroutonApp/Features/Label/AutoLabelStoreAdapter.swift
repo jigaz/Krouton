@@ -4,7 +4,7 @@ import OpticalCore
 import SwiftUI
 
 @MainActor
-enum AutoLabelEngine {
+enum AutoLabelStoreAdapter {
     @discardableResult
     static func generateAndApply(to store: KroutonStateStore) async -> String {
         let items: [AutoLabelInputItem] = {

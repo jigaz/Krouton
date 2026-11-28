@@ -17,7 +17,7 @@ import Security
 @MainActor
 enum KroutonCloudSettings {
     /// The settings that travel.
-    nonisolated static let syncedKeys: [KroutonPreferenceKey] = [
+    nonisolated static let syncedKeys: [DefaultsKey] = [
         .selectedAccentIndex, .harmonyEnabled, .appearanceMode, .iconWidgetStyle, .folderColorMode,
         .sidebarIconSize, .useBase10Units, .notificationEvents, .distinctDriveVoices, .menuBarStatus, .labelSuggestions, .labelPresets,
     ]
@@ -39,7 +39,7 @@ enum KroutonCloudSettings {
         return FileManager.default.ubiquityIdentityToken == nil ? .noAccount : .available
     }
 
-    static var isOn: Bool { KroutonPreferences.bool(for: .syncSettingsWithICloud) }
+    static var isOn: Bool { Defaults.bool(for: .syncSettingsWithICloud) }
 
     /// When the settings in iCloud were saved, if a Mac ever saved them.
     static var cloudSavedAt: Date? {
@@ -52,7 +52,7 @@ enum KroutonCloudSettings {
     /// Starts syncing. `useCloud` takes the settings already in iCloud (another Mac's); otherwise
     /// this Mac's settings replace them.
     static func turnOn(useCloud: Bool, store: KroutonStateStore) {
-        KroutonPreferences.set(true, for: .syncSettingsWithICloud)
+        Defaults.set(true, for: .syncSettingsWithICloud)
         NSUbiquitousKeyValueStore.default.synchronize()
         if useCloud { pull(into: store) } else { pushAll() }
         startObserving(store: store)
@@ -61,7 +61,7 @@ enum KroutonCloudSettings {
     /// Stops syncing. The settings stay as they are on this Mac, and the copy in iCloud stays for
     /// your other Macs.
     static func turnOff() {
-        KroutonPreferences.set(false, for: .syncSettingsWithICloud)
+        Defaults.set(false, for: .syncSettingsWithICloud)
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
     }
@@ -76,9 +76,9 @@ enum KroutonCloudSettings {
 
     // MARK: - Moving Values
 
-    /// Called by `KroutonPreferences.set` for every change made on this Mac.
-    nonisolated static func didChange(_ key: KroutonPreferenceKey, to value: Any?) {
-        guard syncedKeys.contains(key), KroutonPreferences.bool(for: .syncSettingsWithICloud) else { return }
+    /// Called by `Defaults.set` for every change made on this Mac.
+    nonisolated static func didChange(_ key: DefaultsKey, to value: Any?) {
+        guard syncedKeys.contains(key), Defaults.bool(for: .syncSettingsWithICloud) else { return }
         let cloud = NSUbiquitousKeyValueStore.default
         cloud.set(value, forKey: key.rawValue)
         cloud.set(Date().timeIntervalSince1970, forKey: stampKey)
@@ -88,7 +88,7 @@ enum KroutonCloudSettings {
     static func pushAll() {
         let cloud = NSUbiquitousKeyValueStore.default
         for key in syncedKeys {
-            if let value = KroutonPreferences.object(for: key) {
+            if let value = Defaults.object(for: key) {
                 cloud.set(value, forKey: key.rawValue)
             } else {
                 cloud.removeObject(forKey: key.rawValue)
@@ -105,9 +105,9 @@ enum KroutonCloudSettings {
         let cloudIsWritten = cloud.double(forKey: stampKey) > 0
         for key in syncedKeys where wanted?.contains(key.rawValue) ?? true {
             if let value = cloud.object(forKey: key.rawValue) {
-                KroutonPreferences.setLocally(value, for: key)
+                Defaults.setLocally(value, for: key)
             } else if cloudIsWritten {
-                KroutonPreferences.setLocally(nil, for: key)
+                Defaults.setLocally(nil, for: key)
             }
         }
         // Loading only fills in saved values, so start from the defaults. The settings that don't
@@ -119,7 +119,7 @@ enum KroutonCloudSettings {
         store.hydratePreferencesFromUserDefaults()
         appearance.voiceOverSpokenTelemetry = kept.0
         appearance.a11yIncreaseContrast = kept.1
-        if !KroutonPreferences.has(.appLanguage) { appearance.appLanguage = kept.2 }
+        if !Defaults.has(.appLanguage) { appearance.appLanguage = kept.2 }
     }
 
     /// Puts the copy in iCloud back to the defaults (Reset Settings, with sync on, resets every Mac).

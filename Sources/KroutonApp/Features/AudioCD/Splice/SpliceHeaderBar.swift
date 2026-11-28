@@ -19,7 +19,7 @@ struct SpliceHeaderBar: View {
     let onStepTransition: (Int) -> Void
     let onToggleFloatingWindow: () -> Void
 
-    @State private var montageState = TrackMontageWindowState.shared
+    @State private var montageState = SpliceWindowState.shared
     private var spec: KroutonTrackTransitionSpec { snapshot.spec }
 
     private var isModifiedFromDefault: Bool {

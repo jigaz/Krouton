@@ -88,7 +88,7 @@ extension KroutonMainWorkspaceView {
 
         HStack(spacing: 0) {
             if !isLeftSidebarCollapsed {
-                KroutonLeftFormatChooserColumnView(store: store, driveManager: driveManager)
+                FormatChooserColumnView(store: store, driveController: driveController)
                     .frame(width: clampedLeft)
                     .frame(maxHeight: .infinity)
                     .clipped()
@@ -107,7 +107,7 @@ extension KroutonMainWorkspaceView {
 
                 KroutonDestinationRackColumnView(
                     store: store,
-                    driveManager: driveManager,
+                    driveController: driveController,
                     primarySelectedDrive: primarySelectedDrive
                 )
                 .frame(width: clampedRight)
@@ -120,9 +120,9 @@ extension KroutonMainWorkspaceView {
         .environment(\.kroutonLayout, windowLayout ?? .regular)
         .coordinateSpace(name: "KroutonSplitSpace")
         .overlay {
-            KroutonGuidedTutorialOverlayView(
+            TutorialOverlayView(
                 store: store,
-                driveManager: driveManager,
+                driveController: driveController,
                 leftWidth: drawLeftW,
                 centerWidth: centerLiveW,
                 rightWidth: drawRightW,
@@ -201,7 +201,7 @@ extension KroutonMainWorkspaceView {
 
 struct KroutonProjectSheetModifier: ViewModifier {
     var store: KroutonStateStore
-    var driveManager: KroutonOpticalDriveBank
+    var driveController: DriveController
     var bridge = KroutonProjectDialogBridge.shared
 
     func body(content: Content) -> some View {
@@ -218,7 +218,7 @@ struct KroutonProjectSheetModifier: ViewModifier {
                 allowsMultipleSelection: false
             ) { result in
                 if case .success(let urls) = result, let url = urls.first {
-                    store.openProjectFile(at: url, driveManager: driveManager)
+                    store.openProjectFile(at: url, driveController: driveController)
                 }
             }
             .modifier(KroutonProjectDialogFolder())

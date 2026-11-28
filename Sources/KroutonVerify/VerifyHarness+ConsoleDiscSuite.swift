@@ -3,7 +3,7 @@ import OpticalCore
 
 // MARK: - VerifyHarness — Suite 35: Console Disc Identification
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyConsoleDiscSuite() {
         self.runSuite("35. Console Discs: Identified From Their Own Headers, With Honest Burn Advice") { h in
             func header(_ edits: [(Int, [UInt8])]) -> [UInt8] {

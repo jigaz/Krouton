@@ -23,7 +23,7 @@ final class DiscImageArgumentsTests: XCTestCase {
         XCTAssertFalse(KroutonDiscImageArguments.isOpticalImage(outputPath: "/tmp/disc.dmg"))
     }
 
-    func testDMGOutputHonoursCompression() {
+    func testDMGOutputHonorsCompression() {
         let compressed = KroutonDiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: true)
         let plain = KroutonDiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: false)
         XCTAssertEqual(compressed.first ?? "", "create")

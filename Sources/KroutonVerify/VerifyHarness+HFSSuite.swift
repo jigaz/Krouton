@@ -8,7 +8,7 @@ import ImageKit
 /// type/creator, a nested folder, a name that sorts by Mac rules and a name too long for HFS,
 /// then reads the image back with an independent parser (`Scripts/check-hfs-image.py`). With
 /// `KROUTON_HFS_OUT` set the image is kept, and CI mounts it with Linux's HFS driver.
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyHFSSuite() {
         self.runSuite("38. Classic HFS: Partition Map, Catalog Order, Resource Forks and Finder Info") { h in
             let fm = FileManager.default

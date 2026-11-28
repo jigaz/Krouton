@@ -18,8 +18,8 @@ public struct KroutonStatusIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let manager = KroutonWindowManager.shared
-        let items = KroutonLiveStatus.items(store: manager.store, driveManager: manager.driveManager)
+        let manager = WindowRouter.shared
+        let items = KroutonLiveStatus.items(store: manager.store, driveController: manager.driveController)
         let text: String
         if items.isEmpty {
             text = KroutonL10n.tr("Krouton isn't burning, copying or downloading anything.")
@@ -41,11 +41,11 @@ public struct KroutonEjectIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let drives = KroutonWindowManager.shared.driveManager
+        let drives = WindowRouter.shared.driveController
         guard !drives.isExecutingQueue else {
             return .result(dialog: IntentDialog(stringLiteral: KroutonL10n.tr("A burn is running, so the disc stays in. Abort it in Krouton first.")))
         }
-        guard !KroutonWindowManager.shared.store.rescue.isRunning else {
+        guard !WindowRouter.shared.store.rescue.isRunning else {
             return .result(dialog: IntentDialog(stringLiteral: KroutonL10n.tr("A disc rescue is running, so the disc stays in. Stop it in Krouton first.")))
         }
         guard let drive = drives.selectedDrive ?? drives.availableDrives.first else {

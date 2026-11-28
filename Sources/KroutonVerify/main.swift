@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Krouton Verify Executable Entry Point
 
 print("=== KROUTON ARCHITECTURE & CORE INVARIANT SUITE (krouton-verify) ===")
-var harness = KroutonTestHarness()
+var harness = VerifyHarness()
 
 harness.runVerifyArchitectureAndShellSuites()
 harness.runVerifyImageAndSectorSuites()

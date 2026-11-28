@@ -36,7 +36,7 @@ actor ScratchedDisc: KroutonSectorSource {
                 throw .unreadable("Unrecovered read error")
             }
         }
-        return range.flatMap { [UInt8](repeating: Self.pattern($0), count: KroutonSector.size) }
+        return range.flatMap { [UInt8](repeating: Self.pattern($0), count: DataSector.size) }
     }
 }
 
@@ -54,24 +54,24 @@ final class MemorySink: KroutonSectorSink {
     }
 
     func sector(_ lba: Int64) -> ArraySlice<UInt8> {
-        let start = Int(lba) * KroutonSector.size
-        return storage.withLock { $0[start..<start + KroutonSector.size] }
+        let start = Int(lba) * DataSector.size
+        return storage.withLock { $0[start..<start + DataSector.size] }
     }
 }
 
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyRescueSuite() {
         self.runSuite("34. Disc Rescue: ddrescue-Style Passes, Mapfiles and Resuming") { h in
             let dead: Set<Int64> = Set(100..<110).union([300, 450])
             let disc = ScratchedDisc(sectors: 600, dead: dead, flaky: [451: 1])
-            let sink = MemorySink(bytes: 600 * KroutonSector.size)
+            let sink = MemorySink(bytes: 600 * DataSector.size)
             let rescuer = KroutonDiscRescuer(source: disc, sink: sink, plan: KroutonRescuePlan(clusterSectors: 16, minimumSkipSectors: 8))
             let outcome = Self.blockingResult { try await rescuer.run() }
             guard case .success(let map) = outcome else {
                 h.lint(false, "The rescue must finish on a scratched disc: \(outcome)")
                 return
             }
-            let size = Int64(KroutonSector.size)
+            let size = Int64(DataSector.size)
             h.lint(map.totalBytes == 600 * size, "The map must cover the whole disc")
             h.lint(map.isComplete, "Nothing may be left untried after the passes")
             h.lint(map.bytes(.badSector) == Int64(dead.count) * size,

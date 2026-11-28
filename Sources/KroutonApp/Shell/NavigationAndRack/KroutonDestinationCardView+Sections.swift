@@ -17,21 +17,21 @@ extension KroutonDestinationCardView {
         )
 
         // This card's drive comes only from the unclaimed ones, never from another card.
-        let hasUnclaimedPhysicalBurner = driveManager.availableDrives.contains(where: { !otherUsedDriveIDs.contains($0.id) })
+        let hasUnclaimedPhysicalBurner = driveController.availableDrives.contains(where: { !otherUsedDriveIDs.contains($0.id) })
         let cardDrive: KroutonOpticalDriveInfo? = {
-            if let exact = driveManager.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
+            if let exact = driveController.availableDrives.first(where: { $0.id == item.targetDriveID && !otherUsedDriveIDs.contains($0.id) }) {
                 return exact
             }
-            return driveManager.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
+            return driveController.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) })
         }()
 
         let activeCardDriveID = (item.kind == .networkBurner) ? "network-spool-drive" : (cardDrive?.id ?? "")
 
-        let scopeTel = driveManager.telemetryForDrive(activeCardDriveID)
+        let scopeTel = driveController.telemetryForDrive(activeCardDriveID)
         let isFloatingOpen = scopeTel?.isFloatingWindowOpen ?? false
         let isInlineVisible = ((scopeTel?.isActive ?? false) || (scopeTel?.isManuallyPinnedInline ?? false)) && !isFloatingOpen
 
-        let isDriveBusy = driveManager.isExecutingQueue || (scopeTel?.isActive == true)
+        let isDriveBusy = driveController.isExecutingQueue || (scopeTel?.isActive == true)
         let canEject = (cardDrive?.isMediaPresent == true) && !isDriveBusy
         HStack(spacing: 5) {
                 if let discNum = item.spannedDiscNumber {
@@ -52,7 +52,7 @@ extension KroutonDestinationCardView {
                                 qItem.kind = kind
                                 switch kind {
                                 case .physicalBurner:
-                                    if let freeDrive = driveManager.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) }) {
+                                    if let freeDrive = driveController.availableDrives.first(where: { !otherUsedDriveIDs.contains($0.id) }) {
                                         qItem.targetDriveID = freeDrive.id
                                         qItem.hardwareOrPath = freeDrive.displayName
                                     }
@@ -69,13 +69,13 @@ extension KroutonDestinationCardView {
                                 case .audioRip:
                                     qItem.becomeAudioRip()
                                 case .videoExtract, .discPrinter, .pdfVector:
-                                    let preset = kind == .videoExtract ? KroutonBakeBatchItem.videoExtract() : KroutonBakeBatchItem.label(kind)
+                                    let preset = kind == .videoExtract ? DestinationCard.videoExtract() : DestinationCard.label(kind)
                                     qItem.targetDriveID = ""
                                     qItem.hardwareOrPath = preset.hardwareOrPath
                                     qItem.speedOrCodec = preset.speedOrCodec
                                 }
                             }
-                            store.reconcileUniqueDriveAssignments(driveManager: driveManager)
+                            store.reconcileUniqueDriveAssignments(driveController: driveController)
                         } label: {
                             HStack {
                                 if item.kind == kind { Image(systemName: "checkmark") }
@@ -115,16 +115,16 @@ extension KroutonDestinationCardView {
                     Button {
                         withAnimation(kroutonMotion(.spring(response: 0.28, dampingFraction: 0.82))) {
                             if isFloatingOpen {
-                                KroutonWindowManager.shared.closeFloatingPhaseScopeWindow(driveID: activeCardDriveID, suckIntoMiniGraph: true)
+                                WindowRouter.shared.closeFloatingPhaseScopeWindow(driveID: activeCardDriveID, suckIntoMiniGraph: true)
                             } else if isInlineVisible {
-                                driveManager.setManualInlinePin(for: activeCardDriveID, isPinned: false)
-                                if var t = driveManager.driveTelemetry[activeCardDriveID] {
+                                driveController.setManualInlinePin(for: activeCardDriveID, isPinned: false)
+                                if var t = driveController.driveTelemetry[activeCardDriveID] {
                                     t.isActive = false
-                                    driveManager.driveTelemetry[activeCardDriveID] = t
+                                    driveController.driveTelemetry[activeCardDriveID] = t
                                 }
                             } else {
-                                driveManager.setManualInlinePin(for: activeCardDriveID, isPinned: true)
-                                driveManager.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
+                                driveController.setManualInlinePin(for: activeCardDriveID, isPinned: true)
+                                driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
                             }
                         }
                     } label: {
@@ -150,7 +150,7 @@ extension KroutonDestinationCardView {
 
                     if canEject {
                         Button {
-                            driveManager.ejectDrive(id: activeCardDriveID)
+                            driveController.ejectDrive(id: activeCardDriveID)
                         } label: {
                             Group {
                                 if isRightQueueCompact {
@@ -181,7 +181,7 @@ extension KroutonDestinationCardView {
                 if store.destinationQueue.count > 1 {
                     Button {
                         store.destinationQueue.removeAll { $0.id == cardID }
-                        store.reconcileUniqueDriveAssignments(driveManager: driveManager)
+                        store.reconcileUniqueDriveAssignments(driveController: driveController)
                     } label: {
                         Image(systemName: "minus.circle.fill")
                             .foregroundStyle(.secondary)

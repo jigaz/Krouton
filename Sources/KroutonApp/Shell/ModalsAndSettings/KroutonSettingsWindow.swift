@@ -74,10 +74,10 @@ enum KroutonSettingsCategory: String, CaseIterable, Identifiable, Sendable {
 /// Each pane is in its own `KroutonSettingsWindow+*.swift` extension.
 struct KroutonSettingsWindowView: View {
     var store: KroutonStateStore
-    var driveManager: KroutonOpticalDriveBank
+    var driveController: DriveController
     var spoolClient: SpoolRemoteNodeClient = .shared
     @State var isShowingSpoolFileExporter: Bool = false
-    @State var spoolExportDocument: SpoolPlainTextFileDocument = SpoolPlainTextFileDocument(text: "")
+    @State var spoolExportDocument: PlainTextFileDocument = PlainTextFileDocument(text: "")
     @State var spoolExportDefaultFilename: String = "Krouton Burn Server Log.txt"
     @State var burnServerAddressDraft: String = ""
     @State var searchText: String = ""
@@ -95,9 +95,9 @@ struct KroutonSettingsWindowView: View {
     @State var newOffsetX: Double = 0.0
     @State var newOffsetY: Double = 0.0
 
-    init(store: KroutonStateStore, driveManager: KroutonOpticalDriveBank) {
+    init(store: KroutonStateStore, driveController: DriveController) {
         self.store = store
-        self.driveManager = driveManager
+        self.driveController = driveController
     }
 
     var trimmedSearchQuery: String {

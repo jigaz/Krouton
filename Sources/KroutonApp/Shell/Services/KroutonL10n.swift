@@ -15,6 +15,6 @@ enum KroutonL10n {
     /// Applications does. macOS reads it when the app opens, so it takes effect at the next
     /// launch. `nil` follows the system languages again.
     static func applyLanguagePreference(isoCode: String?) {
-        KroutonPreferences.set(isoCode.map { [$0] }, for: .appleLanguages)
+        Defaults.set(isoCode.map { [$0] }, for: .appleLanguages)
     }
 }

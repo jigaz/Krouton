@@ -352,7 +352,7 @@ private struct SpliceHandleOverlay: View {
 
     private func formatMMSSFF(_ seconds: Double) -> String {
         let frames = Int64((max(0.0, seconds) * 75.0).rounded())
-        return KroutonAudioEngine.formatFramesToMMSSFF(frames)
+        return RedBookAudio.formatFramesToMMSSFF(frames)
     }
 }
 

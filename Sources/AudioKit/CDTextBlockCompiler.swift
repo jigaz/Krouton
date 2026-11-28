@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - CD-Text Block Compiler
 //
-// Compiles a whole CD-Text block, unlike `KroutonAudioEngine.buildCDTextPacks`,
+// Compiles a whole CD-Text block, unlike `RedBookAudio.buildCDTextPacks`,
 // which packs one string at a time. A block is compiled as a whole, because:
 //
 //   1. All strings of one pack type (album, track 1, track 2, ...) form ONE byte

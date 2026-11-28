@@ -227,8 +227,8 @@ extension KroutonDiscLabelArtworkCanvas {
 
     static func blendColors(_ c1: Color, _ c2: Color, fraction: Double) -> Color {
         let f = max(0.0, min(1.0, fraction))
-        let (r1, g1, b1, a1) = KroutonPureColorMath.extractSRGB(c1)
-        let (r2, g2, b2, a2) = KroutonPureColorMath.extractSRGB(c2)
+        let (r1, g1, b1, a1) = ColorMath.extractSRGB(c1)
+        let (r2, g2, b2, a2) = ColorMath.extractSRGB(c2)
         return Color(
             red: Double(r1) + (Double(r2) - Double(r1)) * f,
             green: Double(g1) + (Double(g2) - Double(g1)) * f,

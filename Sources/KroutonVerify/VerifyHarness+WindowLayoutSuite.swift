@@ -8,7 +8,7 @@ import OpticalCore
 /// SwiftUI environment. This suite checks that the switch happens at exactly the widths it did
 /// before (the short labels were sized for them), that every label whose text depends on it is
 /// held to one line, and that no view goes back to taking a flag through its initializer.
-extension KroutonTestHarness {
+extension VerifyHarness {
     mutating func runVerifyWindowLayoutSuite() {
         self.runSuite("39. Window Layout: Breakpoints Carried Over, Labels Held to One Line") { h in
             Self.checkBreakpointsMatchTheOldFlags(&h)
@@ -37,7 +37,7 @@ extension KroutonTestHarness {
         }
     }
 
-    private static func checkBreakpointsMatchTheOldFlags(_ h: inout KroutonTestHarness) {
+    private static func checkBreakpointsMatchTheOldFlags(_ h: inout VerifyHarness) {
         var seed: UInt64 = 0x4B52_4F55_544F_4E21
         func nextWidth(in range: ClosedRange<Double>) -> Double {
             seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
@@ -66,7 +66,7 @@ extension KroutonTestHarness {
     }
 
     /// Dragging a splitter slowly across a breakpoint and back changes the size once each way.
-    private static func checkNoFlicker(_ h: inout KroutonTestHarness) {
+    private static func checkNoFlicker(_ h: inout VerifyHarness) {
         var layout: KroutonWindowLayout? = nil
         var changes = 0
         let down = stride(from: 700.0, through: 345.0, by: -0.5)
@@ -92,8 +92,8 @@ extension KroutonTestHarness {
 
     private static let layoutFlags = ["isCenterWorkspaceNarrow", "isRightQueueCompact", "isLeftSidebarUltraSkinny"]
 
-    private static func checkViewsReadTheEnvironment(_ h: inout KroutonTestHarness) throws {
-        let appRoot = KroutonTestHarness.repositoryRoot.appendingPathComponent("Sources/KroutonApp")
+    private static func checkViewsReadTheEnvironment(_ h: inout VerifyHarness) throws {
+        let appRoot = VerifyHarness.repositoryRoot.appendingPathComponent("Sources/KroutonApp")
         let files = FileManager.default.enumerator(at: appRoot, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
         var passedAsArgument: [String] = []

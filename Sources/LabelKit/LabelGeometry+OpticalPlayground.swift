@@ -7,7 +7,7 @@ import os
 
 // MARK: - Kaleidoscope Backgrounds
 
-extension KroutonLabelGeometryEngine {
+extension LabelGeometry {
 
     internal static let sRGBColorSpace: CGColorSpace = {
         CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()

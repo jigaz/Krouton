@@ -132,7 +132,7 @@ extension KroutonDiscLabelWorkspaceView {
             },
             set: { newCol in
                 guard store.labelTextElements.indices.contains(index) else { return }
-                let (r, g, b, a) = KroutonPureColorMath.extractSRGB(newCol)
+                let (r, g, b, a) = ColorMath.extractSRGB(newCol)
                 let nextRGBA = KroutonRGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
                 if store.labelTextElements[index].color != nextRGBA {
                     store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)

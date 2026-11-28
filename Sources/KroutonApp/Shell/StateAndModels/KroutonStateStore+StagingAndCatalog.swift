@@ -129,7 +129,7 @@ extension KroutonStateStore {
         }
         for url in compatibleURLs {
             if !stagedFiles.contains(where: { $0.url == url }) {
-                let entry = KroutonOpticalDriveBank.inspectFileOrFolder(url: url)
+                let entry = DriveController.inspectFileOrFolder(url: url)
                 stagedFiles.append(entry)
             }
         }
@@ -200,10 +200,10 @@ extension KroutonStateStore {
                 let outURL = entry.url.deletingPathExtension().appendingPathExtension(outExt)
                 do {
                     _ = try await Task.detached(priority: .userInitiated) {
-                        try DiscImageDepotOperations.convertDiskImageWithHdiutil(sourceURL: entry.url, outputURL: outURL)
+                        try DiscImageInspector.convertDiskImageWithHdiutil(sourceURL: entry.url, outputURL: outURL)
                     }.value
                     if let currentIdx = stagedFiles.firstIndex(where: { $0.id == id }) {
-                        stagedFiles[currentIdx] = KroutonOpticalDriveBank.inspectFileOrFolder(url: outURL)
+                        stagedFiles[currentIdx] = DriveController.inspectFileOrFolder(url: outURL)
                         announceForVoiceOver("Converted to \(outURL.lastPathComponent)")
                     }
                 } catch {
@@ -211,13 +211,13 @@ extension KroutonStateStore {
                 }
                 return
             }
-            let (outputURL, report) = await KroutonWindowManager.shared.driveManager.convertBinAndIsoSectorImage(sourceURL: entry.url)
+            let (outputURL, report) = await WindowRouter.shared.driveController.convertBinAndIsoSectorImage(sourceURL: entry.url)
             guard report.isSuccess, let outURL = outputURL, FileManager.default.fileExists(atPath: outURL.path) else {
                 rejectedDropNotice = report.summary
                 return
             }
             if let currentIdx = stagedFiles.firstIndex(where: { $0.id == id }) {
-                stagedFiles[currentIdx] = KroutonOpticalDriveBank.inspectFileOrFolder(url: outURL)
+                stagedFiles[currentIdx] = DriveController.inspectFileOrFolder(url: outURL)
                 announceForVoiceOver(report.title)
             }
         }
@@ -270,11 +270,11 @@ extension KroutonStateStore {
 
     func dataDiscPlan(forFormatID formatID: String) -> DiscPlan<KroutonStagedFileEntry> {
         let medium = resolvedDataDiscMedium(forFormatID: formatID)
-        return DiscSpanningEngine.planDataDiscs(stagedFiles, medium: medium)
+        return ManualDiscBreaks.planDataDiscs(stagedFiles, medium: medium)
     }
 
     func toggleDataManualDiscBreak(before entryID: UUID) {
-        DiscSpanningEngine.toggleManualDiscBreak(before: entryID, in: &stagedFiles)
+        ManualDiscBreaks.toggleManualDiscBreak(before: entryID, in: &stagedFiles)
     }
 
     func dataDiscVolumeBinding(forDisc discNumber: Int) -> Binding<String> {

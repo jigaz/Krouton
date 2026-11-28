@@ -51,7 +51,7 @@ struct KroutonAccentColorPreset: Identifiable, Hashable, Sendable {
 }
 
 /// Light, dark, or following the system. The raw values are saved, and shown as the labels.
-enum KroutonRoastAppearanceMode: String, CaseIterable, Identifiable, Sendable {
+enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
     case auto = "Auto"
     case dark = "Dark"
     case light = "Light"
@@ -76,7 +76,7 @@ enum KroutonRoastAppearanceMode: String, CaseIterable, Identifiable, Sendable {
 
 /// How icons are drawn (Settings › General › Icon & widget style), matching macOS's icon
 /// styles. Also picks the Dock icon variant. The raw values are saved, and shown as the labels.
-enum KroutonGarnishStyleMode: String, CaseIterable, Identifiable, Sendable {
+enum IconStyle: String, CaseIterable, Identifiable, Sendable {
     case defaultStyle = "Default"
     case dark = "Dark"
     case clear = "Clear"
@@ -150,7 +150,7 @@ enum KroutonStageFolderColorMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// The disc label's background template. The raw values are saved in preferences and projects.
-enum KroutonCroutonLabelStyle: String, CaseIterable, Identifiable, Sendable {
+enum LabelTemplate: String, CaseIterable, Identifiable, Sendable {
     case synthGrid     = "Synth Technical Grid"
     case vinylGrooves  = "Concentric Workspace Rings"
     case dualHalftone  = "Split-Harmony Radial"
@@ -159,7 +159,7 @@ enum KroutonCroutonLabelStyle: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// The languages offered in Settings. The raw values are saved, and shown in the picker.
-enum KroutonLanguage: String, CaseIterable, Identifiable, Sendable {
+enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case system = "System Default (Auto)"
     case english = "English (US)"
     case japanese = "日本語 (Japanese)"
@@ -194,7 +194,7 @@ enum KroutonLanguage: String, CaseIterable, Identifiable, Sendable {
 
 /// The four groups in the Format Chooser, each with its own workspace: Burn, Disc Image
 /// Depot, Copy and Label. The raw values are saved as the last category; don't change them.
-enum KroutonMasteringStation: String, CaseIterable, Identifiable, Sendable {
+enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
     case burn = "BURN"
     case depot = "DISC IMAGE DEPOT"
     case copy = "COPY"
@@ -241,7 +241,7 @@ struct KroutonDiscLabelGeometry: Identifiable, Hashable, Codable, Sendable {
 
 /// One event in Settings › Notifications (a burn finished, a disc is needed…) with its banner,
 /// sound and voice switches. `id` is the event's identifier, used to post it and to save it.
-struct KroutonKitchenEventRow: Identifiable, Hashable, Sendable {
+struct NotificationEventSetting: Identifiable, Hashable, Sendable {
     let id: String
     var eventTitle: String
     var eventSubtitle: String
@@ -256,7 +256,7 @@ struct KroutonKitchenEventRow: Identifiable, Hashable, Sendable {
 /// projects store; they're identifiers, never shown (`title` is). Two case names are older
 /// than what the cards do now: `.videoExtract` remuxes to MKV or copies MPEG (no transcode),
 /// and `.discPrinter` writes a PDF and PNG print sheet (it drives no printer).
-enum KroutonBurnDestinationKind: String, CaseIterable, Identifiable, Codable, Sendable {
+enum DestinationKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case physicalBurner = "physical-burner"
     case networkBurner = "krouton-server"
     case discImage = "disc-image"
@@ -269,7 +269,7 @@ enum KroutonBurnDestinationKind: String, CaseIterable, Identifiable, Codable, Se
     /// The values saved before 2026-11-27, which described more than Krouton does
     /// ("Video Transcode (H.265 / HEVC)" only ever remuxed; "Disc Printer (Epson ET-8550)"
     /// writes files). Read, never written.
-    private static let savedBefore20261127: [String: KroutonBurnDestinationKind] = [
+    private static let savedBefore20261127: [String: DestinationKind] = [
         "Physical Burner": .physicalBurner,
         "Network Server Burner": .networkBurner,
         "Disc Image File": .discImage,
@@ -336,9 +336,9 @@ enum KroutonBurnDestinationKind: String, CaseIterable, Identifiable, Codable, Se
 /// and its copy and pool state. Saved with sessions and projects. `speedOrCodec` and
 /// `hardwareOrPath` are text for older saved queues; use the typed accessors in
 /// `KroutonStateDomainModels+CardPresets.swift`.
-struct KroutonBakeBatchItem: Identifiable, Hashable, Codable, Sendable {
+struct DestinationCard: Identifiable, Hashable, Codable, Sendable {
     var id: UUID = UUID()
-    var kind: KroutonBurnDestinationKind
+    var kind: DestinationKind
     var targetDriveID: String = ""
     var hardwareOrPath: String
     var speedOrCodec: String
@@ -358,6 +358,6 @@ struct KroutonBakeBatchItem: Identifiable, Hashable, Codable, Sendable {
 // MARK: - Burn Pool
 
 /// A physical burner card takes tickets from the destination queue's burn pool.
-extension KroutonBakeBatchItem: KroutonPoolSlotCard {
+extension DestinationCard: BurnPoolCard {
     var isPooledBurner: Bool { kind == .physicalBurner }
 }

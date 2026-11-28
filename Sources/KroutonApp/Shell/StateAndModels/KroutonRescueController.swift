@@ -31,7 +31,7 @@ final class KroutonRescueController {
         FileManager.default.fileExists(atPath: mapURL.path) && FileManager.default.fileExists(atPath: imageURL.path)
     }
 
-    func start(driveID: String?, driveManager: KroutonOpticalDriveBank) {
+    func start(driveID: String?, driveController: DriveController) {
         guard !isRunning else { return }
         isRunning = true
         status = "Unmounting the disc and opening the drive…"
@@ -44,7 +44,7 @@ final class KroutonRescueController {
             }
             let session: KroutonMMCDeviceSession
             do throws(MMCTransportError) {
-                session = try await driveManager.openDriveForRescue(driveID: driveID)
+                session = try await driveController.openDriveForRescue(driveID: driveID)
             } catch {
                 self.status = Self.describe(error)
                 return
@@ -56,7 +56,7 @@ final class KroutonRescueController {
             switch outcome {
             case .success(let map):
                 self.show(map)
-                let bad = map.bytes(.badSector) / Int64(KroutonSector.size)
+                let bad = map.bytes(.badSector) / Int64(DataSector.size)
                 self.status = bad == 0
                     ? "Every sector was copied. The image is \(imageURL.lastPathComponent); eject the disc to use it again."
                     : "Finished with \(bad) unreadable sector\(bad == 1 ? "" : "s"), saved as zeros. Clean the disc or try another drive, then start again with the same name to retry only those."
@@ -77,7 +77,7 @@ final class KroutonRescueController {
 
     private func show(_ map: KroutonRescueMap) {
         self.map = map
-        let size = Int64(KroutonSector.size)
+        let size = Int64(DataSector.size)
         let done = ByteCountFormatter.string(fromByteCount: map.bytes(.finished), countStyle: .file)
         let total = ByteCountFormatter.string(fromByteCount: map.totalBytes, countStyle: .file)
         guard isRunning else { return }
@@ -101,7 +101,7 @@ final class KroutonRescueController {
         let saver = KroutonMapSaver(url: mapURL)
         do {
             let sectors = try await source.sectorCount()
-            let totalBytes = sectors * Int64(KroutonSector.size)
+            let totalBytes = sectors * Int64(DataSector.size)
             // The rescuer resumes only a map of this disc's size; anything else starts from zeros.
             let resuming = previous?.totalBytes == totalBytes
             let sink: any KroutonSectorSink = try KroutonImageFileSink(url: imageURL, totalBytes: totalBytes, keepingExistingData: resuming)

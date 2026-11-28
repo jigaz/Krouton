@@ -28,10 +28,10 @@ enum KroutonWidgetBridge {
     }
 
     private static func observe() {
-        let manager = KroutonWindowManager.shared
+        let manager = WindowRouter.shared
         withObservationTracking {
-            publish(KroutonLiveStatus.items(store: manager.store, driveManager: manager.driveManager),
-                    report: manager.driveManager.completionReport)
+            publish(KroutonLiveStatus.items(store: manager.store, driveController: manager.driveController),
+                    report: manager.driveController.completionReport)
         } onChange: {
             Task { @MainActor in observe() }
         }

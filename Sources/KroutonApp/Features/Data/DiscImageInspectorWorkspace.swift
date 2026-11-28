@@ -93,7 +93,7 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
 
                             Button(KroutonL10n.tr("Mount")) {
                                 do {
-                                    let vol = try DiscImageDepotOperations.mountDiskImageInFinder(url: inspectionReport?.resolvedBinURL ?? entry.url)
+                                    let vol = try DiscImageInspector.mountDiskImageInFinder(url: inspectionReport?.resolvedBinURL ?? entry.url)
                                     imageActionStatusBanner = "Mounted: \(vol)"
                                 } catch {
                                     imageActionStatusBanner = error.localizedDescription
@@ -109,8 +109,8 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
                                 imageActionStatusBanner = "Verifying \(entry.name)..."
                                 Task {
                                     let (summary, digest) = await Task.detached(priority: .userInitiated) {
-                                        (DiscImageDepotOperations.verifyDiskImageIntegrity(url: imageURL).summary,
-                                         KroutonElToritoBootInspector.computeSHA256Hex(url: hashURL))
+                                        (DiscImageInspector.verifyDiskImageIntegrity(url: imageURL).summary,
+                                         SectorInspector.computeSHA256Hex(url: hashURL))
                                     }.value
                                     computedImageSHA256 = digest ?? ""
                                     imageActionStatusBanner = digest == nil ? "\(summary). Couldn't read the image to compute its SHA-256." : summary
@@ -185,8 +185,8 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
 
                         ScrollView {
                             let dumpURL = inspectionReport?.resolvedBinURL ?? entry.url
-                            let rows = KroutonElToritoBootInspector.readSectorHexDump(url: dumpURL, lba: inspectedImageLBA)
-                            let unavailable = KroutonElToritoBootInspector.sectorDumpUnavailableReason(url: dumpURL, lba: inspectedImageLBA)
+                            let rows = SectorInspector.readSectorHexDump(url: dumpURL, lba: inspectedImageLBA)
+                            let unavailable = SectorInspector.sectorDumpUnavailableReason(url: dumpURL, lba: inspectedImageLBA)
                                 ?? "Nothing could be read at LBA \(inspectedImageLBA)."
                             Text(rows.isEmpty ? unavailable : rows.map { "\($0.offsetHex)  \($0.hexBytes)  |\($0.asciiText)|" }.joined(separator: "\n"))
                                 .font(.system(size: 10.5, design: .monospaced))
@@ -215,7 +215,7 @@ struct KroutonDiscImageInspectorWorkspaceView: View {
     }
 
     private func refreshInspection(for entry: KroutonStagedFileEntry) {
-        inspectionReport = DiscImageDepotOperations.inspectImageFile(at: entry.url)
+        inspectionReport = DiscImageInspector.inspectImageFile(at: entry.url)
     }
 
     private func conversionButtonLabel(for entry: KroutonStagedFileEntry) -> String {

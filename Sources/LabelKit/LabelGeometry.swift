@@ -47,11 +47,11 @@ public struct KroutonPolarArcGlyphPlacement: Sendable, Equatable, Identifiable {
 
 /// Label geometry: curved text, shapes, shaders, the PDF print sheet and photo adjustments (see its
 /// extensions).
-public struct KroutonLabelGeometryEngine {
+public struct LabelGeometry {
     /// The module version krouton-verify checks.
     public static let version = "0.1.0-alpha.1"
 
-    /// A copy of `KroutonRescueEngine.evaluateSectorRescue` (RescueKit), not a call to it. Only
+    /// A copy of `RescuePolicy.evaluateSectorRescue` (RescueKit), not a call to it. Only
     /// krouton-verify calls it.
     public static func evaluateSectorRescue(
         lba: Int64,
@@ -144,19 +144,19 @@ public struct KroutonLabelGeometryEngine {
 
 // These are the only reason LabelKit depends on RescueKit (open question #6).
 
-extension KroutonLabelGeometryEngine {
-    /// Calls `KroutonRescueEngine.buildOpticalRescueMap`: a fixed sample pattern, not a disc.
+extension LabelGeometry {
+    /// Calls `RescuePolicy.buildOpticalRescueMap`: a fixed sample pattern, not a disc.
     public static func buildOpticalRescueMap(
         totalSectorsLBA: Int64 = 333_000,
         scratchSeverity: Int = 0
     ) -> KroutonOpticalRescueMapSnapshot {
-        KroutonRescueEngine.buildOpticalRescueMap(
+        RescuePolicy.buildOpticalRescueMap(
             totalSectorsLBA: totalSectorsLBA,
             scratchSeverity: scratchSeverity
         )
     }
 
-    /// Calls `KroutonRescueEngine.evaluateArchivalDiscGrade`. The app passes no measurements, so
+    /// Calls `RescuePolicy.evaluateArchivalDiscGrade`. The app passes no measurements, so
     /// the result is always "NOT MEASURED".
     public static func evaluateArchivalDiscGrade(
         driveModel: String,
@@ -166,7 +166,7 @@ extension KroutonLabelGeometryEngine {
         c2Count: Int? = nil,
         jitterPercent: Double? = nil
     ) -> KroutonArchivalQualityCertificate {
-        KroutonRescueEngine.evaluateArchivalDiscGrade(
+        RescuePolicy.evaluateArchivalDiscGrade(
             driveModel: driveModel,
             mediaType: mediaType,
             sectorsWrittenLBA: sectorsWrittenLBA,
