@@ -49,6 +49,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
+| 25 | Krouton Server resource use | Mostly settled (agent/res-server); preallocation left | No hardware; a Pi to measure | Owner for a new dependency |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -330,4 +331,21 @@ without that Mac can still open a PR and let CI check it.
   - The bookmarks are not security-scoped (`FileReference`'s note): a sandboxed build needs `.withSecurityScope` on both sides.
   - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
 - **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
+
+### 25. Krouton Server resource use
+- **Status:** mostly settled (agent/res-server, 2026-11-28 resource pass). Wire, bundle and UDF output unchanged (vectors pass).
+- **Done:**
+  - **Receive path memory.** `krsp::frame::FrameDecoder` copies each read straight into the payload buffer of its frame and hands that buffer out (one copy instead of two, no `drain`). A 4 MiB extent peaked at 12 MiB per connection (an 8 MiB staging buffer that stayed allocated, plus the copy); now 4 MiB, exactly the payload. A header announcing 8 MiB that stalls costs 64 KiB. One spent extent buffer is recycled for the next, so a steady upload allocates none (musl, the Linux release builds, maps and unmaps every large buffer otherwise).
+  - **Backpressure.** The reader thread's channel is bounded (16 reads, 1 MiB): when the spool disk is slower than the network, the reader stops and TCP slows the Mac. Read buffers are pooled; the TLS plaintext buffer is reused. After 2 s of quiet a connection frees its spare buffers. Each connection's job-event queue is bounded (1024).
+  - **Wake-ups.** `drive_connection` sleeps until bytes or a job event (`JobManager::subscribe` takes a `Notify`) arrive, instead of polling every 50 ms. Linux, measured by the new end-to-end test: 1 wake-up in an idle second, against about 20. Only a pairing waiting for the operator still ticks.
+  - **Disk.** Upload progress rewrote `job.json` (two fsyncs and a rename) every 500 ms; now at most once a minute, since the file holds no progress. The per-extent fsyncs (image, then journal) stay: they are what lets the journal never claim an extent that isn't on disk.
+  - **CPU.** The binary installs ring's SHA-256 for `krsp::sha256::Sha256::digest` (every extent's leaf digest, the Merkle root, journal checksums): 261 → 1799 MB/s on x86-64 with SHA-NI; ring also uses the ARMv8 SHA2 instructions (Pi 5) and NEON assembly (Pi 4).
+  - **Mastering.** The UDF writer copies file contents with `copy_file_range` on Linux (via `io::copy`; reflinks on Btrfs/XFS). Bundle extraction lost a 1 MiB `BufWriter` per file and its `BufReader` went from 1 MiB to 64 KiB.
+  - **Build.** rustls' `logging` feature is off (no logger was installed; the `log` crate leaves the tree; binary size unchanged). The release profile was already right (opt-level 3, fat LTO, 1 codegen unit, panic=abort, stripped).
+- **Checked, left as is:** the backends don't poll drives (probes run on request, cached 10 s); `run_tool` checks cancel every 200 ms only while a burn runs; the janitor wakes hourly; worker threads wait on a condvar.
+- **Left:**
+  - **Preallocating `image.part`** (`fallocate` on Linux, `F_PREALLOCATE` on macOS). `set_len` makes a sparse file; extents arrive nearly in order (4 in flight), so ext4 and APFS allocate them contiguously anyway, and Windows' `SetEndOfFile` already reserves clusters. Doing it needs `unsafe` (forbidden in the workspace) or a new dependency such as `rustix` in the binary, behind a hook in `server-core`. **Owner decides** whether that is worth a dependency; measure fragmentation on a Pi's SD card first (`filefrag image.iso`).
+  - **A server-wide cap on in-flight bytes.** Each connection is bounded (about 1 MiB of reads, one payload up to 8 MiB, one spare), but 16 connections could hold ~270 MiB in the worst case. Only paired Macs can send extents, so it is left for now.
+  - The reader thread still allocates when the pool is empty (first reads of a connection); `verify_readback` uses two 1 MiB buffers.
+- **Answer by:** on a Pi 4 or 5, upload a 4 GB image and compare peak RSS (`/proc/<pid>/status` VmHWM) and CPU time with the previous build.
 
