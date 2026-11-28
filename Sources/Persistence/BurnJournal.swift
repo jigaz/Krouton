@@ -9,9 +9,10 @@ public struct BurnJournalRecord: Codable, Sendable, Equatable {
         case started, writingLeadIn, writingData, closing, verifying
         case succeeded, failed, cancelled
 
-        var isTerminal: Bool { self == .succeeded || self == .failed || self == .cancelled }
+        public var isTerminal: Bool { self == .succeeded || self == .failed || self == .cancelled }
     }
-    var jobID: UUID
+    /// The burn this record belongs to; every phase of one burn has the same ID.
+    public var jobID: UUID
     /// When the phase started.
     public var at: Date
     /// The phase.
@@ -20,13 +21,16 @@ public struct BurnJournalRecord: Codable, Sendable, Equatable {
     public var deviceName: String
     /// The disc, such as "CD-R, 97m15s05f".
     public var mediaDescription: String
-    /// The project being burned.
+    /// The project being burned (for a queue burn, the volume label).
     public var projectTitle: String
     /// On failure, what went wrong (for example the decoded sense code).
     public var detail: String?
+    /// True for a disc that can be erased and reused; nil in records written before 2026-11-28.
+    public var isRewritable: Bool?
 
     public init(jobID: UUID, at: Date = Date(), phase: Phase, deviceName: String,
-                mediaDescription: String, projectTitle: String, detail: String? = nil) {
+                mediaDescription: String, projectTitle: String, detail: String? = nil,
+                isRewritable: Bool? = nil) {
         self.jobID = jobID
         self.at = at
         self.phase = phase
@@ -34,8 +38,11 @@ public struct BurnJournalRecord: Codable, Sendable, Equatable {
         self.mediaDescription = mediaDescription
         self.projectTitle = projectTitle
         self.detail = detail
+        self.isRewritable = isRewritable
     }
 }
+
+// MARK: - Journal File
 
 /// An append-only, fsynced record of burn phases. After an unclean exit it tells which disc was
 /// mid-burn.
@@ -50,6 +57,7 @@ public actor BurnJournal {
     /// One JSON object per line, flushed to disk before returning. Phase changes
     /// are rare (a handful per burn), so the fsync cost does not matter.
     public func append(_ record: BurnJournalRecord) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         var line = try encoder.encode(record)
@@ -57,9 +65,16 @@ public actor BurnJournal {
         if !FileManager.default.fileExists(atPath: url.path) {
             FileManager.default.createFile(atPath: url.path, contents: nil)
         }
-        let handle = try FileHandle(forWritingTo: url)
+        let handle = try FileHandle(forUpdating: url)
         defer { try? handle.close() }
-        try handle.seekToEnd()
+        let end = try handle.seekToEnd()
+        // A crash mid-write leaves a last line without its newline; this record must not join
+        // it, or both fail to decode and the record is lost (as in BurnKit's BurnEventJournal).
+        if end > 0 {
+            try handle.seek(toOffset: end - 1)
+            if try handle.read(upToCount: 1) != Data([0x0A]) { line.insert(0x0A, at: 0) }
+            try handle.seekToEnd()
+        }
         try handle.write(contentsOf: line)
         try handle.synchronize()
     }
