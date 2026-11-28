@@ -58,7 +58,7 @@ These are still being built. Their screens are there so you can see where Krouto
 - Audio CDs on many players and drives. Krouton burns them session-at-once with CD-Text, but this hasn't been tried on many drives yet; burn one and play it before making more.
 - DVD-Audio, Video CD and Photo CD discs can't be made yet.
 - Authoring DVD or Blu-ray menus from plain video files.
-- Shrinking a dual-layer DVD onto a single-layer disc while keeping its menus. It hasn't been checked on many players yet.
+- Shrinking a dual-layer DVD onto a single-layer disc (experimental). A title with several chapters may lose them, and it hasn't been checked on many players yet.
 - AVCHD discs on players: the format follows the Blu-ray specification and libbluray reads it, but it hasn't been checked on many players yet.
 - Quality grading of a burned disc. Krouton can't run a C1/C2 error scan yet, so the burn report says the disc was not measured and the certificate can't be copied.
 - Burning .gdi images (Dreamcast GD-ROM) and compressed images (.wbfs, .rvz, .chd). Krouton names these and explains how to convert them, but can't burn them.
