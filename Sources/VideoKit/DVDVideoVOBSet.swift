@@ -112,8 +112,13 @@ struct DVDVideoVOBSet: Sendable, Equatable {
         var pending: [UInt8] = []
         while remaining > 0 {
             let want = Int(min(remaining, Int64(chunkSectors * sector)))
-            guard let data = try handle.read(upToCount: want), !data.isEmpty else {
-                throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: url.path])
+            // The pool frees each read's buffer before the next one (threads without a pool of
+            // their own would keep every chunk until the whole cell is read).
+            let data: Data = try autoreleasepool {
+                guard let data = try handle.read(upToCount: want), !data.isEmpty else {
+                    throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: url.path])
+                }
+                return data
             }
             remaining -= Int64(data.count)
             pending.append(contentsOf: data)

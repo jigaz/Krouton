@@ -73,6 +73,8 @@ public enum AVCHDAuthoring {
         // One format for the whole title: players handle a change of frame rate between play
         // items badly, so every clip is converted to the first one's.
         let format = BDMVVideoFormat.nearest(framesPerSecond: probes[0].framesPerSecond)
+        var plan = encodePlan(format: format, videoKbps: videoKbps,
+                              hardwareEncoder: VideoHardware.hasH264Encoder, hardwareDecoder: VideoHardware.hasH264Decoder)
         var clips: [BDMVClip] = []
         var doneSeconds = 0.0
         for (index, source) in sources.enumerated() {
@@ -80,14 +82,23 @@ public enum AVCHDAuthoring {
             let output = bdmv.appendingPathComponent("STREAM/\(name).m2ts")
             let span = max(probes[index].duration, 1)
             let base = doneSeconds
-            try encode(
-                ffmpeg: ffmpeg,
-                arguments: encodeArguments(source: source, output: output, format: format, videoKbps: videoKbps),
-                duration: span,
-                file: source.lastPathComponent,
-                isCancelled: isCancelled
-            ) { seconds in
-                progress(min(0.99, (base + seconds) / max(totalSeconds, 1)), "Converting \(source.lastPathComponent)")
+            // The media engine first when the plan allows it; if ffmpeg can't open it (busy,
+            // an older ffmpeg, a virtual machine), x264 converts this clip and the rest, as before.
+            while true {
+                do {
+                    try encode(
+                        ffmpeg: ffmpeg,
+                        arguments: encodeArguments(source: source, output: output, format: format, videoKbps: videoKbps, plan: plan),
+                        duration: span,
+                        file: source.lastPathComponent,
+                        isCancelled: isCancelled
+                    ) { seconds in
+                        progress(min(0.99, (base + seconds) / max(totalSeconds, 1)), "Converting \(source.lastPathComponent)")
+                    }
+                    break
+                } catch AVCHDError.encodeFailed(_, _) where plan != .software {
+                    plan = .software
+                }
             }
             doneSeconds += span
             let analysis = try M2TSAnalyzer.analyze(url: output)
@@ -120,29 +131,77 @@ public enum AVCHDAuthoring {
         return min(maxVideoKbps, kbps)
     }
 
+    // MARK: - Encoder Choice
+
+    /// Which of the Mac's engines an encode uses.
+    struct EncodePlan: Sendable, Equatable {
+        /// `h264_videotoolbox` (the media engine) instead of x264.
+        var hardwareEncode: Bool
+        /// `-hwaccel videotoolbox`: the source is decoded by the media engine where it can be.
+        var hardwareDecode: Bool
+
+        /// x264 and software decoding: what every Mac can run.
+        static let software = EncodePlan(hardwareEncode: false, hardwareDecode: false)
+    }
+
+    /// The media engine encodes only progressive formats (it can't flag frames "fake
+    /// interlaced", which 1080i at 25 and 29.97 needs) and only when the clips leave room on the
+    /// disc at the 18 Mbit/s ceiling. Then its rate limit (18 Mbit/s in every second) keeps the
+    /// size within what was planned whatever its average does, and the bit rate is high enough
+    /// that its quality matches x264's. When bits are tight, x264's better quality per bit wins.
+    static func encodePlan(format: BDMVVideoFormat, videoKbps: Int, hardwareEncoder: Bool, hardwareDecoder: Bool) -> EncodePlan {
+        EncodePlan(hardwareEncode: hardwareEncoder && !format.interlaced && videoKbps >= maxVideoKbps,
+                   hardwareDecode: hardwareDecoder)
+    }
+
     /// The ffmpeg arguments for one clip: x264 in Blu-ray-compatible mode (level 4.1, one-second
     /// GOPs, four slices, access-unit delimiters, VBV within the Blu-ray limits), AC-3 at 448 kbit/s,
     /// scaled and padded to the format's frame size, in a 192-byte-packet transport stream.
     public static func encodeArguments(source: URL, output: URL, format: BDMVVideoFormat, videoKbps: Int) -> [String] {
+        encodeArguments(source: source, output: output, format: format, videoKbps: videoKbps, plan: .software)
+    }
+
+    /// The same, for `plan`. The media engine gets High profile, level 4.1, one-second closed
+    /// GOPs, its peak capped like x264's VBV, and access-unit delimiters added by
+    /// `h264_metadata`; `-allow_sw 0` makes ffmpeg fail rather than quietly use Apple's slower
+    /// software encoder, so the caller falls back to x264.
+    static func encodeArguments(source: URL, output: URL, format: BDMVVideoFormat, videoKbps: Int, plan: EncodePlan) -> [String] {
         let keyint = Int(format.framesPerSecond.rounded())
-        var x264 = "bluray-compat=1:level=4.1:keyint=\(keyint):min-keyint=1:slices=4:aud=1:nal-hrd=vbr"
-            + ":vbv-maxrate=\(min(maxVideoKbps, videoKbps + videoKbps / 4)):vbv-bufsize=15000:b-pyramid=strict:open-gop=0"
-        if format.interlaced {
-            x264 += ":fake-interlaced=1:pic-struct=1"
-        }
+        let maxrate = min(maxVideoKbps, videoKbps + videoKbps / 4)
         let (w, h) = (format.width, format.height)
-        return [
-            "-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
+        var arguments = ["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-progress", "pipe:1", "-nostats"]
+        if plan.hardwareDecode {
+            arguments += ["-hwaccel", "videotoolbox"]
+        }
+        arguments += [
             "-i", source.path,
             "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
             "-vf", "scale=\(w):\(h):force_original_aspect_ratio=decrease,pad=\(w):\(h):(ow-iw)/2:(oh-ih)/2,setsar=1,fps=\(format.ffmpegRate),format=yuv420p",
-            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
-            "-b:v", "\(videoKbps)k", "-x264-params", x264,
+        ]
+        if plan.hardwareEncode {
+            arguments += [
+                "-c:v", "h264_videotoolbox", "-allow_sw", "0", "-profile:v", "high", "-level:v", "41",
+                "-b:v", "\(videoKbps)k", "-maxrate", "\(maxrate)k", "-g", "\(keyint)",
+                "-bsf:v", "h264_metadata=aud=insert",
+            ]
+        } else {
+            var x264 = "bluray-compat=1:level=4.1:keyint=\(keyint):min-keyint=1:slices=4:aud=1:nal-hrd=vbr"
+                + ":vbv-maxrate=\(maxrate):vbv-bufsize=15000:b-pyramid=strict:open-gop=0"
+            if format.interlaced {
+                x264 += ":fake-interlaced=1:pic-struct=1"
+            }
+            arguments += [
+                "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
+                "-b:v", "\(videoKbps)k", "-x264-params", x264,
+            ]
+        }
+        arguments += [
             "-c:a", "ac3", "-b:a", "\(audioKbps)k", "-ar", "48000",
             "-af", "aformat=channel_layouts=stereo|5.1|mono",
             "-f", "mpegts", "-mpegts_m2ts_mode", "1",
             output.path,
         ]
+        return arguments
     }
 
     // MARK: - ffprobe and ffmpeg
@@ -158,6 +217,7 @@ public enum AVCHDAuthoring {
         guard FileManager.default.isExecutableFile(atPath: ffprobe.path) else { return result }
         let process = Process()
         process.executableURL = ffprobe
+        process.qualityOfService = .userInitiated
         process.arguments = ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate:format=duration",
                              "-of", "default=noprint_wrappers=1", url.path]
         let pipe = Pipe()
@@ -179,7 +239,9 @@ public enum AVCHDAuthoring {
         return result
     }
 
-    private static func encode(
+    /// Runs one conversion, reporting seconds done from ffmpeg's `-progress` lines. At
+    /// user-initiated QoS, so the encode keeps the performance cores while the user waits.
+    static func encode(
         ffmpeg: URL,
         arguments: [String],
         duration: Double,
@@ -190,6 +252,7 @@ public enum AVCHDAuthoring {
         let process = Process()
         process.executableURL = ffmpeg
         process.arguments = arguments
+        process.qualityOfService = .userInitiated
         let out = Pipe(), err = Pipe()
         process.standardOutput = out
         process.standardError = err

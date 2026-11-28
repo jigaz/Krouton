@@ -1,0 +1,124 @@
+#if canImport(XCTest)
+import XCTest
+#endif
+import Foundation
+@testable import VideoKit
+
+// MARK: - Which Engine Encodes, and With What
+
+/// The software arguments stay byte for byte what they were; the media engine is chosen only
+/// for progressive formats with room on the disc; and, where ffmpeg and a media engine are both
+/// present, its stream is one the AVCHD files can be written from.
+final class AVCHDEncodeTests: XCTestCase {
+    private let source = URL(fileURLWithPath: "/in.mov")
+    private let output = URL(fileURLWithPath: "/out.m2ts")
+
+    func testSoftwareArgumentsAreUnchanged() {
+        let expected = [
+            "-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
+            "-i", "/in.mov",
+            "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
+            "-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p",
+            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
+            "-b:v", "15000k", "-x264-params",
+            "bluray-compat=1:level=4.1:keyint=25:min-keyint=1:slices=4:aud=1:nal-hrd=vbr:vbv-maxrate=18000:vbv-bufsize=15000"
+                + ":b-pyramid=strict:open-gop=0:fake-interlaced=1:pic-struct=1",
+            "-c:a", "ac3", "-b:a", "448k", "-ar", "48000",
+            "-af", "aformat=channel_layouts=stereo|5.1|mono",
+            "-f", "mpegts", "-mpegts_m2ts_mode", "1",
+            "/out.m2ts",
+        ]
+        XCTAssertEqual(AVCHDAuthoring.encodeArguments(source: source, output: output, format: .pal, videoKbps: 15_000), expected)
+        XCTAssertEqual(AVCHDAuthoring.encodeArguments(source: source, output: output, format: .pal, videoKbps: 15_000, plan: .software),
+                       expected)
+    }
+
+    func testHardwareArguments() {
+        let plan = AVCHDAuthoring.EncodePlan(hardwareEncode: true, hardwareDecode: true)
+        let arguments = AVCHDAuthoring.encodeArguments(source: source, output: output, format: .film, videoKbps: 18_000, plan: plan)
+        let decode = arguments.firstIndex(of: "-hwaccel") ?? .max
+        let input = arguments.firstIndex(of: "-i") ?? 0
+        XCTAssertTrue(decode < input, "-hwaccel must come before the input")
+        for pair in [["-c:v", "h264_videotoolbox"], ["-allow_sw", "0"], ["-level:v", "41"], ["-g", "24"],
+                     ["-maxrate", "18000k"], ["-bsf:v", "h264_metadata=aud=insert"]] {
+            XCTAssertTrue(zip(arguments, arguments.dropFirst()).contains { [$0, $1] == pair }, "\(pair)")
+        }
+        XCTAssertFalse(arguments.contains("libx264"))
+        XCTAssertEqual(arguments.last, "/out.m2ts")
+    }
+
+    func testEncodePlan() {
+        let full = AVCHDAuthoring.maxVideoKbps
+        XCTAssertTrue(AVCHDAuthoring.encodePlan(format: .film, videoKbps: full, hardwareEncoder: true, hardwareDecoder: true).hardwareEncode)
+        XCTAssertTrue(AVCHDAuthoring.encodePlan(format: .hd60, videoKbps: full, hardwareEncoder: true, hardwareDecoder: false).hardwareEncode)
+        // 1080i needs x264's fake-interlaced flags.
+        XCTAssertFalse(AVCHDAuthoring.encodePlan(format: .ntsc, videoKbps: full, hardwareEncoder: true, hardwareDecoder: true).hardwareEncode)
+        XCTAssertFalse(AVCHDAuthoring.encodePlan(format: .pal, videoKbps: full, hardwareEncoder: true, hardwareDecoder: true).hardwareEncode)
+        // A full disc: every bit counts, so x264.
+        XCTAssertFalse(AVCHDAuthoring.encodePlan(format: .film, videoKbps: 9_000, hardwareEncoder: true, hardwareDecoder: true).hardwareEncode)
+        XCTAssertEqual(AVCHDAuthoring.encodePlan(format: .film, videoKbps: full, hardwareEncoder: false, hardwareDecoder: false), .software)
+        XCTAssertTrue(AVCHDAuthoring.encodePlan(format: .pal, videoKbps: 9_000, hardwareEncoder: false, hardwareDecoder: true).hardwareDecode)
+    }
+
+    // MARK: - With ffmpeg
+
+    private func makeClip(_ ffmpeg: URL, in folder: URL) throws -> URL {
+        let clip = folder.appendingPathComponent("film.mp4")
+        let process = Process()
+        process.executableURL = ffmpeg
+        process.arguments = ["-y", "-nostdin", "-hide_banner", "-loglevel", "error",
+                             "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=24000/1001",
+                             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+                             "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", clip.path]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        return clip
+    }
+
+    /// The media engine's stream (skipped without ffmpeg or a hardware encoder; most CI runners
+    /// are virtual machines without one): High profile at level 4.1, access-unit delimiters,
+    /// and a key frame every second that the analyzer finds.
+    func testMediaEngineStreamIsBlurayShaped() throws {
+        guard let ffmpeg = DVDVideoIFORelinker.locateFFmpegExecutable() else { throw XCTSkip("ffmpeg isn't installed") }
+        guard VideoHardware.hasH264Encoder else { throw XCTSkip("this Mac has no hardware H.264 encoder") }
+        let folder = try DVDShrinkFixtures.temporaryFolder("AVCHDMediaEngine")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try makeClip(ffmpeg, in: folder)
+        let stream = folder.appendingPathComponent("00000.m2ts")
+        let plan = AVCHDAuthoring.EncodePlan(hardwareEncode: true, hardwareDecode: VideoHardware.hasH264Decoder)
+        try AVCHDAuthoring.encode(
+            ffmpeg: ffmpeg,
+            arguments: AVCHDAuthoring.encodeArguments(source: clip, output: stream, format: .film, videoKbps: 18_000, plan: plan),
+            duration: 3, file: clip.lastPathComponent, isCancelled: { false }) { _ in }
+
+        let analysis = try M2TSAnalyzer.analyze(url: stream)
+        XCTAssertEqual(analysis.videoCoding, 0x1B)
+        XCTAssertGreaterThanOrEqual(analysis.entryPoints.count, 3)
+        let bytes = [UInt8](try Data(contentsOf: stream))
+        let sps = try XCTUnwrap(Self.find([0, 0, 1, 0x67], in: bytes))
+        XCTAssertEqual(bytes[sps + 4], 100, "High profile")
+        XCTAssertEqual(bytes[sps + 6], 41, "level 4.1")
+        XCTAssertNotNil(Self.find([0, 0, 1, 0x09], in: bytes), "access-unit delimiters")
+    }
+
+    /// The whole pipeline on a short 23.976 clip, on whichever engine this Mac picks.
+    func testAuthorsAProgressiveClip() throws {
+        guard let ffmpeg = DVDVideoIFORelinker.locateFFmpegExecutable() else { throw XCTSkip("ffmpeg isn't installed") }
+        let folder = try DVDShrinkFixtures.temporaryFolder("AVCHDProgressive")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try makeClip(ffmpeg, in: folder)
+        let disc = try AVCHDAuthoring.author(sources: [clip], into: folder.appendingPathComponent("disc"), capacityBytes: 4_700_000_000)
+        XCTAssertEqual(disc.clips.count, 1)
+        XCTAssertEqual(disc.clips.first?.format, .film)
+        XCTAssertGreaterThan(disc.clips.first?.analysis.entryPoints.count ?? 0, 1)
+    }
+
+    private static func find(_ needle: [UInt8], in bytes: [UInt8]) -> Int? {
+        guard bytes.count >= needle.count else { return nil }
+        for i in 0...(bytes.count - needle.count) where bytes[i] == needle[0] && bytes[i..<i + needle.count].elementsEqual(needle) {
+            return i
+        }
+        return nil
+    }
+}
