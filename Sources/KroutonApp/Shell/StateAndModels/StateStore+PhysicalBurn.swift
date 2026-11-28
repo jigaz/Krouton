@@ -97,10 +97,13 @@ extension StateStore {
             countdownSeconds: autoLoadCountdownSeconds,
             onFireNextCopy: { [weak self] in
                 guard let self else { return }
-                guard let updatedItem = self.destinationQueue.first(where: { $0.id == cardID }) else {
+                guard var updatedItem = self.destinationQueue.first(where: { $0.id == cardID }) else {
                     self.preparedBurnCache.discard(cardID: cardID)
+                    driveController.endCopyRun(for: driveKey)
                     return
                 }
+                // The copies stay on the drive the run started on, even when the card may use any.
+                if updatedItem.targetDriveID.isEmpty { updatedItem.targetDriveID = driveKey }
                 self.executeSingleDestination(
                     updatedItem,
                     driveController: driveController,

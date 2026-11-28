@@ -41,6 +41,10 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
     var abortHandlers: [UUID: @MainActor () -> Void] = [:]
     /// Per drive, `abortRequestCount` when an Auto-Load copy started waiting for the bank.
     var batchWaitAbortCounts: [String: Int] = [:]
+    /// The drives with an Auto-Load multi-copy run in progress: from the first copy's end until the
+    /// last copy ends or the run is cancelled, including while a copy waits for a blank or for
+    /// the bank. Run All doesn't give these drives to another card (`isInCopyRun`).
+    public internal(set) var copyRunDriveIDs: Set<String> = []
     /// Per drive, what to call when its multi-copy run ends without its next copy starting.
     var batchCancelHandlers: [String: @MainActor () -> Void] = [:]
     /// What the running job is doing, for display.

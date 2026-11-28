@@ -30,6 +30,7 @@ extension DriveController {
         batchCancelHandlers.removeValue(forKey: key)?()
         batchCancelHandlers[key] = onCancel
         batchWaitAbortCounts.removeValue(forKey: key)
+        copyRunDriveIDs.insert(key)
 
         // 1. Eject the finished copy so the operator can drop in the next blank disc
         ejectDrive(id: key)
@@ -118,6 +119,23 @@ extension DriveController {
         batchStates[key] = state
     }
 
+    // MARK: - Copy Runs and Run All
+
+    /// True while `driveID` has an Auto-Load multi-copy run in progress: a copy waits for a
+    /// blank or the bank, or burns. Run All waits for such a drive rather than burn another
+    /// card's disc on the blank meant for the next copy.
+    public func isInCopyRun(_ driveID: String) -> Bool {
+        copyRunDriveIDs.contains(driveForID(driveID)?.id ?? driveID)
+    }
+
+    /// Called when an Auto-Load copy has ended. Ends the drive's copy run unless that copy started
+    /// waiting for the next blank (`startBatchAutoLoadMonitor`).
+    public func endCopyRun(for driveID: String) {
+        let key = driveForID(driveID)?.id ?? driveID
+        guard batchStates[key] == nil else { return }
+        copyRunDriveIDs.remove(key)
+    }
+
     /// Stops a multi-copy run on a drive.
     public func cancelBatchDuplication(for driveID: String) {
         let resolved = driveForID(driveID)
@@ -150,6 +168,7 @@ extension DriveController {
         batchCountdownTimers.removeValue(forKey: key)
         batchStates.removeValue(forKey: key)
         batchWaitAbortCounts.removeValue(forKey: key)
+        copyRunDriveIDs.remove(key)
         batchCancelHandlers.removeValue(forKey: key)?()
     }
 }
