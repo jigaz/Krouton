@@ -121,12 +121,7 @@ extension WorkspaceCommands {
                 if wm.store.selectedCategory != .burn || wm.store.activeFormatSpec().workspaceKind != .dataAndArchival {
                     selectBurnFormat(.dataHybrid)
                 }
-                let plan = wm.store.planLiveHybridDataLayout()
-                let summary = "Volume: \(plan.volumeIdentifier) | PVD LBA: \(plan.pvdSectorLBA) | UDF Anchor LBA: \(plan.udfAnchorAVDPLBA) | Total Sectors: \(plan.totalSectorsLBA)"
-                OSDesktopBridge.copyTextToClipboard(summary)
-                DispatchQueue.main.async {
-                    NotificationCenter.default.post(name: .kroutonMenuInspectHybridLBA, object: nil)
-                }
+                wm.isHybridLBALayoutSheetShown = true
             }
             .keyboardShortcut("l", modifiers: [.command, .control])
 
