@@ -20,7 +20,7 @@ use krsp::manifest::{ManifestOffer, TransferManifest};
 use krsp::pairing::{PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
 use krsp::pipeline::{SenderPhase, UploadSender};
 use krsp::sha256::Sha256;
-use server_core::clients::{ClientRecord, ClientStore};
+use server_core::clients::ClientStore;
 use server_core::config::{BackendKind, Config};
 use server_core::jobs::JobManager;
 use server_core::pairing_window::PairingWindow;
@@ -689,7 +689,12 @@ fn an_idle_connection_sleeps_until_it_times_out() {
     let pin = [0x11; 32];
     h.ctx
         .clients
-        .upsert(ClientRecord { tls_pin: pin, identity: [0x22; 32], paired_at: 1, name: "Idle Mac".into() })
+        .upsert(server_core::clients::ClientRecord {
+            tls_pin: pin,
+            identity: [0x22; 32],
+            paired_at: 1,
+            name: "Idle Mac".into(),
+        })
         .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
