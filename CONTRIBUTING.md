@@ -64,6 +64,7 @@ CI runs all of this on every pull request to `main`. `ci.yml` builds, tests and 
 - **[`PENDING_INTEGRATION.md`](PENDING_INTEGRATION.md)** lists public library types that nothing calls yet. Wiring one in, or making the case to delete it, is a self-contained task.
 - Issues labelled `good first issue` or `help wanted`.
 - For anything large, open an issue first so we can agree on the approach.
+- Questions and ideas go in [Discussions](https://github.com/jigaz/Krouton/discussions).
 
 ## 5. Rules `krouton-verify` enforces
 
