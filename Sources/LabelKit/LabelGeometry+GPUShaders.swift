@@ -32,7 +32,7 @@ extension LabelGeometry {
             let rawPts = contour.normalizedPoints
             guard rawPts.count >= 3 else { continue }
             let mapped = rawPts.map { pt in
-                NormalizedPoint(
+                LabelPoint(
                     nx: (Double(pt.x) - 0.5) * 1.35,
                     ny: (0.5 - Double(pt.y)) * 1.35
                 )
@@ -51,7 +51,7 @@ extension LabelGeometry {
         return layers
     }
 
-    static func simplifyPointsRDP(_ points: [NormalizedPoint], epsilon: Double) -> [NormalizedPoint] {
+    static func simplifyPointsRDP(_ points: [LabelPoint], epsilon: Double) -> [LabelPoint] {
         guard points.count > 2 else { return points }
         var maxDist = 0.0
         var index = 0
@@ -74,7 +74,7 @@ extension LabelGeometry {
         }
     }
 
-    private static func perpendicularDistance(_ pt: NormalizedPoint, lineStart: NormalizedPoint, lineEnd: NormalizedPoint) -> Double {
+    private static func perpendicularDistance(_ pt: LabelPoint, lineStart: LabelPoint, lineEnd: LabelPoint) -> Double {
         let dx = lineEnd.nx - lineStart.nx
         let dy = lineEnd.ny - lineStart.ny
         let mag = hypot(dx, dy)
@@ -103,7 +103,7 @@ extension LabelGeometry {
             let cosT = cos(theta)
             let sinT = sin(theta)
             let rotatedPts = baseShape.points.map { pt in
-                NormalizedPoint(
+                LabelPoint(
                     nx: pt.nx * cosT - pt.ny * sinT,
                     ny: pt.nx * sinT + pt.ny * cosT
                 )

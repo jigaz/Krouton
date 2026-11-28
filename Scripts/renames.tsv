@@ -329,7 +329,7 @@ tier	module	kind	old	new	allow	why
 4	OpticalCore	type	KroutonKaleidoscopeMirrorRig	KaleidoscopeMirrorRig	-	The module already namespaces it
 4	OpticalCore	type	KroutonGPUSeedPattern	GPUSeedPattern	-	The module already namespaces it
 4	OpticalCore	type	KroutonVectorShapeKind	VectorShapeKind	-	The module already namespaces it
-4	OpticalCore	type	KroutonNormalizedPoint	NormalizedPoint	-	The module already namespaces it
+4	OpticalCore	type	KroutonNormalizedPoint	LabelPoint	-	The module already namespaces it
 4	OpticalCore	type	KroutonLabelTextElement	LabelTextElement	-	The module already namespaces it
 4	OpticalCore	type	KroutonVectorShapeLayer	VectorShapeLayer	-	The module already namespaces it
 4	OpticalCore	type	KroutonEmbeddedLabelSpec	EmbeddedLabelSpec	string	The module already namespaces it. Its name is in krouton-verify messages, rewritten with it

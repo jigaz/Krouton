@@ -7,8 +7,8 @@ import SwiftUI
 
 struct DiscLabelArtworkCanvas: View {
     @State var activeDragTargetID: UUID?
-    @State var freehandDraftPoints: [NormalizedPoint] = []
-    var onCommitFreehandStroke: (([NormalizedPoint]) -> Void)? = nil
+    @State var freehandDraftPoints: [LabelPoint] = []
+    var onCommitFreehandStroke: (([LabelPoint]) -> Void)? = nil
     let preset: DiscLabelGeometry
     let isExportMode: Bool
     let diameterPoints: CGFloat
@@ -58,7 +58,7 @@ struct DiscLabelArtworkCanvas: View {
         showAlignmentGrid: Bool = false,
         onSelectOrDragText: ((UUID, Double, Double) -> Void)? = nil,
         onDragVectorShape: ((UUID, Double, Double) -> Void)? = nil,
-        onCommitFreehandStroke: (([NormalizedPoint]) -> Void)? = nil
+        onCommitFreehandStroke: (([LabelPoint]) -> Void)? = nil
     ) {
         self.preset = preset
         self.isExportMode = isExportMode
@@ -165,7 +165,7 @@ struct DiscLabelArtworkCanvas: View {
                     if onCommitFreehandStroke != nil {
                         let curNX = max(-0.92, min(0.92, Double(val.location.x - center.x) / halfD))
                         let curNY = max(-0.92, min(0.92, Double(val.location.y - center.y) / halfD))
-                        freehandDraftPoints.append(NormalizedPoint(nx: curNX, ny: curNY))
+                        freehandDraftPoints.append(LabelPoint(nx: curNX, ny: curNY))
                         return
                     }
                     if let onShapeDrag = onDragVectorShape, !vectorShapes.isEmpty {

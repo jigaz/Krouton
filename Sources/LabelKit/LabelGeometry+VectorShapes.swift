@@ -12,7 +12,7 @@ extension LabelGeometry {
     /// to round becomes a circle (or a hub ring), one with 4 to 6 corners a rectangle, otherwise a
     /// simplified polygon; an open stroke becomes a smoothed curve.
     public static func recognizeAndVectorizeDrawnStroke(
-        rawPoints: [NormalizedPoint],
+        rawPoints: [LabelPoint],
         autoSnapGeometry: Bool = true,
         strokeColor: RGBAColor = RGBAColor(r: 0.25, g: 0.88, b: 0.96, a: 1.0)
     ) -> VectorShapeLayer {
@@ -42,9 +42,9 @@ extension LabelGeometry {
             let aspect = min(width, height) / max(width, height)
 
             if meanRadialError < 0.22 && aspect > 0.72 {
-                let circlePts = (0..<36).map { i -> NormalizedPoint in
+                let circlePts = (0..<36).map { i -> LabelPoint in
                     let ang = Double(i) * (2.0 * Double.pi / 36.0)
-                    return NormalizedPoint(nx: cx + cos(ang) * avgR, ny: cy + sin(ang) * avgR)
+                    return LabelPoint(nx: cx + cos(ang) * avgR, ny: cy + sin(ang) * avgR)
                 }
                 let isHubRing = hypot(cx, cy) < 0.14
                 return VectorShapeLayer(
@@ -60,10 +60,10 @@ extension LabelGeometry {
             let simplified = simplifyPointsRDP(rawPoints, epsilon: diag * 0.065)
             if simplified.count >= 4 && simplified.count <= 6 {
                 let rectPts = [
-                    NormalizedPoint(nx: minX, ny: minY),
-                    NormalizedPoint(nx: maxX, ny: minY),
-                    NormalizedPoint(nx: maxX, ny: maxY),
-                    NormalizedPoint(nx: minX, ny: maxY)
+                    LabelPoint(nx: minX, ny: minY),
+                    LabelPoint(nx: maxX, ny: minY),
+                    LabelPoint(nx: maxX, ny: maxY),
+                    LabelPoint(nx: minX, ny: maxY)
                 ]
                 return VectorShapeLayer(
                     name: "Snapped Rectangle",
@@ -108,103 +108,103 @@ extension LabelGeometry {
         switch kind {
         case .line:
             let pts = [
-                NormalizedPoint(nx: centerX - radius, ny: centerY + radius),
-                NormalizedPoint(nx: centerX + radius, ny: centerY - radius)
+                LabelPoint(nx: centerX - radius, ny: centerY + radius),
+                LabelPoint(nx: centerX + radius, ny: centerY - radius)
             ]
             return VectorShapeLayer(name: "Vector Line", kind: .line, points: pts, strokeWidthPoints: 2.6, isClosed: false, strokeColor: strokeColor)
         case .curveArc:
-            let pts = (0...20).map { i -> NormalizedPoint in
+            let pts = (0...20).map { i -> LabelPoint in
                 let t = Double(i) / 20.0
                 let ang = -Double.pi * 0.85 + t * (Double.pi * 0.70)
-                return NormalizedPoint(nx: cos(ang) * 0.54, ny: sin(ang) * 0.54)
+                return LabelPoint(nx: cos(ang) * 0.54, ny: sin(ang) * 0.54)
             }
             return VectorShapeLayer(name: "Polar Curve Arc", kind: .curveArc, points: pts, strokeWidthPoints: 2.6, isClosed: false, strokeColor: strokeColor)
         case .circle:
-            let pts = (0..<36).map { i -> NormalizedPoint in
+            let pts = (0..<36).map { i -> LabelPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 36.0)
-                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return LabelPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
             return VectorShapeLayer(name: "Circle", kind: .circle, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .triangle:
-            let pts = (0..<3).map { i -> NormalizedPoint in
+            let pts = (0..<3).map { i -> LabelPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 3.0) - (Double.pi / 2.0)
-                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return LabelPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
             return VectorShapeLayer(name: "Triangle", kind: .triangle, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .pentagon:
-            let pts = (0..<5).map { i -> NormalizedPoint in
+            let pts = (0..<5).map { i -> LabelPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 5.0) - (Double.pi / 2.0)
-                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return LabelPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
             return VectorShapeLayer(name: "Pentagon", kind: .pentagon, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .diamond:
             let pts = [
-                NormalizedPoint(nx: centerX, ny: centerY - radius),
-                NormalizedPoint(nx: centerX + radius * 0.82, ny: centerY),
-                NormalizedPoint(nx: centerX, ny: centerY + radius),
-                NormalizedPoint(nx: centerX - radius * 0.82, ny: centerY)
+                LabelPoint(nx: centerX, ny: centerY - radius),
+                LabelPoint(nx: centerX + radius * 0.82, ny: centerY),
+                LabelPoint(nx: centerX, ny: centerY + radius),
+                LabelPoint(nx: centerX - radius * 0.82, ny: centerY)
             ]
             return VectorShapeLayer(name: "Diamond", kind: .diamond, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .rectangle, .roundedRect:
             let r = radius * 0.82
             let pts = [
-                NormalizedPoint(nx: centerX - r, ny: centerY - r),
-                NormalizedPoint(nx: centerX + r, ny: centerY - r),
-                NormalizedPoint(nx: centerX + r, ny: centerY + r),
-                NormalizedPoint(nx: centerX - r, ny: centerY + r)
+                LabelPoint(nx: centerX - r, ny: centerY - r),
+                LabelPoint(nx: centerX + r, ny: centerY - r),
+                LabelPoint(nx: centerX + r, ny: centerY + r),
+                LabelPoint(nx: centerX - r, ny: centerY + r)
             ]
             return VectorShapeLayer(name: kind == .roundedRect ? "Rounded Square" : "Square", kind: kind, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .capsule:
-            var pts: [NormalizedPoint] = []
+            var pts: [LabelPoint] = []
             let w = radius * 0.95, h = radius * 0.48
             for i in 0...12 {
                 let ang = -Double.pi / 2.0 + Double(i) * (Double.pi / 12.0)
-                pts.append(NormalizedPoint(nx: centerX + w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
+                pts.append(LabelPoint(nx: centerX + w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
             }
             for i in 0...12 {
                 let ang = Double.pi / 2.0 + Double(i) * (Double.pi / 12.0)
-                pts.append(NormalizedPoint(nx: centerX - w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
+                pts.append(LabelPoint(nx: centerX - w * 0.5 + cos(ang) * h, ny: centerY + sin(ang) * h))
             }
             return VectorShapeLayer(name: "Capsule Badge", kind: .capsule, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .parallelogram:
             let w = radius * 0.95, h = radius * 0.62, skew = radius * 0.32
             let pts = [
-                NormalizedPoint(nx: centerX - w + skew, ny: centerY - h),
-                NormalizedPoint(nx: centerX + w + skew, ny: centerY - h),
-                NormalizedPoint(nx: centerX + w - skew, ny: centerY + h),
-                NormalizedPoint(nx: centerX - w - skew, ny: centerY + h)
+                LabelPoint(nx: centerX - w + skew, ny: centerY - h),
+                LabelPoint(nx: centerX + w + skew, ny: centerY - h),
+                LabelPoint(nx: centerX + w - skew, ny: centerY + h),
+                LabelPoint(nx: centerX - w - skew, ny: centerY + h)
             ]
             return VectorShapeLayer(name: "Parallelogram", kind: .parallelogram, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .arrow:
             let r = radius
             let pts = [
-                NormalizedPoint(nx: centerX - r, ny: centerY - r * 0.35),
-                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.35),
-                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.80),
-                NormalizedPoint(nx: centerX + r, ny: centerY),
-                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.80),
-                NormalizedPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.35),
-                NormalizedPoint(nx: centerX - r, ny: centerY + r * 0.35)
+                LabelPoint(nx: centerX - r, ny: centerY - r * 0.35),
+                LabelPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.35),
+                LabelPoint(nx: centerX + r * 0.15, ny: centerY - r * 0.80),
+                LabelPoint(nx: centerX + r, ny: centerY),
+                LabelPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.80),
+                LabelPoint(nx: centerX + r * 0.15, ny: centerY + r * 0.35),
+                LabelPoint(nx: centerX - r, ny: centerY + r * 0.35)
             ]
             return VectorShapeLayer(name: "Arrow", kind: .arrow, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .star:
-            var pts: [NormalizedPoint] = []
+            var pts: [LabelPoint] = []
             for i in 0..<10 {
                 let r = (i % 2 == 0) ? radius : (radius * 0.42)
                 let ang = (Double(i) * Double.pi / 5.0) - (Double.pi / 2.0)
-                pts.append(NormalizedPoint(nx: centerX + cos(ang) * r, ny: centerY + sin(ang) * r))
+                pts.append(LabelPoint(nx: centerX + cos(ang) * r, ny: centerY + sin(ang) * r))
             }
             return VectorShapeLayer(name: "5-Point Star", kind: .star, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         case .concentricRing:
-            let pts = (0..<48).map { i -> NormalizedPoint in
+            let pts = (0..<48).map { i -> LabelPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 48.0)
-                return NormalizedPoint(nx: cos(ang) * 0.62, ny: sin(ang) * 0.62)
+                return LabelPoint(nx: cos(ang) * 0.62, ny: sin(ang) * 0.62)
             }
             return VectorShapeLayer(name: "Concentric Ring", kind: .concentricRing, points: pts, strokeWidthPoints: 2.0, isClosed: true, strokeColor: strokeColor)
         default:
-            let pts = (0..<6).map { i -> NormalizedPoint in
+            let pts = (0..<6).map { i -> LabelPoint in
                 let ang = Double(i) * (2.0 * Double.pi / 6.0) - (Double.pi / 2.0)
-                return NormalizedPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
+                return LabelPoint(nx: centerX + cos(ang) * radius, ny: centerY + sin(ang) * radius)
             }
             return VectorShapeLayer(name: "Hexagon", kind: .polygon, points: pts, isClosed: true, strokeColor: strokeColor, fillColor: softFill)
         }
@@ -234,7 +234,7 @@ extension LabelGeometry {
             let dy = (pt.ny - cy) * sy
             let rx = dx * cosT - dy * sinT
             let ry = dx * sinT + dy * cosT
-            return NormalizedPoint(
+            return LabelPoint(
                 nx: max(-0.98, min(0.98, cx + rx + translateX)),
                 ny: max(-0.98, min(0.98, cy + ry + translateY))
             )

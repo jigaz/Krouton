@@ -421,7 +421,7 @@ Each row drops `Krouton` and nothing else (the file rows rename files whose name
 | `KroutonKaleidoscopeMirrorRig` → `KaleidoscopeMirrorRig` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | — |
 | `KroutonGPUSeedPattern` → `GPUSeedPattern` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | — |
 | `KroutonVectorShapeKind` → `VectorShapeKind` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | — |
-| `KroutonNormalizedPoint` → `NormalizedPoint` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | — |
+| `KroutonNormalizedPoint` → `LabelPoint` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | — |
 | `KroutonLabelTextElement` → `LabelTextElement` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | — |
 | `KroutonVectorShapeLayer` → `VectorShapeLayer` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | — |
 | `KroutonEmbeddedLabelSpec` → `EmbeddedLabelSpec` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | name in verify messages or strings (rewritten); **persisted**: Codable .krut |
@@ -612,7 +612,7 @@ and KroutonVerify, 500 elsewhere):
 | File (after renames) | Lines | Split into |
 |---|---|---|
 | `KroutonApp/Shell/StateAndModels/KroutonStateDomainModels.swift` (+`CardPresets`) | 343 + 111 | `AppearanceOptions.swift` (AccentColorPreset, AppearanceMode, IconStyle, SidebarIconSize, FolderColorMode, LabelTemplate, AppLanguage), `SidebarGroup.swift`, `DepotModels.swift` (DepotCatalogItem, DepotFeedSubscription), `DiscLabelGeometry.swift`, `DestinationCard.swift` (DestinationCard, DestinationKind, NotificationEventSetting) and `DestinationCard+Presets.swift`. **Update** `VerifyHarness+SavedDestinationChecks.swift`, which opens this file by path. |
-| `OpticalCore/Models/OpticalMasteringDomainModels.swift` | 415 | `LabelDesign.swift` (RGBAColor, VectorBackgroundStyle, BackgroundAdjustments, KaleidoscopeMirrorRig, GPUSeedPattern, VectorShapeKind, NormalizedPoint, LabelTextElement, VectorShapeLayer, EmbeddedLabelSpec), `KrutProject.swift` (KrutCoreSpec, KrutSecurity, WebEndpoints), `RipAndExtractItems.swift`, `ConsoleMasteringConfig.swift` |
+| `OpticalCore/Models/OpticalMasteringDomainModels.swift` | 415 | `LabelDesign.swift` (RGBAColor, VectorBackgroundStyle, BackgroundAdjustments, KaleidoscopeMirrorRig, GPUSeedPattern, VectorShapeKind, LabelPoint, LabelTextElement, VectorShapeLayer, EmbeddedLabelSpec), `KrutProject.swift` (KrutCoreSpec, KrutSecurity, WebEndpoints), `RipAndExtractItems.swift`, `ConsoleMasteringConfig.swift` |
 | `OpticalCore/Models/OpticalSectorAndTelemetryModels.swift` | 288 | `StagedFileEntry.swift` (no sectors in it), `BurnTelemetry.swift` |
 | `OpticalCore/Models/OpticalDriveAndAudioModels.swift` | 284 | `OpticalDriveInfo.swift` (MountedDiscVolume, OpticalDriveInfo), `RedBookTrack.swift` (TrackPregapStyle, RedBookTrack, CDTextSanitizer) |
 | `OpticalCore/InspectorsAndPrep/MediaProbe.swift` (was `KroutonMediaPrepAndColorEngine.swift`) | 376 | `MediaProbe.swift`, `SectorInspector.swift`, `ColorMath.swift`. It also imports SwiftUI inside a portable-core module: check Suite 31 while there |

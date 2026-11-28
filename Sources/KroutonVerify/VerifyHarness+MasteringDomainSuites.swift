@@ -76,9 +76,9 @@ extension VerifyHarness {
         showTracklistOnDisc: true,
         stampedTracklistLines: ["01. Speak to Me", "02. Breathe (In the Air)", "03. Time"]
     )
-    let roughCirclePts = (0..<24).map { i -> NormalizedPoint in
+    let roughCirclePts = (0..<24).map { i -> LabelPoint in
         let ang = Double(i) * (2.0 * Double.pi / 24.0)
-        return NormalizedPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
+        return LabelPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
     }
     let snappedCircle = LabelGeometry.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
     h.check(snappedCircle.kind == .circle && snappedCircle.isClosed && snappedCircle.points.count == 36, "Freehand circular stroke must auto-snap to 36-vertex vector circle")

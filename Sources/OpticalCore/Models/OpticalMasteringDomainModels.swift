@@ -285,7 +285,7 @@ public enum VectorShapeKind: String, Codable, CaseIterable, Identifiable, Sendab
 
 /// A point on the label in disc radii from the centre: (0, 0) is the centre, -1 and 1 the edges,
 /// and y grows downwards.
-public struct NormalizedPoint: Codable, Hashable, Sendable {
+public struct LabelPoint: Codable, Hashable, Sendable {
     public var nx: Double
     public var ny: Double
 
@@ -345,7 +345,7 @@ public struct VectorShapeLayer: Codable, Hashable, Identifiable, Sendable {
     public var id: UUID
     public var name: String
     public var kind: VectorShapeKind
-    public var points: [NormalizedPoint]
+    public var points: [LabelPoint]
     public var strokeWidthPoints: Double
     public var isClosed: Bool
     public var strokeColor: RGBAColor
@@ -356,7 +356,7 @@ public struct VectorShapeLayer: Codable, Hashable, Identifiable, Sendable {
         id: UUID = UUID(),
         name: String,
         kind: VectorShapeKind,
-        points: [NormalizedPoint],
+        points: [LabelPoint],
         strokeWidthPoints: Double = 2.2,
         isClosed: Bool = true,
         strokeColor: RGBAColor = RGBAColor(r: 0.25, g: 0.88, b: 0.96, a: 1.0),
