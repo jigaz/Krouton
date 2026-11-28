@@ -161,8 +161,10 @@ extension SpoolRemoteNodeClient {
         tel.bufferFillPercent = clean.driveClamp * 100
         tel.totalSectorsLBA = packet.totalLba
         tel.currentSectorLBA = packet.currentLba
-        tel.samples.append(BurnTelemetrySample(progressFraction: clean.fraction, speedMultiplierX: speed,
-                                                      spindleRPM: 0, throughputKBs: speed * 1_385))
+        // Bounded: appending every packet grew the array (and its copy on each write back) for
+        // as long as the burn ran.
+        tel.appendBoundedSample(BurnTelemetrySample(progressFraction: clean.fraction, speedMultiplierX: speed,
+                                                    spindleRPM: 0, throughputKBs: speed * 1_385))
         target.store.driveTelemetry[target.key] = tel
     }
 

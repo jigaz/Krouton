@@ -49,7 +49,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
-| 25 | On-device intelligence: what else to hand to Apple's models | Partly settled (agent/res-intelligence) | Mac with Xcode 27.2; Apple Intelligence on | Owner for new features |
+| 25 | Resource use: the app, rescue, persistence and the server client | Partly settled (agent/res-app) | Mac with Instruments | Contributor |
+| 26 | On-device intelligence: what else to hand to Apple's models | Partly settled (agent/res-intelligence) | Mac with Xcode 27.2; Apple Intelligence on | Owner for new features |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -327,16 +328,33 @@ without that Mac can still open a PR and let CI check it.
   - `StagedFileEntry.sectorsLBA` rounds each file of a folder up (`measuredSectors`, filled by `inspectFileOrFolder`, saved in `.krut`) and counts a sector per directory; a folder known only by its total gets an upper bound (`itemCount` is a folder's visible files, not its subfolders).
 - **Left:**
   - Other callers still read the disk on the main actor: `AppKitBridge.application(_:open:)`, the Depot staging (`StateStore+DepotFeed.swift`), `StateStore+BurnInput.swift` and the burn path (`+DestinationExecution`, `+PhysicalBurn`, left alone while the burn-path work is open), and the Shortcuts intent.
-  - The planet photo's 720-pixel thumbnail is still made on the main actor (only the full preview moved), because `CGImage` crossing actors needs a check on the SDK in use.
+  - ~~The planet photo's 720-pixel thumbnail is still made on the main actor~~ Done in agent/res-app (question 25): `ThumbnailCache` decodes it off the main actor into a `Sendable` pixel buffer and makes the `CGImage` on the main actor, so no `CGImage` crosses actors.
   - The bookmarks are not security-scoped (`FileReference`'s note): a sandboxed build needs `.withSecurityScope` on both sides.
   - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
 - **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
 
-### 25. On-device intelligence: what else to hand to Apple's models
+### 25. Resource use: the app, rescue, persistence and the server client
+- **Status:** partly settled (agent/res-app, 2026-11-28; the owner's resource pass). Each change says what it saves; none changes what users see except to make it quicker.
+- **Done:**
+  - **Upload copies (NetworkSpool).** An extent was copied five times on its way out (read into `Data`, into a zeroed array, header+payload, `flatMap`, `Data`); now `pread` fills the payload array and `send(frames:)` appends it once into a pre-sized buffer. That is three fewer copies: about 84 MB less memory traffic per 28 MB window sent. `feedUpload` hands decoded frames to the sender (`receive(frames:)`) instead of encoding them again for a second parse. `pending` is kept reversed (`popLast`), so a 6,000-extent BD-25 no longer does an O(n) `removeFirst` per extent. Wire unchanged; Suite 27 checks the order and resend-first.
+  - **Telemetry.** Krouton Server telemetry appended a graph point per packet for the whole burn (and the write back copied it each time); `appendBoundedSample` merges points within 0.3 % and keeps at most 400.
+  - **Rescue map.** `RescueMap.mark` rebuilt and sorted the whole block list on every read; it now binary-searches the touched blocks and replaces them in place (O(log n + k) plus a memmove), checked against a byte model.
+  - **File previews.** The Finder stage decoded each staged file at full size in `body` on the main actor at every redraw (a 24 MP photo is ~96 MB decoded). `ThumbnailCache` (`NSCache`, 48 MB cost limit) decodes once per file and size with `CGImageSourceCreateThumbnailAtIndex` off the main actor; `FileThumbnailView` cancels with its cell. The Planet tool's copy uses it too.
+  - **Planet photo.** The preview (2,400 wide) and export (8,192) asked ImageIO for up to 16,384 pixels and then shrank; they now ask for the size they keep (`planetDecodeMaxPixel`, which reads the header and EXIF orientation). Peak for a 16k × 8k panorama drops from ~512 MB to ~11 MB for the preview.
+  - **Memory pressure.** `MemoryPressureRelief` (one `DispatchSource` memory-pressure source, warning and critical, started by `KroutonApp.init`) empties the previews and the prepared sound cues.
+  - **Idle cost.** `SoundCuePlayer`'s `AVAudioEngine` ran from the first cue to quit (an audio render thread and the device held open); it stops 2 s after a cue. The crossfade audition's 60 Hz timer made a `Task` per tick and wrote the playhead each time; it now ticks in place with tolerance and writes only visible steps, and its 45 s track edges decode off the main actor. Tolerance on the Krouton Server keep-alive (20 s ± 5), Run All's wait loop and the session-save debounce.
+- **Left (outside this area, reported to the lead):**
+  - `LabelKit`: `PlanetProjection.render`'s and `renderOpticalPlaygroundCGImage`'s render caches are small rings (3 images, up to 1,440² each) with no way to empty them on memory pressure; `LabelGeometry.applyAdjustments` runs in the canvas's `body` uncached. A `purgeCaches()` for `MemoryPressureRelief` to call would return up to ~25 MB.
+  - `DriveKit`: drive polling and any per-sample arrays there were not reviewed.
+- **Left (in this area):** the Finder preview cache keys on path and size, so a file changed while staged keeps its old preview until memory pressure or relaunch; an `@Observable` over-tracking audit of the progress views needs Instruments' SwiftUI template on a Mac; `ProjectFile`, the Depot feed and `SessionStore` still read their (small JSON) files whole, which is fine at their size.
+- **Answer by:** Instruments (Allocations, SwiftUI, Energy Log) on a Mac: stage a folder of large photos in the Finder stage and scroll; play a notification sound and check the audio thread goes away after it; upload a BD-25 to a server and compare the allocations per extent.
+- **Who decides:** Contributor.
+
+### 26. On-device intelligence: what else to hand to Apple's models
 - **Status:** partly settled (agent/res-intelligence, the 2026-11-28 resource pass).
 - **Known (macOS 27 / Xcode 27):** the on-device model is the same `SystemLanguageModel`, now in its third version (26.0–26.3, 26.4, 27.0), with `contextSize` and `tokenCount(for:)` since 26.4 and a 4,096-token window per session in TN3193; image attachments in prompts, Vision-backed `OCRTool` and `BarcodeReaderTool`, Dynamic Profiles and the `LanguageModel` protocol (other and server models) are new in 27. A session keeps everything in its transcript, so independent requests belong in new sessions; `prewarm(promptPrefix:)` is for when a request is expected within about a second or more. Vision adds `GenerateObjectnessBasedSaliencyImageRequest` (bounding boxes of salient objects) and tap-to-segment `GenerateIterativeSegmentationRequest` (its model is downloaded first). New in 27: the Music Understanding framework (`MusicUnderstandingSession`: rhythm, key, BS.1770 loudness, pace, song structure, instrument activity). SoundAnalysis's built-in classifier (`SNClassifySoundRequest(classifierIdentifier: .version1)` with `SNAudioFileAnalyzer`) is unchanged.
 - **Done:**
-  - `IntelligenceSessionSlot` (Shell/Services) holds the model session per feature: made and prewarmed when the label editor opens with a title Auto Label would tidy, a new session per request (no history, no leaks between discs), dropped when the editor closes and on a memory-pressure warning. Nothing loads when the setting is off, the model is unavailable, or the title doesn't need it.
+  - `IntelligenceSessionSlot` (Shell/Services) holds the model session per feature: made and prewarmed when the label editor opens with a title Auto Label would tidy, a new session per request (no history, no leaks between discs), dropped when the editor closes and on a memory-pressure warning (through `MemoryPressureRelief`, PR #57). Nothing loads when the setting is off, the model is unavailable, or the title doesn't need it.
   - `LabelSuggester`: the prompt is built by tested functions and kept to 24 items, 80 characters each, 1,400 characters in all (about 400 tokens).
   - **Tidy Titles** in the Audio CD editor (`TrackTitleTidier`): titles that are still file names lose track numbers and underscores, a shared "Artist - " and "Album - " fill the empty album fields; on every Mac. With Apple Intelligence on, all-lowercase titles get capitals, 20 per session; an answer whose words differ from the file name's is dropped. One undo step.
 - **Left (not done; value for effort, highest first):**
