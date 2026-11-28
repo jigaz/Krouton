@@ -19,12 +19,16 @@ final class SpliceAudioAuditioner {
     @ObservationIgnored private var sourceNode: AVAudioSourceNode?
     @ObservationIgnored private var mailbox: CrossfadeParameterMailbox?
     @ObservationIgnored private var displayTimer: Timer?
+    /// Reads the two tracks' edges off the main actor before playback starts.
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var activeSampleRate: Double = 44_100.0
     @ObservationIgnored private var activePreRollFrames: Int = 0
     @ObservationIgnored private var activePostRollFrames: Int = 0
     @ObservationIgnored private var latestZoneFrames: Int = 0
 
     func stop() {
+        loadTask?.cancel()
+        loadTask = nil
         displayTimer?.invalidate()
         displayTimer = nil
         engine.stop()
@@ -62,7 +66,7 @@ final class SpliceAudioAuditioner {
         spec: TrackTransitionSpec,
         suppressedAtDiscBoundary: Bool = false
     ) {
-        if isPlaying {
+        if isPlaying || loadTask != nil {
             stop()
             return
         }
@@ -71,14 +75,36 @@ final class SpliceAudioAuditioner {
         let maxOverlapWindowSec = 30.0
         let sampleRate = 44_100.0
 
-        let outgoingPCM = outgoingURL.flatMap {
-            try? Self.loadTailPCM(from: $0, tailSeconds: preRollSec + maxOverlapWindowSec, targetSampleRate: sampleRate)
-        } ?? StereoPCM(left: [], right: [])
+        // Up to 45 seconds of each track is decoded (about 16 MB of samples): off the main actor,
+        // so the window doesn't stall while it's read.
+        loadTask = Task { [weak self] in
+            let (outgoingPCM, incomingPCM) = await Task.detached(priority: .userInitiated) {
+                let outgoing = outgoingURL.flatMap {
+                    try? Self.loadTailPCM(from: $0, tailSeconds: preRollSec + maxOverlapWindowSec, targetSampleRate: sampleRate)
+                } ?? StereoPCM(left: [], right: [])
+                let incoming = incomingURL.flatMap {
+                    try? Self.loadHeadPCM(from: $0, headSeconds: maxOverlapWindowSec + postRollSec, targetSampleRate: sampleRate)
+                } ?? StereoPCM(left: [], right: [])
+                return (outgoing, incoming)
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.loadTask = nil
+            self.beginPlayback(trackID: trackID, outgoingPCM: outgoingPCM, incomingPCM: incomingPCM, spec: spec,
+                               suppressedAtDiscBoundary: suppressedAtDiscBoundary, sampleRate: sampleRate,
+                               preRollSec: preRollSec, postRollSec: postRollSec)
+        }
+    }
 
-        let incomingPCM = incomingURL.flatMap {
-            try? Self.loadHeadPCM(from: $0, headSeconds: maxOverlapWindowSec + postRollSec, targetSampleRate: sampleRate)
-        } ?? StereoPCM(left: [], right: [])
-
+    private func beginPlayback(
+        trackID: UUID?,
+        outgoingPCM: StereoPCM,
+        incomingPCM: StereoPCM,
+        spec: TrackTransitionSpec,
+        suppressedAtDiscBoundary: Bool,
+        sampleRate: Double,
+        preRollSec: Double,
+        postRollSec: Double
+    ) {
         guard outgoingPCM.frameCount > 0 || incomingPCM.frameCount > 0 else { return }
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else { return }
 
@@ -119,18 +145,26 @@ final class SpliceAudioAuditioner {
         self.playheadProgress = 0.0
         self.isPlaying = true
 
-        displayTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.isPlaying, let box = self.mailbox else { return }
-                let currentFrame = box.playheadFrame
-                let totalFrames = max(1, self.activePreRollFrames + self.latestZoneFrames + self.activePostRollFrames)
-                if currentFrame >= totalFrames {
-                    self.stop()
-                    return
-                }
-                self.playheadProgress = min(1.0, max(0.0, Double(currentFrame) / Double(totalFrames)))
-            }
+        // The timer fires on the main run loop, so the tick runs in place instead of making a
+        // Task 60 times a second; the tolerance lets macOS coalesce its wakeups with the display's.
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.advancePlayhead() }
         }
+        timer.tolerance = 1.0 / 240.0
+        displayTimer = timer
+    }
+
+    private func advancePlayhead() {
+        guard isPlaying, let box = mailbox else { return }
+        let currentFrame = box.playheadFrame
+        let totalFrames = max(1, activePreRollFrames + latestZoneFrames + activePostRollFrames)
+        if currentFrame >= totalFrames {
+            stop()
+            return
+        }
+        let progress = min(1.0, max(0.0, Double(currentFrame) / Double(totalFrames)))
+        // Only a visible step invalidates the views reading the playhead.
+        if abs(progress - playheadProgress) >= 0.001 { playheadProgress = progress }
     }
 
     // MARK: - Render Block and Decoding
