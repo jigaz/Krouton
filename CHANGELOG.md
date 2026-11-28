@@ -27,6 +27,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Krouton Server: installers and services for Linux (systemd), macOS (LaunchAgent) and Windows (a startup task running as SYSTEM); `krouton-server check` diagnoses drives, tools, space and keys.
 - Websites: krouton.app (the project site, Krouton Server guide, drive reports, privacy page, security.txt and the manual) and archive.krouton.app (an open catalogue of optical-disc standards, drivers, tools and longevity research, with mirrored copies of what may be redistributed).
 - Verification: Suite 27 (client wire format and folder bundles), Suite 29 (KRSP golden vectors shared with Rust), Suite 30 (burn-set scheduler with scripted drives), Suite 31 (portable core), Suite 32 (MMC command layer against a scripted drive).
+- Tests: `DriveKitTests` and `KroutonAppTests`: sector image conversion, burn media policy, staging, drive identifiers, Storage & Reset, notification sounds, the menu bar label, label tidying, iCloud settings and saved destination kinds, all without a drive or a window.
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed

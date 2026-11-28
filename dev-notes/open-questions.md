@@ -46,6 +46,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
+| 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -259,3 +260,9 @@ without that Mac can still open a PR and let CI check it.
 - **Known:** `CrashRecoveryController.burnJournal` (`Persistence`'s `BurnJournal`) is read at launch (`interruptedJobs()`, `SessionSnapshot.swift` about line 149) into `interruptedBurns`, and Settings › Storage & Reset offers to clear it, but no burn from the destination queue ever writes to it, and no view shows `interruptedBurns`. Only multi-disc sets journal their discs (`BurnEventJournal`, through `BurnSetController`). So the Storage & Reset text "Lets Krouton tell you about a burn a crash interrupted" describes nothing that happens today.
 - **Proposal:** record a start and an end around `BurnCoordinator.burnOnThisMac` (drive, volume, disc type, time), and after launch show interrupted ones once, with what they mean for the disc (a write-once disc is likely spoiled; a rewritable one needs erasing). Until then, change the Storage & Reset text.
 - **Who decides:** Owner, whether this waits for the single burn path (open question 11).
+
+### 22. DriveKit and KroutonApp had no unit tests
+- **Status:** partly settled (PR #44, found 2026-11-28).
+- **Done:** `Tests/DriveKitTests` and `Tests/KroutonAppTests` are new test targets (24 targets now; Suite 1 counts them). The DriveKit tests that lived in `BurnKitTests` (`DiscImageArguments`, `DriveIdentity`, `BurnMediaPolicy`, `BurnFolderStager`, `DiscReadbackVerifier`) moved to `DriveKitTests`, joined by .iso ⇄ .bin/.cue conversion (sector layout, BCD addresses, the cue text, Mode 2 Form 1, the 99:59:74 limit), media names, staged-file inspection and `soleDiscImage`. `KroutonAppTests` covers Storage & Reset's leftover folders, newest change and sizes, notification sounds saved by earlier versions and each drive's interval, the menu bar label, `LabelSuggester.needsTidying`, which settings travel to iCloud, and `DestinationKind(storedValue:)`. None needs a drive, a window or iCloud, and none reads or writes `UserDefaults`.
+- **Fixed:** `DriveController.formatHumanMediaType` checked "CDR", "DVDR" and "BDR" before the ROM names that contain them, so pressed CDs, DVDs and Blu-rays read as recordable. ROM is now checked first in each family, with tests.
+- **Left:** `Defaults` always uses `UserDefaults.standard`, and `CloudSettings` always uses `NSUbiquitousKeyValueStore.default`, so the saved-notification merge (`Defaults.notificationEvents`) and iCloud mirroring (`didChange`, `pushAll`, `pull`) can't be tested without touching real stores. A store the tests can swap in (passed in, not a `nonisolated(unsafe)` global, which Suite 1 bans) would open both. `LiveStatus.items` needs a `StateStore` and a `DriveController`, whose `init`s read preferences and poll drives; testing it wants the inputs passed as values.

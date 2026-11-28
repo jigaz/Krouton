@@ -23,7 +23,7 @@ This file provides canonical architectural context, build/verification commands,
 ## 2. 11-Target Modular Architecture
 Krouton is a native macOS optical disc mastering, extraction, bad-sector rescue, and distributed burn-pool suite written in **Swift 6** (`swift-tools-version: 6.0`, macOS 14+), built and checked with **Xcode 27.2 / Swift 6.4** (CI selects it with `Scripts/ci-select-xcode.sh` on the `xcode-27` runner image):
 
-### 11 Core Architectural Modules (`KroutonDomainIdentity.Module`, 22 SPM Targets in `Package.swift`)
+### 11 Core Architectural Modules (`KroutonDomainIdentity.Module`, 24 SPM Targets in `Package.swift`)
 1. `OpticalCore` — Pure domain models, `KroutonDomainIdentity`, 28 optical format recipes, `BurnClaimLedger`, `SpanManifest`. Zero external dependencies.
 2. `DriveKit` — Optical hardware discovery & low-level I/O. **Strictly isolated:** never import UI or networking frameworks here.
 3. `BurnKit` — `BurnSetScheduler`, `BusArbitrationState`, `BurnPowerAndBandwidthArbiter`, APFS CoW staging.
@@ -34,7 +34,7 @@ Krouton is a native macOS optical disc mastering, extraction, bad-sector rescue,
 8. `LabelKit` — 300-DPI polar disc geometry & 1:1 vector PDF print sheet engine.
 9. `NetworkSpool` — Client for **Krouton Server** (`krouton-server/`, Rust): KRSP v1 frames (`SpoolWireFrame`), Merkle manifests and the resumable `SpoolUploadSender`, pairing and session proofs (`SpoolPairing`), pinned mutual TLS (`SpoolTLS`, `SpoolServerConnection`), keys (`SpoolClientIdentity`), control messages (`SpoolControl`), folder bundles for server-side mastering (`SpoolBundleWriter`), and `SpoolRemoteNodeClient` (`burnImage`, `burnFolder`). The server side of the protocol lives only in Rust. Depends only on `OpticalCore`.
 10. `Persistence` — `SessionStore`, `RunLock` crash recovery.
-11. `KroutonApp` — the macOS app as a library, split into `Shell/` and `Features/`; `KroutonMain` (`swift run Krouton`) and the Xcode project's app target (`XcodeHost/project.yml`) both start it (plus `KroutonVerify` and 9 module test targets = 22 SPM targets total).
+11. `KroutonApp` — the macOS app as a library, split into `Shell/` and `Features/`; `KroutonMain` (`swift run Krouton`) and the Xcode project's app target (`XcodeHost/project.yml`) both start it (plus `KroutonVerify` and 11 test targets = 24 SPM targets total).
 
 ---
 
