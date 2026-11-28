@@ -15,7 +15,7 @@ struct CapacityBarView: View {
         if store.selectedCategory == .copy {
             let ssdFree = (try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())[.systemFreeSize] as? Int64) ?? 64_000_000_000
             if store.selectedCopyTaskID == .ripAudioCD {
-                let cd = MountedAudioCDReader.scanMountedAudioCD()
+                let cd = store.mountedAudioCD
                 let pcmBytes = cd?.totalPCMBytes ?? 0
                 let trkCount = cd?.tracks.count ?? 0
                 return ("EXTRACTION TARGET (LOCAL SSD)", "SSD Target", pcmBytes, max(1, ssdFree), "\(trkCount) PCM Tracks")
