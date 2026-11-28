@@ -16,7 +16,7 @@ struct DataDiscHeaderBannerView: View {
         let capBytes = disc.capacityUnits * 2048
         let usedStr = ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .file)
         let capStr = ByteCountFormatter.string(fromByteCount: capBytes, countStyle: .file)
-        let defaultLabel = ManualDiscBreaks.resolvedDiscVolumeLabel(
+        let defaultLabel = DiscVolumeMetadata.resolvedVolumeLabel(
             baseTitle: store.discVolumeTitle,
             customTitle: nil,
             discNumber: dNum,

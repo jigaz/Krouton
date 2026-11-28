@@ -20,7 +20,7 @@ extension StateStore {
             let total = max(1, plan.discs.count)
             return (1...total).map { dNum in
                 let custom = plan.discs.first(where: { $0.number == dNum })?.metadata.volumeLabel
-                return ManualDiscBreaks.resolvedDiscVolumeLabel(
+                return DiscVolumeMetadata.resolvedVolumeLabel(
                     baseTitle: discVolumeTitle,
                     customTitle: custom,
                     discNumber: dNum,
@@ -33,7 +33,7 @@ extension StateStore {
         let total = max(1, plan.discs.count)
         let fallback = (selectedFormatID == .dvdVideo) ? "DVD_VIDEO" : "KROUTON_DISC"
         return (1...total).map { dNum in
-            ManualDiscBreaks.resolvedDiscVolumeLabel(
+            DiscVolumeMetadata.resolvedVolumeLabel(
                 baseTitle: discVolumeTitle,
                 customTitle: dataDiscVolumeOverrides[dNum],
                 discNumber: dNum,
