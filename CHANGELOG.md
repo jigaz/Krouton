@@ -71,6 +71,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Video: the old AVCHD code, which guessed durations from file sizes and wrote no EP map.
 - App: the Help link to a certificate-verification page that never existed.
 - Packaging: the old `krouton-spoold` helper and the duplicate `Packaging/build-release-app.sh`.
+- Formats: reading data from earlier builds. Krouton has no installs yet, so projects, sessions, settings, the burn journal and KRSP messages have one current shape: the tolerant second read of projects and sessions (`PersistedJSON`), the pre-2026-11-27 destination kinds and card presets, old rip-format labels, session migration, optional fields kept for older files (`startsNewDisc`, `stagedFileFlags`, the label's planet and print settings, the journal's `isRewritable`, notification sound effects), `force_dvdrom_book_type` in `.krut`, and the KRSP defaults for a `submit` without `content` or a `welcome` without `fileSystems`.
 
 The versions below were internal version numbers. Neither was published as a release.
 
