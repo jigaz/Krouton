@@ -131,9 +131,10 @@ final class DriveHardwareWatcher {
         if let interest = interests.removeValue(forKey: entryID) { IOObjectRelease(interest.notification) }
     }
 
-    /// The watcher behind a callback's context pointer.
-    fileprivate nonisolated static func watcher(_ context: UnsafeMutableRawPointer?) -> DriveHardwareWatcher? {
-        guard let context else { return nil }
+    /// The watcher behind a callback's context pointer, passed as its address: a raw pointer
+    /// isn't `Sendable`, so the callbacks carry the number onto the main actor.
+    fileprivate nonisolated static func watcher(at address: UInt) -> DriveHardwareWatcher? {
+        guard let context = UnsafeMutableRawPointer(bitPattern: address) else { return nil }
         return Unmanaged<DriveHardwareWatcher>.fromOpaque(context).takeUnretainedValue()
     }
 }
@@ -160,8 +161,9 @@ private final class DriverInterest {
 // `DASessionSetDispatchQueue`), so each hops onto the main actor without waiting.
 
 private func driveDriversMatched(_ context: UnsafeMutableRawPointer?, _ iterator: io_iterator_t) {
+    let address = UInt(bitPattern: context)
     MainActor.assumeIsolated {
-        guard let watcher = DriveHardwareWatcher.watcher(context) else { return }
+        guard let watcher = DriveHardwareWatcher.watcher(at: address) else { return }
         // One callback serves both registrations; only newly matched drivers get a message
         // subscription (a terminated one can't be subscribed to).
         watcher.drain(iterator, watchingNewDrivers: iterator == watcher.firstMatchIterator)
@@ -172,8 +174,9 @@ private func driveDriversMatched(_ context: UnsafeMutableRawPointer?, _ iterator
 private func driveDriverMessage(
     _ refcon: UnsafeMutableRawPointer?, _ service: io_service_t, _ messageType: natural_t, _ argument: UnsafeMutableRawPointer?
 ) {
+    let address = UInt(bitPattern: refcon)
     MainActor.assumeIsolated {
-        guard let refcon else { return }
+        guard let refcon = UnsafeMutableRawPointer(bitPattern: address) else { return }
         let interest = Unmanaged<DriverInterest>.fromOpaque(refcon).takeUnretainedValue()
         guard let watcher = interest.watcher else { return }
         if messageType == DriveHardwareWatcher.serviceIsTerminatedMessage {
@@ -184,9 +187,11 @@ private func driveDriverMessage(
 }
 
 private func opticalDiskAppearedOrDisappeared(_ disk: DADisk, _ context: UnsafeMutableRawPointer?) {
-    MainActor.assumeIsolated { DriveHardwareWatcher.watcher(context)?.signal() }
+    let address = UInt(bitPattern: context)
+    MainActor.assumeIsolated { DriveHardwareWatcher.watcher(at: address)?.signal() }
 }
 
 private func opticalDiskDescriptionChanged(_ disk: DADisk, _ keys: CFArray, _ context: UnsafeMutableRawPointer?) {
-    MainActor.assumeIsolated { DriveHardwareWatcher.watcher(context)?.signal() }
+    let address = UInt(bitPattern: context)
+    MainActor.assumeIsolated { DriveHardwareWatcher.watcher(at: address)?.signal() }
 }
