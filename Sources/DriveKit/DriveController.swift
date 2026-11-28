@@ -13,16 +13,17 @@ import os
 
 // MARK: - Drive Controller
 
-/// The drives of this Mac and everything that runs on them: it polls DiscRecording for drives every
-/// 2 seconds, runs one burn, erase, rip or copy at a time, and publishes progress and telemetry for
-/// the UI. Only `BurnCoordinator` (BurnKit) starts a burn.
+/// The drives of this Mac and everything that runs on them: it reads DiscRecording's drives when
+/// IOKit or DiskArbitration says something changed (`DriveHardwareWatcher`), with a slow fallback
+/// poll (`DrivePollSchedule`), runs one burn, erase, rip or copy at a time, and publishes progress
+/// and telemetry for the UI. Only `BurnCoordinator` (BurnKit) starts a burn.
 @Observable
 @MainActor
 public final class DriveController: OpticalDriveControlling, DriveTelemetryStore {
     public var mediaKind: OpticalMediaKind {
         OpticalMediaKind(mediaDescription: availableDrives.first?.mediaType ?? "DVD-R")
     }
-    /// The drives found by the last poll.
+    /// The drives found by the last refresh.
     public var availableDrives: [OpticalDriveInfo] = []
     /// The drive the user picked, if any.
     public var selectedDrive: OpticalDriveInfo?
@@ -74,7 +75,16 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
     /// The report of the last job that finished.
     public var completionReport: BurnSessionReport? = nil
 
-    var pollTimer: Timer?
+    /// The next fallback refresh (`scheduleNextDrivePoll`).
+    @ObservationIgnored var pollTimer: Timer?
+    /// Tells `hardwareDidChange` when drives or discs change.
+    @ObservationIgnored var hardwareWatcher: DriveHardwareWatcher?
+    /// When the watcher last reported a change: polling is quicker for a few seconds after.
+    @ObservationIgnored var lastHardwareEvent: Date = .distantPast
+    /// Bumped on every watcher event, so mounted volumes are scanned again.
+    @ObservationIgnored var volumeScanGeneration: UInt64 = 0
+    /// Per drive, the last scan of its mounted volumes (`cachedMountedVolumes`).
+    @ObservationIgnored var mountedVolumeScans: [String: MountedVolumeScan] = [:]
     var activeBurnSession: ActiveBurnSession?
     var activeEraseSession: ActiveEraseSession?
     var burnMonitorTimer: Timer?
@@ -82,18 +92,9 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
     var jobStartTime: Date = Date()
 
     public init() {
-        startHardwarePolling()
+        startHardwareWatching()
         Task { @MainActor [weak self] in
-            self?.refreshDrives()
-        }
-    }
-
-    func startHardwarePolling() {
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self = self, !self.isExecutingQueue else { return }
-                self.refreshDrives()
-            }
+            self?.hardwareDidChange()
         }
     }
 
@@ -198,7 +199,7 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
                 var speeds: [String] = ["Max Safe (Auto)"]
 
                 if isTransition {
-                    humanState = "Reading Slot..."
+                    humanState = Self.readingSlotState
                 } else if isPresent {
                     let mediaInfo = status[DRDeviceMediaInfoKey] as? [String: Any] ?? [:]
                     let rawMediaType = mediaInfo[DRDeviceMediaTypeKey] as? String ?? "Optical Media"
@@ -241,9 +242,9 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
                     blockSpec = physics.block
                     drmStatus = mType.contains("ROM") ? "Read-Only Mastered (Check CSS/AACS)" : "Unencrypted Recordable Media"
 
-                    mountedVols = Self.scanMountedOpticalVolumes(
+                    mountedVols = cachedMountedVolumes(
+                        driveID: deviceID,
                         bsdName: bsdNode,
-                        isMediaPresent: isPresent,
                         isMediaBlank: isBlank,
                         usedBytes: usedByteCount
                     )
