@@ -75,8 +75,9 @@ fn canonical() -> Vec<(&'static str, Control)> {
         ("list_drives", Control::ListDrives),
         ("list_jobs", Control::ListJobs),
         ("pair_start", Control::PairStart { device_name: "Studio Mac".into() }),
-        ("pair_hello", Control::PairHello { hello: [0x33; 80] }),
-        ("pair_confirm", Control::PairConfirm { accepted: true }),
+        ("pair_hello", Control::PairHello { hello: [0x33; 80], signature: None }),
+        ("pair_confirm", Control::PairConfirm { accepted: true, signature: Some([0x55; 64]) }),
+        ("pair_confirm_declined", Control::PairConfirm { accepted: false, signature: None }),
         (
             "welcome",
             Control::Welcome {
@@ -108,6 +109,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
             },
         ),
         ("pair_commit", Control::PairCommit { commitment: [0x44; 32] }),
+        ("pair_reveal", Control::PairHello { hello: [0x66; 80], signature: Some([0x77; 64]) }),
         (
             "pair_result",
             Control::PairResult {

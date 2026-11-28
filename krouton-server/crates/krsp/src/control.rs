@@ -20,10 +20,15 @@
 //! operator has opened a pairing window on the server (`krouton-server pair`):
 //!
 //! ```text
-//! C→S PairStart{deviceName}   S→C PairCommit{commitment}   C→S PairHello{hello}   S→C PairHello{hello}
-//! both show the 6-digit code; C→S PairConfirm{accepted}; operator confirms on the server
+//! C→S PairStart{deviceName}   S→C PairCommit{commitment}
+//! C→S PairHello{hello}   S→C PairHello{hello, signature}   (signature: the server's identity over
+//!     the transcript hash, which covers the TLS exporter; see pairing.rs)
+//! both show the 6-digit code; C→S PairConfirm{accepted, signature}; operator confirms on the server
 //! S→C PairResult{accepted, nodeId, serverName}
 //! ```
+//!
+//! A peer that sends no signature (or a wrong one) fails the identity check, so a mismatched build
+//! is refused at that step.
 
 use crate::frame::{Frame, FrameHeader, FrameKind};
 use crate::json::{self, JsonError, Value};
@@ -291,11 +296,17 @@ pub enum Control {
     PairStart {
         device_name: String,
     },
+    /// Also server → client: the server's reveal carries its transcript signature.
     PairHello {
         hello: [u8; PAIRING_HELLO_LEN],
+        /// Ed25519 over `pairing::transcript_signature_message` (the server's; the app's hello has none,
+        /// because it is sent before the transcript is complete).
+        signature: Option<[u8; 64]>,
     },
     PairConfirm {
         accepted: bool,
+        /// The app's Ed25519 identity over the transcript (required when `accepted`).
+        signature: Option<[u8; 64]>,
     },
 
     // Server → client
@@ -414,8 +425,18 @@ impl Control {
             Self::Watch { job } | Self::Cancel { job } | Self::Accepted { job } => put("job", job.as_str().into()),
             Self::Eject { drive } => put("drive", drive.as_str().into()),
             Self::PairStart { device_name } => put("deviceName", device_name.as_str().into()),
-            Self::PairHello { hello } => put("hello", hex(hello).into()),
-            Self::PairConfirm { accepted } => put("accepted", (*accepted).into()),
+            Self::PairHello { hello, signature } => {
+                put("hello", hex(hello).into());
+                if let Some(signature) = signature {
+                    put("signature", hex(signature).into());
+                }
+            }
+            Self::PairConfirm { accepted, signature } => {
+                put("accepted", (*accepted).into());
+                if let Some(signature) = signature {
+                    put("signature", hex(signature).into());
+                }
+            }
             Self::Welcome { server_name, node_id, version, max_image_bytes, free_bytes, file_systems, drives } => {
                 put("serverName", server_name.as_str().into());
                 put("nodeId", node_id.as_str().into());
@@ -546,6 +567,15 @@ fn bytes<const N: usize>(v: &Value, key: &'static str) -> Result<[u8; N], Contro
         .ok_or(ControlError::MissingField(key))
 }
 
+/// An optional field: absent is `None`, present but invalid is an error.
+fn optional<T>(
+    v: &Value,
+    key: &'static str,
+    read: fn(&Value, &'static str) -> Result<T, ControlError>,
+) -> Result<Option<T>, ControlError> {
+    if v.get(key).is_none() { Ok(None) } else { read(v, key).map(Some) }
+}
+
 fn drive_from(v: &Value) -> Result<DriveInfo, ControlError> {
     Ok(DriveInfo {
         id: ident(v, "id")?,
@@ -613,8 +643,10 @@ impl Control {
             "listJobs" => Self::ListJobs,
             "eject" => Self::Eject { drive: ident(v, "drive")? },
             "pairStart" => Self::PairStart { device_name: text(v, "deviceName")? },
-            "pairHello" => Self::PairHello { hello: bytes(v, "hello")? },
-            "pairConfirm" => Self::PairConfirm { accepted: flag(v, "accepted")? },
+            "pairHello" => Self::PairHello { hello: bytes(v, "hello")?, signature: optional(v, "signature", bytes)? },
+            "pairConfirm" => {
+                Self::PairConfirm { accepted: flag(v, "accepted")?, signature: optional(v, "signature", bytes)? }
+            }
             "welcome" => Self::Welcome {
                 server_name: text(v, "serverName")?,
                 node_id: text(v, "nodeId")?,
@@ -720,8 +752,10 @@ mod tests {
             Control::ListJobs,
             Control::Eject { drive: "drive-1".into() },
             Control::PairStart { device_name: "Studio Mac".into() },
-            Control::PairHello { hello: [1; PAIRING_HELLO_LEN] },
-            Control::PairConfirm { accepted: true },
+            Control::PairHello { hello: [1; PAIRING_HELLO_LEN], signature: None },
+            Control::PairHello { hello: [1; PAIRING_HELLO_LEN], signature: Some([5; 64]) },
+            Control::PairConfirm { accepted: true, signature: Some([6; 64]) },
+            Control::PairConfirm { accepted: false, signature: None },
             Control::Welcome {
                 server_name: "basement".into(),
                 node_id: "cms3qugcq4mrn2xcapyo7q6ita".into(),

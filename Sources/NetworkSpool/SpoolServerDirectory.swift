@@ -1,11 +1,14 @@
 import Foundation
 import Network
 import OpticalCore
+import Security
+import os
 
 // MARK: - Paired Servers
 
-/// A Krouton Server this Mac has paired with. Only public material is stored (the server's TLS key
-/// pin and Ed25519 identity), so `UserDefaults` is an appropriate home.
+/// A Krouton Server this Mac has paired with: the TLS key pin and Ed25519 identity every burn to
+/// it trusts. `SpoolPairedServerStore` keeps the list in the keychain, where another process
+/// running as the user can't quietly rewrite it to point Krouton at a server of its choosing.
 public struct SpoolPairedServer: Codable, Sendable, Equatable, Identifiable {
     /// The server's node ID.
     public let nodeID: String
@@ -37,22 +40,137 @@ public struct SpoolPairedServer: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Saves the paired servers in `UserDefaults` as JSON.
+/// Keeps the paired servers in the keychain as one JSON item (service `app.krouton.spool`, account
+/// `paired-servers`, this device only, readable after first unlock), next to this Mac's own keys
+/// (`SpoolClientIdentity`).
 public enum SpoolPairedServerStore {
-    static let defaultsKey = "app.krouton.pairedBurnServers"
+    /// Where the list's bytes live: the keychain in the app, memory in `krouton-verify`.
+    public struct Vault: Sendable {
+        /// What reading the item found.
+        public enum Read: Sendable, Equatable {
+            /// The stored bytes.
+            case found(Data)
+            /// No item: no servers.
+            case missing
+            /// The keychain refused (locked, or another error), with its status.
+            case failed(OSStatus)
+        }
 
-    /// The saved servers; empty when there are none or they can't be read.
-    public static func load(from defaults: UserDefaults = .standard) -> [SpoolPairedServer] {
-        guard let data = defaults.data(forKey: defaultsKey),
-              let servers = try? JSONDecoder().decode([SpoolPairedServer].self, from: data) else { return [] }
-        return servers
+        let read: @Sendable () -> Read
+        let write: @Sendable (Data) -> Bool
+        let delete: @Sendable () -> Bool
+        /// True after a load that couldn't read the item: the caller's list may lack servers
+        /// that are stored, so the next save reads and merges first.
+        let unreadSinceLoad = OSAllocatedUnfairLock(initialState: false)
+
+        public init(read: @escaping @Sendable () -> Read, write: @escaping @Sendable (Data) -> Bool,
+                    delete: @escaping @Sendable () -> Bool) {
+            self.read = read
+            self.write = write
+            self.delete = delete
+        }
+
+        /// The keychain item.
+        public static let keychain = Vault(read: { SpoolPairedServerStore.readKeychain() },
+                                           write: { SpoolPairedServerStore.writeKeychain($0) },
+                                           delete: { SpoolPairedServerStore.deleteKeychain() })
     }
 
-    /// Saves `servers`, replacing the list.
-    public static func save(_ servers: [SpoolPairedServer], to defaults: UserDefaults = .standard) {
-        if let data = try? JSONEncoder().encode(servers) {
-            defaults.set(data, forKey: defaultsKey)
+    static let service = "app.krouton.spool"
+    static let account = "paired-servers"
+
+    // MARK: - Load, Save, Remove
+
+    /// The saved servers; empty when there are none or the keychain can't be read.
+    public static func load(vault: Vault = .keychain) -> [SpoolPairedServer] {
+        switch vault.read() {
+        case .found(let data):
+            vault.unreadSinceLoad.withLock { $0 = false }
+            return decode(data)
+        case .missing:
+            vault.unreadSinceLoad.withLock { $0 = false }
+            return []
+        case .failed:
+            vault.unreadSinceLoad.withLock { $0 = true }
+            return []
         }
+    }
+
+    /// Saves `servers` (see `update`).
+    /// - Returns: false if nothing was written.
+    @discardableResult
+    public static func save(_ servers: [SpoolPairedServer], vault: Vault = .keychain) -> Bool {
+        update(servers, vault: vault) != nil
+    }
+
+    /// Saves `servers` and returns the list now stored, or nil when nothing was written. After a
+    /// load that couldn't read the keychain, the stored list is read first and `servers` merged
+    /// into it (a server in `servers` replaces the stored one with its node ID); if it still can't
+    /// be read, nothing is written, so the stored list is never replaced by one made without it.
+    public static func update(_ servers: [SpoolPairedServer], vault: Vault = .keychain) -> [SpoolPairedServer]? {
+        var list = servers
+        if vault.unreadSinceLoad.withLock({ $0 }) {
+            switch vault.read() {
+            case .failed: return nil
+            case .missing: break
+            case .found(let data):
+                let ids = Set(servers.map(\.nodeID))
+                list = decode(data).filter { !ids.contains($0.nodeID) } + servers
+            }
+        }
+        guard let data = try? JSONEncoder().encode(list), vault.write(data) else { return nil }
+        vault.unreadSinceLoad.withLock { $0 = false }
+        return list
+    }
+
+    /// Forgets every paired server by deleting the item (nothing stored is meant to survive it,
+    /// so there is nothing to merge).
+    /// - Returns: false if the keychain refused.
+    @discardableResult
+    public static func removeAll(vault: Vault = .keychain) -> Bool {
+        guard vault.delete() else { return false }
+        vault.unreadSinceLoad.withLock { $0 = false }
+        return true
+    }
+
+    static func decode(_ data: Data) -> [SpoolPairedServer] {
+        (try? JSONDecoder().decode([SpoolPairedServer].self, from: data)) ?? []
+    }
+
+    // MARK: - Keychain
+
+    static var itemQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static func readKeychain() -> Vault.Read {
+        var query = itemQuery
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        switch status {
+        case errSecSuccess: return (result as? Data).map(Vault.Read.found) ?? .failed(errSecDecode)
+        case errSecItemNotFound: return .missing
+        default: return .failed(status)
+        }
+    }
+
+    static func writeKeychain(_ data: Data) -> Bool {
+        let updated = SecItemUpdate(itemQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updated == errSecSuccess { return true }
+        guard updated == errSecItemNotFound else { return false }
+        var add = itemQuery
+        add[kSecAttrLabel as String] = "Krouton Paired Burn Servers"
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        add[kSecValueData as String] = data
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func deleteKeychain() -> Bool {
+        let status = SecItemDelete(itemQuery as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
 

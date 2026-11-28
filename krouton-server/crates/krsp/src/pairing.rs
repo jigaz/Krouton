@@ -6,14 +6,25 @@
 //! cannot grind ephemeral keys until the 6-digit codes match: it gets one guess, a 1-in-a-million
 //! chance, and a mismatch is visible to both people comparing codes.
 //!
+//! The transcript is bound to the TLS session and to both identity keys:
+//!
+//! * the transcript hash covers the connection's TLS exporter (`identity::EXPORTER_LABEL`, no
+//!   context, 32 bytes: the same secret the session proof signs), so a relay between two TLS
+//!   sessions ends up with two different codes;
+//! * each side signs `"krouton-spool-pairing-v1|" ‖ role ‖ "|" ‖ transcript hash` with its
+//!   Ed25519 identity, and the other side verifies it against the identity key in the hello before
+//!   accepting. Without it a client could present another Mac's identity key and take over that
+//!   Mac's record (and its jobs) once the operator confirmed the code.
+//!
 //! The elliptic-curve parts (X25519 agreement, Ed25519 identities) live in the binary crate; this
-//! module is the transcript, commitment and key derivation, pinned by the golden vectors.
+//! module is the transcript, commitment and key derivation, pinned by `Vectors/krsp-pairing-v1.txt`.
 
 use crate::control::PAIRING_HELLO_LEN;
 use crate::sha256::Sha256;
 
 const COMMIT_LABEL: &[u8] = b"krouton-spool-commit-v1";
 const TRANSCRIPT_LABEL: &[u8] = b"krouton-spool-pairing-v1";
+const SIGNATURE_PREFIX: &[u8] = b"krouton-spool-pairing-v1|";
 
 /// `identity (Ed25519, 32) ‖ ephemeral (X25519, 32) ‖ nonce (16)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,10 +64,19 @@ pub fn commitment(hello: &PairingHello) -> [u8; 32] {
     Sha256::digest(&[COMMIT_LABEL, &hello.encode()])
 }
 
-/// `SHA256("krouton-spool-pairing-v1" ‖ initiator hello ‖ responder hello)`, the HKDF salt.
+/// `SHA256("krouton-spool-pairing-v1" ‖ TLS exporter ‖ initiator hello ‖ responder hello)`: the
+/// transcript hash, used as the HKDF salt and signed by both identities.
 #[must_use]
-pub fn transcript_salt(initiator: &PairingHello, responder: &PairingHello) -> [u8; 32] {
-    Sha256::digest(&[TRANSCRIPT_LABEL, &initiator.encode(), &responder.encode()])
+pub fn transcript_salt(exporter: &[u8; 32], initiator: &PairingHello, responder: &PairingHello) -> [u8; 32] {
+    Sha256::digest(&[TRANSCRIPT_LABEL, exporter, &initiator.encode(), &responder.encode()])
+}
+
+/// `"krouton-spool-pairing-v1|" ‖ role ‖ "|" ‖ transcript hash`, what each side signs with its
+/// Ed25519 identity (`identity::ROLE_NODE` for the server, `ROLE_WORKSTATION` for the app). The
+/// role stops one side's signature being reflected back as the other's.
+#[must_use]
+pub fn transcript_signature_message(transcript: &[u8; 32], role: &str) -> Vec<u8> {
+    [SIGNATURE_PREFIX, role.as_bytes(), b"|", transcript].concat()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

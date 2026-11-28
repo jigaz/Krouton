@@ -13,7 +13,7 @@ extension VerifyHarness {
         let lines = ((try? String(contentsOf: url, encoding: .utf8)) ?? "")
             .components(separatedBy: .newlines)
             .filter { !$0.hasPrefix("#") && $0.contains(" = ") }
-        h.check(lines.count >= 21, "Control vectors must load (\(url.lastPathComponent)) and cover every message type")
+        h.check(lines.count >= 25, "Control vectors must load (\(url.lastPathComponent)) and cover every message type")
         var allRoundTrip = true
         for line in lines {
             guard let range = line.range(of: " = ") else { continue }
