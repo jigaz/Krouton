@@ -1,13 +1,18 @@
 # Installs Krouton Server on Windows 10 or 11 (x64, x86 or ARM64).
 # Run from an elevated PowerShell:  .\install.ps1 [-Binary .\krouton-server.exe]
-param([string]$Binary = (Join-Path $PSScriptRoot '..\..\krouton-server.exe'))
+# -DryRun only finds the binary and stops (CI checks the package with it).
+param([string]$Binary = (Join-Path $PSScriptRoot '..\..\krouton-server.exe'), [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 
+if (-not (Test-Path $Binary)) { throw "Cannot find krouton-server.exe at $Binary" }
+if ($DryRun) {
+  Write-Host "Found $Binary (dry run: nothing installed)"
+  exit 0
+}
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw 'Run this from an elevated PowerShell (Run as administrator).'
 }
-if (-not (Test-Path $Binary)) { throw "Cannot find krouton-server.exe at $Binary" }
 
 $InstallDir = Join-Path $env:ProgramFiles 'Krouton Server'
 $HomeDir = Join-Path $env:ProgramData 'Krouton Server'
