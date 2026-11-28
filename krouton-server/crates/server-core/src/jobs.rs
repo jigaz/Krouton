@@ -66,7 +66,29 @@ struct State {
     /// The last probe of each drive, and when it was taken.
     media: HashMap<String, (DriveProbe, Instant)>,
     subscribers: Vec<(u64, String, Sender<Event>)>,
+    /// Job directories being opened by `begin_upload` or deleted by `prune`, by lowercased id,
+    /// with the owner of the job: no other submission may touch that directory meanwhile.
+    busy_dirs: HashMap<String, String>,
     shutting_down: bool,
+}
+
+/// Holds a job directory in `State::busy_dirs` and releases it when dropped.
+struct DirReservation<'m> {
+    manager: &'m JobManager,
+    key: String,
+}
+
+impl Drop for DirReservation<'_> {
+    fn drop(&mut self) {
+        self.manager.lock().busy_dirs.remove(&self.key);
+    }
+}
+
+/// The key two job ids share when they name one directory on a case-insensitive file system
+/// (APFS and NTFS by default). Identifiers are ASCII (`is_safe_identifier`), so ASCII folding is
+/// exact.
+fn dir_key(job_id: &str) -> String {
+    job_id.to_ascii_lowercase()
 }
 
 #[derive(Debug)]
@@ -340,22 +362,16 @@ impl JobManager {
         if bytes > self.config.max_image_bytes {
             return Err(SubmitError::TooLarge);
         }
-        {
-            let state = self.lock();
-            if let Some(existing) = state.jobs.get(job_id) {
-                if existing.owner != owner {
-                    // Never reveal that someone else's job exists.
-                    return Err(SubmitError::UnknownJob);
-                }
-                if !matches!(existing.state, JobState::Receiving | JobState::Failed | JobState::Cancelled) {
-                    return Err(SubmitError::AlreadySubmitted);
-                }
-            }
-        }
+        // One guarded step from here to the job's insertion: the directory is reserved under the
+        // lock, so a second submission of the same id (in any letter case) cannot open, discard
+        // or prune the staging files while this one is opening them.
+        let _reservation = self.reserve_dir(owner, job_id)?;
         let dir = self.job_dir(job_id);
-        let already = StagedImage::open(&dir, manifest).ok().map_or(0, |s| {
-            u64::try_from(s.committed().committed_count()).unwrap_or(0).saturating_mul(manifest.extent_bytes())
-        });
+        // How much is already staged, read without creating or truncating anything, so a
+        // submission refused for lack of space leaves the disk as it was.
+        let already = u64::try_from(crate::store::committed_extents(&dir, manifest))
+            .unwrap_or(0)
+            .saturating_mul(manifest.extent_bytes());
         // A folder needs room for the upload, the unpacked files and the image built from them.
         let copies = if content == Content::Files { 3 } else { 1 };
         let needed = bytes.saturating_mul(copies).saturating_sub(already).saturating_add(self.config.min_free_bytes);
@@ -384,6 +400,32 @@ impl JobManager {
         self.lock().jobs.insert(job_id.to_owned(), job);
         self.publish_queue(drive);
         Ok(staged)
+    }
+
+    /// Checks that `owner` may stage `job_id` and reserves its directory until the returned
+    /// guard drops. A job whose id matches another only case-insensitively is refused: on APFS
+    /// and NTFS both would share one directory, so one owner could discard another's upload.
+    fn reserve_dir(&self, owner: &str, job_id: &str) -> Result<DirReservation<'_>, SubmitError> {
+        let key = dir_key(job_id);
+        let mut state = self.lock();
+        let holder = state
+            .jobs
+            .values()
+            .find(|j| j.id.eq_ignore_ascii_case(job_id))
+            .map(|j| (j.owner.as_str(), j.id == job_id, j.state))
+            .or_else(|| state.busy_dirs.get(&key).map(|o| (o.as_str(), false, JobState::Receiving)));
+        if let Some((holder, same_id, job_state)) = holder {
+            if holder != owner {
+                // Never reveal that someone else's job exists.
+                return Err(SubmitError::UnknownJob);
+            }
+            let retryable = matches!(job_state, JobState::Receiving | JobState::Failed | JobState::Cancelled);
+            if !same_id || !retryable || state.busy_dirs.contains_key(&key) {
+                return Err(SubmitError::AlreadySubmitted);
+            }
+        }
+        state.busy_dirs.insert(key.clone(), owner.to_owned());
+        Ok(DirReservation { manager: self, key })
     }
 
     /// Whether `owner`'s job `job_id` already has every extent of `manifest` and has moved on
@@ -724,20 +766,34 @@ impl JobManager {
     pub fn prune(&self) {
         let now = unix_now();
         let keep = self.config.keep_incomplete_hours.saturating_mul(3600);
-        let doomed: Vec<String> = self
-            .lock()
-            .jobs
-            .values()
-            .filter(|j| match j.state {
-                JobState::Done => now.saturating_sub(j.updated) > 24 * 3600,
-                JobState::Failed | JobState::Cancelled | JobState::Receiving => now.saturating_sub(j.updated) > keep,
-                _ => false,
-            })
-            .map(|j| j.id.clone())
-            .collect();
-        for id in doomed {
+        let doomed: Vec<(String, DirReservation<'_>)> = {
+            let mut state = self.lock();
+            let ids: Vec<(String, String)> = state
+                .jobs
+                .values()
+                .filter(|j| match j.state {
+                    JobState::Done => now.saturating_sub(j.updated) > 24 * 3600,
+                    JobState::Failed | JobState::Cancelled | JobState::Receiving => {
+                        now.saturating_sub(j.updated) > keep
+                    }
+                    _ => false,
+                })
+                .filter(|j| !state.busy_dirs.contains_key(&dir_key(&j.id)))
+                .map(|j| (j.id.clone(), j.owner.clone()))
+                .collect();
+            // Reserved while they are deleted, so a resubmission cannot open them half-gone.
+            ids.into_iter()
+                .map(|(id, owner)| {
+                    let key = dir_key(&id);
+                    state.busy_dirs.insert(key.clone(), owner);
+                    (id, DirReservation { manager: self, key })
+                })
+                .collect()
+        };
+        for (id, reservation) in doomed {
             let _ = std::fs::remove_dir_all(self.job_dir(&id));
             self.lock().jobs.remove(&id);
+            drop(reservation);
         }
     }
 }
@@ -770,4 +826,50 @@ fn parse_job(v: &Value) -> Option<Job> {
         image_bytes: n("imageBytes")?,
         seq: n("seq")?,
     })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::cast_possible_truncation)]
+mod tests {
+    use super::*;
+    use crate::config::BackendKind;
+    use crate::testutil::TempDir;
+    use krsp::manifest::TransferManifest;
+
+    fn manager(tmp: &TempDir) -> Arc<JobManager> {
+        let mut config = Config::defaults(tmp.path());
+        config.backend = BackendKind::Simulate;
+        config.simulate_drives = 1;
+        config.min_free_bytes = 0;
+        let backend = crate::backend::from_config(&config);
+        JobManager::new(config, backend).unwrap()
+    }
+
+    /// While one submission is between its checks and registering the job (or `prune` is
+    /// deleting the directory), a second submission of the same id, in any case, is refused
+    /// without touching the staging files.
+    #[test]
+    fn a_job_directory_being_opened_cannot_be_opened_again() {
+        let tmp = TempDir::new("jobs-reserve");
+        let jobs = manager(&tmp);
+        let image: Vec<u8> = (0..16usize * 2048).map(|i| (i * 13) as u8).collect();
+        let manifest = TransferManifest::from_image(&image, 2048, 4).unwrap();
+        let mut other = image.clone();
+        other[0] ^= 1;
+        let other_manifest = TransferManifest::from_image(&other, 2048, 4).unwrap();
+        let options = BurnOptions { speed: 0, verify: false, simulate: false, eject: false };
+        let submit = |owner, job, m| {
+            let s = Submission { owner, job, drive: "sim-1", label: "L", content: Content::Image, options: &options };
+            jobs.begin_upload(&s, m).map(|_| ())
+        };
+
+        let reservation = jobs.reserve_dir("mac", "Race").unwrap();
+        assert_eq!(submit("mac", "Race", &other_manifest), Err(SubmitError::AlreadySubmitted));
+        assert_eq!(submit("mac", "race", &other_manifest), Err(SubmitError::AlreadySubmitted));
+        assert_eq!(submit("other", "RACE", &other_manifest), Err(SubmitError::UnknownJob));
+        assert!(!jobs.job_dir("Race").exists());
+        drop(reservation);
+        assert_eq!(submit("mac", "Race", &manifest), Ok(()));
+        assert_eq!(jobs.jobs_of("mac").len(), 1);
+    }
 }
