@@ -59,6 +59,42 @@ extension VerifyHarness {
         h.check(SpoolPairedServerStore.load(from: defaults, vault: locked).isEmpty && defaults.object(forKey: legacyKey) != nil
                 && !SpoolPairedServerStore.save([], to: defaults, vault: locked),
                 "A locked keychain must neither trust nor delete the old copy, and saving must report the failure")
+        defaults.removeObject(forKey: legacyKey)
+        verifyPairedServerStoreAfterUnreadableLoad(&h, defaults)
+    }
+
+    /// A keychain that couldn't be read at load: a later save must not replace the stored list
+    /// with what the app holds (which lacks the stored servers).
+    static func verifyPairedServerStoreAfterUnreadableLoad(_ h: inout VerifyHarness, _ defaults: UserDefaults) {
+        let state = OSAllocatedUnfairLock<(item: Data?, locked: Bool)>(
+            initialState: (pairedServerJSON(nodeID: "cms3qugcq4mrn2xcapyo7q6ita", name: "Basement Burner"), true))
+        let vault = SpoolPairedServerStore.Vault(
+            read: {
+                let now = state.withLock { $0 }
+                if now.locked { return .failed(errSecInteractionNotAllowed) }
+                return now.item.map(SpoolPairedServerStore.Vault.Read.found) ?? .missing
+            },
+            write: { data in state.withLock { now in
+                guard !now.locked else { return false }
+                now.item = data
+                return true
+            } },
+            delete: { state.withLock { $0.item = nil }; return true }
+        )
+        let decode = { (data: Data?) in (try? JSONDecoder().decode([SpoolPairedServer].self, from: data ?? Data())) ?? [] }
+        let stored = { decode(state.withLock { $0.item }).map(\.name).sorted() }
+        h.check(SpoolPairedServerStore.load(from: defaults, vault: vault).isEmpty, "A locked keychain loads as an empty list")
+        let laptop = decode(pairedServerJSON(nodeID: "bbbbbbbbbbbbbbbbbbbbbbbbbb", name: "Laptop Burner"))
+
+        h.check(SpoolPairedServerStore.update(laptop, in: defaults, vault: vault) == nil && stored() == ["Basement Burner"],
+                "While the keychain still can't be read, a save must be refused and the stored list kept")
+
+        state.withLock { $0.locked = false }
+        let merged = SpoolPairedServerStore.update(laptop, in: defaults, vault: vault)
+        h.check(merged?.map(\.name).sorted() == ["Basement Burner", "Laptop Burner"] && stored() == ["Basement Burner", "Laptop Burner"],
+                "Once it can be read, a save after an unreadable load must merge into the stored list, not replace it")
+        h.check(SpoolPairedServerStore.update(laptop, in: defaults, vault: vault)?.map(\.name) == ["Laptop Burner"],
+                "After a successful merge, saves replace the list again (so forgetting a server works)")
     }
 
     /// One paired server as `SpoolPairedServer`'s `Codable` writes it.

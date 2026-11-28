@@ -33,8 +33,11 @@ extension SpoolRemoteNodeClient {
             let server = SpoolPairedServer(nodeID: paired.nodeID, name: paired.serverName, host: bonjourName ?? host, port: port,
                                            bonjourName: bonjourName, serverPin: SpoolHex.encode(connection.serverPin),
                                            identityKey: SpoolHex.encode(paired.identity), pairedAt: Date())
-            remember(server)
-            statusBannerText = "Paired with \(server.name)"
+            if remember(server) {
+                statusBannerText = "Paired with \(server.name)"
+            } else {
+                statusBannerText = "Paired with \(server.name) for now, but the keychain couldn't save it: unlock it and pair again"
+            }
             appendEventLog("Paired with \(server.name) (node \(server.nodeID))")
             return server
         } catch {
