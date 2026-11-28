@@ -16,6 +16,19 @@ pub const IDENTITY_FILE: &str = "identity.ed25519.pk8";
 pub const TLS_KEY_FILE: &str = "tls-key.p256.pk8";
 pub const TLS_CERT_FILE: &str = "tls-cert.der";
 
+/// SHA-256 on ring, for `krsp::sha256::install_accelerated`: ring picks the CPU's SHA
+/// instructions (x86-64 SHA-NI, ARMv8 SHA2) or its NEON/assembly code at run time, so one binary
+/// is fast on every board it runs on.
+pub fn ring_sha256(parts: &[&[u8]]) -> [u8; 32] {
+    let mut context = ring::digest::Context::new(&ring::digest::SHA256);
+    for part in parts {
+        context.update(part);
+    }
+    let mut out = [0u8; 32];
+    out.copy_from_slice(context.finish().as_ref());
+    out
+}
+
 pub struct RingCrypto {
     identity: Ed25519KeyPair,
     rng: SystemRandom,
@@ -163,7 +176,7 @@ pub fn load_identity(state_dir: &Path) -> Result<RingCrypto, String> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::cast_possible_truncation)]
 mod tests {
     use super::*;
     use krsp::identity::{ROLE_NODE, session_proof_message};
@@ -209,6 +222,27 @@ mod tests {
         );
         let a = RingCrypto::from_seed(&[1; 32]).unwrap();
         assert_ne!(a.random16().unwrap(), a.random16().unwrap());
+    }
+
+    #[test]
+    fn ring_sha256_matches_the_portable_one() {
+        // Every length around the 64-byte block and padding boundaries, split two ways, then a
+        // whole extent.
+        let data: Vec<u8> = (0..4u32 * 1024 * 1024).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
+        for len in (0..300).chain([1000, 4095, 4096, 65_537]) {
+            let bytes = &data[..len];
+            let (a, b) = bytes.split_at(len / 3);
+            assert_eq!(ring_sha256(&[bytes]), krsp::sha256::portable_digest(&[bytes]), "{len} bytes");
+            assert_eq!(ring_sha256(&[a, b]), krsp::sha256::portable_digest(&[bytes]), "{len} bytes in 2 parts");
+        }
+        assert_eq!(ring_sha256(&[&[0x00], &data]), krsp::sha256::portable_digest(&[&[0x00], &data]));
+        assert_eq!(
+            krsp::unhex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+            Some(ring_sha256(&[b"abc"]).to_vec())
+        );
+        // Installed, `digest` routes through it and agrees.
+        krsp::sha256::install_accelerated(ring_sha256);
+        assert_eq!(krsp::sha256::Sha256::digest(&[b"a", b"bc"]), ring_sha256(&[b"abc"]));
     }
 
     #[test]
