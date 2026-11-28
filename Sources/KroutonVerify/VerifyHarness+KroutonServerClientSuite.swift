@@ -61,7 +61,7 @@ extension VerifyHarness {
                                        writes: [.writesCD, .writesDVD], disc: "DVD+R", freeBytes: 4_700_372_992)
         let bdBurner = SpoolDriveInfo(id: "sr1", name: "PIONEER BDR", media: .blank, queue: 0, busy: false,
                                       writes: .writesAny, disc: "BD-R", freeBytes: 25_025_314_816)
-        let older = SpoolDriveInfo(id: "sr2", name: "Old server drive", media: .unknown, queue: 0, busy: false)
+        let unknown = SpoolDriveInfo(id: "sr2", name: "Unknown drive", media: .unknown, queue: 0, busy: false)
         let bluRayImage: Int64 = 23_000_000_000
         h.check(dvdBurner.refusal(imageBytes: bluRayImage, needs: nil)?.contains("writes CD and DVD") == true,
                 "A Blu-ray-sized image must be refused on a CD/DVD burner before uploading")
@@ -74,7 +74,7 @@ extension VerifyHarness {
         h.check(dvdBurner.refusal(imageBytes: 4_800_000_000, needs: [.writesDVD]) != nil,
                 "An image larger than the disc's free space must be refused")
         h.check(dvdBurner.refusal(imageBytes: 4_000_000_000, needs: [.writesDVD]) == nil
-                && older.refusal(imageBytes: bluRayImage, needs: nil) == nil,
+                && unknown.refusal(imageBytes: bluRayImage, needs: nil) == nil,
                 "A job that fits, or a drive the server says nothing about, must not be refused")
         let pick = SpoolDriveInfo.choose(from: [dvdBurner, bdBurner], requested: nil, imageBytes: bluRayImage, needs: nil)
         h.check((try? pick.get().id) == "sr1", "With no drive chosen, a job must go to a drive that can burn it")

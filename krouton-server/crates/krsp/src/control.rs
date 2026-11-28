@@ -124,8 +124,8 @@ pub struct DriveInfo {
     /// Jobs queued or burning on this drive.
     pub queue: u32,
     pub busy: bool,
-    /// The disc families the drive writes, as `identity::caps::WRITES_*` bits; `None` when the
-    /// server cannot tell. Optional on the wire, so older peers neither send nor need it.
+    /// The disc families the drive writes, as `identity::caps::WRITES_*` bits; `None` (no key on
+    /// the wire) when the server cannot tell.
     pub writes: Option<u32>,
     /// The disc in the tray, such as `DVD+R` or `BD-R`; `None` when there is none or it is unknown.
     pub disc: Option<String>,
@@ -597,10 +597,11 @@ impl Control {
                 job: ident(v, "job")?,
                 drive: ident(v, "drive")?,
                 label: text(v, "label")?,
-                content: match v.get("content") {
-                    None => Content::Image,
-                    Some(c) => c.as_str().and_then(Content::from_wire).ok_or(ControlError::MissingField("content"))?,
-                },
+                content: v
+                    .get("content")
+                    .and_then(Value::as_str)
+                    .and_then(Content::from_wire)
+                    .ok_or(ControlError::MissingField("content"))?,
                 options: BurnOptions {
                     speed: uint32(v, "speed")?,
                     verify: flag(v, "verify")?,
@@ -621,15 +622,12 @@ impl Control {
                 version: text(v, "version")?,
                 max_image_bytes: uint(v, "maxImageBytes")?,
                 free_bytes: uint(v, "freeBytes")?,
-                file_systems: match v.get("fileSystems") {
-                    None => Vec::new(),
-                    Some(_) => list(v, "fileSystems", |f| {
-                        f.as_str()
-                            .filter(|s| is_safe_identifier(s))
-                            .map(str::to_owned)
-                            .ok_or(ControlError::MissingField("fileSystems"))
-                    })?,
-                },
+                file_systems: list(v, "fileSystems", |f| {
+                    f.as_str()
+                        .filter(|s| is_safe_identifier(s))
+                        .map(str::to_owned)
+                        .ok_or(ControlError::MissingField("fileSystems"))
+                })?,
                 drives: list(v, "drives", drive_from)?,
             },
             "drives" => Self::Drives { drives: list(v, "drives", drive_from)? },
@@ -767,12 +765,14 @@ mod tests {
     }
 
     #[test]
-    fn older_clients_default_to_image_content_and_no_file_systems() {
+    fn submit_needs_its_content_and_welcome_its_file_systems() {
         let v = json::parse(br#"{"type":"submit","job":"j","drive":"d","label":"L","speed":0,"verify":true,"simulate":false,"eject":true}"#).unwrap();
-        assert!(matches!(Control::from_value(&v).unwrap(), Control::Submit { content: Content::Image, .. }));
+        assert_eq!(Control::from_value(&v), Err(ControlError::MissingField("content")));
         let v = json::parse(br#"{"type":"submit","job":"j","drive":"d","label":"L","content":"tarball","speed":0,"verify":true,"simulate":false,"eject":true}"#).unwrap();
         assert_eq!(Control::from_value(&v), Err(ControlError::MissingField("content")));
         let v = json::parse(br#"{"type":"welcome","serverName":"s","nodeId":"n","version":"1","maxImageBytes":1,"freeBytes":1,"drives":[]}"#).unwrap();
+        assert_eq!(Control::from_value(&v), Err(ControlError::MissingField("fileSystems")));
+        let v = json::parse(br#"{"type":"welcome","serverName":"s","nodeId":"n","version":"1","maxImageBytes":1,"freeBytes":1,"fileSystems":[],"drives":[]}"#).unwrap();
         assert!(
             matches!(Control::from_value(&v).unwrap(), Control::Welcome { file_systems, .. } if file_systems.is_empty())
         );

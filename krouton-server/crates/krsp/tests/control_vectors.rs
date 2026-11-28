@@ -20,8 +20,8 @@ fn canonical() -> Vec<(&'static str, Control)> {
         disc: Some("BD-R".into()),
         free_bytes: Some(25_025_314_816),
     };
-    // As a server from before drive capabilities sends it: no writes, disc or freeBytes.
-    let older = DriveInfo {
+    // A drive the server can tell nothing about: no writes, disc or freeBytes keys.
+    let unknown = DriveInfo {
         id: "sr1".into(),
         name: "ASUS DRW-24D5MT".into(),
         media: MediaState::NoDisc,
@@ -89,7 +89,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
                 drives: vec![drive.clone()],
             },
         ),
-        ("drives", Control::Drives { drives: vec![drive, older] }),
+        ("drives", Control::Drives { drives: vec![drive, unknown] }),
         ("accepted", Control::Accepted { job: "J1".into() }),
         ("job", Control::Job(job.clone())),
         (
