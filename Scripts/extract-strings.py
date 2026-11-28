@@ -295,6 +295,20 @@ def first_argument_literals(text, open_paren):
     return literals
 
 
+INTERPOLATED_TR = re.compile(r'KroutonL10n\.tr\("(?:[^"\\\n]|\\[^(])*\\\(')
+
+
+def interpolated_tr_calls():
+    """KroutonL10n.tr("… \\(x) …") looks up the finished sentence, which is never a key. Use
+    String(format: KroutonL10n.tr("… %@ …"), x) instead."""
+    hits = []
+    for path in sorted(SOURCES.rglob("*.swift")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if INTERPOLATED_TR.search(line):
+                hits.append(f"{path.relative_to(ROOT).as_posix()}:{n}")
+    return hits
+
+
 def strings_in_code():
     found = {}
     file_types = declared_types()
@@ -378,6 +392,13 @@ def main():
             for key in missing[:10]:
                 print(f"  {key!r}  ({found[key]})")
             print("Run python3 Scripts/extract-strings.py and commit the catalog.")
+            sys.exit(1)
+        interpolated = interpolated_tr_calls()
+        if interpolated:
+            print(f"{len(interpolated)} KroutonL10n.tr calls interpolate into the key, so they never match one:")
+            for where in interpolated:
+                print(f"  {where}")
+            print('Use String(format: KroutonL10n.tr("… %@ …"), value) instead.')
             sys.exit(1)
         print(f"Localizable.xcstrings has all {len(found)} interface strings")
         if "--compiler-strings" in sys.argv:
