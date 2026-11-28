@@ -652,8 +652,24 @@ the `KroutonMenuCommands` prefix. Rename them by hand, with both, if wanted.
 
 - Three big-endian helpers: `ByteOrder` (OpticalCore), `SpoolBytes`, `MMCBytes`, plus `BigEndianWriter` in VideoKit.
 - Two stagers: `BurnSetStager` (BurnKit, sets) and `BurnFolderStager` (DriveKit, one burn).
+  **Decided: both stay; they do different jobs.** `BurnSetStager.stageAndHash` works file by file:
+  `fclonefileat` with an `fstat` check that the source didn't change, then hashes the staged bytes
+  (or copies and hashes in one pass), because the hashes go into the set's manifests; it throws.
+  `BurnFolderStager` copies whole files and folders with `FileManager.copyItem` (cloned on APFS),
+  reads nothing, checks for case-insensitive name clashes, stops between items when cancelled, and
+  returns a message for the burn report. Using the hashing copy for one burn would read every byte
+  for nothing and needs a folder walk; there's no shared step worth a common home (it could only be
+  DriveKit, since BurnKit depends on it). Their doc comments now say which to use when.
 - Spanning: `DiscPlanner`, `BurnSetPlanner`, `ManualDiscBreaks`, `SpanManifest`: the glossary in
-  `ARCHITECTURE.md` should say which does what.
+  `ARCHITECTURE.md` should say which does what. **Decided:** `BurnSetPlanner` already splits with
+  `DiscPlanner`; it only adds the burn set's folder expansion, byte costs and manifest reserve, so it
+  stays (doc comment says so). `ManualDiscBreaks` was a grab bag and is gone: `planDataDiscs` is
+  `DiscPlanner(dataMedium:)` (`Spanning/DiscPlanner+DataDiscs.swift`), the break toggles are
+  `canToggleManualDiscBreak(before:)`/`toggleManualDiscBreak(before:)` on the item list
+  (`Spanning/DiscBreakableItem.swift`), and `resolvedDiscVolumeLabel` is
+  `DiscVolumeMetadata.resolvedVolumeLabel` (the workspace's label, kept as typed; `SpanManifest.volumeLabel`
+  is the ISO 9660 one burned on set discs). The data workspace's sector costs and the burn set's
+  byte costs differ on purpose and are both documented. Glossary added to `ARCHITECTURE.md`.
 - "Depot" means the Disc Image Depot downloads (app); ImageKit's former `KroutonDiscImageDepot` was
   never part of it, hence `DiscImageClassifier`.
 
