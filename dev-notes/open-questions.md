@@ -49,6 +49,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
+| 25 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -331,3 +332,19 @@ without that Mac can still open a PR and let CI check it.
   - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
 - **Answer by:** on a Mac, stage a large folder and switch tasks with Instruments' main-thread hang detector on; force-quit right after staging and check the files come back with their switches.
 
+### 25. Resource pass: drive watching, staging and image I/O
+- **Status:** partly settled (agent/res-drive-io, 2026-11-28). Needs a check with a real drive.
+- **Done:**
+  - Drives: `DriveController` no longer asks DiscRecording every 2 seconds. `DriveHardwareWatcher` (DriveKit) listens to IOKit (drivers of class `IOSCSIPeripheralDeviceType05` matched and terminated, and each driver's general-interest messages, which include media state changes) and to DiskArbitration (disk appeared, disappeared, description changed), all on the main queue and coalesced to one refresh per burst. A one-shot fallback poll stays (`DrivePollSchedule`): 1 s while a tray settles or for 6 s after an event, 5 s with drives idle, 30 s with no drive, each with a fifth of its interval as timer tolerance. Idle wakeups drop from 30 a minute to 12 with a drive and 2 without one.
+  - Mounted volumes: each refresh used to list every mounted volume, open a DiskArbitration session and read the disc's top folder. `cachedMountedVolumes` keeps a drive's scan until the disc or a DiskArbitration event changes it.
+  - Timers: the burn and erase monitors (0.4 s) and the Auto-Load countdown (1 s) have 0.1 s tolerance; the bandwidth arbiter's 500 ms recheck has 100 ms; `DiscImageBurner.pause` no longer wakes the main queue.
+  - Processes: `ImageToolProcess.runCapturing` drains stdout and stderr on their own threads while the tool runs. `hdiutil convert`, `attach` and `verify` read their pipes after `waitUntilExit`, which stalls a tool that prints more than 64 KB; they and the `tar` extraction use it now. Every tool (hdiutil, tar, par2) runs with `qualityOfService = .userInitiated`, set on the process.
+  - File I/O (`StreamingFileIO`, ImageKit): one reused, page-aligned 4 MiB buffer instead of a new `Data` per 256 KiB–1 MiB chunk; `F_NOCACHE` on one-pass reads and writes (image hashing, staging copies, the readback verifier's image, the UDF and HFS writers' file data); `F_PREALLOCATE` for outputs of known size (UDF and HFS images, staged copies, sector conversions). Hashing goes through it (`HybridImageBuilder.sha256`, `BurnSetStager`). The .bin ⇄ .iso conversions (`DriveController.convertSectorImage`, `DiscImageInspector.extractRawBinToISO`) work in the buffers directly instead of several allocations per 2,352-byte sector, and a ".bin" that is already 2,048-byte sectors is cloned (`copyfile` with `COPYFILE_CLONE`) instead of copied.
+  - Checked, no change: `BurnFolderStager`'s `FileManager.copyItem` already clones on APFS; `BurnSetStager` clones with `fclonefileat` and hashes the clone once. No code hashes the same bytes twice: the readback verifier hashes the image while comparing it, in the same pass, to prove it hasn't changed since it was frozen.
+- **Left:**
+  - Check on a drive: plug a drive in and out, insert and eject a data disc and a blank, with Console filtered on Krouton; each should show in the drive panel within about a second. If the driver's media messages arrive for a blank disc, `DrivePollSchedule.idleInterval` can go from 5 s to 30 s.
+  - DiscRecording's own `DRNotificationCenter` (device appeared, status changed) would replace the fallback poll entirely. It wasn't used because its Swift names couldn't be checked without a compiler; worth trying on a Mac.
+  - Sleep: the burn's power hold is in KroutonApp (`PowerAndBurnAssertion`, `BurnSetController`), outside this pass. Both are held only while the bank is busy or a set runs and released with `defer` or on idle, but `PowerAndBurnAssertion` also prevents display sleep for the whole burn (`kIOPMAssertionTypePreventUserIdleDisplaySleep` and `.idleDisplaySleepDisabled`), which keeps the screen on for an hour-long Blu-ray. Owner: is the display meant to stay on?
+  - Pausing while idle: the app could stop the fallback poll while it is in the background with no drive busy (IOKit and DiskArbitration cost nothing idle). That needs a call from KroutonApp's scene phase, outside DriveKit. App Nap already slows the timer when Krouton is hidden.
+  - Reading and hashing overlap: copy-and-hash still reads, hashes and writes in turn. Double buffering with `DispatchIO` could overlap them; measure on a staged Blu-ray set before adding it.
+- **Who decides:** Contributor for the drive check; Owner for display sleep and idle pausing.
