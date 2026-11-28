@@ -37,6 +37,9 @@ final class DriveKitHelpersTests: XCTestCase {
         XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDRAM"), "DVD-RAM")
         XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeBDRE"), "BD-RE")
         XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeBDR"), "BD-R")
+        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeCDROM"), "CD-ROM")
+        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDROM"), "DVD-ROM")
+        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeBDROM"), "BD-ROM")
         XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeHDDVD"), "HDDVD")
         XCTAssertEqual(DriveController.formatHumanMediaType(""), "Optical Media")
     }

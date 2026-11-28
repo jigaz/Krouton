@@ -86,9 +86,11 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
 
     static func formatHumanMediaType(_ raw: String) -> String {
         let u = raw.uppercased()
+        // ROM first in each family: "CDROM" contains "CDR", "DVDROM" "DVDR" and "BDROM" "BDR".
+        if u.contains("CDROM") { return "CD-ROM" }
         if u.contains("CDRW") { return "CD-RW" }
         if u.contains("CDR") { return "CD-R" }
-        if u.contains("CDROM") { return "CD-ROM" }
+        if u.contains("DVDROM") { return "DVD-ROM" }
         if u.contains("DVDRW") && u.contains("PLUS") && u.contains("DOUBLE") { return "DVD+RW DL" }
         if u.contains("DVDR") && u.contains("PLUS") && u.contains("DOUBLE") { return "DVD+R DL" }
         if u.contains("DVDR") && u.contains("DUAL") { return "DVD-R DL" }
@@ -97,10 +99,9 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
         if u.contains("DVDRW") { return "DVD-RW" }
         if u.contains("DVDRAM") { return "DVD-RAM" }
         if u.contains("DVDR") { return "DVD-R" }
-        if u.contains("DVDROM") { return "DVD-ROM" }
+        if u.contains("BDROM") { return "BD-ROM" }
         if u.contains("BDRE") { return "BD-RE" }
         if u.contains("BDR") { return "BD-R" }
-        if u.contains("BDROM") { return "BD-ROM" }
         let stripped = raw.replacingOccurrences(of: "DRDeviceMediaType", with: "", options: .caseInsensitive)
         return stripped.isEmpty ? "Optical Media" : stripped
     }
