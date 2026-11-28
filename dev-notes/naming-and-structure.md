@@ -637,9 +637,7 @@ and KroutonVerify, 500 elsewhere):
 KroutonApp/KroutonVerify `SpliceWaveformCanvas.swift` 396, `VerifyHarness+LabelAndPersistenceSuites.swift`
 391, `DestinationRackColumnView+WaitingPool.swift` 388.
 
-**Left as they are**: `KroutonMenuCommands.swift` and `+EditAndView` hold `WorkspaceCommands`, but
-`Scripts/build-manual.py` globs `KroutonMenuCommands*.swift` and a krouton-verify suite filters on
-the `KroutonMenuCommands` prefix. Rename them by hand, with both, if wanted.
+**Renamed by hand afterwards (#41)**: `KroutonMenuCommands.swift` and `+EditAndView` are now `WorkspaceCommands.swift` and `WorkspaceCommands+EditAndView.swift`, named for the type they hold; `Scripts/build-manual.py` and the krouton-verify menu checks look for the new names.
 
 **In the wrong folder**
 

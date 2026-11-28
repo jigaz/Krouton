@@ -325,9 +325,9 @@ extension VerifyHarness {
         allSwiftFiles: [URL],
         clusterSourceByPrefix: [String: String]
     ) {
-        let menuClusterText = clusterSourceByPrefix.first { $0.key.hasSuffix("/KroutonMenuCommands") }?.value ?? ""
-        h.lint(menuClusterText.contains("CommandGroup(replacing: .appSettings)"), "KroutonMenuCommands cluster must register canonical .appSettings CommandGroup")
-        h.lint(menuClusterText.contains("func selectBurnFormat(_ format: FormatID)") && !menuClusterText.contains("selectBurnFormat(\""), "KroutonMenuCommands must dispatch burn formats via typed FormatID")
+        let menuClusterText = clusterSourceByPrefix.first { $0.key.hasSuffix("/WorkspaceCommands") }?.value ?? ""
+        h.lint(menuClusterText.contains("CommandGroup(replacing: .appSettings)"), "WorkspaceCommands cluster must register canonical .appSettings CommandGroup")
+        h.lint(menuClusterText.contains("func selectBurnFormat(_ format: FormatID)") && !menuClusterText.contains("selectBurnFormat(\""), "WorkspaceCommands must dispatch burn formats via typed FormatID")
 
         // Dynamically discover all Notification.Name.kroutonMenu* definitions and verify end-to-end Publisher + Subscriber wiring
         let notifRegex = try! NSRegularExpression(pattern: #"static\s+let\s+(kroutonMenu[A-Za-z0-9_]+)\s*=\s*Notification\.Name"#)
@@ -337,15 +337,15 @@ extension VerifyHarness {
             guard let r = Range(match.range(at: 1), in: menuClusterText) else { return nil }
             return String(menuClusterText[r])
         }
-        h.lint(discoveredNotifs.count >= 6, "Expected at least 6 canonical kroutonMenu* Notification.Name definitions in KroutonMenuCommands")
+        h.lint(discoveredNotifs.count >= 6, "Expected at least 6 canonical kroutonMenu* Notification.Name definitions in WorkspaceCommands")
 
         let nonMenuAppText = allSwiftFiles
-            .filter { $0.path.contains("/KroutonApp/") && !$0.lastPathComponent.hasPrefix("KroutonMenuCommands") }
+            .filter { $0.path.contains("/KroutonApp/") && !$0.lastPathComponent.hasPrefix("WorkspaceCommands") }
             .compactMap { try? String(contentsOf: $0, encoding: .utf8) }
             .joined(separator: "\n")
 
         for notif in discoveredNotifs {
-            h.lint(menuClusterText.contains("NotificationCenter.default.post(name: .\(notif)"), "KroutonMenuCommands must post .\(notif)")
+            h.lint(menuClusterText.contains("NotificationCenter.default.post(name: .\(notif)"), "WorkspaceCommands must post .\(notif)")
             h.lint(nonMenuAppText.contains(".onReceive(NotificationCenter.default.publisher(for: .\(notif)))"), "At least one workspace view cluster must subscribe to .onReceive(.\(notif))")
         }
 
@@ -354,7 +354,7 @@ extension VerifyHarness {
             (key.contains("/KroutonApp/Features/") || key.contains("/KroutonApp/Shell/NavigationAndRack/")) && src.contains(".contextMenu")
         }
         h.lint(contextMenuClusters.count >= 6, "Expected at least 6 workspace/rack view clusters providing contextual menus")
-        // Verify zero duplicate .keyboardShortcut(...) bindings across KroutonMenuCommands cluster
+        // Verify zero duplicate .keyboardShortcut(...) bindings across WorkspaceCommands cluster
         let shortcutRegex = try! NSRegularExpression(pattern: #"\.keyboardShortcut\(([^\)]+)\)"#)
         let scMatches = shortcutRegex.matches(in: menuClusterText, options: [], range: menuRange)
         var seenShortcuts = Set<String>()
