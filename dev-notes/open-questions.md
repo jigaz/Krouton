@@ -42,7 +42,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
 | 17 | Ship Krouton.app from the Xcode project | Open | Developer ID certificate | Owner |
-| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Open | A DVD-9 with chapters; a player | Owner |
+| 18 | DVD-9 → DVD-5 shrink: chapters, memory, fit check | Partly settled (PR on `agent/dvd-shrink`); player checks left | A DVD-9 with chapters; a player | Owner |
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
@@ -233,14 +233,24 @@ without that Mac can still open a PR and let CI check it.
 ## Found by the 2026-11-28 reviews
 
 ### 18. DVD-9 → DVD-5 shrink: chapters, memory, and no fit check
-- **Status:** open (found 2026-11-28).
-- **Known:**
-  - `VideoKit/VideoDiscPlanner+Shrink.swift` `executeDVD9ToDVD5ShrinkOnDisk` requantizes each title set with ffmpeg, then reads the whole result into memory (`Data(contentsOf: combinedOut)`, about line 172) and patches copies of it, so a full DVD-5's worth of video is held several times over: roughly 12 GB of memory for one disc.
-  - `DVDVideoIFORelinker.swift` rebuilds `VTS_C_ADT`, `VTS_VOBU_ADMAP` and the cell offsets from the new VOBUs, and when ffmpeg's output has no NV_PCKs it makes one cell for the whole title (about line 97). The chapter (PTT) table and the program map then point at cells that no longer exist, so chapters are lost.
-  - The target bitrate comes from an estimated duration, and nothing checks that the output fits a DVD-5 (4,700,372,992 bytes) before it is offered for burning.
-- **Proposal:** mark the shrink **experimental** in the interface and the manual now. Then: stream the patching through `FileHandle` in VOBU-sized pieces; keep the source's cell and PTT structure (remap cell ranges instead of making one); and refuse to burn an output larger than a DVD-5, saying by how much.
-- **Answer by:** shrink a DVD-9 with chapters, check memory in Instruments, and check chapter skipping in VLC and a hardware player.
-- **Who decides:** Owner, whether to ship it as experimental or hide it until fixed.
+- **Status:** partly settled (branch `agent/dvd-shrink`, 2026-11-28). The code is rebuilt and unit-tested on synthetic IFO/VOB data, and CI's `avchd-real-encode` job shrinks a real two-chapter title made with ffmpeg; nobody has played a shrunk commercial DVD-9 yet. The shrink stays labelled **Experimental** in the Duplicate Disc deck and the manual.
+- **Found (2026-11-28):**
+  - The whole re-encoded title was read with `Data(contentsOf:)` and copied twice (about 12 GB at peak).
+  - ffmpeg's `-f dvd` writes empty NV_PCKs, so every VOBU read as VOB 1 / cell 1; the one cell made from that left the other cells' playback entries at DVD-9 sector addresses past the end of the new VOB, `VTS_C_ADT` and the cell tables disagreed, and `VTS_TMAPTI` wasn't touched. Chapters were lost.
+  - The bitrate came from a duration guessed from the file size, and nothing checked the result fit.
+- **Done:**
+  - Memory: each cell is re-encoded to a temporary file, then read twice in 1 MiB pieces (`DVDVideoVOBSet.forEachChunk`): once to find its VOBUs and their video PTS, once to fill in each NV_PCK while it is appended to the title VOBs (`DVDVideoVOBSetWriter` starts `VTS_xx_2.VOB` at 1 GiB − 32 KiB). Nothing larger than a chunk is held.
+  - Chapters: every `VTS_C_ADT` cell is re-encoded on its own (ffmpeg reads exactly its sectors through `subfile`/`concat`, `-fps_mode passthrough` keeps its frame count), so cells keep their VOB and cell numbers and the chapter table, program maps and cell position tables stay valid. Each NV_PCK gets `nv_pck_lbn`, `vobu_ea`, VOB and cell IDs, `vobu_s_ptm`/`e_ptm`, cell elapsed time and in-cell `VOBU_SRI` (the earlier slot order fix is kept). `VTS_C_ADT`, `VTS_VOBU_ADMAP`, each PGC's cell playback entries (first VOBU, last VOBU, end) and `VTS_TMAPTI` (same time unit, entry count and discontinuity bits) are rebuilt (`DVDVideoIFORelinker+Tables.swift`).
+  - Refused before anything is written: multi-angle or interleaved cells, a cell in several pieces, overlapping cells, IFO tables after `VTS_C_ADT` other than `VTS_VOBU_ADMAP`, a cell table past the end of the VOBs.
+  - Fit: the bitrate comes from the cells' play times and the audio and subpicture packs counted in the source (`shrinkVideoRates`), with room for IFOs, kept menus, NV_PCKs and the file systems. A VIDEO_TS (or, in the app, an ISO) over 4,700,372,992 bytes is deleted and the user is offered **Shrink Again at N kbps**.
+- **Left:**
+  - **Seamless chapters.** Each cell now starts a new clock, so its playback entry has the STC discontinuity bit set and seamless play cleared (the bit positions from the earlier fix are unchanged); a hardware player may pause briefly at each chapter. Making them seamless means one encode with forced keyframes at the cell boundaries, VOBUs assigned to cells by PTS, and `SML_PBI` filled in.
+  - **Fields still as ffmpeg leaves them:** the reference-frame end addresses (only clamped inside the VOBU), `SYNCI` audio and subpicture offsets, `vobu_se_e_ptm`, and the PGC and cell play times (the source's are kept).
+  - **Multi-angle titles** are refused rather than shrunk.
+  - **Streams:** an audio or subpicture stream that ffmpeg doesn't find in a cell's first 30 seconds is renumbered or dropped in that cell, out of step with the IFO's stream attributes. Interlaced sources are encoded as progressive frames (no `+ildct+ilme`). ffmpeg older than 5.1 has no `-fps_mode` and fails.
+  - **Time:** reading the source once more to count audio packs adds a full pass over the disc before the encode; there's no progress or cancel inside the shrink.
+- **Answer by:** shrink a DVD-9 with chapters and check memory in Instruments, then chapter skipping, time search and audio/subtitle tracks in VLC and a hardware player.
+- **Who decides:** Owner: whether the brief pause between chapters is acceptable for now, or seamless cells are needed before the Experimental label goes.
 
 ### 19. Pairing doesn't prove the identity key or bind the TLS session
 - **Status:** open (found 2026-11-28).

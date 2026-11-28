@@ -69,8 +69,10 @@ extension CopyAndRipWorkspaceView {
             let isoURL = destDir.appendingPathComponent("\(safeName).iso")
             let shouldShrink = wantsShrink
             let preserveMenus = store.preserveMenusAndExtras
+            let retryKbps = shouldShrink ? shrinkRetryKbps : nil
+            shrinkRetryKbps = nil
             copyStatusBanner = shouldShrink
-                ? "Requantizing DVD-9 -> DVD-5 and building \(isoURL.lastPathComponent)..."
+                ? "Re-encoding DVD-9 -> DVD-5 chapter by chapter\(retryKbps.map { " at \($0) kbps" } ?? ""), then building \(isoURL.lastPathComponent)..."
                 : preserveMenus
                     ? "Building a hybrid UDF/ISO image of the folder's files: \(isoURL.lastPathComponent)..."
                     : "Removing the menus so the disc plays every title, then building \(isoURL.lastPathComponent)..."
@@ -79,16 +81,18 @@ extension CopyAndRipWorkspaceView {
                 do {
                     var sourceToImage = URL(fileURLWithPath: activeDisc.mountPath)
                     var tempShrinkRoot: URL? = nil
+                    var usedKbps: Int? = nil
                     if shouldShrink {
                         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonDVDShrink_\(UUID().uuidString)")
                         tempShrinkRoot = tmp
                         let vtsIn = URL(fileURLWithPath: activeDisc.mountPath).appendingPathComponent("VIDEO_TS")
                         let vtsOut = tmp.appendingPathComponent("VIDEO_TS")
-                        _ = try VideoDiscPlanner.executeDVD9ToDVD5ShrinkOnDisk(
+                        usedKbps = try VideoDiscPlanner.executeDVD9ToDVD5ShrinkOnDisk(
                             sourceVideoTSDirectory: FileManager.default.fileExists(atPath: vtsIn.path) ? vtsIn : URL(fileURLWithPath: activeDisc.mountPath),
                             outputVideoTSDirectory: vtsOut,
-                            preserveMenus: preserveMenus
-                        )
+                            preserveMenus: preserveMenus,
+                            videoKbps: retryKbps
+                        ).videoKbps
                         sourceToImage = tmp
                     } else if !preserveMenus {
                         // No re-encode needed: copy the disc without its menus, playing every title in order.
@@ -112,15 +116,32 @@ extension CopyAndRipWorkspaceView {
                         volumeName: activeDisc.volumeTitle
                     )
                     let sizeStr = ByteCountFormatter.string(fromByteCount: writtenBytes, countStyle: .file)
+                    // A shrunk image must fit the single-layer blank it was made for.
+                    let dvd5Bytes = VideoTargetMedium.dvd5SingleLayer.capacityBytes
+                    if let usedKbps, writtenBytes > dvd5Bytes {
+                        try? FileManager.default.removeItem(at: isoURL)
+                        let retry = usedKbps * 95 / 100
+                        let limitStr = ByteCountFormatter.string(fromByteCount: dvd5Bytes, countStyle: .file)
+                        await MainActor.run {
+                            isRippingCD = false
+                            ripProgressFraction = 0.0
+                            shrinkRetryKbps = retry
+                            copyStatusBanner = "The shrunk image came to \(sizeStr), more than the \(limitStr) a DVD-5 holds, so it wasn't kept. Shrink again at \(retry) kbps to fit."
+                        }
+                        return
+                    }
                     await MainActor.run {
                         isRippingCD = false
                         ripProgressFraction = 1.0
                         copyStatusBanner = "Created \(isoURL.path) (\(sizeStr))"
                     }
                 } catch {
+                    let suggested: Int?
+                    if case .outputTooLarge(_, _, let kbps)? = error as? VideoShrinkError { suggested = kbps } else { suggested = nil }
                     await MainActor.run {
                         isRippingCD = false
                         ripProgressFraction = 0.0
+                        shrinkRetryKbps = suggested
                         copyStatusBanner = "ISO Creation Failed: \(error.localizedDescription)"
                     }
                 }
