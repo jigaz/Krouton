@@ -6,18 +6,30 @@ import OpticalCore
 @MainActor
 extension DriveController {
     /// After copy `completedCopy` of `totalCopies`, watches the drive for the disc to be ejected
-    /// and a blank inserted, counts down, then calls `onFireNextCopy`.
+    /// and a blank inserted, counts down, then calls `onFireNextCopy`. When the countdown ends
+    /// while another job has the bank (Run All's next card, an erase), the copy waits for it and
+    /// starts once the bank is free, unless Abort is chosen meanwhile. `onCancel` is called
+    /// instead of `onFireNextCopy` when the run ends early: Cancel Batch, Abort while waiting,
+    /// or another run taking over the drive.
     public func startBatchAutoLoadMonitor(
         for driveID: String,
         completedCopy: Int,
         totalCopies: Int,
         countdownSeconds: Int = 5,
-        onFireNextCopy: @escaping @MainActor () -> Void
+        onFireNextCopy: @escaping @MainActor () -> Void,
+        onCancel: @escaping @MainActor () -> Void = {}
     ) {
         let resolved = driveForID(driveID)
         let key = resolved?.id ?? driveID
-        guard !key.isEmpty else { return }
+        guard !key.isEmpty else {
+            onCancel()
+            return
+        }
         let name = resolved?.displayName ?? "Optical Burner"
+        // A run already waiting on this drive loses it to this one.
+        batchCancelHandlers.removeValue(forKey: key)?()
+        batchCancelHandlers[key] = onCancel
+        batchWaitAbortCounts.removeValue(forKey: key)
 
         // 1. Eject the finished copy so the operator can drop in the next blank disc
         ejectDrive(id: key)
@@ -61,12 +73,19 @@ extension DriveController {
                         st.countdownSecondsRemaining = nil
                         st.statusMessage = "Countdown Cancelled — Insert Blank Disc #\(nextCopy) to Auto-Start"
                         self.batchStates[key] = st
+                        self.batchWaitAbortCounts.removeValue(forKey: key)
                     } else if remaining <= 1 {
+                        if self.isExecutingQueue {
+                            self.holdCopyUntilBankIsFree(key, state: st, nextCopy: nextCopy, totalCopies: totalCopies)
+                            return
+                        }
                         self.batchCountdownTimers[key]?.invalidate()
                         self.batchCountdownTimers.removeValue(forKey: key)
                         // The wait is over: a state left here kept the card's banner, and its
                         // Use the Disc in the Drive button, up through the burn and after the last copy.
                         self.batchStates.removeValue(forKey: key)
+                        self.batchWaitAbortCounts.removeValue(forKey: key)
+                        self.batchCancelHandlers.removeValue(forKey: key)
                         onFireNextCopy()
                     } else {
                         st.countdownSecondsRemaining = remaining - 1
@@ -103,9 +122,34 @@ extension DriveController {
     public func cancelBatchDuplication(for driveID: String) {
         let resolved = driveForID(driveID)
         let key = resolved?.id ?? driveID
+        endBatchRun(key)
+        hardwareStatusLog = "[Duplication Station] Cancelled multi-copy batch on \(resolved?.displayName ?? driveID)."
+    }
+
+    // MARK: - Waiting for the Bank
+
+    /// The countdown is over but another job has the bank: keeps the blank and the card's banner,
+    /// and checks again each second. Abort while waiting ends the run, as it ends Run All.
+    private func holdCopyUntilBankIsFree(_ key: String, state: BatchBurnState, nextCopy: Int, totalCopies: Int) {
+        let abortsWhenWaitStarted = batchWaitAbortCounts[key] ?? abortRequestCount
+        batchWaitAbortCounts[key] = abortsWhenWaitStarted
+        guard abortRequestCount == abortsWhenWaitStarted else {
+            endBatchRun(key)
+            hardwareStatusLog = "[Duplication Station] Copy \(nextCopy)/\(totalCopies) on \(state.driveName) was not started: Abort was chosen while it waited for the current job."
+            return
+        }
+        var waiting = state
+        waiting.countdownSecondsRemaining = 0
+        waiting.statusMessage = "Blank Disc #\(nextCopy) Ready — Copy \(nextCopy)/\(totalCopies) Starts When the Current Job Finishes"
+        batchStates[key] = waiting
+    }
+
+    /// Ends a drive's multi-copy run without starting its next copy, and tells its owner.
+    private func endBatchRun(_ key: String) {
         batchCountdownTimers[key]?.invalidate()
         batchCountdownTimers.removeValue(forKey: key)
         batchStates.removeValue(forKey: key)
-        hardwareStatusLog = "[Duplication Station] Cancelled multi-copy batch on \(resolved?.displayName ?? driveID)."
+        batchWaitAbortCounts.removeValue(forKey: key)
+        batchCancelHandlers.removeValue(forKey: key)?()
     }
 }

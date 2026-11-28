@@ -1,4 +1,5 @@
 import AudioKit
+import BurnKit
 import DriveKit
 import Foundation
 import Observation
@@ -120,6 +121,9 @@ final class CrashRecoveryController {
             if !unfinished.isEmpty {
                 interruptedBurns = unfinished
             }
+            // Only after the last run's burns were read: a burn of this run is never reported as
+            // interrupted while it is still going.
+            BurnCoordinator.shared.journal = QueueBurnJournalWriter(journal: burnJournal)
 
             try? await Task.sleep(for: .seconds(30))
             runLock?.markStable()
@@ -209,11 +213,12 @@ final class CrashRecoveryController {
         }
     }
 
-    func acknowledgeInterruptedBurns() {
-        let jobs = interruptedBurns
-        interruptedBurns.removeAll()
+    /// The banner's Dismiss: closes the burn's journal entry, so it isn't reported again, and
+    /// shows the next interrupted burn, if there is one.
+    func acknowledgeInterruptedBurn(_ job: BurnJournalRecord) {
+        interruptedBurns.removeAll { $0.jobID == job.jobID }
         Task {
-            try? await burnJournal.acknowledge(jobs)
+            try? await burnJournal.acknowledge([job])
         }
     }
 

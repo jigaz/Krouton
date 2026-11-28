@@ -40,6 +40,12 @@ A project saved by an older or newer Krouton opens even when it lacks settings t
 - Clean the drive's lens with a lens-cleaning disc if it reads other discs badly too.
 - A disc that failed midway is usually unusable. A rewritable disc can be erased and reused.
 
+## Krouton stopped in the middle of a burn
+
+If Krouton quits, crashes or loses power while burning from the destination queue, a red banner at the next launch names the drive, the disc, the volume and when the burn started, and says the disc in that drive may be incomplete. A write-once disc that was cut short usually can't be used; erase a rewritable one before using it again. **Dismiss** clears that burn, then shows the next one if there was more than one. Simulated burns aren't recorded. **Clear Burn History** in Settings › Storage & Reset deletes the record.
+
+**Abort** asks the drive to stop a burn right away. While Krouton is building a disc image, or ripping an audio CD from a queue card, it stops after the current step (the image being built, or the track being read), and the drives stay busy until then.
+
 ## The disc doesn't play or open elsewhere
 
 - For data, use Hybrid ISO-9660 + Joliet + UDF. UDF-only discs and Mac-only formats can't be read everywhere.

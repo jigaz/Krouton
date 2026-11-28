@@ -59,6 +59,10 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - App: adding folders, switching Burn tasks, restoring a session and opening a project read the disk off the main thread, so the window keeps responding while a large folder or a slow volume is read. The queue column and capacity bar read the mounted audio CD when a disc is inserted or ejected, not each time they are drawn.
 - Projects: a saved `.krut` records each file's path relative to the project, so a moved project folder still finds its files; an empty label title is no longer saved as the volume title.
 - Discs: a folder's size on disc rounds each file up to a whole sector, plus a sector per directory, instead of rounding the folder's total, which undercounted folders of small files.
+- Burning: a burn from the destination queue that a crash or power loss cut short is shown at the next launch, with the drive, the disc and the volume. Queue burns never wrote the burn journal before, so Settings › Storage & Reset's burn history described nothing. A journal line torn by a crash no longer swallows the next record.
+- Burning: with Auto-Load, a copy whose countdown ended while another job had the drives (Run All with copies) was dropped without a word. It now waits for that job and then starts.
+- Burning: each Auto-Load copy built its disc image (UDF, HFS, Blu-ray) again. A card's copies now share one image while their files and settings are unchanged.
+- Burning: Abort while a disc image was being built or a sector image converted marked the drives free while the work went on. They stay busy until it ends, and a queue card's audio CD rip stops after the track being read.
 
 ### Removed
 - App: the Sound Lab card (each notification's sound picker already plays and shapes the same sounds), the second language picker in Settings › General, the second Settings scene, and settings-search words for features Krouton doesn't have. **Show the Restore Prompt** is in debug builds only.

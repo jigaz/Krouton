@@ -33,7 +33,13 @@ public final class DriveController: OpticalDriveControlling, DriveTelemetryStore
     public var isExecutingQueue: Bool = false
     /// How many times Abort was chosen (`abortActiveBurn`); see `beginPreparingBurn`.
     public internal(set) var abortRequestCount = 0
-    var preparingBurnCount = 0
+    /// Work holding the bank that Abort can't stop at once (`beginBankWork`): an image being
+    /// built, a sector image converted, tracks ripped.
+    var bankWorkCount = 0
+    /// Per drive, `abortRequestCount` when an Auto-Load copy started waiting for the bank.
+    var batchWaitAbortCounts: [String: Int] = [:]
+    /// Per drive, what to call when its multi-copy run ends without its next copy starting.
+    var batchCancelHandlers: [String: @MainActor () -> Void] = [:]
     /// What the running job is doing, for display.
     public var activeJobPhase: String = "Idle"
     public var activeJobProgress: Double = 0.0

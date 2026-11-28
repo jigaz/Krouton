@@ -168,4 +168,17 @@ final class BurnCoordinatorTests: XCTestCase {
         XCTAssertFalse(coordinator.isSetRunning)
         XCTAssertTrue(coordinator.beginSet(title: "Music", driveBankIsBusy: false) == nil)
     }
+
+    func testTheJournalTellsAnAbortFromAFailure() {
+        func report(_ ok: Bool) -> BurnSessionReport {
+            BurnSessionReport(isSuccess: ok, title: "T", summary: "The drive reported a write error.", driveModel: "-",
+                              firmwareRevision: "-", mediaFormattedName: "-", volumeName: "V", sectorsWrittenLBA: 0,
+                              bytesWritten: 0, averageSpeedText: "-", peakSpeedText: "-", elapsedDurationText: "00:00",
+                              diagnosticAdvice: "")
+        }
+        XCTAssertEqual(BurnCoordinator.outcome(of: report(true), abortRequested: true), .succeeded)
+        XCTAssertEqual(BurnCoordinator.outcome(of: report(false), abortRequested: true), .aborted)
+        XCTAssertEqual(BurnCoordinator.outcome(of: report(false), abortRequested: false),
+                       .failed(reason: "The drive reported a write error."))
+    }
 }

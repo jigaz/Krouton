@@ -221,7 +221,7 @@ extension DriveController {
         eraseMonitorTimer?.invalidate()
         eraseMonitorTimer = nil
         session.device.releaseMediaReservation()
-        isExecutingQueue = false
+        isExecutingQueue = bankIsHeld
         if var dTel = driveTelemetry[session.driveKey] {
             dTel.isActive = false
             driveTelemetry[session.driveKey] = dTel
