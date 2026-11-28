@@ -216,6 +216,12 @@ struct DiscLabelWorkspaceView: View {
                 .background(Color.primary.opacity(0.03))
             }
         }
+        // Auto Label's model loads while the editor is open and a title needs tidying, and goes
+        // when the editor closes.
+        .onAppear {
+            LabelSuggester.editorDidOpen(currentTitle: store.discVolumeTitle.isEmpty ? store.labelDiscTitle : store.discVolumeTitle)
+        }
+        .onDisappear { LabelSuggester.editorDidClose() }
     }
 
     // MARK: - Subviews

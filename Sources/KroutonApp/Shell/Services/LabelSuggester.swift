@@ -21,14 +21,35 @@ enum LabelSuggester {
     /// Settings › Labels & Printers lets you turn this off.
     static var isEnabled: Bool { Defaults.bool(for: .labelSuggestions, default: true) }
 
-    static var isAvailable: Bool {
-        #if canImport(FoundationModels)
-        if #available(macOS 26, *) {
-            if case .available = SystemLanguageModel.default.availability { return true }
-        }
-        #endif
-        return false
+    static var isAvailable: Bool { IntelligenceSessionSlot.isModelAvailable }
+
+    /// The label editor's model session: made when the editor opens with a title that Auto Label
+    /// would tidy, and let go when the editor closes or memory runs short.
+    static let slot = IntelligenceSessionSlot(instructions: """
+        You name optical discs for their printed labels. You get the disc's volume name, a \
+        performer if one is known, and the names of the files or tracks on it. Use only what \
+        these say: never invent an artist, a year or a title that isn't suggested by them.
+        """)
+
+    /// Most items in a prompt, characters per item, and characters for all items. At three to
+    /// four characters a token, the items stay under about 400 of the model's 4,096 tokens.
+    static let maxPromptItems = 24
+    static let maxItemCharacters = 80
+    static let itemCharacterBudget = 1_400
+
+    // MARK: - Editor Lifetime
+
+    /// The label editor appeared. Loads the model ahead of time only when Auto Label would ask it.
+    static func editorDidOpen(currentTitle: String) {
+        slot.open(prewarm: isEnabled && needsTidying(currentTitle))
     }
+
+    /// The label editor went away: the model session goes with it.
+    static func editorDidClose() {
+        slot.close()
+    }
+
+    // MARK: - Titles That Need Tidying
 
     /// Extensions that mark a title as a file name. A list, not a pattern: "Mozart K.525" and
     /// "Vol.III" are real titles.
@@ -46,12 +67,50 @@ enum LabelSuggester {
         return trimmed.contains("_") || looksLikeAFileName
     }
 
+    // MARK: - Prompt
+
+    /// The item names a prompt carries: in order, each cut to `maxItemCharacters`, empty ones
+    /// skipped, until `maxPromptItems` or the character budget is reached.
+    static func promptItems(_ names: [String]) -> [String] {
+        var items: [String] = []
+        var used = 0
+        for name in names {
+            let item = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxItemCharacters))
+            guard !item.isEmpty else { continue }
+            guard items.count < maxPromptItems, used + item.count <= itemCharacterBudget else { break }
+            items.append(item)
+            used += item.count
+        }
+        return items
+    }
+
+    static func prompt(volumeName: String, performer: String, itemNames: [String]) -> String {
+        let volume = volumeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let artist = performer.trimmingCharacters(in: .whitespacesAndNewlines)
+        return """
+            Volume name: \(volume.isEmpty ? "(none)" : String(volume.prefix(maxItemCharacters)))
+            Performer: \(artist.isEmpty ? "(unknown)" : String(artist.prefix(maxItemCharacters)))
+            Items:
+            \(promptItems(itemNames).map { "- " + $0 }.joined(separator: "\n"))
+            """
+    }
+
+    /// The model's answer, trimmed and cut to what a label and the artwork search can hold.
+    static func clamped(title: String, subtitle: String, artworkQuery: String) -> Suggestion {
+        func clean(_ text: String, _ limit: Int) -> String {
+            String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit))
+        }
+        return Suggestion(title: clean(title, 60), subtitle: clean(subtitle, 60), artworkQuery: clean(artworkQuery, 80))
+    }
+
+    // MARK: - Asking the Model
+
     /// Asks the model; nil when it isn't available, is turned off, or can't answer.
     static func suggest(volumeName: String, performer: String, itemNames: [String]) async -> Suggestion? {
         guard isEnabled, isAvailable else { return nil }
         #if canImport(FoundationModels)
         if #available(macOS 26, *) {
-            return try? await ask(volumeName: volumeName, performer: performer, itemNames: Array(itemNames.prefix(24)))
+            return try? await ask(prompt(volumeName: volumeName, performer: performer, itemNames: itemNames))
         }
         #endif
         return nil
@@ -59,21 +118,11 @@ enum LabelSuggester {
 
     #if canImport(FoundationModels)
     @available(macOS 26, *)
-    private static func ask(volumeName: String, performer: String, itemNames: [String]) async throws -> Suggestion {
-        let session = LanguageModelSession(instructions: """
-            You name optical discs for their printed labels. You get the disc's volume name, a \
-            performer if one is known, and the names of the files or tracks on it. Use only what \
-            these say: never invent an artist, a year or a title that isn't suggested by them.
-            """)
-        let prompt = """
-            Volume name: \(volumeName.isEmpty ? "(none)" : volumeName)
-            Performer: \(performer.isEmpty ? "(unknown)" : performer)
-            Items:
-            \(itemNames.map { "- " + $0 }.joined(separator: "\n"))
-            """
-        let answer = try await session.respond(to: prompt, generating: LabelSuggestionAnswer.self).content
-        return Suggestion(title: String(answer.title.prefix(60)), subtitle: String(answer.subtitle.prefix(60)),
-                          artworkQuery: String(answer.artworkQuery.prefix(80)))
+    private static func ask(_ prompt: String) async throws -> Suggestion {
+        let session = slot.takeSession()
+        let answer = try await session.respond(to: prompt, generating: LabelSuggestionAnswer.self,
+                                               options: GenerationOptions(sampling: .greedy)).content
+        return clamped(title: answer.title, subtitle: answer.subtitle, artworkQuery: answer.artworkQuery)
     }
     #endif
 }
