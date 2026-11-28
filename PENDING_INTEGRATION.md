@@ -43,7 +43,7 @@ These need a device or a listening test before they are wired in.
 - `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
 - `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/TrackAutoIdentifier.swift)
 - `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/TrackAutoIdentifier.swift)
-- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/TrackMetadata.swift)
+- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/PeakPyramid.swift)
 
 ## Decided 2026-11-25
 
