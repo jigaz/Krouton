@@ -168,7 +168,7 @@ enum CLIRunner {
                 guard FileManager.default.fileExists(atPath: u.path) else { return nil }
                 return DriveController.inspectFileOrFolder(url: u)
             }
-            let plan = ManualDiscBreaks.planDataDiscs(entries, medium: medium)
+            let plan = DiscPlanner<StagedFileEntry>(dataMedium: medium).plan(entries)
             if wantsJSON {
                 let dict: [String: Any] = [
                     "medium": medium.rawValue,
