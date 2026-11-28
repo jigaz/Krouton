@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 
 // MARK: - Settings Window and Its Search
 
-/// The panes of the Settings window. The raw values are the panes' names as shown;
-/// `searchKeywords` are the extra words the settings search matches for each pane.
+/// The panes of the Settings window. The raw values are saved as the last pane and never
+/// change; `title` is the pane's name as shown, and `searchKeywords` are the extra words the
+/// settings search matches for each pane.
 enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     case general = "General"
     case formatChooser = "Format Chooser"
@@ -21,6 +22,21 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     case storageAndReset = "Storage & Reset"
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: return KroutonL10n.tr("General")
+        case .formatChooser: return KroutonL10n.tr("Format Chooser")
+        case .discImageDepot: return KroutonL10n.tr("Disc Image Depot")
+        case .audioVideo: return KroutonL10n.tr("Audio & Video")
+        case .rippingTranscoding: return KroutonL10n.tr("Ripping & Transcoding")
+        case .burnersNetwork: return KroutonL10n.tr("Burners & Network")
+        case .labelsPrinters: return KroutonL10n.tr("Labels & Printers")
+        case .notifications: return KroutonL10n.tr("Notifications")
+        case .accessibilityLanguage: return KroutonL10n.tr("Accessibility & Language")
+        case .storageAndReset: return KroutonL10n.tr("Storage & Reset")
+        }
+    }
 
     var sfSymbol: String {
         switch self {
@@ -40,23 +56,23 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     var searchKeywords: String {
         switch self {
         case .general:
-            return "general icloud sync other macs theme appearance accent color multicolor harmony tint icon widget style dark light auto folder color sidebar language localization startup remember crash recovery units base-10 binary lba scratch disk cache purge permissions mmc fskit"
+            return "general icloud sync other macs theme appearance accent color multicolor harmony tint icon widget style dark light auto folder color sidebar startup remember crash recovery units base-10 binary lba scratch disk cache purge permissions mmc"
         case .formatChooser:
             return "format chooser table columns show visible iso-9660 joliet udf m-disc red book audio cd dvd blu-ray bdxl wii gamecube ps1 ps2 xbox laser capacity year"
         case .discImageDepot:
-            return "disc image depot subscribed channels repositories rescue linux vintage mac console homebrew cover discs sha-256 pgp verify virtualization vm test-boot el torito uefi custom manifest feed url"
+            return "disc image depot subscribed channels repositories rescue linux vintage mac console homebrew cover discs sha-256 verify el torito uefi custom feed url"
         case .audioVideo:
-            return "audio video red book cd crossfade overlap bpm beat grid soundanalysis car-stereo safe mp3 id3v2.3 authoring menu first play videotoolbox 2-pass vbr fit-to-disc compression dvd-9 dvd-5 bd-50 bd-25 shrink preserve menus strip foreign dubs hardware software decoder codec matrix"
+            return "audio video red book cd crossfade overlap bpm car-stereo safe mp3 id3v2.3 authoring menu first play videotoolbox vbr fit-to-disc compression dvd-9 dvd-5 bd-50 bd-25 shrink preserve menus hardware software decoder codec matrix"
         case .rippingTranscoding:
-            return "ripping transcoding optical drive sample read offset correction error recovery paranoia scratched sector retries accuraterip musicbrainz cue sheet log video extraction deinterlacing dolby atmos truehd dts-hd smart file track naming pattern token builder"
+            return "ripping transcoding optical drive sample read offset correction error recovery scratched sector retries accuraterip musicbrainz cue sheet log video extraction smart file track naming pattern token builder"
         case .burnersNetwork:
             return "burners network connected optical drives iokit discrecording bus rescan quick erase rw eject headless lan spool daemon 7420 mdns calibrate cache diagnostic bundle telemetry retention share auto-load next disc hands-free duplication countdown"
         case .labelsPrinters:
-            return "labels printers saved disc label geometry tray offset presets epson ecotank et-8550 outer inner hub hole diameter mm automatic artwork lookup apple vision subject detection hole-avoidance musicbrainz itunes tvmaze gametdb tmdb fanart api key"
+            return "labels printers saved disc label geometry tray offset presets epson ecotank et-8550 outer inner hub hole diameter mm automatic artwork lookup apple vision subject detection musicbrainz itunes"
         case .notifications:
-            return "notifications menu bar progress live status alerts macos banner audio sound effect telemetry feed test alert"
+            return "notifications menu bar progress live status alerts macos banner audio sound effect synth system sounds pitch reverse lo-fi telemetry feed test alert"
         case .accessibilityLanguage:
-            return "accessibility language voiceover spoken hardware telemetry speech acoustic soundboard dsp lab display increase contrast differentiate without color reduce motion internationalization foreign languages locale english japanese german french spanish chinese korean"
+            return "accessibility language voiceover spoken hardware telemetry speech display increase contrast reduce motion internationalization foreign languages locale english japanese german french spanish chinese korean"
         case .storageAndReset:
             return "storage reset defaults clear empty caches cache purge disk space session forget burn history journal servers pairing identity keychain start over factory"
         }
@@ -65,7 +81,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
     func matches(query: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !trimmed.isEmpty else { return true }
-        let haystack = (rawValue + " " + searchKeywords).lowercased()
+        // The shown name in the interface language and the English one, then the keywords.
+        let haystack = (title + " " + rawValue + " " + searchKeywords).lowercased()
         return trimmed.split(separator: " ").allSatisfy { haystack.contains($0) }
     }
 }
@@ -164,7 +181,7 @@ struct SettingsWindowView: View {
                                         size: 22,
                                         symbolSize: 12
                                     )
-                                    Text(KroutonL10n.tr(pane.rawValue))
+                                    Text(verbatim: pane.title)
                                         .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                                         .foregroundStyle(isSelected ? store.activeOnAccentText : .primary)
                                         .lineLimit(1)
@@ -240,7 +257,7 @@ struct SettingsWindowView: View {
                                 .font(.headline)
                             Spacer()
                             ForEach(matchingCategories) { cat in
-                                pillToggleButton(title: cat.rawValue, sfSymbol: cat.sfSymbol, isSelected: store.selectedSettingsPane == cat) {
+                                pillToggleButton(verbatim: cat.title, sfSymbol: cat.sfSymbol, isSelected: store.selectedSettingsPane == cat) {
                                     store.selectedSettingsPane = cat
                                 }
                             }
@@ -251,7 +268,7 @@ struct SettingsWindowView: View {
                                     .frame(minHeight: 320)
                             } else {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    Label(KroutonL10n.tr(cat.rawValue), systemImage: cat.sfSymbol)
+                                    Label(cat.title, systemImage: cat.sfSymbol)
                                         .font(.title3.bold())
                                         .foregroundStyle(store.activeAccent)
                                     paneView(for: cat)
@@ -259,7 +276,7 @@ struct SettingsWindowView: View {
                             }
                         }
                     } else {
-                        Text(KroutonL10n.tr(store.selectedSettingsPane.rawValue))
+                        Text(verbatim: store.selectedSettingsPane.title)
                             .font(.title2.bold())
                         paneView(for: store.selectedSettingsPane)
                     }

@@ -38,6 +38,8 @@ struct KroutonApp: App {
             WorkspaceCommands(wm: wm)
         }
 
+        // The one Settings window. Krouton › Settings… (⌘,) opens it through `WorkspaceCommands`,
+        // which replaces the app-settings menu item, so there is no separate `Settings {}` scene.
         Window("Krouton Settings", id: "settings") {
             SettingsWindowView(store: wm.store, driveController: wm.driveController)
                 .modifier(SceneActionBinder())
@@ -68,10 +70,6 @@ struct KroutonApp: App {
                 .modifier(SceneActionBinder())
         }
         .defaultSize(width: 980, height: 660)
-
-        Settings {
-            SettingsWindowView(store: wm.store, driveController: wm.driveController)
-        }
 
         MenuBarExtra(isInserted: menuBarStatusShown) {
             MenuBarStatusView(store: wm.store, driveController: wm.driveController)

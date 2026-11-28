@@ -289,7 +289,7 @@ struct RedBookAudioWorkspaceView: View {
                 Text("\(project.tracks.count) Tracks across \(spans.count) Disc\(spans.count == 1 ? "" : "s") • \(RedBookAudio.formatFramesToMMSSFF(totalFrames)) Total")
                     .kroutonReadout(emphasised: spans.count > 1)
             } else {
-                Text("\(project.tracks.count) Tracks • Analysing length…")
+                Text("\(project.tracks.count) Tracks • Analyzing length…")
                     .kroutonReadout()
             }
 

@@ -181,7 +181,7 @@ extension CopyAndRipWorkspaceView {
                     isRippingCD = false
                     ripProgressFraction = extractedCount > 0 ? 1.0 : 0.0
                     if token.isCancelled {
-                        copyStatusBanner = "Cancelled video extraction."
+                        copyStatusBanner = "Canceled video extraction."
                     } else if let failure {
                         copyStatusBanner = "Extraction stopped: \(failure)"
                     } else {

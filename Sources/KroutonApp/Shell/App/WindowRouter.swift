@@ -16,6 +16,8 @@ final class WindowRouter {
     let driveController = DriveController()
     var openWindowAction: OpenWindowAction?
     var dismissWindowAction: DismissWindowAction?
+    /// Set by View › Inspect Hybrid ISO/UDF LBA Layout; the main window shows the sector map in a sheet.
+    var isHybridLBALayoutSheetShown = false
 
     func bindSceneActions(openWindow: OpenWindowAction, dismissWindow: DismissWindowAction) {
         self.openWindowAction = openWindow

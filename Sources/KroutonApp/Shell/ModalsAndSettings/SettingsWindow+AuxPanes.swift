@@ -130,7 +130,7 @@ extension SettingsWindowView {
                        isOn: Bindable(store).distinctDriveVoices)
                 Picker(KroutonL10n.tr("Show progress in the menu bar"), selection: Bindable(store).menuBarStatusMode) {
                     ForEach(LiveStatus.MenuBarMode.allCases) { mode in
-                        Text(KroutonL10n.tr(mode.rawValue)).tag(mode)
+                        Text(verbatim: mode.title).tag(mode)
                     }
                 }
                 .fixedSize()
@@ -171,10 +171,6 @@ extension SettingsWindowView {
                 }
             }
 
-            settingsCard(title: "Sound Lab") {
-                SoundCueBoardView(accent: store.activeAccent)
-            }
-
             settingsCard(title: "Display") {
                 Toggle(KroutonL10n.tr("Increase contrast: stronger borders in the Format Chooser, track lists and Phase Scope"), isOn: Bindable(store).a11yIncreaseContrast)
                 Text(KroutonL10n.tr("Reduce Motion in System Settings › Accessibility › Display turns off Krouton's animations."))
@@ -190,7 +186,7 @@ extension SettingsWindowView {
                     Spacer()
                     Picker("", selection: Bindable(store).appLanguage) {
                         ForEach(AppLanguage.allCases) { lang in
-                            Text(lang.rawValue).tag(lang)
+                            Text(verbatim: lang.title).tag(lang)
                         }
                     }
                     .labelsHidden()
@@ -204,9 +200,13 @@ extension SettingsWindowView {
         }
     }
 
-    func settingsCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+    // MARK: - Shared Controls
+
+    /// A titled card. `title` is a String Catalog key: pass a literal (`extract-strings.py`
+    /// collects the first argument of `settingsCard` and `pillToggleButton`).
+    func settingsCard<Content: View>(title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(KroutonL10n.tr(title))
+            Text(title)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 12) {
@@ -219,12 +219,23 @@ extension SettingsWindowView {
         }
     }
 
-    func pillToggleButton(title: String, sfSymbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    /// A capsule button; `title` is a String Catalog key, as for `settingsCard`.
+    func pillToggleButton(title: LocalizedStringKey, sfSymbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        pillToggleButton(label: Text(title), sfSymbol: sfSymbol, isSelected: isSelected, action: action)
+    }
+
+    /// A capsule button showing `title` as given: text that is already localized, or data
+    /// such as a file-name token.
+    func pillToggleButton(verbatim title: String, sfSymbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        pillToggleButton(label: Text(verbatim: title), sfSymbol: sfSymbol, isSelected: isSelected, action: action)
+    }
+
+    private func pillToggleButton(label: Text, sfSymbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: sfSymbol)
                     .font(.system(size: 11, weight: .semibold))
-                Text(KroutonL10n.tr(title))
+                label
                     .font(.system(size: 12, weight: .medium))
             }
             .padding(.horizontal, 12)

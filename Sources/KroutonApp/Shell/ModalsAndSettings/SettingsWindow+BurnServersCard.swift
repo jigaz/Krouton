@@ -222,7 +222,7 @@ struct PairingCodeSheet: View {
             Image(systemName: "lock.shield")
                 .font(.system(size: 34))
                 .foregroundStyle(accent)
-            Text(KroutonL10n.tr("Pair with \(prompt.serverLabel)"))
+            Text(verbatim: String(format: KroutonL10n.tr("Pair with %@"), prompt.serverLabel))
                 .font(.title3.bold())
             Text(prompt.code)
                 .font(.system(size: 40, weight: .bold, design: .monospaced))

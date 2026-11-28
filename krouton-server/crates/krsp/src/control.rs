@@ -494,13 +494,31 @@ fn text(v: &Value, key: &'static str) -> Result<String, ControlError> {
         .ok_or(ControlError::MissingField(key))
 }
 
-/// Job and drive identifiers: 1…64 chars of `[A-Za-z0-9._-]`, so they are safe as file names.
+/// Job and drive identifiers: 1…64 chars of `[A-Za-z0-9._-]`, so they are safe as file names on
+/// every server platform. A leading or trailing dot is refused (Windows drops a trailing one, so
+/// `a.` and `a` would be one directory), and so are Windows device names (`CON`, `NUL`, `COM1`,
+/// `LPT1`…), with or without an extension and in any case: `NUL.iso` opens the null device there.
+///
+/// Identifiers are compared exactly, but two that differ only in case name one directory on
+/// APFS and NTFS: the job manager refuses a job id that matches another case-insensitively.
 #[must_use]
 pub fn is_safe_identifier(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 64
         && !s.starts_with('.')
+        && !s.ends_with('.')
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        && !is_windows_device_name(s)
+}
+
+/// Whether `name`'s stem (the part before the first dot) is a Windows reserved device name.
+fn is_windows_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().to_ascii_uppercase();
+    match stem.as_bytes() {
+        [a, b, c] => matches!(&[*a, *b, *c], b"CON" | b"PRN" | b"AUX" | b"NUL"),
+        [a, b, c, digit] => matches!(&[*a, *b, *c], b"COM" | b"LPT") && digit.is_ascii_digit(),
+        _ => false,
+    }
 }
 
 fn ident(v: &Value, key: &'static str) -> Result<String, ControlError> {
@@ -765,6 +783,13 @@ mod tests {
         for job in ["../etc/passwd", "", ".hidden", "a/b", "a b", &"x".repeat(65)] {
             let v = Value::object([("type", "watch".into()), ("job", job.into())]);
             assert!(Control::from_value(&v).is_err(), "accepted {job:?}");
+        }
+        // Windows device names, in any case and with an extension, and a trailing dot.
+        for job in ["CON", "con", "Nul", "aux.iso", "PRN.tar.gz", "COM1", "com9.part", "LPT1", "lpt0", "job."] {
+            assert!(!is_safe_identifier(job), "accepted {job:?}");
+        }
+        for job in ["CONSOLE", "con-1", "COM10", "LPT", "nul_", "x.CON", "A1B2C3D4-0000-4000-8000-000000000000"] {
+            assert!(is_safe_identifier(job), "refused {job:?}");
         }
         let v = Value::object([
             ("type", "hello".into()),

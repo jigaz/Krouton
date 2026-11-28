@@ -79,11 +79,16 @@ impl NodeCrypto for RingCrypto {
         }
     }
 
-    fn random16(&self) -> [u8; 16] {
-        let mut out = [0u8; 16];
-        let _ = self.rng.fill(&mut out);
-        out
+    fn random16(&self) -> Option<[u8; 16]> {
+        random16_from(|bytes| self.rng.fill(bytes))
     }
+}
+
+/// 16 bytes from `fill`, or `None` if it fails: a failed RNG must never yield a nonce of zeros.
+fn random16_from(fill: impl FnOnce(&mut [u8]) -> Result<(), ring::error::Unspecified>) -> Option<[u8; 16]> {
+    let mut out = [0u8; 16];
+    fill(&mut out).ok()?;
+    Some(out)
 }
 
 struct RingEphemeral {
@@ -190,6 +195,20 @@ mod tests {
         let (ea, eb) = (a.ephemeral(), a.ephemeral());
         let (pa, pb) = (ea.public(), eb.public());
         assert_eq!(ea.agree(&pb), eb.agree(&pa));
+    }
+
+    #[test]
+    fn a_failing_rng_yields_no_nonce() {
+        assert_eq!(random16_from(|_| Err(ring::error::Unspecified)), None);
+        assert_eq!(
+            random16_from(|b| {
+                b.fill(7);
+                Ok(())
+            }),
+            Some([7; 16])
+        );
+        let a = RingCrypto::from_seed(&[1; 32]).unwrap();
+        assert_ne!(a.random16().unwrap(), a.random16().unwrap());
     }
 
     #[test]

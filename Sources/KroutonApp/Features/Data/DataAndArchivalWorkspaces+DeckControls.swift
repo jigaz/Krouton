@@ -133,7 +133,7 @@ extension DataAndArchivalWorkspaceView {
                         .popover(isPresented: $showHybridLBAMapPopover, arrowEdge: .bottom) {
                             HybridLBAMapPopoverView(store: store, activeSpec: activeSpec)
                         }
-                        .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectHybridLBA)) { _ in showHybridLBAMapPopover = true }
+                        .onReceive(NotificationCenter.default.publisher(for: .kroutonTourShowSectorMap)) { _ in showHybridLBAMapPopover = true }
 
                         if !isRetro83 {
                             Toggle(KroutonL10n.tr("Customize Finder Layout"), isOn: Bindable(store).enableCustomFinderLayoutTab)

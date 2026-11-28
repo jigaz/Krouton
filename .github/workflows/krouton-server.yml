@@ -127,6 +127,26 @@ jobs:
           cp -R deploy "$out/"
           cp README.md "$out/"
           (cd dist && if command -v sha256sum >/dev/null; then sha256sum krouton-server-${{ matrix.name }}/krouton-server*; else shasum -a 256 krouton-server-${{ matrix.name }}/krouton-server*; fi) > "$out/SHA256SUMS"
+      # Unpack the package the way a user would and check that its installer finds the binary
+      # where the package puts it (and that it runs, where this runner can run it).
+      - name: Smoke-test the package
+        shell: bash
+        run: |
+          pkg="krouton-server-${{ matrix.name }}"
+          rm -rf smoke && mkdir smoke
+          tar -cf smoke.tar -C dist "$pkg"
+          tar -xf smoke.tar -C smoke
+          cd smoke
+          if command -v sha256sum >/dev/null; then sha256sum -c "$pkg/SHA256SUMS"; else shasum -a 256 -c "$pkg/SHA256SUMS"; fi
+          cd "$pkg"
+          case "${{ matrix.name }}" in
+            linux-*)   KROUTON_INSTALL_DRY_RUN=1 sh deploy/linux/install.sh ;;
+            macos-*)   KROUTON_INSTALL_DRY_RUN=1 sh deploy/macos/install.sh ;;
+            windows-*) pwsh -NoProfile -File deploy/windows/install.ps1 -DryRun ;;
+          esac
+          case "${{ matrix.name }}" in
+            linux-x86_64|macos-arm64|windows-x64|windows-x86) ./krouton-server* version ;;
+          esac
       - uses: actions/upload-artifact@v4
         with:
           name: krouton-server-${{ matrix.name }}

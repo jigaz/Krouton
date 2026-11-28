@@ -56,7 +56,7 @@ You can also open any disc image you already have. Select an image to see:
 
 The search field can also search the Internet Archive for CD and DVD images and add the results to the Depot.
 
-**View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the same map for the disc you are building now, before you burn it.
+**View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the same map in a sheet, for the disc you are building now, before you burn it. To keep a copy, click **Copy Map** in it.
 
 ## Making an image instead of a disc
 
