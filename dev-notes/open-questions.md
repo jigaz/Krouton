@@ -46,7 +46,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 19 | Pairing doesn't prove the identity key | Open | No hardware (protocol v1.1) | Owner |
 | 20 | Paired-server pins in UserDefaults | Open | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Open | A drive to test | Owner |
-| 22 | App state: session saves and main-thread disk reads | Mostly settled (PR #PRNUM) | Mac with Xcode 27.2 | Contributor |
+| 22 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -262,7 +262,7 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner, whether this waits for the single burn path (open question 11).
 
 ### 22. App state: session saves and main-thread disk reads
-- **Status:** mostly settled (PR #PRNUM, found by the 2026-11-28 app-state review).
+- **Status:** mostly settled (PR #47, found by the 2026-11-28 app-state review).
 - **Done:**
   - `stagedFiles`, `discVolumeTitle` and `destinationQueue` schedule a debounced session save (`StateStore.scheduleSessionSave()`: 0.6 s after changes stop, at least every 5 s while they go on). The task switch and the Audio CD project go through it too.
   - `CrashRecoveryController.saveCurrentState` no longer makes a bookmark per staged file on the main actor: `FileReferenceCache` (Persistence) keeps one per file and makes new ones on its own actor; saves are chained so they reach `SessionStore` in order. A restore in progress isn't saved over.
