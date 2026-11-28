@@ -201,7 +201,7 @@ extension WorkspaceCommands {
 
             Menu(KroutonL10n.tr("Guided Tours")) {
                 ForEach(GuidedTutorialID.allCases) { tour in
-                    Button(KroutonL10n.tr(tour.title)) {
+                    Button(tour.title) {
                         WindowRouter.shared.startGuidedTutorialOnMainWorkspace(tour)
                     }
                 }

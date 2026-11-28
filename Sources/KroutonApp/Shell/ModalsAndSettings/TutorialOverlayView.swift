@@ -96,7 +96,7 @@ struct TutorialOverlayView: View {
                         Image(systemName: tut.sfSymbol)
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(store.activeAccent)
-                        Text(tut.title.uppercased())
+                        Text(verbatim: tut.title.uppercased())
                             .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -114,11 +114,11 @@ struct TutorialOverlayView: View {
                         .help("Close interactive guided tutorial")
                     }
 
-                    Text(step.headline)
+                    Text(verbatim: step.headline)
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(.primary)
 
-                    Text(step.body)
+                    Text(verbatim: step.body)
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
