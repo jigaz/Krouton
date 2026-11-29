@@ -58,7 +58,7 @@ public enum CrossfadeLoudnessMatch {
     /// What a measurement found.
     public enum Outcome: Sendable, Equatable {
         /// Both regions measured. `offsetDB` is what to add to the incoming trim; `limited` says
-        /// it was cut to the trim range.
+        /// it was cut to the trim range, or a boost to the incoming track's headroom.
         case matched(offsetDB: Double, outgoingLUFS: Double, incomingLUFS: Double, limited: Bool)
         /// The outgoing tail is silent (no block above the -70 LUFS gate).
         case outgoingSilent
@@ -66,6 +66,16 @@ public enum CrossfadeLoudnessMatch {
         case incomingSilent
         /// A region is shorter than `minimumSeconds`.
         case tooShort
+    }
+
+    /// How many dB the first `frames` of `pcm` can rise before their peak reaches `clipCeiling`;
+    /// nil for silence.
+    static func headroomDB(_ pcm: StereoPCM, frames: Int) -> Double? {
+        let n = min(frames, pcm.frameCount)
+        var peak: Float = 0
+        for i in 0..<n { peak = max(peak, abs(pcm.left[i]), abs(pcm.right[i])) }
+        guard peak > 0 else { return nil }
+        return 20 * log10(clipCeiling / Double(peak))
     }
 
     /// The offset for two measured loudnesses, limited to the trim range.
@@ -91,7 +101,14 @@ public enum CrossfadeLoudnessMatch {
         guard let inLUFS = LoudnessMeter.integratedLUFS(channels: headChannels, sampleRate: sampleRate) else {
             return .incomingSilent
         }
-        let (offsetDB, limited) = offset(outgoingLUFS: outLUFS, incomingLUFS: inLUFS)
+        var (offsetDB, limited) = offset(outgoingLUFS: outLUFS, incomingLUFS: inLUFS)
+        // After the overlap only the match raises the incoming track, for the ease-back, where a
+        // trim can't help: a boost stops where the head's own peaks would reach the ceiling.
+        let easeFrames = Int(spec.overlapRedBookFrames * 588) + Int(TrackTransitionSpec.gainMatchEaseSeconds * sampleRate)
+        if offsetDB > 0, let headroom = headroomDB(head, frames: easeFrames), offsetDB > headroom {
+            offsetDB = max(0, (headroom * 10).rounded(.down) / 10)
+            limited = true
+        }
         return .matched(offsetDB: offsetDB, outgoingLUFS: outLUFS, incomingLUFS: inLUFS, limited: limited)
     }
 

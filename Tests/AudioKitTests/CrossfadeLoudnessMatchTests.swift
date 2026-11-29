@@ -152,4 +152,61 @@ final class CrossfadeLoudnessMatchTests: XCTestCase {
         XCTAssertTrue(quantize(value: 0.25, gain: 0, scaled: true).allSatisfy { $0 == 0 })
         XCTAssertTrue(quantize(value: 1_000, gain: 1, scaled: false).allSatisfy { $0 == 1_000 })
     }
+
+    // MARK: - Easing Back After the Overlap
+
+    func testTheMatchEasesBackWithoutAStep() {
+        var spec = crossfade
+        spec.gainMatchOffsetDB = 6
+        let params = CrossfadeRenderParams(spec: spec, sampleRate: rate, suppressedAtDiscBoundary: false)
+        let endOfOverlap = params.gains(at: 1).in
+        XCTAssertEqual(params.easeBackGain(framesAfterOverlap: 0), endOfOverlap, accuracy: 1e-9, "no step where the overlap ends")
+        XCTAssertEqual(params.matchEaseFrames, Int(TrackTransitionSpec.gainMatchEaseSeconds * rate))
+        var last = endOfOverlap
+        for f in stride(from: 0, to: params.matchEaseFrames, by: 4_410) {
+            let g = params.easeBackGain(framesAfterOverlap: f)
+            XCTAssertLessThanOrEqual(g, last + 1e-12, "a boost only comes down")
+            last = g
+        }
+        XCTAssertEqual(params.easeBackGain(framesAfterOverlap: params.matchEaseFrames), 1)
+    }
+
+    func testNoMatchMeansNoEase() {
+        let params = CrossfadeRenderParams(spec: crossfade, sampleRate: rate, suppressedAtDiscBoundary: false)
+        XCTAssertEqual(params.matchEaseFrames, 0)
+        XCTAssertEqual(params.easeBackGain(framesAfterOverlap: 10), 1)
+    }
+
+    func testThePreviewEasesBackAsTheDiscDoes() {
+        var spec = crossfade
+        spec.gainMatchOffsetDB = -6
+        let params = CrossfadeRenderParams(spec: spec, sampleRate: rate, suppressedAtDiscBoundary: false)
+        let overlap = params.overlapFrames
+        let ones = StereoPCM(left: [Float](repeating: 0.25, count: overlap + 200_000),
+                             right: [Float](repeating: 0.25, count: overlap + 200_000))
+        let silent = StereoPCM(left: [Float](repeating: 0, count: overlap), right: [Float](repeating: 0, count: overlap))
+        var cursor = CrossfadeRenderCursor(params: params)
+        cursor.frame = overlap + 22_050 // half a second after the overlap
+        var left = [Float](repeating: 0, count: 1), right = [Float](repeating: 0, count: 1)
+        left.withUnsafeMutableBufferPointer { l in
+            right.withUnsafeMutableBufferPointer { r in
+                CrossfadeRenderer.render(left: l, right: r, frameCount: 1, cursor: &cursor, preRollFrames: 0,
+                                         outgoing: silent, incoming: ones)
+            }
+        }
+        XCTAssertEqual(Double(left[0]), 0.25 * params.easeBackGain(framesAfterOverlap: 22_050), accuracy: 1e-6)
+        XCTAssertLessThan(left[0], 0.25, "still eased half a second in")
+    }
+
+    func testABoostStopsAtTheIncomingHeadroom() {
+        // A loud incoming head (a -3 LUFS sine, peaks at 0.708) can rise 2.83 dB before it reaches
+        // 0.98, short of the ~3 dB the 0 LUFS tail asks for.
+        let edges = CrossfadeLoudnessMatch.Edges(outgoingTail: sine(lufs: 0, seconds: 35),
+                                                 incomingHead: sine(lufs: -3, seconds: 35))
+        guard case .matched(let offset, _, _, let limited) = CrossfadeLoudnessMatch.measure(edges, spec: crossfade) else {
+            return XCTFail("both sides are measurable")
+        }
+        XCTAssertTrue(limited)
+        XCTAssertEqual(offset, 2.8, accuracy: 0.05)
+    }
 }

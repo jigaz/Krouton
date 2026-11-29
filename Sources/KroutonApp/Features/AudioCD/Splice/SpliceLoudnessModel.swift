@@ -68,7 +68,7 @@ final class SpliceLoudnessModel {
         }
         switch result {
         case .matched(let offsetDB, _, _, let limited):
-            note = limited ? KroutonL10n.tr("Limited to the trim range (-12 to +6 dB).") : nil
+            note = limited ? KroutonL10n.tr("Limited by the trim range (-12 to +6 dB) or by the incoming track's headroom.") : nil
             var updated = spec
             updated.gainMatchOffsetDB = offsetDB
             return updated

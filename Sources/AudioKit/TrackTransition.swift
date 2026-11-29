@@ -170,8 +170,13 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
         return max(0.0, shaped * trimLinear)
     }
 
+    /// Seconds after the overlap over which the loudness match eases back to 0 dB, so the
+    /// incoming track returns to its own level without a step.
+    public static let gainMatchEaseSeconds = 3.0
+
     /// The incoming track's gain in the overlap, in dB: its trim plus the loudness match, within
-    /// the trim range (-12 to +6 dB).
+    /// the trim range (-12 to +6 dB). After the overlap the match eases back over
+    /// `gainMatchEaseSeconds` (`CrossfadeRenderParams.easeBackGain`).
     public var effectiveIncomingTrimDB: Double {
         max(-12.0, min(6.0, incomingTrimDB + (gainMatchOffsetDB ?? 0)))
     }

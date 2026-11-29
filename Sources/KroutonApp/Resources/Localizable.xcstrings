@@ -1109,7 +1109,7 @@
     "Level Horizon (Middle of the Photo)": {},
     "Lift Shadows": {},
     "Light": {},
-    "Limited to the trim range (-12 to +6 dB).": {},
+    "Limited by the trim range (-12 to +6 dB) or by the incoming track's headroom.": {},
     "Linear": {},
     "Linear Gradient": {},
     "Liquid Oil Interference": {},

@@ -102,6 +102,9 @@ public enum AudioDiscRenderer {
             var g = 1.0
             if j > 0, overlap[j] > 0, s < start[j] + overlap[j] {
                 g *= params[j - 1].gains(at: Double(s - start[j]) / Double(overlap[j])).in
+            } else if j > 0, overlap[j] > 0 {
+                // The loudness match eases back to 0 dB after the overlap.
+                g *= params[j - 1].easeBackGain(framesAfterOverlap: Int(s - start[j] - overlap[j]))
             }
             if j < n - 1, overlap[j + 1] > 0, s >= start[j + 1] {
                 g *= params[j].gains(at: Double(s - start[j + 1]) / Double(overlap[j + 1])).out
@@ -131,7 +134,8 @@ public enum AudioDiscRenderer {
                     } catch {
                         throw AudioRenderError.decodeFailed(tracks[j].source.lastPathComponent)
                     }
-                    let fades = (j > 0 && overlap[j] > 0 && lo < start[j] + overlap[j])
+                    let easeEnd = j > 0 ? start[j] + overlap[j] + Int64(params[j - 1].matchEaseFrames) : 0
+                    let fades = (j > 0 && overlap[j] > 0 && lo < easeEnd)
                         || (j < n - 1 && overlap[j + 1] > 0 && hi > start[j + 1])
                     if fades {
                         for k in 0..<frames { buffers.gains[k] = Float(gain(j, at: lo + Int64(k))) }
