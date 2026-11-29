@@ -66,6 +66,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: in a multi-disc set, the "Insert the Next Blank" notification between Auto-Load copies names the disc just burned ("Album (Disc 2)"), not the whole set.
 - App: an empty deck shows an accent outline while files are dragged over it; it was told, but never showed it.
 - App: destination cards keep typed settings instead of one free-text field: a burner's speed (`BurnSpeed`) and a rip's format. A card that became another kind no longer carries a rip format or a stale speed into a burn; a speed the drive doesn't offer for the disc in it shows as **Max** and burns at the maximum; a Krouton Server card, which shows no speed, burns at the server drive's maximum. `.krut` saves `burnSpeed` and `ripCodec` in place of `speedOrCodec` (one format until the first release). (#8)
 - App: in a set of several discs, each burner card burns only its own disc: that disc's files, or for an Audio CD that disc's tracks with its own title, performer and CD-Text, under its volume label. Before, every card burned the whole deck under the set's title, and a split Audio CD project couldn't be burned from the queue at all.
