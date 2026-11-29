@@ -6,8 +6,10 @@
     python3 Scripts/local-review.py --self-test      # score the model on planted bugs first
 
 Each changed file goes to Ollama's /api/chat on its own: the whole file after the change, with
-line numbers, and the file's diff, under the rules in Scripts/local-review-rules.md. The
-comments print as Markdown. Nothing leaves the machine Ollama runs on.
+line numbers, and the file's diff, under the rules in Scripts/local-review-rules.md. A file that
+uses tasks, actors or locks is asked a second time about those alone
+(Scripts/local-review-focus.md). The comments print as Markdown. Nothing leaves the machine
+Ollama runs on.
 
 --self-test sends Scripts/local-review-cases.json: real Krouton files with bugs planted in them
 and changes that are fine. It prints what the model caught, missed and invented, so a new model
@@ -18,8 +20,9 @@ Settings, from the environment:
                           http://layia.local:11434 for the rack Mac
     KROUTON_REVIEW_MODEL  the model (default gpt-oss:20b, which fits a 16 GB Mac)
     KROUTON_REVIEW_CTX    the context window in tokens (default 32768; Ollama's own is 4096)
-    KROUTON_REVIEW_THINK  how long gpt-oss reasons first: low, medium or high (default medium;
-                          about 20 tokens a second on an M4 mini)
+    KROUTON_REVIEW_THINK  how long gpt-oss reasons first: low, medium or high (default low,
+                          which scored better than medium on the self-test and is about four
+                          times faster; about 20 tokens a second on an M4 mini)
 
 The comments are a second opinion to check, not changes to make: a small local model misreads
 Swift concurrency and Krouton's own rules often enough that each comment needs a look at the
@@ -45,7 +48,7 @@ if not HOST.startswith("http"):
     HOST = "http://" + HOST
 MODEL = os.environ.get("KROUTON_REVIEW_MODEL", "gpt-oss:20b")
 CONTEXT = int(os.environ.get("KROUTON_REVIEW_CTX", "32768"))
-THINK = os.environ.get("KROUTON_REVIEW_THINK", "medium")
+THINK = os.environ.get("KROUTON_REVIEW_THINK", "low")
 # The most tokens one answer may take, thinking included (about 6 minutes on an M4 mini). A
 # model that has not answered by then is going round in circles.
 MAX_ANSWER_TOKENS = int(os.environ.get("KROUTON_REVIEW_MAX_TOKENS", "8192"))
@@ -56,6 +59,16 @@ SKIPPED_SUFFIXES = (".xcstrings", ".lock", ".png", ".jpg", ".tar", ".sha256", ".
 
 def rules():
     return (HERE / "local-review-rules.md").read_text()
+
+
+def focus():
+    return (HERE / "local-review-focus.md").read_text()
+
+
+# Code that runs work on another thread or holds locks gets a second, narrower question: a
+# small model misses isolation and lock-order bugs in a general review but finds them when
+# asked about nothing else.
+CONCURRENT = re.compile(r"Task\.detached|@MainActor|nonisolated|\bactor\b|Mutex|\.lock\(\)|\.await|\bawait\b|DispatchQueue")
 
 
 # MARK: - Prompt
@@ -96,6 +109,29 @@ def reviewable(path, diff):
 
 
 # MARK: - Ollama
+
+def review(path, after, diff):
+    """The general review of one file, then the concurrency pass when the file needs one."""
+    message = user_message(path, after, diff)
+    general = ask(message)
+    if not CONCURRENT.search(after or diff):
+        return general
+    concurrency = ask(message + "\n" + focus())
+    return merged(general, concurrency)
+
+
+def merged(*answers):
+    """One answer from several: their problems, without a second report for the same line."""
+    seen, lines = set(), []
+    for answer in answers:
+        for number, text in problems(answer):
+            if number not in seen:
+                seen.add(number)
+                lines.append(text)
+        if not problems(answer) and answer.startswith("(No answer"):
+            lines.append(answer)
+    return "\n".join(lines) if lines else "No problems found."
+
 
 def ask(message):
     body = json.dumps({
@@ -149,7 +185,7 @@ def self_test():
     caught = missed = clean_ok = invented = 0
     for case in cases:
         started = time.time()
-        answer = ask(user_message(case["path"], case["after"], case["diff"]))
+        answer = review(case["path"], case["after"], case["diff"])
         lines = reported_lines(answer)
         expected = case["expect_line"]
         if expected is None:
@@ -163,6 +199,8 @@ def self_test():
             verdict = "caught" if hit else "missed"
             caught += hit
             missed += not hit
+        if case.get("heldout"):
+            verdict += ", held out"
         print(f"## {case['name']} ({verdict}, {time.time() - started:.0f} s)\n\nPlanted: {case['note']}\n\n{answer}\n")
     print(f"Caught {caught} of {caught + missed} planted bugs; "
           f"{clean_ok} of {clean_ok + invented} clean changes left alone.")
@@ -189,7 +227,7 @@ def main():
         for path, file_diff in files:
             shown = subprocess.run(["git", "show", f"{args.head}:{path}"], capture_output=True, text=True)
             after = shown.stdout if shown.returncode == 0 else None
-            print(f"## {path}\n\n{ask(user_message(path, after, file_diff))}\n", flush=True)
+            print(f"## {path}\n\n{review(path, after, file_diff)}\n", flush=True)
     except urllib.error.URLError as error:
         sys.exit(f"Could not reach Ollama at {HOST} ({error.reason}). Is it running? Try: ollama serve")
 
