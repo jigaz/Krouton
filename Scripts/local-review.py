@@ -46,6 +46,9 @@ if not HOST.startswith("http"):
 MODEL = os.environ.get("KROUTON_REVIEW_MODEL", "gpt-oss:20b")
 CONTEXT = int(os.environ.get("KROUTON_REVIEW_CTX", "32768"))
 THINK = os.environ.get("KROUTON_REVIEW_THINK", "medium")
+# The most tokens one answer may take, thinking included (about 6 minutes on an M4 mini). A
+# model that has not answered by then is going round in circles.
+MAX_ANSWER_TOKENS = int(os.environ.get("KROUTON_REVIEW_MAX_TOKENS", "8192"))
 # A file and its diff stay well inside the context, leaving room for the rules and the answer.
 MAX_PROMPT_CHARS = CONTEXT * 2
 SKIPPED_SUFFIXES = (".xcstrings", ".lock", ".png", ".jpg", ".tar", ".sha256", ".pdf", ".txt")
@@ -99,7 +102,7 @@ def ask(message):
         "model": MODEL,
         "stream": False,
         "think": THINK,
-        "options": {"num_ctx": CONTEXT, "temperature": 0.2},
+        "options": {"num_ctx": CONTEXT, "num_predict": MAX_ANSWER_TOKENS, "temperature": 0.2},
         "messages": [{"role": "system", "content": rules()}, {"role": "user", "content": message}],
     }).encode()
     request = urllib.request.Request(HOST + "/api/chat", data=body, headers={"Content-Type": "application/json"})
@@ -107,12 +110,36 @@ def ask(message):
         reply = json.load(response)
     if reply.get("prompt_eval_count", 0) >= CONTEXT:
         print(f"warning: the prompt filled the {CONTEXT}-token context and was cut", file=sys.stderr)
-    return reply["message"]["content"].strip()
+    answer = reply["message"]["content"].strip()
+    if not answer and reply.get("done_reason") == "length":
+        return "(No answer: the model was still thinking after the token limit, KROUTON_REVIEW_MAX_TOKENS.)"
+    return without_compile_claims(answer)
+
+
+PROBLEM_LINE = re.compile(r"(?im)^\s*[-*]?\s*\**line\s+(\d+)")
+COMPILE_CLAIM = re.compile(r"(?i)compile[- ]?(time )?error|does(n't| not) compile|won't compile|fails? to compile")
+
+
+def problems(answer):
+    """The answer's problem lines as [(line number, text)]."""
+    marks = list(PROBLEM_LINE.finditer(answer))
+    return [(int(m.group(1)), answer[m.start():marks[i + 1].start() if i + 1 < len(marks) else len(answer)].strip())
+            for i, m in enumerate(marks)]
+
+
+def without_compile_claims(answer):
+    """Drops problems that are only a claimed compile error: CI compiles every change, and a
+    small model's compile claims (a missing or extra await, a "duplicate") are mostly wrong."""
+    found = problems(answer)
+    kept = [text for _, text in found if not COMPILE_CLAIM.search(text)]
+    if not found or len(kept) == len(found):
+        return answer
+    return "\n".join(kept) if kept else "No problems found."
 
 
 def reported_lines(answer):
     """The line numbers an answer points at; empty for 'No problems found.'"""
-    return [int(n) for n in re.findall(r"(?im)^\s*[-*]?\s*\**line\s+(\d+)", answer)]
+    return [n for n, _ in problems(answer)]
 
 
 # MARK: - Self-test
@@ -130,7 +157,9 @@ def self_test():
             clean_ok += not lines
             invented += bool(lines)
         else:
-            hit = any(abs(n - expected) <= 4 for n in lines)
+            words = case.get("expect_words", [])
+            hit = any(abs(n - expected) <= 4 and (not words or any(w in text.lower() for w in words))
+                      for n, text in problems(answer))
             verdict = "caught" if hit else "missed"
             caught += hit
             missed += not hit
