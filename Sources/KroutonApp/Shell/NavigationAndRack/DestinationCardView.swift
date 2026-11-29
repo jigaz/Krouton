@@ -78,10 +78,11 @@ struct DestinationCardView: View {
                         set: { newPath in store.updateQueueItem(cardID) { $0.hardwareOrPath = newPath } }
                     )
                 )
-            } else {
-                Text(verbatim: item.hardwareOrPath)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.primary)
+            } else if item.kind == .audioRip || item.kind == .discPrinter || item.kind == .pdfVector {
+                DestinationFolderRowView(
+                    folderPath: item.kind == .audioRip ? item.ripFolderURL.path : item.labelExportFolderURL.path,
+                    onChoose: { folder in store.updateQueueItem(cardID) { $0.hardwareOrPath = folder.path } }
+                )
                 if item.kind == .audioRip {
                     RipCodecPickerView(codec: Binding(
                         get: { item.ripCodec },
@@ -90,6 +91,10 @@ struct DestinationCardView: View {
                     .fixedSize()
                     .help("The format this card rips to. Each album gets its own folder inside the one shown.")
                 }
+            } else {
+                Text(verbatim: item.hardwareOrPath)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.primary)
             }
 
             // Bottom row: options on the left, this card's own action button on the right.
@@ -114,7 +119,7 @@ struct DestinationCardView: View {
                             Image(systemName: store.cardActionSymbol(for: item.kind))
                                 .font(.system(size: 10, weight: .bold))
                             if !isRightQueueCompact {
-                                Text(KroutonL10n.tr(store.cardActionTitle(for: item.kind)))
+                                Text(verbatim: store.cardActionTitle(for: item.kind))
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .lineLimit(1)
                             }
@@ -245,17 +250,17 @@ struct DiscImageTargetRowView: View {
 
 extension DestinationCardView {
     @ViewBuilder
-    func speedPickerMenu(cardID: UUID, validSpeeds: [String], activeSpd: String, shortSpd: String) -> some View {
+    func speedPickerMenu(cardID: UUID, offeredSpeeds: [BurnSpeed], activeSpeed: BurnSpeed) -> some View {
         Menu {
-            ForEach(validSpeeds, id: \.self) { spd in
-                Button { store.updateQueueItem(cardID) { $0.speedOrCodec = spd } } label: {
-                    HStack { if activeSpd == spd { Image(systemName: "checkmark") }; Text(verbatim: spd) }
+            ForEach(offeredSpeeds, id: \.self) { speed in
+                Button { store.updateQueueItem(cardID) { $0.burnSpeed = speed } } label: {
+                    HStack { if activeSpeed == speed { Image(systemName: "checkmark") }; Text(verbatim: speed.title) }
                 }
             }
         } label: {
             HStack(spacing: 3) {
                 Image(systemName: "gauge.with.dots.needle.67percent").font(.system(size: 9.5)).foregroundStyle(store.uiSecondaryAccent)
-                Text(verbatim: shortSpd).font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundStyle(.primary).lineLimit(1)
+                Text(verbatim: activeSpeed.shortTitle).font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundStyle(.primary).lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 6).padding(.vertical, 3)
@@ -263,8 +268,8 @@ extension DestinationCardView {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Write Speed")
-        .accessibilityValue(activeSpd)
-        .help("Write Speed: \(activeSpd)")
+        .accessibilityValue(activeSpeed.title)
+        .help(String(format: KroutonL10n.tr("Write Speed: %@"), activeSpeed.title))
     }
 
     @ViewBuilder

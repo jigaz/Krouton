@@ -1,3 +1,4 @@
+import AudioKit
 import CryptoKit
 import DriveKit
 import Foundation
@@ -93,11 +94,14 @@ struct ProjectSourceRecord: Codable, Hashable, Sendable {
     }
 }
 
+/// A destination card in a `.krut` project. Each card saves only the settings its kind
+/// reads: a burner on this Mac its `burnSpeed`, an audio rip its `ripCodec`.
 struct SavedDestinationRecord: Codable, Hashable, Sendable {
     var kindRawValue: String
     var targetDriveID: String
     var hardwareOrPath: String
-    var speedOrCodec: String
+    var burnSpeed: BurnSpeed?
+    var ripCodec: RipCodec?
     var simulationMode: Bool
     var verifyAfterBurn: Bool
     var compressAfterCreation: Bool
@@ -107,7 +111,8 @@ struct SavedDestinationRecord: Codable, Hashable, Sendable {
         self.kindRawValue = item.kind.rawValue
         self.targetDriveID = item.targetDriveID
         self.hardwareOrPath = item.hardwareOrPath
-        self.speedOrCodec = item.speedOrCodec
+        self.burnSpeed = item.kind == .physicalBurner ? item.burnSpeed : nil
+        self.ripCodec = item.kind == .audioRip ? item.ripCodec : nil
         self.simulationMode = item.simulationMode
         self.verifyAfterBurn = item.verifyAfterBurn
         self.compressAfterCreation = item.compressAfterCreation
@@ -121,7 +126,8 @@ struct SavedDestinationRecord: Codable, Hashable, Sendable {
             kind: resolvedKind,
             targetDriveID: targetDriveID,
             hardwareOrPath: hardwareOrPath,
-            speedOrCodec: speedOrCodec,
+            burnSpeed: burnSpeed ?? .maxSafe,
+            ripCodec: ripCodec ?? .flac,
             simulationMode: simulationMode,
             verifyAfterBurn: verifyAfterBurn,
             compressAfterCreation: compressAfterCreation,

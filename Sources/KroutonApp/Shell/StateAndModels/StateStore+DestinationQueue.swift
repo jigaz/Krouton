@@ -12,26 +12,27 @@ extension StateStore {
         mutate(&destinationQueue[idx])
         savedQueuesByDomain[currentDestinationDomainKey] = destinationQueue
     }
-    /// Format-aware Disc Image extension (.cue/.bin for Red Book & Raw CD Consoles, .dmg for macOS HFS+/APFS, .iso for Hybrid/UDF/Video/DVD)
-    var defaultDiscImageTarget: (path: String, description: String) {
+    /// Where a new Disc Image File card saves, with the format's extension: .cue (with its .bin)
+    /// for Red Book and raw CD consoles, .dmg for HFS+/APFS, .iso for the rest. In Copy the card
+    /// copies the disc in the drive sector by sector, as Duplicate Disc does, so it's an .iso.
+    var defaultDiscImagePath: String {
         let cleanTitle = discVolumeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? (selectedFormatID == .dvdVideo ? "DVD_VIDEO" : "KROUTON_DISC")
             : discVolumeTitle.replacingOccurrences(of: " ", with: "_")
         if selectedCategory == .copy {
-            // A queue card doesn't read the disc; Duplicate Disc in the workspace does (see
-            // `runTargetDestination`).
-            return ("~/Desktop/\(cleanTitle).iso", "Disc image (.iso)")
+            return "~/Desktop/\(cleanTitle).iso"
         }
         let fmt = activeFormatSpec().formatID
         if fmt?.usesRawCueBinImage == true {
-            return ("~/Desktop/\(cleanTitle).cue", "2,352-Byte Raw .BIN + .CUE Image")
+            return "~/Desktop/\(cleanTitle).cue"
         } else if fmt?.usesAppleDiskImage == true {
-            return ("~/Desktop/\(cleanTitle).dmg", "Apple HFS+ Disk Image")
+            return "~/Desktop/\(cleanTitle).dmg"
         }
-        return ("~/Desktop/\(cleanTitle).iso", "Sector-Exact .ISO Optical Image")
+        return "~/Desktop/\(cleanTitle).iso"
     }
     /// The destination kinds each task offers. Ripping and video extraction offer no disc-image
-    /// card: Krouton can't yet save an audio CD as .bin/.cue, and a queue card can't read a disc.
+    /// card: Krouton can't yet save an audio CD as .bin/.cue, and video titles are chosen in
+    /// the workspace. In Duplicate Disc and Rescue, a disc-image card copies the disc's sectors.
     var allowedDestinationsForCurrentCategory: [DestinationKind] {
         switch selectedCategory {
         case .depot:
@@ -68,16 +69,13 @@ extension StateStore {
                     let preset = fallbackKind == .videoExtract ? DestinationCard.videoExtract() : DestinationCard.label(fallbackKind)
                     destinationQueue[idx].targetDriveID = ""
                     destinationQueue[idx].hardwareOrPath = preset.hardwareOrPath
-                    destinationQueue[idx].speedOrCodec = preset.speedOrCodec
                 case .discImage:
-                    let imgTarget = defaultDiscImageTarget
+                    let imgPath = defaultDiscImagePath
                     destinationQueue[idx].targetDriveID = ""
-                    destinationQueue[idx].hardwareOrPath = imgTarget.path
-                    destinationQueue[idx].speedOrCodec = imgTarget.description
+                    destinationQueue[idx].hardwareOrPath = imgPath
                 case .networkBurner:
                     destinationQueue[idx].targetDriveID = ""
                     destinationQueue[idx].hardwareOrPath = ""
-                    destinationQueue[idx].speedOrCodec = DestinationCard.burnSpeedAuto
                 case .physicalBurner:
                     break
                 }
@@ -99,28 +97,27 @@ extension StateStore {
             } else {
                 // All connected USB burners are already claimed by earlier cards in the queue!
                 if allowed.contains(.discImage) {
-                    let imgTarget = defaultDiscImageTarget
+                    let imgPath = defaultDiscImagePath
                     destinationQueue[idx].kind = .discImage
                     destinationQueue[idx].targetDriveID = ""
-                    destinationQueue[idx].hardwareOrPath = imgTarget.path
-                    destinationQueue[idx].speedOrCodec = imgTarget.description
+                    destinationQueue[idx].hardwareOrPath = imgPath
                 } else {
                     destinationQueue[idx].kind = .networkBurner
                     destinationQueue[idx].targetDriveID = ""
                     destinationQueue[idx].hardwareOrPath = ""
-                    destinationQueue[idx].speedOrCodec = DestinationCard.burnSpeedAuto
                 }
             }
         }
     }
+    /// The card's own action button, localized.
     func cardActionTitle(for kind: DestinationKind) -> String {
         switch kind {
-        case .physicalBurner, .networkBurner: return "Burn Disc"
-        case .discImage: return "Save Image"
-        case .audioRip: return "Rip Audio"
-        case .videoExtract: return "Extract Video"
-        case .discPrinter: return "Print Label"
-        case .pdfVector: return "Save PDF"
+        case .physicalBurner, .networkBurner: return KroutonL10n.tr("Burn Disc")
+        case .discImage: return KroutonL10n.tr("Save Image")
+        case .audioRip: return KroutonL10n.tr("Rip Audio")
+        case .videoExtract: return KroutonL10n.tr("Extract Video")
+        case .discPrinter: return KroutonL10n.tr("Print Label")
+        case .pdfVector: return KroutonL10n.tr("Save PDF")
         }
     }
     func cardActionSymbol(for kind: DestinationKind) -> String {
@@ -236,17 +233,16 @@ extension StateStore {
         if !candidateQueue.isEmpty {
             var restored = candidateQueue.filter { allowed.contains($0.kind) }
             // Update any .discImage card's file extension (.cue vs .iso vs .dmg) to match the new format!
-            let imgTarget = defaultDiscImageTarget
+            let imgPath = defaultDiscImagePath
             for i in restored.indices where restored[i].kind == .discImage {
                 let currentPath = restored[i].hardwareOrPath
                 let dir = (currentPath as NSString).deletingLastPathComponent
                 let baseDir = dir.isEmpty ? "~/Desktop" : dir
-                let ext = (imgTarget.path as NSString).pathExtension
+                let ext = (imgPath as NSString).pathExtension
                 let cleanTitle = discVolumeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? (selectedFormatID == .dvdVideo ? "DVD_VIDEO" : "KROUTON_DISC")
                     : discVolumeTitle.replacingOccurrences(of: " ", with: "_")
                 restored[i].hardwareOrPath = "\(baseDir)/\(cleanTitle).\(ext)"
-                restored[i].speedOrCodec = imgTarget.description
             }
             if !restored.isEmpty {
                 destinationQueue = restored
@@ -262,7 +258,7 @@ extension StateStore {
         switch category {
         case .burn, .depot:
             destinationQueue = [
-                DestinationCard(kind: .physicalBurner, targetDriveID: currentDriveID, hardwareOrPath: currentDriveName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                .physicalBurner(driveID: currentDriveID, driveName: currentDriveName)
             ]
         case .copy:
             if CopyTaskID(rawValue: taskID) == .ripAudioCD {
@@ -271,7 +267,7 @@ extension StateStore {
                 destinationQueue = [.videoExtract()]
             } else {
                 destinationQueue = [
-                    DestinationCard(kind: .physicalBurner, targetDriveID: currentDriveID, hardwareOrPath: currentDriveName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    .physicalBurner(driveID: currentDriveID, driveName: currentDriveName)
                 ]
             }
         case .label:
@@ -285,7 +281,7 @@ extension StateStore {
             let usedDriveIDs = Set(destinationQueue.filter { $0.kind == .physicalBurner }.map { $0.targetDriveID })
             if let nextUnusedDrive = driveController.availableDrives.first(where: { !usedDriveIDs.contains($0.id) }) {
                 destinationQueue.append(
-                    DestinationCard(kind: .physicalBurner, targetDriveID: nextUnusedDrive.id, hardwareOrPath: nextUnusedDrive.displayName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    .physicalBurner(driveID: nextUnusedDrive.id, driveName: nextUnusedDrive.displayName)
                 )
             } else {
                 destinationQueue.append(
@@ -296,16 +292,16 @@ extension StateStore {
             let usedDriveIDs = Set(destinationQueue.filter { $0.kind == .physicalBurner }.map { $0.targetDriveID })
             if let nextUnusedDrive = driveController.availableDrives.first(where: { !usedDriveIDs.contains($0.id) }) {
                 destinationQueue.append(
-                    DestinationCard(kind: .physicalBurner, targetDriveID: nextUnusedDrive.id, hardwareOrPath: nextUnusedDrive.displayName, speedOrCodec: "Max Safe (Auto)", simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    .physicalBurner(driveID: nextUnusedDrive.id, driveName: nextUnusedDrive.displayName)
                 )
             } else if selectedFormatID == .imageBurn {
                 destinationQueue.append(
                     .networkBurner()
                 )
             } else {
-                let imgTarget = defaultDiscImageTarget
+                let imgPath = defaultDiscImagePath
                 destinationQueue.append(
-                    DestinationCard(kind: .discImage, targetDriveID: "", hardwareOrPath: imgTarget.path, speedOrCodec: imgTarget.description, simulationMode: false, verifyAfterBurn: true, compressAfterCreation: true)
+                    .discImage(path: imgPath, compress: true)
                 )
             }
         case .copy:
@@ -321,9 +317,9 @@ extension StateStore {
                     destinationQueue.append(.videoExtract())
                 }
             } else {
-                let imgTarget = defaultDiscImageTarget
+                let imgPath = defaultDiscImagePath
                 destinationQueue.append(
-                    DestinationCard(kind: .discImage, targetDriveID: "", hardwareOrPath: imgTarget.path, speedOrCodec: imgTarget.description, simulationMode: false, verifyAfterBurn: true, compressAfterCreation: false)
+                    .discImage(path: imgPath)
                 )
             }
         case .label:

@@ -70,8 +70,7 @@ extension StateStore {
         }
         let labels = activeSpannedDiscLabels()
         let requiredDiscs = max(1, labels.count)
-        let baseTarget = defaultDiscImageTarget
-        let ext = (baseTarget.path as NSString).pathExtension
+        let ext = (defaultDiscImagePath as NSString).pathExtension
 
         func sanitizedFileStem(_ raw: String) -> String {
             let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "_")
@@ -115,16 +114,7 @@ extension StateStore {
                 if !destinationQueue.contains(where: { $0.spannedDiscNumber == dNum }) {
                     let stem = sanitizedFileStem(labels[dNum - 1])
                     destinationQueue.append(
-                        DestinationCard(
-                            kind: .discImage,
-                            targetDriveID: "",
-                            hardwareOrPath: "~/Desktop/\(stem).\(ext)",
-                            speedOrCodec: baseTarget.description,
-                            simulationMode: false,
-                            verifyAfterBurn: true,
-                            compressAfterCreation: false,
-                            spannedDiscNumber: dNum
-                        )
+                        .discImage(path: "~/Desktop/\(stem).\(ext)", spannedDiscNumber: dNum)
                     )
                 }
             }
@@ -138,7 +128,6 @@ extension StateStore {
                 let baseDir = dir.isEmpty ? "~/Desktop" : dir
                 let stem = sanitizedFileStem(labels[dNum - 1])
                 destinationQueue[idx].hardwareOrPath = "\(baseDir)/\(stem).\(ext)"
-                destinationQueue[idx].speedOrCodec = baseTarget.description
             }
         }
 
@@ -236,16 +225,7 @@ extension StateStore {
         let usedIDs = Set(destinationQueue.filter { $0.kind == .physicalBurner }.map(\.targetDriveID))
         for drv in sortedDrives where !usedIDs.contains(drv.id) {
             destinationQueue.append(
-                DestinationCard(
-                    kind: .physicalBurner,
-                    targetDriveID: drv.id,
-                    hardwareOrPath: drv.displayName,
-                    speedOrCodec: "Max Safe (Auto)",
-                    simulationMode: false,
-                    verifyAfterBurn: true,
-                    compressAfterCreation: false,
-                    copiesToBurn: poolTotalCopies
-                )
+                .physicalBurner(driveID: drv.id, driveName: drv.displayName, copies: poolTotalCopies)
             )
         }
         reconcileUniqueDriveAssignments(driveController: driveController)

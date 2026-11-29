@@ -112,7 +112,7 @@ extension StateStore {
         let drvName = primarySelectedDrive?.displayName ?? "Optical Drive"
         NotificationPoster.shared.dispatchEvent(
             id: "start", title: "Optical Mastering Started", subtitle: "\(target.kind.title) • \(discVolumeTitle)",
-            progress: 0.05, driveName: drvName, speedLabel: target.speedOrCodec, store: self
+            progress: 0.05, driveName: drvName, store: self
         )
         defer {
             let rep = driveController.completionReport
@@ -120,11 +120,11 @@ extension StateStore {
             NotificationPoster.shared.dispatchEvent(
                 id: ok ? "done" : "err", title: rep?.title ?? "Mastering Task Complete",
                 subtitle: rep?.summary ?? "\(target.kind.title) finished for \(discVolumeTitle)",
-                progress: ok ? 1.0 : 0.0, driveName: drvName, speedLabel: target.speedOrCodec, store: self
+                progress: ok ? 1.0 : 0.0, driveName: drvName, store: self
             )
         }
         // Formats Krouton can't make yet stop here, before anything is staged or written.
-        if let refusal = burnRefusal(for: target.kind) {
+        if let refusal = await burnRefusal(for: target.kind) {
             preparedBurnCache.discard(cardID: target.id)
             driveController.completionReport = refusalReport(refusal)
             return
@@ -136,11 +136,10 @@ extension StateStore {
             await runPhysicalBurn(target, driveController: driveController, primarySelectedDrive: primarySelectedDrive,
                                   isAutoLoadedCopy: isAutoLoadedCopy)
         case .discImage:
-            // Outside Burn there's no deck to image, and a queue card doesn't read the disc.
+            // In Copy there's no deck to image: the card copies the disc in the drive, sector by
+            // sector, as Duplicate Disc does.
             if selectedCategory == .copy {
-                driveController.completionReport = refusalReport(
-                    "To save the disc in the drive as an .iso, use Duplicate Disc in Copy: it copies every sector. Nothing was written.",
-                    title: "Copy the Disc From the Workspace")
+                await copyDiscSectors(for: target, driveController: driveController, drive: primarySelectedDrive)
                 return
             }
             if activeBurnSupport == .audioCD {
@@ -154,7 +153,7 @@ extension StateStore {
                 }
                 return
             }
-            if activeBurnSupport == .bluRayVideo, case .success(let root) = bluRayVideoRoot() {
+            if activeBurnSupport == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
                 let path = NSString(string: target.hardwareOrPath).expandingTildeInPath
                 let output = URL(fileURLWithPath: path).pathExtension.lowercased() == "iso"
                     ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension("iso")
@@ -188,8 +187,7 @@ extension StateStore {
                 let path = NSString(string: target.hardwareOrPath).expandingTildeInPath
                 let output = URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension(image.pathExtension)
                 do {
-                    try? FileManager.default.removeItem(at: output)
-                    try FileManager.default.moveItem(at: image, to: output)
+                    try await Self.replaceItem(at: output, with: image)
                     driveController.completionReport = refusalReport(
                         "Wrote \(output.lastPathComponent), ready for Burn Disc Image.", title: "Disc Image Saved", ok: true)
                 } catch {
@@ -217,7 +215,7 @@ extension StateStore {
             )
         case .audioRip:
             if selectedCategory == .copy && selectedCopyTaskID == .ripAudioCD,
-               let liveCD = MountedAudioCDReader.scanMountedAudioCD() {
+               let liveCD = await Task.detached(priority: .userInitiated, operation: { MountedAudioCDReader.scanMountedAudioCD() }).value {
                 await ripAudioCD(liveCD, for: target, driveController: driveController, drive: primarySelectedDrive)
                 return
             }
@@ -305,9 +303,7 @@ extension StateStore {
     /// Abort stops it after the track being read.
     private func ripAudioCD(_ liveCD: MountedAudioCDSnapshot, for target: DestinationCard,
                             driveController: DriveController, drive: OpticalDriveInfo?) async {
-        let rawOut = target.hardwareOrPath.isEmpty ? "~/Music/Krouton Rips" : target.hardwareOrPath
-        let expanded = (rawOut as NSString).expandingTildeInPath
-        let outDir = URL(fileURLWithPath: expanded).appendingPathComponent(liveCD.albumTitle.replacingOccurrences(of: "/", with: "-"))
+        let outDir = target.ripFolderURL.appendingPathComponent(liveCD.albumTitle.replacingOccurrences(of: "/", with: "-"))
         let codec = target.ripCodec
         let t0 = Date()
         let abortCount = driveController.beginBankWork("Ripping \(liveCD.albumTitle)...")

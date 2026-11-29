@@ -89,11 +89,14 @@ extension StateStore {
             driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
+        // The speed the card shows: the chosen one if the drive offers it for this disc, or the maximum.
+        let burnDrive = driveController.availableDrives.first { $0.id == target.targetDriveID } ?? driveController.selectedDrive
+        let speed = target.burnSpeed.offered(byDriveLabels: burnDrive?.availableWriteSpeeds ?? [])
         let request = LocalBurnRequest(
             driveID: target.targetDriveID.isEmpty ? nil : target.targetDriveID,
             stagedFiles: filesToBurn,
             volumeTitle: disc.volumeLabel,
-            speedLabel: target.speedOrCodec,
+            speedLabel: speed.driveLabel,
             simulationMode: target.simulationMode,
             verifyDisc: target.verifyAfterBurn,
             allowOverwriteOfWrittenMedia: !isAutoLoadedCopy,
@@ -231,11 +234,12 @@ extension StateStore {
             }
         }
         // Blu-ray video becomes a UDF 2.50 image first; the drive bank then burns that image.
-        if activeBurnSupport == .bluRayVideo, case .success(let root) = bluRayVideoRoot() {
+        if activeBurnSupport == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
             do {
                 let image = try await buildBluRayImage(root: root)
                 removeInputFolder()
-                prepared = PreparedPhysicalBurn(files: [DriveController.inspectFileOrFolder(url: image)], audioDisc: nil,
+                let imageEntry = await Self.inspectedOffMain(image)
+                prepared = PreparedPhysicalBurn(files: [imageEntry], audioDisc: nil,
                                                 temporaryFolder: image.deletingLastPathComponent())
             } catch {
                 removeInputFolder()

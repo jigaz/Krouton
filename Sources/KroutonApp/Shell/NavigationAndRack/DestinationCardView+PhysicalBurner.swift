@@ -25,7 +25,12 @@ extension DestinationCardView {
         }()
 
         let activeCardDriveID = (item.kind == .networkBurner) ? "network-spool-drive" : (cardDrive?.id ?? "")
-        let validSpeeds = cardDrive?.availableWriteSpeeds ?? ["Max Safe (Auto)"]
+        // The speeds the card's drive offers for the disc in it. The card shows the speed it will
+        // burn at: a chosen speed the drive doesn't offer now reads as the maximum, here and in
+        // the burn (`runPhysicalBurn`).
+        let driveSpeedLabels = cardDrive?.availableWriteSpeeds ?? []
+        let offeredSpeeds = BurnSpeed.offered(byDriveLabels: driveSpeedLabels)
+        let activeSpeed = item.burnSpeed.offered(byDriveLabels: driveSpeedLabels)
 
         VStack(alignment: .leading, spacing: 10) {
                 if driveController.availableDrives.isEmpty {
@@ -113,12 +118,10 @@ extension DestinationCardView {
                 }
 
                 // Adaptive Single-Row / Two-Row: Speed ('Max') + Sim + Verify + Copies ('1x')
-                let activeSpd = validSpeeds.contains(item.speedOrCodec) ? item.speedOrCodec : "Max Safe (Auto)"
-                let shortSpd = activeSpd.hasPrefix("Max") ? "Max" : (activeSpd.components(separatedBy: " ").first ?? activeSpd)
 
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 4) {
-                        speedPickerMenu(cardID: cardID, validSpeeds: validSpeeds, activeSpd: activeSpd, shortSpd: shortSpd).fixedSize()
+                        speedPickerMenu(cardID: cardID, offeredSpeeds: offeredSpeeds, activeSpeed: activeSpeed).fixedSize()
                         Spacer(minLength: 2)
                         simCheckboxToggle(cardID: cardID, label: isRightQueueCompact ? KroutonL10n.tr("Sim") : KroutonL10n.tr("Simulate")).fixedSize()
                         Spacer(minLength: 2)
@@ -128,7 +131,7 @@ extension DestinationCardView {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
-                            speedPickerMenu(cardID: cardID, validSpeeds: validSpeeds, activeSpd: activeSpd, shortSpd: shortSpd)
+                            speedPickerMenu(cardID: cardID, offeredSpeeds: offeredSpeeds, activeSpeed: activeSpeed)
                             Spacer(minLength: 4)
                             copiesStepperView(cardID: cardID)
                         }
