@@ -121,11 +121,19 @@ public enum CarAudioDiscPreparer {
 
     /// Writes the disc's folder into `directory` and returns it. Runs ffmpeg once per file, so
     /// call it off the main actor.
+    /// - Parameters:
+    ///   - runTool: runs ffmpeg (its executable and arguments) and returns its exit status. The
+    ///     app passes one that Abort can stop (ImageKit's `ImageToolProcess`).
+    ///   - isCancelled: checked before each file.
+    /// - Throws: `CancellationError` when `isCancelled` says so, or what `runTool` throws; the
+    ///   file being written is deleted first, and the caller removes `directory`.
     public static func prepare(
         sources: [URL],
         options: CarAudioOptions,
         into directory: URL,
         ffmpeg: URL?,
+        runTool: (_ executable: URL, _ arguments: [String]) throws -> Int32 = CarAudioDiscPreparer.runFFmpeg,
+        isCancelled: () -> Bool = { false },
         progress: (Double) -> Void = { _ in }
     ) throws -> URL {
         let files = audioFiles(in: sources)
@@ -135,18 +143,19 @@ public enum CarAudioDiscPreparer {
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         var names: [String] = []
         for (index, file) in files.enumerated() {
+            if isCancelled() { throw CancellationError() }
             let name = discName(for: file, index: index, options: options)
             let output = directory.appendingPathComponent(name)
             if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
             if let ffmpeg, options.needsFFmpeg {
-                let process = Process()
-                process.executableURL = ffmpeg
-                process.arguments = ffmpegArguments(input: file, output: output, options: options)
-                process.standardOutput = FileHandle.nullDevice
-                process.standardError = FileHandle.nullDevice
-                try process.run()
-                process.waitUntilExit()
-                guard process.terminationStatus == 0, fm.fileExists(atPath: output.path) else {
+                let status: Int32
+                do {
+                    status = try runTool(ffmpeg, ffmpegArguments(input: file, output: output, options: options))
+                } catch {
+                    try? fm.removeItem(at: output)
+                    throw error
+                }
+                guard status == 0, fm.fileExists(atPath: output.path) else {
                     throw CarAudioError.conversionFailed(file.lastPathComponent)
                 }
             } else {
@@ -160,5 +169,18 @@ public enum CarAudioDiscPreparer {
             try Data(playlist.utf8).write(to: directory.appendingPathComponent("PLAYLIST.M3U"))
         }
         return directory
+    }
+
+    /// Runs ffmpeg with an explicit executable and argument array (no shell), output discarded,
+    /// and returns its exit status. It can't be stopped part-way; the app passes its own.
+    public static func runFFmpeg(_ executable: URL, _ arguments: [String]) throws -> Int32 {
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
     }
 }

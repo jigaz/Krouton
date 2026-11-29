@@ -40,14 +40,33 @@ public enum ParityRecoveryWriter {
     }
 
     /// Adds the recovery files to `folder`. Blocking: call it off the main actor.
-    public static func addRecovery(to folder: URL, percent: Int, par2: URL?) throws {
+    /// - Throws: `CancellationError` once `cancellation` stops par2 (Abort: SIGTERM, then
+    ///   SIGKILL); the recovery files it had started are deleted first.
+    public static func addRecovery(
+        to folder: URL, percent: Int, par2: URL?, cancellation: ImageBuildCancellation = ImageBuildCancellation()
+    ) throws {
         guard percent > 0 else { return }
         guard let par2 else { throw ParityError.par2Missing }
         // Through ImageToolProcess: `.userInitiated` set on the process (the burn waits for these
         // files), output discarded so nothing can fill a pipe.
-        let status = try ImageToolProcess.run(
-            executableURL: par2, arguments: arguments(folder: folder, percent: percent),
-            cancellation: ImageBuildCancellation())
+        let status: Int32
+        do {
+            status = try ImageToolProcess.run(
+                executableURL: par2, arguments: arguments(folder: folder, percent: percent),
+                cancellation: cancellation)
+        } catch is CancellationError {
+            removeRecoveryFiles(in: folder)
+            throw CancellationError()
+        }
         guard status == 0 else { throw ParityError.failed(status) }
+    }
+
+    /// Deletes the `KROUTON_RECOVERY*.par2` files at the top of `folder`.
+    static func removeRecoveryFiles(in folder: URL) {
+        let fm = FileManager.default
+        let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where name.hasPrefix("KROUTON_RECOVERY") && name.lowercased().hasSuffix(".par2") {
+            try? fm.removeItem(at: folder.appendingPathComponent(name))
+        }
     }
 }

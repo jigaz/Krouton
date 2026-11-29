@@ -14,9 +14,9 @@ struct PreparedPhysicalBurn: Sendable {
     var audioDisc: AudioBurnDisc?
     var temporaryFolder: URL?
 
-    /// Deletes what was built for the burn.
+    /// Deletes what was built for the burn, off the main actor (`StateStore.removeTemporaryItem`).
     func removeTemporaryFolder() {
-        if let temporaryFolder { try? FileManager.default.removeItem(at: temporaryFolder) }
+        StateStore.removeTemporaryItem(temporaryFolder)
     }
 }
 

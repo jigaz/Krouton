@@ -25,19 +25,25 @@ extension DriveController {
     /// unchanged; every sector is treated as data (Mode 1 or Mode 2 Form 1), so audio tracks
     /// come out as noise; and an .iso becomes a .bin with zeros where each sector's EDC and ECC
     /// belong, which drives and emulators that check them will reject.
+    ///
+    /// Abort stops it between 4 MiB chunks: the partial file is deleted and the report says
+    /// "Conversion Stopped".
     public func convertBinAndIsoSectorImage(sourceURL: URL) async -> (outputURL: URL?, report: BurnSessionReport) {
         let lower = sourceURL.lastPathComponent.lowercased()
         let isBinToIso = lower.hasSuffix(".bin") || lower.hasSuffix(".cue")
 
-        holdBankWork()
+        let abortCount = beginBankWork(isBinToIso
+            ? "Converting Raw 2,352 B/s .BIN to 2,048 B/s .ISO..." : "Wrapping 2,048 B/s .ISO into 2,352 B/s .BIN + .CUE...")
+        let cancellation = ImageBuildCancellation()
+        let abortToken = addAbortHandler { cancellation.cancel() }
         let startTime = Date()
         activeJobProgress = 0.1
-        activeJobPhase = isBinToIso ? "Converting Raw 2,352 B/s .BIN to 2,048 B/s .ISO..." : "Wrapping 2,048 B/s .ISO into 2,352 B/s .BIN + .CUE..."
 
         let result = await Task.detached(priority: .userInitiated) {
-            Self.convertSectorImage(sourceURL: sourceURL, startTime: startTime)
+            Self.convertSectorImage(sourceURL: sourceURL, startTime: startTime, isCancelled: { cancellation.isCancelled })
         }.value
-        releaseBankWork()
+        removeAbortHandler(abortToken)
+        endBankWork(since: abortCount)
         if result.outputURL != nil {
             activeJobProgress = 1.0
             activeJobPhase = isBinToIso ? "Converted .BIN to .ISO Successfully" : "Generated .BIN + .CUE Pair Successfully"
@@ -46,21 +52,23 @@ extension DriveController {
         return result
     }
 
-    /// The conversion itself, with no bank state: safe to run on any thread.
+    /// The conversion itself, with no bank state: safe to run on any thread. `isCancelled` is
+    /// checked between chunks; once it says so, the partial file is deleted.
     nonisolated static func convertSectorImage(
-        sourceURL: URL, startTime: Date
+        sourceURL: URL, startTime: Date, isCancelled: () -> Bool = { false }
     ) -> (outputURL: URL?, report: BurnSessionReport) {
         let lower = sourceURL.lastPathComponent.lowercased()
         let baseName = sourceURL.deletingPathExtension().lastPathComponent
         let parentDir = sourceURL.deletingLastPathComponent()
         let isBinToIso = lower.hasSuffix(".bin") || lower.hasSuffix(".cue")
+        let tempISO = parentDir.appendingPathComponent(".\(baseName)_Converted.\(UUID().uuidString.prefix(8)).tmp")
+        let tempBIN = parentDir.appendingPathComponent(".\(baseName).\(UUID().uuidString.prefix(8)).bin.tmp")
 
         do {
             if isBinToIso {
                 // Locate actual .bin if user clicked on .cue, then stream it in bounded 4 MiB chunks
                 let binURL: URL = lower.hasSuffix(".cue") ? parentDir.appendingPathComponent("\(baseName).bin") : sourceURL
                 let outISO = parentDir.appendingPathComponent("\(baseName)_Converted.iso")
-                let tempISO = parentDir.appendingPathComponent(".\(baseName)_Converted.\(UUID().uuidString.prefix(8)).tmp")
                 let attrs = try FileManager.default.attributesOfItem(atPath: binURL.path)
                 let rawByteCount = (attrs[.size] as? NSNumber)?.int64Value ?? 0
                 let rawSectorSize = 2352
@@ -69,7 +77,8 @@ extension DriveController {
                 if rawByteCount >= Int64(rawSectorSize) && rawByteCount % Int64(rawSectorSize) == 0 {
                     // One pass through reused 4 MiB buffers, uncached and preallocated (StreamingFileIO).
                     writtenBytes = try StreamingFileIO.transformSectors(
-                        from: binURL, to: tempISO, inputSectorSize: rawSectorSize, outputSectorSize: 2048
+                        from: binURL, to: tempISO, inputSectorSize: rawSectorSize, outputSectorSize: 2048,
+                        isCancelled: isCancelled
                     ) { _, raw, user in
                         // Mode 1 payload is at +16 (after 12B sync + 4B header); Mode 2 Form 1 payload is at +24 (after +8B XA subheader)
                         let payloadOffset = raw[15] == 2 ? 24 : 16
@@ -106,7 +115,6 @@ extension DriveController {
                 // Convert 2,048 B/s .ISO -> 2,352 B/s Mode 1 .BIN + companion .CUE sheet in bounded streaming chunks
                 let outBIN = parentDir.appendingPathComponent("\(baseName).bin")
                 let outCUE = parentDir.appendingPathComponent("\(baseName).cue")
-                let tempBIN = parentDir.appendingPathComponent(".\(baseName).\(UUID().uuidString.prefix(8)).bin.tmp")
                 let attrs = try FileManager.default.attributesOfItem(atPath: sourceURL.path)
                 let isoByteCount = (attrs[.size] as? NSNumber)?.int64Value ?? 0
                 let totalSectors = Int(max(1, (isoByteCount + 2047) / 2048))
@@ -121,7 +129,8 @@ extension DriveController {
                 let syncPattern: [UInt8] = [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]
                 func toBCD(_ value: Int) -> UInt8 { UInt8(((value / 10) << 4) | (value % 10)) }
                 _ = try StreamingFileIO.transformSectors(
-                    from: sourceURL, to: tempBIN, inputSectorSize: 2048, outputSectorSize: 2352
+                    from: sourceURL, to: tempBIN, inputSectorSize: 2048, outputSectorSize: 2352,
+                    isCancelled: isCancelled
                 ) { sectorIndex, user, raw in
                     let absFrames = sectorIndex + 150
                     syncPattern.withUnsafeBytes { raw.copyMemory(from: $0) }
@@ -158,10 +167,15 @@ extension DriveController {
                 return (outCUE, rep)
             }
         } catch {
+            // Whatever was written goes: a stopped or failed conversion leaves no partial file.
+            for partial in [tempISO, tempBIN] { try? FileManager.default.removeItem(at: partial) }
+            let stopped = error is CancellationError
             let rep = BurnSessionReport(
                 isSuccess: false,
-                title: "Sector Conversion Error",
-                summary: error.localizedDescription,
+                title: stopped ? "Conversion Stopped" : "Sector Conversion Error",
+                summary: stopped
+                    ? "The conversion of \(sourceURL.lastPathComponent) was stopped. The partial file was deleted."
+                    : error.localizedDescription,
                 driveModel: "Krouton Sector Transcoder",
                 firmwareRevision: "—",
                 mediaFormattedName: "Disc Image",
@@ -171,7 +185,9 @@ extension DriveController {
                 averageSpeedText: "—",
                 peakSpeedText: "—",
                 elapsedDurationText: "00:00",
-                diagnosticAdvice: "Verify read/write permissions in the source image folder."
+                diagnosticAdvice: stopped
+                    ? "Convert it again to make the file."
+                    : "Verify read/write permissions in the source image folder."
             )
             return (nil, rep)
         }

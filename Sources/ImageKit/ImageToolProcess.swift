@@ -144,11 +144,14 @@ public enum ImageToolProcess {
     /// when `captureStandardOutput`). Each pipe is drained on its own thread while the tool runs,
     /// so a tool that prints more than a pipe holds (64 KB) never stalls waiting for us to read.
     /// Call it off the main actor.
+    /// - Throws: `CancellationError` when `cancellation` was cancelled before or while the tool
+    ///   ran (SIGTERM, then SIGKILL, as `run`), or what `Process.run` throws.
     public static func runCapturing(
         executableURL: URL,
         arguments: [String],
         captureStandardOutput: Bool = false,
-        qualityOfService: QualityOfService = .userInitiated
+        qualityOfService: QualityOfService = .userInitiated,
+        cancellation: ImageBuildCancellation? = nil
     ) throws -> CapturedRun {
         let process = Process()
         process.executableURL = executableURL
@@ -163,13 +166,18 @@ public enum ImageToolProcess {
         } else {
             process.standardOutput = FileHandle.nullDevice
         }
+        if cancellation?.isCancelled == true { throw CancellationError() }
         try process.run()
+        if let cancellation, !cancellation.attach(process) { cancellation.cancel() }
         let errorDrain = PipeDrain(errorPipe.fileHandleForReading)
         let outputDrain = outputPipe.map { PipeDrain($0.fileHandleForReading) }
         process.waitUntilExit()
-        return CapturedRun(status: process.terminationStatus,
-                           standardOutput: outputDrain?.collected() ?? Data(),
-                           standardError: errorDrain.collected())
+        cancellation?.detach()
+        let captured = CapturedRun(status: process.terminationStatus,
+                                   standardOutput: outputDrain?.collected() ?? Data(),
+                                   standardError: errorDrain.collected())
+        if cancellation?.isCancelled == true { throw CancellationError() }
+        return captured
     }
 }
 

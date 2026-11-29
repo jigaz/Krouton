@@ -1,5 +1,6 @@
 import BurnKit
 import Foundation
+import ImageKit
 import Observation
 import OpticalCore
 import SwiftUI
@@ -81,6 +82,7 @@ final class BurnSetController {
         notice = nil
         resumable = nil
         progress = nil
+        isStopping = false
         phase = .preparing
 
         let inputs = entries.map { (url: $0.url, name: $0.name) }
@@ -88,13 +90,18 @@ final class BurnSetController {
         let setID = BurnSetID()
         let journal = journal
         workTask = Task { [weak self] in
+            // Stop and Abort cancel this task; that stops the staging between files and chunks,
+            // and hdiutil part-way (SIGTERM, then SIGKILL).
+            let cancellation = ImageBuildCancellation()
             do {
                 // Walking folders, copying, hashing and running hdiutil all block; keep them off the main actor.
-                let burnSet = try await Task.detached(priority: .userInitiated) { () -> BurnSet in
+                let staging = Task.detached(priority: .userInitiated) { () -> BurnSet in
                     let files = try BurnSetPlanner.expand(inputs)
+                    if cancellation.isCancelled { throw CancellationError() }
                     let plan = try BurnSetPlanner.plan(files, discCapacityBytes: discCapacityBytes)
                     let staged = try BurnSetStager.freezeAndStageSet(
-                        setID: setID, title: cleanTitle, discs: plan, stagingRootDirectory: root
+                        setID: setID, title: cleanTitle, discs: plan, stagingRootDirectory: root,
+                        cancellation: cancellation
                     )
                     if let oversize = staged.burnSet.discs.first(where: { $0.imageBytes > discCapacityBytes }) {
                         throw BurnSetPlanError.imageExceedsDisc(
@@ -102,12 +109,22 @@ final class BurnSetController {
                         )
                     }
                     return staged.burnSet
-                }.value
+                }
+                let burnSet = try await withTaskCancellationHandler {
+                    try await staging.value
+                } onCancel: {
+                    cancellation.cancel()
+                }
+                try Task.checkCancellation()
                 try await journal.append(.setCreated(burnSet))
                 await self?.run(BurnSetProgress(set: burnSet))
             } catch {
                 Self.removeStagedSet(setID, under: root)
-                self?.notice = error.localizedDescription
+                let stopped = error is CancellationError || cancellation.isCancelled
+                self?.notice = stopped
+                    ? "Stopped while the disc images were being built. Nothing was burned, and the partial images were deleted."
+                    : error.localizedDescription
+                self?.isStopping = false
                 self?.phase = .finished
             }
         }
@@ -156,6 +173,13 @@ final class BurnSetController {
     }
 
     // MARK: - Stopping
+
+    /// Stops building the set's images (nothing is burned, the partial images are deleted).
+    func stopPreparing() {
+        guard phase == .preparing else { return }
+        isStopping = true
+        workTask?.cancel()
+    }
 
     /// Lets discs that are being written finish, then stops. No disc is spoiled.
     func stopAfterCurrentDiscs() {

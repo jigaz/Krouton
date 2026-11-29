@@ -44,7 +44,7 @@ Krouton reads projects and sessions in the format it saves today. If a file isn'
 
 If Krouton quits, crashes or loses power while burning from the destination queue, a red banner at the next launch names the drive, the disc, the volume and when the burn started, and says the disc in that drive may be incomplete. A write-once disc that was cut short usually can't be used; erase a rewritable one before using it again. **Dismiss** clears that burn, then shows the next one if there was more than one. Simulated burns aren't recorded. **Clear Burn History** in Settings › Storage & Reset deletes the record.
 
-**Abort** asks the drive to stop a burn right away. While Krouton is building a disc image (with hdiutil or its own UDF and HFS writers), Abort stops the build within a few seconds and deletes the unfinished image. Converting a sector image, building an MP3 CD's folder or M-DISC recovery files, and ripping an audio CD from a queue card stop after the current step (the conversion, or the track being read), and the drives stay busy until then.
+**Abort** asks the drive to stop a burn right away. While Krouton is building a disc image (with hdiutil or its own UDF and HFS writers), an MP3 CD's folder (ffmpeg) or M-DISC recovery files (par2), or converting or mounting an image, Abort stops the work within a few seconds and deletes the unfinished file. Ripping an audio CD from a queue card stops after the track being read, and the drives stay busy until then.
 
 **Run All seems to wait.** A card whose drive still has Auto-Load copies to burn waits for the last of them, so it doesn't use the blank meant for the next copy. Put in the blank the copy is waiting for, or choose **Cancel Batch** on the card that is copying; **Abort** ends Run All.
 

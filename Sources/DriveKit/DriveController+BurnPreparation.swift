@@ -1,4 +1,5 @@
 import Foundation
+import ImageKit
 import OpticalCore
 
 // MARK: - Preparing a Burn, and Abort
@@ -46,6 +47,26 @@ extension DriveController {
         } onCancel: {
             task.cancel()
         }
+    }
+
+    /// Runs blocking `work` (an image tool such as `hdiutil convert` or `attach`) on a background
+    /// thread as bank work Abort can stop: the bank shows `phase` and offers Abort, which cancels
+    /// the `ImageBuildCancellation` handed to `work` (SIGTERM, then SIGKILL after 3 s). The bank
+    /// goes idle again when `work` returns, however it ends.
+    /// - Returns: what `work` returned, or what it threw; `CancellationError` after Abort.
+    public func runStoppableBankWork<T: Sendable>(
+        _ phase: String,
+        _ work: @escaping @Sendable (ImageBuildCancellation) throws -> T
+    ) async -> Result<T, any Error> {
+        let abortCount = beginBankWork(phase)
+        let cancellation = ImageBuildCancellation()
+        let token = addAbortHandler { cancellation.cancel() }
+        let result = await Task.detached(priority: .userInitiated) { () -> Result<T, any Error> in
+            do { return .success(try work(cancellation)) } catch { return .failure(error) }
+        }.value
+        removeAbortHandler(token)
+        endBankWork(since: abortCount)
+        return result
     }
 
     /// Shows the bank as busy while the app builds what a burn will write (a disc image, an
