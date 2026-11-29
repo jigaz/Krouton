@@ -54,6 +54,8 @@ A quality grade needs a C1/C2 error scan of the disc, which few drives can do an
 
 **Window › Phase Scope Window** (⌥⌘P) shows a live view of the drive: write speed, buffer fill and progress. **Disc › Reset Phase Scope** (⇧⌘P) clears the first drive's graph and keeps its scope on show; it doesn't test the drive.
 
+While the destination queue or a multi-disc set is burning, Krouton keeps the Mac from going to sleep when it's left alone, so a long Blu-ray burn isn't cut short. The display still turns off after the time set in System Settings › Lock Screen; that doesn't slow the burn, and moving the mouse or pressing a key brings it back. Closing a laptop's lid or choosing Apple menu › Sleep still puts the Mac to sleep, which ruins the disc. Normal sleep comes back as soon as the burn ends, whether it finished, failed or was stopped.
+
 ## Stopping
 
 **Disc › Abort Active Operation** (⌘.) stops what Krouton is doing. Stopping during a burn usually leaves the disc unusable. A rewritable disc can be erased and used again. While Krouton is still building the disc image for a burn, or for a Disc Image File card, Abort stops the build at once and deletes the unfinished image; the report says **Burn Aborted** and nothing is written.
