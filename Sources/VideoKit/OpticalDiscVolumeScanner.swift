@@ -325,13 +325,22 @@ public enum OpticalDiscVolumeScanner {
         for seg in segments {
             let inHandle = try FileHandle(forReadingFrom: seg)
             defer { try? inHandle.close() }
+            // Read once, front to back: keep the disc's gigabytes out of the file cache, where
+            // they would push out memory the rest of the Mac is using.
+            _ = fcntl(inHandle.fileDescriptor, F_NOCACHE, 1)
             while true {
                 if shouldCancel() {
                     throw NSError(domain: "OpticalDiscVolumeScanner", code: -999, userInfo: [NSLocalizedDescriptionKey: "Canceled by user"])
                 }
-                guard let chunk = try inHandle.read(upToCount: chunkSize), !chunk.isEmpty else { break }
-                try outHandle.write(contentsOf: chunk)
-                written += Int64(chunk.count)
+                // Each chunk's buffer is freed before the next is read, also on threads with no
+                // autorelease pool of their own.
+                let count: Int = try autoreleasepool {
+                    guard let chunk = try inHandle.read(upToCount: chunkSize), !chunk.isEmpty else { return 0 }
+                    try outHandle.write(contentsOf: chunk)
+                    return chunk.count
+                }
+                guard count > 0 else { break }
+                written += Int64(count)
                 onProgress(min(1.0, Double(written) / Double(totalBytes)))
             }
         }
@@ -352,6 +361,7 @@ public enum OpticalDiscVolumeScanner {
         if fm.fileExists(atPath: outputURL.path) { try fm.removeItem(at: outputURL) }
         let process = Process()
         process.executableURL = ffmpegURL
+        process.qualityOfService = .userInitiated
         process.arguments = [
             "-y", "-hide_banner", "-loglevel", "error", "-nostdin",
             "-fflags", "+genpts",

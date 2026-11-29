@@ -1,10 +1,12 @@
 import Dispatch
 import Foundation
+import LabelKit
 
 // MARK: - Memory Pressure
 
 /// The one app-wide listener for macOS's memory-pressure notices. On a warning or critical
-/// notice it empties what Krouton can rebuild on demand (file previews, prepared sound cues), so
+/// notice it empties what Krouton can rebuild on demand (file previews, prepared sound cues, label background renders,
+/// a waiting on-device model session), so
 /// memory goes back to the system instead of being paged out. Started by `KroutonApp.init`.
 @MainActor
 final class MemoryPressureRelief {
@@ -27,5 +29,8 @@ final class MemoryPressureRelief {
     func relieve() {
         ThumbnailCache.shared.removeAll()
         SoundCuePlayer.shared.purgeCachedBuffers()
+        LabelGeometry.purgeRenderCaches()
+        LabelSuggester.slot.releaseSession()
+        TrackTitleTidier.slot.releaseSession()
     }
 }

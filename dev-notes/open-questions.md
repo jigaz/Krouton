@@ -50,8 +50,11 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
 | 25 | Resource use: the app, rescue, persistence and the server client | Partly settled (agent/res-app) | Mac with Instruments | Contributor |
-| 26 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
-| 27 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
+| 26 | On-device intelligence: what else to hand to Apple's models | Partly settled (agent/res-intelligence) | Mac with Xcode 27.2; Apple Intelligence on | Owner for new features |
+| 27 | Krouton Server resource use | Mostly settled (agent/res-server); preallocation left | No hardware; a Pi to measure | Owner for a new dependency |
+| 28 | Resource pass: video encode and label rendering | Implemented (agent/res-video-gpu); hardware checks left | A Mac with Apple silicon; a Blu-ray player | Owner for the AVCHD encoder rule |
+| 29 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
+| 30 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -346,12 +349,62 @@ without that Mac can still open a PR and let CI check it.
   - **Idle cost.** `SoundCuePlayer`'s `AVAudioEngine` ran from the first cue to quit (an audio render thread and the device held open); it stops 2 s after a cue. The crossfade audition's 60 Hz timer made a `Task` per tick and wrote the playhead each time; it now ticks in place with tolerance and writes only visible steps, and its 45 s track edges decode off the main actor. Tolerance on the Krouton Server keep-alive (20 s ± 5), Run All's wait loop and the session-save debounce.
 - **Left (outside this area, reported to the lead):**
   - `LabelKit`: `PlanetProjection.render`'s and `renderOpticalPlaygroundCGImage`'s render caches are small rings (3 images, up to 1,440² each) with no way to empty them on memory pressure; `LabelGeometry.applyAdjustments` runs in the canvas's `body` uncached. A `purgeCaches()` for `MemoryPressureRelief` to call would return up to ~25 MB.
-  - `DriveKit`: drive polling and per-sample arrays: see question 27.
+  - `DriveKit`: drive polling and per-sample arrays: see question 30.
 - **Left (in this area):** the Finder preview cache keys on path and size, so a file changed while staged keeps its old preview until memory pressure or relaunch; an `@Observable` over-tracking audit of the progress views needs Instruments' SwiftUI template on a Mac; `ProjectFile`, the Depot feed and `SessionStore` still read their (small JSON) files whole, which is fine at their size.
 - **Answer by:** Instruments (Allocations, SwiftUI, Energy Log) on a Mac: stage a folder of large photos in the Finder stage and scroll; play a notification sound and check the audio thread goes away after it; upload a BD-25 to a server and compare the allocations per extent.
 - **Who decides:** Contributor.
 
-### 26. Audio resources: streaming decode and Accelerate
+### 26. On-device intelligence: what else to hand to Apple's models
+- **Status:** partly settled (agent/res-intelligence, the 2026-11-28 resource pass).
+- **Known (macOS 27 / Xcode 27):** the on-device model is the same `SystemLanguageModel`, now in its third version (26.0–26.3, 26.4, 27.0), with `contextSize` and `tokenCount(for:)` since 26.4 and a 4,096-token window per session in TN3193; image attachments in prompts, Vision-backed `OCRTool` and `BarcodeReaderTool`, Dynamic Profiles and the `LanguageModel` protocol (other and server models) are new in 27. A session keeps everything in its transcript, so independent requests belong in new sessions; `prewarm(promptPrefix:)` is for when a request is expected within about a second or more. Vision adds `GenerateObjectnessBasedSaliencyImageRequest` (bounding boxes of salient objects) and tap-to-segment `GenerateIterativeSegmentationRequest` (its model is downloaded first). New in 27: the Music Understanding framework (`MusicUnderstandingSession`: rhythm, key, BS.1770 loudness, pace, song structure, instrument activity). SoundAnalysis's built-in classifier (`SNClassifySoundRequest(classifierIdentifier: .version1)` with `SNAudioFileAnalyzer`) is unchanged.
+- **Done:**
+  - `IntelligenceSessionSlot` (Shell/Services) holds the model session per feature: made and prewarmed when the label editor opens with a title Auto Label would tidy, a new session per request (no history, no leaks between discs), dropped when the editor closes and on a memory-pressure warning (through `MemoryPressureRelief`, PR #57). Nothing loads when the setting is off, the model is unavailable, or the title doesn't need it.
+  - `LabelSuggester`: the prompt is built by tested functions and kept to 24 items, 80 characters each, 1,400 characters in all (about 400 tokens).
+  - **Tidy Titles** in the Audio CD editor (`TrackTitleTidier`): titles that are still file names lose track numbers and underscores, a shared "Artist - " and "Album - " fill the empty album fields; on every Mac. With Apple Intelligence on, all-lowercase titles get capitals, 20 per session; an answer whose words differ from the file name's is dropped. One undo step.
+- **Left (not done; value for effort, highest first):**
+  - **Read a photographed case or disc** into CD-Text and the label (Vision `RecognizeTextRequest`, or the model's `OCRTool` with an image attachment on 27). Needs an import flow and a review sheet; owner decides whether it's wanted.
+  - **Loudness for audio CDs** with Music Understanding's BS.1770 loudness (macOS 27): a "match loudness" option instead of hand-written metering. Would change the audio users hear, so opt-in and owner decides.
+  - **Objectness saliency for Auto-Label artwork:** `AutoLabelComposer` (LabelKit) uses `VNGenerateAttentionBasedSaliencyImageRequest`; on 27 the objectness request's boxes could frame artwork around the hole. LabelKit is portable core, and the artwork path is still unwired (#9), so it waits for that decision.
+  - **Gaps by content** with SoundAnalysis (speech vs music, applause at track ends for live albums → gapless). Little value for the cost: most discs use the 2 s default and people choose gaps on purpose.
+  - **`tokenCount(for:)` budgets (26.4+)** instead of the character budget, once someone can check the overloads on the SDK.
+  - Greedy sampling (repeatable suggestions): the macOS 27 SDK deprecates `GenerationOptions(sampling:)` for `init(samplingMode:…)`; use the new one once its availability is checked.
+  - Settings has one switch for both Auto-Label and Tidy Titles; split it if people want one without the other.
+- **Answer by:** on an Apple silicon Mac with Apple Intelligence, open the label editor with a KROUTON_DISC title and run Auto Label with the Foundation Models instrument recording (time to first token with and without the prewarm); add untagged "01 - artist - song_name.flac" files to an Audio CD and press Tidy Titles; check Activity Monitor's memory once the editor closes.
+
+### 27. Krouton Server resource use
+- **Status:** mostly settled (agent/res-server, 2026-11-28 resource pass). Wire, bundle and UDF output unchanged (vectors pass).
+- **Done:**
+  - **Receive path memory.** `krsp::frame::FrameDecoder` copies each read straight into the payload buffer of its frame and hands that buffer out (one copy instead of two, no `drain`). A 4 MiB extent peaked at 12 MiB per connection (an 8 MiB staging buffer that stayed allocated, plus the copy); now 4 MiB, exactly the payload. A header announcing 8 MiB that stalls costs 64 KiB. One spent extent buffer is recycled for the next, so a steady upload allocates none (musl, the Linux release builds, maps and unmaps every large buffer otherwise).
+  - **Backpressure.** The reader thread's channel is bounded (16 reads, 1 MiB): when the spool disk is slower than the network, the reader stops and TCP slows the Mac. Read buffers are pooled; the TLS plaintext buffer is reused. After 2 s of quiet a connection frees its spare buffers. Each connection's job-event queue is bounded (1024).
+  - **Wake-ups.** `drive_connection` sleeps until bytes or a job event (`JobManager::subscribe` takes a `Notify`) arrive, instead of polling every 50 ms. Linux, measured by the new end-to-end test: 1 wake-up in an idle second, against about 20. Only a pairing waiting for the operator still ticks.
+  - **Disk.** Upload progress rewrote `job.json` (two fsyncs and a rename) every 500 ms; now at most once a minute, since the file holds no progress. The per-extent fsyncs (image, then journal) stay: they are what lets the journal never claim an extent that isn't on disk.
+  - **CPU.** The binary installs ring's SHA-256 for `krsp::sha256::Sha256::digest` (every extent's leaf digest, the Merkle root, journal checksums): 261 → 1799 MB/s on x86-64 with SHA-NI; ring also uses the ARMv8 SHA2 instructions (Pi 5) and NEON assembly (Pi 4).
+  - **Mastering.** The UDF writer copies file contents with `copy_file_range` on Linux (via `io::copy`; reflinks on Btrfs/XFS). Bundle extraction lost a 1 MiB `BufWriter` per file and its `BufReader` went from 1 MiB to 64 KiB.
+  - **Build.** rustls' `logging` feature is off (no logger was installed; the `log` crate leaves the tree; binary size unchanged). The release profile was already right (opt-level 3, fat LTO, 1 codegen unit, panic=abort, stripped).
+- **Checked, left as is:** the backends don't poll drives (probes run on request, cached 10 s); `run_tool` checks cancel every 200 ms only while a burn runs; the janitor wakes hourly; worker threads wait on a condvar.
+- **Left:**
+  - **Preallocating `image.part`** (`fallocate` on Linux, `F_PREALLOCATE` on macOS). `set_len` makes a sparse file; extents arrive nearly in order (4 in flight), so ext4 and APFS allocate them contiguously anyway, and Windows' `SetEndOfFile` already reserves clusters. Doing it needs `unsafe` (forbidden in the workspace) or a new dependency such as `rustix` in the binary, behind a hook in `server-core`. **Owner decides** whether that is worth a dependency; measure fragmentation on a Pi's SD card first (`filefrag image.iso`).
+  - **A server-wide cap on in-flight bytes.** Each connection is bounded (about 1 MiB of reads, one payload up to 8 MiB, one spare), but 16 connections could hold ~270 MiB in the worst case. Only paired Macs can send extents, so it is left for now.
+  - The reader thread still allocates when the pool is empty (first reads of a connection); `verify_readback` uses two 1 MiB buffers.
+- **Answer by:** on a Pi 4 or 5, upload a 4 GB image and compare peak RSS (`/proc/<pid>/status` VmHWM) and CPU time with the previous build.
+
+
+### 28. Resource pass: video encode and label rendering
+- **Status:** implemented on `agent/res-video-gpu` (2026-11-28); needs a run on Apple silicon and a player check.
+- **Done:**
+  - AVCHD: `AVCHDAuthoring.encodePlan` picks `h264_videotoolbox` (`-allow_sw 0`, High profile, `-level:v 41`, `-g` one second, `-maxrate` 18 Mbit/s, AUDs from `-bsf:v h264_metadata=aud=insert`) when VideoToolbox can open a hardware H.264 session (`VideoKit/VideoHardware.swift`), the format is progressive (1080p23.976/24, 720p50/59.94) and the clips fit at the 18 Mbit/s ceiling. The 1-second rate limit then bounds the size by what was planned. Everything else, and any hardware failure, runs the x264 arguments unchanged (a test compares them byte for byte). `-hwaccel videotoolbox` decodes sources when the Mac has a hardware decoder. ffmpeg and ffprobe run at user-initiated QoS; the DVD shrink's MPEG-2 encode (no hardware encoder exists) says `-threads 0`, which is ffmpeg's default.
+  - Streaming: M2TS analysis and VOB reads already streamed in 1 MiB pieces; each read now drains an autorelease pool, so a background thread can't keep every chunk until the file ends. Title extraction reads with `F_NOCACHE`.
+  - Label: the background is its own `Equatable` view (`DiscLabelBackgroundLayer`), keyed by `LabelBackgroundRequest`, so dragging text or a shape no longer re-evaluates it, and the planet's Core Image adjustments, which ran on every canvas redraw, are cached (`PlanetProjection.render(..., adjustments:)`). On screen a slider drag shows the last image while `LabelBackgroundRenderer` (an actor) renders the next one off the main actor, skipping requests whose task was cancelled; the first draw, a style change and the print render are synchronous, as before. Text and shapes are composited with `drawingGroup()` on screen only; the print render draws them as before.
+  - Caches (`LabelRenderCache`): least recently used, with byte budgets (36 MB kaleidoscope, 24 MB planet, 16 MB adjusted planet). A render larger than the budget (a 1,200 dpi print: 128 MB) isn't kept; before, the last three such planet renders stayed in memory. All empty when `MemoryPressureRelief` (#25) gets a memory-pressure notice, through `LabelGeometry.purgeRenderCaches()`, and when the label workspace closes.
+- **Left:**
+  - CI's `avchd-real-encode` runner has a hardware H.264 encoder, so `AVCHDEncodeTests` runs the media-engine path there: it checks profile 100, level 41, AUDs and key frames, and authors a 24p clip. Nobody has played a hardware-encoded disc yet: burn a short 24p disc and play it.
+  - The media engine writes one slice per picture and no HRD parameters; x264's `bluray-compat` writes four slices and `nal-hrd=vbr`, as the Blu-ray spec asks. Players we know of don't check, but strict ones may. **Owner decides** whether that's acceptable, or the hardware path should be limited to 720p (where the slice rule doesn't apply) or dropped.
+  - 1080i (25 and 29.97 fps sources, phone video included) stays on x264: VideoToolbox can't flag frames "fake interlaced".
+  - The Panorama Planet projection is CPU (`concurrentPerform`). A Metal kernel would need a compiled `.metallib` in the package and wouldn't match today's pixels exactly.
+  - Outside this area: the store keeps the decoded preview `PlanetSource` (2,400 pixels wide, about 11 MB) while other workspaces are showing; it could be decoded again from `labelPlanetPhotoURL` when the label workspace opens.
+- **Who decides:** Owner for the AVCHD encoder rule; Contributor for the rest.
+
+### 29. Audio resources: streaming decode and Accelerate
 - **Status:** implemented on `agent/res-audio` (resource pass, 2026-11-28); a listening check is left.
 - **Done:**
   - `AudioDiscRenderer` streams each track through `RedBookSampleStream` (ExtAudioFile, one reused buffer) only while the render's one-second window touches it, instead of decoding whole tracks into `Data` and then `[Int16]` (up to three tracks, two copies each: roughly 100 MB per 5-minute track). Peak memory is now a few hundred kilobytes per sounding track. Mixing, gain, clipping and the 16-bit rounding are vDSP (`MixBuffers`, `AudioDiscMixing.swift`). A CD-format WAV is still read as its own 16-bit samples with no converter, so it comes out bit for bit.
@@ -365,7 +418,7 @@ without that Mac can still open a PR and let CI check it.
   - `SpliceOverlapMath.peakUpperBound` works per CD frame (at most 2,250 values) and its cost is the curve evaluation, so it was left scalar.
   - Crossfade gains are evaluated per sample (`CrossfadeRenderParams.gains`), only inside overlaps; vForce could do the curves if a profile shows it matters.
 
-### 27. Resource pass: drive watching, staging and image I/O
+### 30. Resource pass: drive watching, staging and image I/O
 - **Status:** partly settled (agent/res-drive-io, 2026-11-28). Needs a check with a real drive.
 - **Done:**
   - Drives: `DriveController` no longer asks DiscRecording every 2 seconds. `DriveHardwareWatcher` (DriveKit) listens to IOKit (drivers of class `IOSCSIPeripheralDeviceType05` matched and terminated, and each driver's general-interest messages, which include media state changes) and to DiskArbitration (disk appeared, disappeared, description changed), all on the main queue and coalesced to one refresh per burst. A one-shot fallback poll stays (`DrivePollSchedule`): 1 s while a tray settles or for 6 s after an event, 5 s with drives idle, 30 s with no drive, each with a fifth of its interval as timer tolerance. Idle wakeups drop from 30 a minute to 12 with a drive and 2 without one.

@@ -153,10 +153,12 @@ public enum DVDVideoIFORelinker {
     /// Re-encodes one cell (`input`, an ffmpeg URL that reads just its sectors) to
     /// `videoKbps` MPEG-2 with `-f dvd`, which starts each VOBU with an empty NV_PCK, and copies
     /// every audio (AC-3, DTS, LPCM) and subpicture stream unchanged. Frame times pass through,
-    /// so the cell keeps its frame count.
+    /// so the cell keeps its frame count. MPEG-2 has no hardware encoder on the Mac, so this stays
+    /// on ffmpeg's software encoder, on every core (`-threads 0`) at user-initiated QoS.
     static func transcodeCell(ffmpegURL: URL, input: String, output: URL, videoKbps: Int, maxKbps: Int) throws {
         let proc = Process()
         proc.executableURL = ffmpegURL
+        proc.qualityOfService = .userInitiated
         proc.arguments = [
             "-y", "-nostdin",
             "-hide_banner",
@@ -168,6 +170,7 @@ public enum DVDVideoIFORelinker {
             "-map", "0:a?",
             "-map", "0:s?",
             "-c:v", "mpeg2video",
+            "-threads", "0",
             "-fps_mode", "passthrough",
             "-b:v", "\(videoKbps)k",
             "-maxrate", "\(max(videoKbps, maxKbps))k",

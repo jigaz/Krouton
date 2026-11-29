@@ -23,7 +23,7 @@ extension LabelGeometry {
         ])
     )
 
-    private struct OpticalRenderCacheKey: Equatable {
+    struct OpticalRenderCacheKey: Hashable, Sendable {
         let style: VectorBackgroundStyle
         let seedPattern: GPUSeedPattern
         let mirrorRig: KaleidoscopeMirrorRig
@@ -37,8 +37,8 @@ extension LabelGeometry {
         let dimensionPixels: Int
     }
 
-    private static let maxCacheEntries = 4
-    private static let renderCacheLock = OSAllocatedUnfairLock<[(key: OpticalRenderCacheKey, image: CGImage)]>(initialState: [])
+    /// Four previews at the largest zoom (1,440 pixels square, 8 MB each) fit.
+    static let opticalRenderCache = LabelRenderCache<OpticalRenderCacheKey>(maxEntries: 4, maxBytes: 36 << 20)
 
     /// Renders the kaleidoscope background (or an adjusted gradient), caching the last few
     /// renders by their settings so dragging text over it doesn't render it again.
@@ -56,21 +56,12 @@ extension LabelGeometry {
         dimensionPixels: Int = 460
     ) -> CGImage? {
         let dimInt = max(64, min(1440, dimensionPixels))
-        let key = OpticalRenderCacheKey(
-            style: style,
-            seedPattern: seedPattern,
-            mirrorRig: mirrorRig,
-            chamberTumbleQuantized: Int((chamberTumble * 1000.0).rounded()),
-            backdropLightnessQuantized: Int((backdropLightness * 1000.0).rounded()),
-            primaryRGBA: [Int(primaryColor.r * 255), Int(primaryColor.g * 255), Int(primaryColor.b * 255)],
-            secondaryRGBA: [Int(secondaryColor.r * 255), Int(secondaryColor.g * 255), Int(secondaryColor.b * 255)],
-            angleQuantized: Int((angleDegrees * 10.0).rounded()),
-            facetCount: facetCount,
-            adjustments: bgAdjustments,
-            dimensionPixels: dimInt
-        )
+        let key = opticalRenderKey(
+            style: style, seedPattern: seedPattern, mirrorRig: mirrorRig, chamberTumble: chamberTumble,
+            backdropLightness: backdropLightness, primaryColor: primaryColor, secondaryColor: secondaryColor,
+            angleDegrees: angleDegrees, facetCount: facetCount, bgAdjustments: bgAdjustments, dimensionPixels: dimensionPixels)
 
-        if let hit = renderCacheLock.withLock({ ring in ring.first(where: { $0.key == key })?.image }) {
+        if let hit = opticalRenderCache.image(for: key) {
             return hit
         }
 
@@ -115,14 +106,29 @@ extension LabelGeometry {
             return nil
         }
 
-        renderCacheLock.withLock { ring in
-            ring.removeAll(where: { $0.key == key })
-            ring.append((key: key, image: cgOut))
-            if ring.count > maxCacheEntries {
-                ring.removeFirst()
-            }
-        }
+        opticalRenderCache.insert(cgOut, for: key)
         return cgOut
+    }
+
+    /// The cache key `renderOpticalPlaygroundCGImage` files its render under.
+    static func opticalRenderKey(
+        style: VectorBackgroundStyle, seedPattern: GPUSeedPattern, mirrorRig: KaleidoscopeMirrorRig, chamberTumble: Double,
+        backdropLightness: Double, primaryColor: RGBAColor, secondaryColor: RGBAColor, angleDegrees: Double,
+        facetCount: Int, bgAdjustments: BackgroundAdjustments, dimensionPixels: Int
+    ) -> OpticalRenderCacheKey {
+        OpticalRenderCacheKey(
+            style: style,
+            seedPattern: seedPattern,
+            mirrorRig: mirrorRig,
+            chamberTumbleQuantized: Int((chamberTumble * 1000.0).rounded()),
+            backdropLightnessQuantized: Int((backdropLightness * 1000.0).rounded()),
+            primaryRGBA: [Int(primaryColor.r * 255), Int(primaryColor.g * 255), Int(primaryColor.b * 255)],
+            secondaryRGBA: [Int(secondaryColor.r * 255), Int(secondaryColor.g * 255), Int(secondaryColor.b * 255)],
+            angleQuantized: Int((angleDegrees * 10.0).rounded()),
+            facetCount: facetCount,
+            adjustments: bgAdjustments,
+            dimensionPixels: max(64, min(1440, dimensionPixels))
+        )
     }
 
     // MARK: - Pattern Dispatch

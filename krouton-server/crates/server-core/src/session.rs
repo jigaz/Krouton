@@ -4,10 +4,11 @@
 //!
 //! The transport (TLS in the binary, plain TCP in tests) supplies the peer's certificate pin
 //! and the TLS exporter secret, feeds decoded frames to [`Session::on_frame`], calls
-//! [`Session::tick`] a few times a second, and writes whatever frames come back.
+//! [`Session::tick`] when woken by [`Session::set_notify`]'s notifier (or every
+//! [`Session::tick_interval`] while one is asked for), and writes whatever frames come back.
 
 use crate::clients::{ClientRecord, ClientStore, Upserted};
-use crate::jobs::{Event, JobManager, Submission, SubmitError};
+use crate::jobs::{Event, JobManager, Notify, Submission, SubmitError};
 use crate::pairing_window::{PairingWindow, unix_now};
 use crate::store::StagedImage;
 use krsp::control::{BurnOptions, Content, Control, ErrorCode, telemetry_frame};
@@ -23,6 +24,11 @@ use std::time::{Duration, Instant};
 pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How long the operator and the Mac user have to compare codes.
 const PAIRING_DECISION_TIMEOUT: Duration = Duration::from_secs(120);
+/// How often a pairing waiting for the operator looks at the pairing files.
+const PAIRING_TICK: Duration = Duration::from_millis(50);
+/// Upload progress goes to the app every 500 ms, but to `job.json` (two fsyncs and a rename) at
+/// most this often: the file holds no progress, only the `updated` time `prune` reads.
+const PROGRESS_PERSIST: Duration = Duration::from_secs(60);
 /// Extents the client may have in flight (each up to ~5 MB).
 const UPLOAD_WINDOW: u32 = 4;
 
@@ -101,6 +107,7 @@ struct Upload {
     staged: StagedImage,
     receiver: StagingReceiver,
     last_progress: Instant,
+    last_persist: Instant,
 }
 
 #[derive(Debug)]
@@ -124,6 +131,8 @@ pub struct Session {
     /// so the app's sender completes, and nothing is written or queued twice.
     settled: Option<StagingReceiver>,
     events: Option<(u64, Receiver<Event>)>,
+    /// Handed to the job manager when the session subscribes, to wake the connection's thread.
+    notify: Option<Notify>,
     holds_pairing_lock: bool,
 }
 
@@ -164,6 +173,7 @@ impl Session {
             upload: None,
             settled: None,
             events: None,
+            notify: None,
             holds_pairing_lock: false,
         };
         (session, out)
@@ -184,14 +194,26 @@ impl Session {
         }
     }
 
-    /// Periodic work: forwards job events and advances pairing.
+    /// How the session's job events wake the connection's thread. Call before the first frame.
+    pub fn set_notify(&mut self, notify: Notify) {
+        self.notify = Some(notify);
+    }
+
+    /// How often [`Session::tick`] must run even when nothing arrives: only while a pairing waits
+    /// for the operator's answer. `None` means waking on bytes and job events is enough.
+    #[must_use]
+    pub fn tick_interval(&self) -> Option<Duration> {
+        matches!(self.phase, Phase::Pairing(PairingStep::Confirm { .. })).then_some(PAIRING_TICK)
+    }
+
+    /// Forwards queued job events and advances pairing.
     pub fn tick(&mut self) -> Vec<Frame> {
         let mut out = Vec::new();
         if let Phase::Pairing(PairingStep::Confirm { .. }) = self.phase {
             out.extend(self.advance_pairing());
         }
         if let Some((_, rx)) = &self.events {
-            for event in rx.try_iter().take(256) {
+            for event in rx.try_iter() {
                 out.push(match event {
                     Event::Job(info) => Control::Job(info).to_frame(),
                     Event::Telemetry { job, sample } => telemetry_frame(&job, &sample, None),
@@ -212,7 +234,7 @@ impl Session {
                 if ct_eq(&identity_key, &client.identity) && self.ctx.crypto.verify(&identity_key, &message, &signature)
                 {
                     let owner = client.owner();
-                    self.events = Some(self.ctx.jobs.subscribe(&owner));
+                    self.events = Some(self.ctx.jobs.subscribe(&owner, self.notify.take()));
                     crate::log(&format!("{}: authenticated as {}", self.peer.address, client.name));
                     self.phase = Phase::Ready(client);
                     Vec::new()
@@ -335,7 +357,8 @@ impl Session {
                 }
                 let receiver = StagingReceiver::new(manifest, staged.committed().clone(), UPLOAD_WINDOW);
                 crate::log(&format!("{}: upload {} started", self.peer.address, submit.job));
-                self.upload = Some(Upload { job: submit.job, staged, receiver, last_progress: Instant::now() });
+                let now = Instant::now();
+                self.upload = Some(Upload { job: submit.job, staged, receiver, last_progress: now, last_persist: now });
                 out
             }
             Err(SubmitError::AlreadySubmitted) if self.ctx.jobs.holds_upload(&owner, &submit.job, &manifest) => {
@@ -424,8 +447,12 @@ impl Session {
             }
         } else if upload.last_progress.elapsed() >= Duration::from_millis(500) {
             upload.last_progress = Instant::now();
+            let persist = upload.last_persist.elapsed() >= PROGRESS_PERSIST;
+            if persist {
+                upload.last_persist = upload.last_progress;
+            }
             let c = upload.staged.committed();
-            self.ctx.jobs.upload_progress(&upload.job, c.committed_count(), c.count());
+            self.ctx.jobs.upload_progress(&upload.job, c.committed_count(), c.count(), persist);
         }
         out
     }

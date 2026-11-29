@@ -4,6 +4,34 @@
 //!
 //! A portable FIPS 180-4 implementation, so `krsp` builds with zero dependencies (and offline).
 //! Checked against the NIST vectors below and the shared golden vectors in `Vectors/`.
+//!
+//! A program can [`install_accelerated`] a faster one-shot implementation: the server binary
+//! installs ring's, which uses the SHA extensions of x86-64 and ARMv8 and NEON on 32-bit ARM.
+//! [`Sha256::digest`] (every extent's leaf digest, the Merkle tree, journal checksums) then goes
+//! through it; the incremental API stays portable.
+
+use std::sync::OnceLock;
+
+/// SHA-256 of the concatenation of `parts`.
+pub type Accelerated = fn(parts: &[&[u8]]) -> [u8; 32];
+
+static ACCELERATED: OnceLock<Accelerated> = OnceLock::new();
+
+/// Routes [`Sha256::digest`] through `digest` from now on. Only the first call takes effect;
+/// returns whether this one did. The function must compute standard SHA-256.
+pub fn install_accelerated(digest: Accelerated) -> bool {
+    ACCELERATED.set(digest).is_ok()
+}
+
+/// The portable implementation, whatever is installed (for checking an accelerated one).
+#[must_use]
+pub fn portable_digest(parts: &[&[u8]]) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    for part in parts {
+        hasher.update(part);
+    }
+    hasher.finalize()
+}
 
 /// Incremental SHA-256.
 #[derive(Clone, Debug)]
@@ -32,14 +60,14 @@ impl Sha256 {
         self.inner.finalize()
     }
 
-    /// One-shot hash of the concatenation of `parts`.
+    /// One-shot hash of the concatenation of `parts`, accelerated when a program installed an
+    /// implementation (see [`install_accelerated`]).
     #[must_use]
     pub fn digest(parts: &[&[u8]]) -> [u8; 32] {
-        let mut hasher = Self::new();
-        for part in parts {
-            hasher.update(part);
+        match ACCELERATED.get() {
+            Some(accelerated) => accelerated(parts),
+            None => portable_digest(parts),
         }
-        hasher.finalize()
     }
 }
 
