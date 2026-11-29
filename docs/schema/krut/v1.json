@@ -236,7 +236,6 @@
         "kindRawValue",
         "targetDriveID",
         "hardwareOrPath",
-        "speedOrCodec",
         "simulationMode",
         "verifyAfterBurn",
         "compressAfterCreation",
@@ -262,8 +261,29 @@
         "hardwareOrPath": {
           "type": "string"
         },
-        "speedOrCodec": {
-          "type": "string"
+        "burnSpeed": {
+          "type": "object",
+          "properties": {
+            "multiplier": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "kilobytesPerSecond": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "description": "A burner on this Mac's write speed, as the drive listed it for the disc. An empty object, or no multiplier, means the drive's own safe maximum. Written only for physical-burner cards."
+        },
+        "ripCodec": {
+          "type": "string",
+          "enum": [
+            "flac",
+            "alac",
+            "wav",
+            "aiff"
+          ],
+          "description": "The format an audio-rip card rips to. Written only for audio-rip cards."
         },
         "simulationMode": {
           "type": "boolean"

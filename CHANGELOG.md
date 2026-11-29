@@ -5,6 +5,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- App: a **Disc Image File** card under Duplicate Disc or Rescue a Damaged Disc copies the disc in the drive sector by sector into the card's .iso, as Duplicate Disc does, instead of refusing. Abort stops it after the current read; running it again resumes. (#8)
 - App: **Read Track List from Photo…** in the Audio CD editor reads the album, artist and track titles from a photo of the case or back cover with Vision text recognition, on the Mac. Numbered and unnumbered lists, lengths, several columns and "Artist – Title" lines; titles are matched by order and by length (±2 s) and shown for review, editable, before anything changes; typed titles are replaced only when ticked; one undo step. With Apple Intelligence on, the on-device model corrects misread letters (answers that change more are ignored).
 - App: **Settings › Storage & Reset** shows what Krouton keeps between launches and clears each kind behind a confirmation: caches, the saved session, burn history, settings, destination queues, paired servers, this Mac's server identity, or all of them. Projects, rips and saved images stay. (#13)
 - App: notification sounds come from the Krouton synth, with a voice per event, a popover to shape each sound (pitch, reverse, lo-fi, metallic), and an option to give each drive its own pitch. (#14)
@@ -32,6 +33,8 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- App: rip and label destination cards have **Choose…** to pick the folder they save into; destination card kinds and action buttons are in the String Catalog. (#8)
+- App: more disk reads moved off the main thread: files opened from Finder, the Depot feed and its cache checks, images staged from the Depot or AVCHD, the burn's own preparation (renamed .gcm images, the Finder layout, VIDEO_TS and Blu-ray folder checks, DTS track checks, the built images), the queue's audio CD scan, and the Shortcuts disc-span plan. (#24)
 - App: the burn pool deals discs late. A burner card's next disc is only offered until its burn starts with a blank in the drive; a burner that finishes first takes a disc offered to one that is still empty, and the pool header counts the discs burning, offered, waiting and done.
 - Video: AVCHD uses the Mac's hardware H.264 encoder only for 720p. 1080p (every frame rate) and 1080i are converted with x264, which writes the four slices and HRD parameters Blu-ray asks for at 1080 lines, until a hardware-encoded 1080p disc has been checked in a Blu-ray player.
 - App: during a burn Krouton keeps the Mac from idle sleep but lets the display sleep; before, the screen stayed on for the whole burn. Normal sleep returns when the queue or multi-disc set ends, however it ends.
@@ -52,6 +55,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: destination cards keep typed settings instead of one free-text field: a burner's speed (`BurnSpeed`) and a rip's format. A card that became another kind no longer carries a rip format or a stale speed into a burn; a speed the drive doesn't offer for the disc in it shows as **Max** and burns at the maximum; a Krouton Server card, which shows no speed, burns at the server drive's maximum. `.krut` saves `burnSpeed` and `ripCodec` in place of `speedOrCodec` (one format until the first release). (#8)
 - App: in a set of several discs, each burner card burns only its own disc: that disc's files, or for an Audio CD that disc's tracks with its own title, performer and CD-Text, under its volume label. Before, every card burned the whole deck under the set's title, and a split Audio CD project couldn't be burned from the queue at all.
 - App: putting a blank in a drive no longer refills the burn pool, which had reset a running pool's progress and dealt its discs again from the start.
 - App: **View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the sector map in a sheet; it used to copy a one-line summary to the clipboard without saying so.

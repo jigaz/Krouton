@@ -19,6 +19,9 @@ final class RescueController {
         ?? FileManager.default.temporaryDirectory
     var imageName = "Rescued Disc"
     var retryPasses = 1
+    /// Whether the last run copied every sector. False while one runs, and after a failed or
+    /// stopped one.
+    private(set) var lastRunCopiedEverySector = false
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -31,9 +34,13 @@ final class RescueController {
         FileManager.default.fileExists(atPath: mapURL.path) && FileManager.default.fileExists(atPath: imageURL.path)
     }
 
-    func start(driveID: String?, driveController: DriveController) {
-        guard !isRunning else { return }
+    /// Starts a rescue. Returns its task, to wait for the end (a Disc Image File card in Copy
+    /// does), or nil when one is already running.
+    @discardableResult
+    func start(driveID: String?, driveController: DriveController) -> Task<Void, Never>? {
+        guard !isRunning else { return nil }
         isRunning = true
+        lastRunCopiedEverySector = false
         status = "Unmounting the disc and opening the drive…"
         let imageURL = imageURL, mapURL = mapURL, plan = RescuePlan(retryPasses: retryPasses)
         let previous = canResume ? (try? String(contentsOf: mapURL, encoding: .utf8)).flatMap(RescueMap.parse(mapfile:)) : nil
@@ -57,6 +64,7 @@ final class RescueController {
             case .success(let map):
                 self.show(map)
                 let bad = map.bytes(.badSector) / Int64(DataSector.size)
+                self.lastRunCopiedEverySector = bad == 0
                 self.status = bad == 0
                     ? "Every sector was copied. The image is \(imageURL.lastPathComponent); eject the disc to use it again."
                     : "Finished with \(bad) unreadable sector\(bad == 1 ? "" : "s"), saved as zeros. Clean the disc or try another drive, then start again with the same name to retry only those."
@@ -68,6 +76,7 @@ final class RescueController {
                     : "The rescue stopped: \(error.localizedDescription) Start again with the same name to carry on."
             }
         }
+        return task
     }
 
     func stop() {

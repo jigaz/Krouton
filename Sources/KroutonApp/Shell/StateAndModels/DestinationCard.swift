@@ -1,3 +1,4 @@
+import AudioKit
 import BurnKit
 import Foundation
 import OpticalCore
@@ -31,16 +32,16 @@ enum DestinationKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case pdfVector = "label-pdf"
     var id: String { rawValue }
 
-    /// What the destination does, in the words the card and the notifications use.
+    /// What the destination does, in the words the card and the notifications use, localized.
     var title: String {
         switch self {
-        case .physicalBurner: return "Burner on This Mac"
-        case .networkBurner: return "Krouton Server"
-        case .discImage: return "Disc Image File"
-        case .audioRip: return "Audio Rip (FLAC / ALAC / WAV / AIFF)"
-        case .videoExtract: return "Video Extract (MKV / MPEG)"
-        case .discPrinter: return "Label Print Sheet (PDF + PNG)"
-        case .pdfVector: return "Vector PDF Label"
+        case .physicalBurner: return KroutonL10n.tr("Burner on This Mac")
+        case .networkBurner: return KroutonL10n.tr("Krouton Server")
+        case .discImage: return KroutonL10n.tr("Disc Image File")
+        case .audioRip: return KroutonL10n.tr("Audio Rip (FLAC / ALAC / WAV / AIFF)")
+        case .videoExtract: return KroutonL10n.tr("Video Extract (MKV / MPEG)")
+        case .discPrinter: return KroutonL10n.tr("Label Print Sheet (PDF + PNG)")
+        case .pdfVector: return KroutonL10n.tr("Vector PDF Label")
         }
     }
 
@@ -69,15 +70,20 @@ enum DestinationKind: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 }
 
-/// One destination card in the queue: its kind, its drive or path, its speed or rip format,
-/// and its copy and pool state. Saved with sessions and projects. `speedOrCodec` and
-/// `hardwareOrPath` are text; use the typed accessors in `DestinationCard+Presets.swift`.
+/// One destination card in the queue: its kind, its drive or path, its own typed settings,
+/// and its copy and pool state. Saved with sessions and projects. Each setting is read only by
+/// the kind that shows it: `burnSpeed` by a burner on this Mac, `ripCodec` by an audio rip.
+/// `hardwareOrPath` is the drive's name, the server, or the file or folder the card writes.
 struct DestinationCard: Identifiable, Hashable, Codable, Sendable {
     var id: UUID = UUID()
     var kind: DestinationKind
     var targetDriveID: String = ""
     var hardwareOrPath: String
-    var speedOrCodec: String
+    /// A burner on this Mac's write speed. A Krouton Server card shows none, so the server's
+    /// drive burns at its own maximum.
+    var burnSpeed: BurnSpeed = .maxSafe
+    /// An audio rip card's format.
+    var ripCodec: RipCodec = .flac
     var simulationMode: Bool
     var verifyAfterBurn: Bool
     var compressAfterCreation: Bool
@@ -94,7 +100,7 @@ struct DestinationCard: Identifiable, Hashable, Codable, Sendable {
     var pendingApprovalTicket: PoolBurnTicket? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, targetDriveID, hardwareOrPath, speedOrCodec, simulationMode, verifyAfterBurn
+        case id, kind, targetDriveID, hardwareOrPath, burnSpeed, ripCodec, simulationMode, verifyAfterBurn
         case compressAfterCreation, copiesToBurn, completedCopies, spannedDiscNumber, assignedPoolTicket
         case pendingApprovalTicket
     }

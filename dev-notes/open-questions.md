@@ -32,7 +32,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 5 | How do printer tools scale a label image? | Open | Epson or Canon disc printer | Contributor |
 | 6 | The archival quality grade can never be shown | Open | Research; drives for the scanning option | Owner |
 | 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (PR #53) | — | Owner, at the first release |
-| 8 | Destination cards that say one thing and do another | Mostly settled (PR #5); 4 items left | Mac with Xcode 27.2 | Contributor |
+| 8 | Destination cards that say one thing and do another | Mostly settled (PR #5, agent/cards-state); item 1 left (audio CD .bin/.cue) | CD drive for item 1 | Contributor |
 | 9 | Unused-code report triage | Partly settled | Mac with Xcode 27.2 | Owner for Auto-Label; Contributor for the rest |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
@@ -48,7 +48,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 21 | Queue burns write no crash journal | Partly settled (PR #49, PR #54); check on a drive | A drive to test | Contributor |
 | 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
-| 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
+| 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47, agent/cards-state); bookmarks and sector count left | Mac with Xcode 27.2 | Contributor |
 | 25 | Resource use: the app, rescue, persistence and the server client | Partly settled (agent/res-app) | Mac with Instruments | Contributor |
 | 26 | On-device intelligence: what else to hand to Apple's models | Partly settled (agent/res-intelligence); one switch kept (decided 2026-11-28); case photo built (agent/case-photo) | Mac with Xcode 27.2; Apple Intelligence on | Owner for new features |
 | 27 | Krouton Server resource use | Mostly settled (agent/res-server); preallocation: measure on a Pi first (decided 2026-11-28) | A Pi with an SD card | Contributor to measure; Owner for a new dependency |
@@ -121,8 +121,8 @@ without that Mac can still open a PR and let CI check it.
 - **Left:** once a release ships, saved formats need a policy again: never rename what is saved (`naming-and-structure.md` rule 8), and decide then between versioned migrations and a tolerant read. **Owner** decides when that starts.
 
 ### 8. Destination cards that say one thing and do another
-- **Status:** mostly settled by PR #5 (`fix/honest-destination-cards`); item 4 below settled since.
-- **Needs:** a Mac with Xcode 27.2 for items 1–3 and 5; a CD drive to test item 1.
+- **Status:** mostly settled by PR #5 (`fix/honest-destination-cards`); items 2, 3, 4 and 5 settled since (item 4 in commit 33ce27f, the others on `agent/cards-state`). Item 1 is left.
+- **Needs:** a CD drive for item 1; a Mac with Xcode 27.2 and a drive to check items 2 and 5 by hand.
 - **Fixed in PR #5:**
   - Rip cards use a typed `RipCodec` (FLAC, ALAC, WAV, AIFF), shown and chosen on the card. The "MP3" card that wrote AIFF is gone, and so is the AIFF-into-"Apple Lossless" switch.
   - Rip Audio CD and Extract Video Disc no longer offer a disc-image card: it imaged the burn deck, not the disc, while claiming ".BIN + .CUE" and "Decrypted". A saved one refuses and points to Duplicate Disc. There's no HEVC extract card any more.
@@ -130,11 +130,14 @@ without that Mac can still open a PR and let CI check it.
   - An unknown kind in a saved project is dropped instead of becoming a disc burner. (Cards saved before this were repaired on restore by `repairingLegacyPresets`, removed since with the other format shims, see #7.)
   - "localhost:7420" is gone; an empty server means the first paired server. The card's picker already showed that server, so card and burn agreed; only the placeholder text was wrong.
 - **Settled since:** item 4, renaming `DestinationKind`'s raw values. Commit 33ce27f stores short identifiers ("video-extract", "label-print-sheet"). The old values are no longer read (#7); Suite 21 checks the raw values stay short identifiers, not titles.
+- **Settled on `agent/cards-state`:**
+  2. A Disc Image File card under Duplicate Disc or Rescue runs the sector copy (`StateStore.copyDiscSectors`, `StateStore+SectorCopyCard.swift`): `RescueController` with the card's folder and name, one pass under Duplicate Disc and the Rescue workspace's passes under Rescue. `RescueController.start` now returns its task so the queue waits for the copy; the bank shows it busy and Abort calls `rescue.stop()` through `addAbortHandler`. The report is the rescue's own status line. Untested on a drive.
+  3. Rip and label cards show their folder with **Choose…** (`DestinationFolderRowView`, the main window's `.fileImporter` through `StageImporterBridge`); the folder is stored in `hardwareOrPath`. A rip folder the person chose no longer follows the format.
+  5. `speedOrCodec` is gone. `DestinationCard` has `burnSpeed: BurnSpeed` (`.maxSafe` or `.fixed(multiplier:kilobytesPerSecond:)`, parsed from and written back to DriveKit's labels) and `ripCodec: RipCodec`, each read only by the kind that shows it. What free text got wrong: a rip card switched to a burner sent "flac" as the speed; a burner card switched to a Krouton Server card sent its old speed to the server with no speed shown; a speed the drive no longer offered showed as Max but was requested anyway. Now the card and the burn both use `burnSpeed.offered(byDriveLabels:)` (the chosen speed if the drive offers it for the disc, else the maximum), and a Krouton Server card burns at the server drive's maximum (speed 0). The disc image's description and the video extract's "Lossless MKV Remux" were never read and are dropped. `.krut` saves `burnSpeed` (physical burners) and `ripCodec` (rips) instead of `speedOrCodec`; `docs/schema/krut/v1.json` says so. Unit tests: `Tests/KroutonAppTests/DestinationCardTests.swift`.
+  - From #13: `DestinationKind.title` and `cardActionTitle(for:)` are built from literal `KroutonL10n.tr` keys, and the card shows them without a second `tr`.
 - **Still open:**
   1. Saving an audio CD in the drive as .bin/.cue (raw 2,352-byte reads). Krouton can't yet, so no card offers it.
-  2. Letting a queue disc-image card in Copy run the same sector copy as Duplicate Disc (`store.rescue`), instead of refusing.
-  3. Choosing the folder on rip and label cards; today it's shown, not editable.
-  5. `speedOrCodec` is still one free-text field for every kind; typed settings per kind would end this class of bug. With one format until the first release (#7), that change needs no migration now.
+  - A Krouton Server card could offer the server drive's speeds; the server would have to report them first.
 - **Who decides:** Contributor for each item; ask the owner first if an item changes what a card offers.
 
 ### 9. Unused-code report triage
@@ -322,7 +325,7 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Contributor for the follow-ups.
 
 ### 24. App state: session saves and main-thread disk reads
-- **Status:** mostly settled (PR #47, found by the 2026-11-28 app-state review).
+- **Status:** mostly settled (PR #47, found by the 2026-11-28 app-state review; the other main-actor callers on `agent/cards-state`). Security-scoped bookmarks and the exact sector count are left.
 - **Done:**
   - `stagedFiles`, `discVolumeTitle` and `destinationQueue` schedule a debounced session save (`StateStore.scheduleSessionSave()`: 0.6 s after changes stop, at least every 5 s while they go on). The task switch and the Audio CD project go through it too.
   - `CrashRecoveryController.saveCurrentState` no longer makes a bookmark per staged file on the main actor: `FileReferenceCache` (Persistence) keeps one per file and makes new ones on its own actor; saves are chained so they reach `SessionStore` in order. A restore in progress isn't saved over.
@@ -331,8 +334,14 @@ without that Mac can still open a PR and let CI check it.
   - The queue column and the capacity bar read `StateStore.mountedAudioCD`, scanned when the drives' mounted volumes change, instead of scanning `/Volumes` on every draw.
   - `.krut` save writes the file again from the exporter's completion with `relativePath` filled in, and an empty label title is saved empty.
   - `StagedFileEntry.sectorsLBA` rounds each file of a folder up (`measuredSectors`, filled by `inspectFileOrFolder`, saved in `.krut`) and counts a sector per directory; a folder known only by its total gets an upper bound (`itemCount` is a folder's visible files, not its subfolders).
+- **Done on `agent/cards-state`** (same pattern: `nonisolated` helpers in `StateStore+DiskReads.swift` run in a detached task and return `Sendable` values, applied on the main actor; staging waits for `stagingTask`, so batches land in order):
+  - `AppKitBridge.application(_:open:)` calls `StateStore.stageOpenedFiles`, which reads the files off the main actor (same rules as before: no format check, a disc image opens Burn Disc Image).
+  - Depot: the cached or bundled feed is read and decoded off the main actor, then refreshed; `DepotFeedRead` checks which images are cached in the same detached pass instead of once per item on the main actor; the fetched feed is decoded and saved off it; `stageImageForBurning` and `stageDepotImage` read the image off it; the Internet Archive cache check too.
+  - Burn input (`StateStore+BurnInput.swift`): the .gcm → .iso copy, the Finder layout's `.DS_Store` write, `dvdVideoItems`, the MP3 and PAR2 folders' entries and the built HFS/UDF images are read off the main actor (`dvdVideoItems` is now `async`).
+  - Burn path: `bluRayVideoRoot()` is `async` (the BDMV check runs in `bluRayVideoRoot(of:)` off the main actor), so `burnRefusal(for:)` is `async`; the DTS track check reads the WAV headers off it; the Blu-ray image's entry (`+PhysicalBurn`), the queue's audio CD scan and the UDF image's move (`+DestinationExecution`) too. What is burned is unchanged.
+  - The Shortcuts disc-span intent walks the folders off the main actor.
 - **Left:**
-  - Other callers still read the disk on the main actor: `AppKitBridge.application(_:open:)`, the Depot staging (`StateStore+DepotFeed.swift`), `StateStore+BurnInput.swift` and the burn path (`+DestinationExecution`, `+PhysicalBurn`, left alone while the burn-path work is open), and the Shortcuts intent.
+  - Smaller main-actor file work in the burn path: removing temporary folders after a burn (`PreparedPhysicalBurn.removeTemporaryFolder`, the `defer`s in `+NetworkBurn`), `ensureScratchSpace`'s free-space query, the network burn's image size, and `addCDExtraDataFiles` (a CD-Extra data folder dropped on the editor). `DriveController.refreshDrives()` (DiscRecording) stays on the main actor.
   - ~~The planet photo's 720-pixel thumbnail is still made on the main actor~~ Done in agent/res-app (question 25): `ThumbnailCache` decodes it off the main actor into a `Sendable` pixel buffer and makes the `CGImage` on the main actor, so no `CGImage` crosses actors.
   - The bookmarks are not security-scoped (`FileReference`'s note): a sandboxed build needs `.withSecurityScope` on both sides.
   - The sector count leaves out path tables and the Joliet, HFS+ and UDF directory copies; the image planners are the exact answer.
