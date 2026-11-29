@@ -35,16 +35,16 @@ public enum CDTextField: UInt8, CaseIterable, Sendable, Codable {
 }
 
 /// The strings of a CD-Text block: the album's and each track's.
-public struct CDTextInput: Sendable {
+struct CDTextInput: Sendable {
     /// Album-level strings (header track number 0).
-    public var album: [CDTextField: String]
+    var album: [CDTextField: String]
     /// One dictionary per audio track, in disc order.
-    public var tracks: [[CDTextField: String]]
+    var tracks: [[CDTextField: String]]
     var firstTrackNumber: UInt8
     /// 0x09 = English. See the language table in MMC-3 Annex J / EBU Tech 3264.
     var languageCode: UInt8
 
-    public init(
+    init(
         album: [CDTextField: String],
         tracks: [[CDTextField: String]],
         firstTrackNumber: UInt8 = 1,

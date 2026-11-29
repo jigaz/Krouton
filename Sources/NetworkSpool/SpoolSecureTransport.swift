@@ -121,7 +121,7 @@ extension SpoolIPAddress {
 // MARK: - Transport Channel
 
 /// Why a send or receive failed.
-public enum SpoolTransportError: Error, Sendable, Equatable {
+enum SpoolTransportError: Error, Sendable, Equatable {
     case closed
     case failed(String)
 }

@@ -58,6 +58,8 @@ enum LiveStatus {
         /// The titles of the Depot items being downloaded, by item id.
         var downloadTitles: [String: String] = [:]
 
+        // The tests build inputs with this; the app reads the stores (below).
+        // periphery:ignore
         init(burn: Burn? = nil, rescue: Rescue? = nil, avchd: Build? = nil,
              downloads: [String: Double] = [:], downloadTitles: [String: String] = [:]) {
             self.burn = burn
