@@ -89,8 +89,7 @@ enum FilenameTitleGuess {
 
         return TrackMetadata(
             title: title.isEmpty ? nil : Sourced(title, .filenameGuess),
-            performer: performer.map { Sourced($0, .filenameGuess) },
-            isrc: nil // never guessed
+            performer: performer.map { Sourced($0, .filenameGuess) }
         )
     }
 }
