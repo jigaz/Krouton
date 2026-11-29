@@ -50,9 +50,10 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
 | 25 | Resource use: the app, rescue, persistence and the server client | Partly settled (agent/res-app) | Mac with Instruments | Contributor |
-| 26 | Krouton Server resource use | Mostly settled (agent/res-server); preallocation left | No hardware; a Pi to measure | Owner for a new dependency |
+| 26 | On-device intelligence: what else to hand to Apple's models | Partly settled (agent/res-intelligence) | Mac with Xcode 27.2; Apple Intelligence on | Owner for new features |
+| 27 | Krouton Server resource use | Mostly settled (agent/res-server); preallocation left | No hardware; a Pi to measure | Owner for a new dependency |
 | 28 | Resource pass: video encode and label rendering | Implemented (agent/res-video-gpu); hardware checks left | A Mac with Apple silicon; a Blu-ray player | Owner for the AVCHD encoder rule |
-| 28 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
+| 29 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -352,7 +353,24 @@ without that Mac can still open a PR and let CI check it.
 - **Answer by:** Instruments (Allocations, SwiftUI, Energy Log) on a Mac: stage a folder of large photos in the Finder stage and scroll; play a notification sound and check the audio thread goes away after it; upload a BD-25 to a server and compare the allocations per extent.
 - **Who decides:** Contributor.
 
-### 26. Krouton Server resource use
+### 26. On-device intelligence: what else to hand to Apple's models
+- **Status:** partly settled (agent/res-intelligence, the 2026-11-28 resource pass).
+- **Known (macOS 27 / Xcode 27):** the on-device model is the same `SystemLanguageModel`, now in its third version (26.0–26.3, 26.4, 27.0), with `contextSize` and `tokenCount(for:)` since 26.4 and a 4,096-token window per session in TN3193; image attachments in prompts, Vision-backed `OCRTool` and `BarcodeReaderTool`, Dynamic Profiles and the `LanguageModel` protocol (other and server models) are new in 27. A session keeps everything in its transcript, so independent requests belong in new sessions; `prewarm(promptPrefix:)` is for when a request is expected within about a second or more. Vision adds `GenerateObjectnessBasedSaliencyImageRequest` (bounding boxes of salient objects) and tap-to-segment `GenerateIterativeSegmentationRequest` (its model is downloaded first). New in 27: the Music Understanding framework (`MusicUnderstandingSession`: rhythm, key, BS.1770 loudness, pace, song structure, instrument activity). SoundAnalysis's built-in classifier (`SNClassifySoundRequest(classifierIdentifier: .version1)` with `SNAudioFileAnalyzer`) is unchanged.
+- **Done:**
+  - `IntelligenceSessionSlot` (Shell/Services) holds the model session per feature: made and prewarmed when the label editor opens with a title Auto Label would tidy, a new session per request (no history, no leaks between discs), dropped when the editor closes and on a memory-pressure warning (through `MemoryPressureRelief`, PR #57). Nothing loads when the setting is off, the model is unavailable, or the title doesn't need it.
+  - `LabelSuggester`: the prompt is built by tested functions and kept to 24 items, 80 characters each, 1,400 characters in all (about 400 tokens).
+  - **Tidy Titles** in the Audio CD editor (`TrackTitleTidier`): titles that are still file names lose track numbers and underscores, a shared "Artist - " and "Album - " fill the empty album fields; on every Mac. With Apple Intelligence on, all-lowercase titles get capitals, 20 per session; an answer whose words differ from the file name's is dropped. One undo step.
+- **Left (not done; value for effort, highest first):**
+  - **Read a photographed case or disc** into CD-Text and the label (Vision `RecognizeTextRequest`, or the model's `OCRTool` with an image attachment on 27). Needs an import flow and a review sheet; owner decides whether it's wanted.
+  - **Loudness for audio CDs** with Music Understanding's BS.1770 loudness (macOS 27): a "match loudness" option instead of hand-written metering. Would change the audio users hear, so opt-in and owner decides.
+  - **Objectness saliency for Auto-Label artwork:** `AutoLabelComposer` (LabelKit) uses `VNGenerateAttentionBasedSaliencyImageRequest`; on 27 the objectness request's boxes could frame artwork around the hole. LabelKit is portable core, and the artwork path is still unwired (#9), so it waits for that decision.
+  - **Gaps by content** with SoundAnalysis (speech vs music, applause at track ends for live albums → gapless). Little value for the cost: most discs use the 2 s default and people choose gaps on purpose.
+  - **`tokenCount(for:)` budgets (26.4+)** instead of the character budget, once someone can check the overloads on the SDK.
+  - Greedy sampling (repeatable suggestions): the macOS 27 SDK deprecates `GenerationOptions(sampling:)` for `init(samplingMode:…)`; use the new one once its availability is checked.
+  - Settings has one switch for both Auto-Label and Tidy Titles; split it if people want one without the other.
+- **Answer by:** on an Apple silicon Mac with Apple Intelligence, open the label editor with a KROUTON_DISC title and run Auto Label with the Foundation Models instrument recording (time to first token with and without the prewarm); add untagged "01 - artist - song_name.flac" files to an Audio CD and press Tidy Titles; check Activity Monitor's memory once the editor closes.
+
+### 27. Krouton Server resource use
 - **Status:** mostly settled (agent/res-server, 2026-11-28 resource pass). Wire, bundle and UDF output unchanged (vectors pass).
 - **Done:**
   - **Receive path memory.** `krsp::frame::FrameDecoder` copies each read straight into the payload buffer of its frame and hands that buffer out (one copy instead of two, no `drain`). A 4 MiB extent peaked at 12 MiB per connection (an 8 MiB staging buffer that stayed allocated, plus the copy); now 4 MiB, exactly the payload. A header announcing 8 MiB that stalls costs 64 KiB. One spent extent buffer is recycled for the next, so a steady upload allocates none (musl, the Linux release builds, maps and unmaps every large buffer otherwise).
@@ -385,7 +403,7 @@ without that Mac can still open a PR and let CI check it.
   - Outside this area: the store keeps the decoded preview `PlanetSource` (2,400 pixels wide, about 11 MB) while other workspaces are showing; it could be decoded again from `labelPlanetPhotoURL` when the label workspace opens.
 - **Who decides:** Owner for the AVCHD encoder rule; Contributor for the rest.
 
-### 28. Audio resources: streaming decode and Accelerate
+### 29. Audio resources: streaming decode and Accelerate
 - **Status:** implemented on `agent/res-audio` (resource pass, 2026-11-28); a listening check is left.
 - **Done:**
   - `AudioDiscRenderer` streams each track through `RedBookSampleStream` (ExtAudioFile, one reused buffer) only while the render's one-second window touches it, instead of decoding whole tracks into `Data` and then `[Int16]` (up to three tracks, two copies each: roughly 100 MB per 5-minute track). Peak memory is now a few hundred kilobytes per sounding track. Mixing, gain, clipping and the 16-bit rounding are vDSP (`MixBuffers`, `AudioDiscMixing.swift`). A CD-format WAV is still read as its own 16-bit samples with no converter, so it comes out bit for bit.
@@ -398,5 +416,4 @@ without that Mac can still open a PR and let CI check it.
   - Listen to a burn or BIN/CUE rendered from 48 kHz and MP3 sources against one from before; samples differ by the converter, not by more than rounding elsewhere.
   - `SpliceOverlapMath.peakUpperBound` works per CD frame (at most 2,250 values) and its cost is the curve evaluation, so it was left scalar.
   - Crossfade gains are evaluated per sample (`CrossfadeRenderParams.gains`), only inside overlaps; vForce could do the curves if a profile shows it matters.
-
 

@@ -216,9 +216,17 @@ struct DiscLabelWorkspaceView: View {
                 .background(Color.primary.opacity(0.03))
             }
         }
-        // The cached background renders (up to about 60 MB at the largest zoom) aren't needed
-        // once another workspace is showing; coming back renders the current one again.
-        .onDisappear { LabelGeometry.purgeRenderCaches() }
+        // Auto Label's model loads while the editor is open and a title needs tidying, and goes
+        // when the editor closes.
+        .onAppear {
+            LabelSuggester.editorDidOpen(currentTitle: store.discVolumeTitle.isEmpty ? store.labelDiscTitle : store.discVolumeTitle)
+        }
+        // The cached background renders (up to about 60 MB at the largest zoom) go too; coming
+        // back renders the current one again.
+        .onDisappear {
+            LabelSuggester.editorDidClose()
+            LabelGeometry.purgeRenderCaches()
+        }
     }
 
     // MARK: - Subviews
