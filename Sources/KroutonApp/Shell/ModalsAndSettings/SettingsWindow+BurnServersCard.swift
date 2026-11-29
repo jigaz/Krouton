@@ -10,7 +10,7 @@ extension SettingsWindowView {
         settingsCard(title: "Krouton Servers (Burners on Other Computers)") {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(spoolClient.statusBannerText)
+                    Text(verbatim: spoolClient.statusBannerText)
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(store.uiSecondaryAccent)
                     Text(KroutonL10n.tr("Burn on a Raspberry Pi, PC, NAS or another Mac running Krouton Server. To add one, run `krouton-server pair` on it, then choose Pair here. Both screens show the same 6-digit code."))
@@ -80,8 +80,8 @@ extension SettingsWindowView {
                     Image(systemName: "server.rack")
                         .foregroundStyle(connected ? store.activeAccent : .secondary)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(server.name).font(.system(size: 12, weight: .bold))
-                        Text("\(server.bonjourName != nil ? "Bonjour" : server.hostPort) • node \(server.nodeID.prefix(8))"
+                        Text(verbatim: server.name).font(.system(size: 12, weight: .bold))
+                        Text(verbatim: "\(server.bonjourName != nil ? "Bonjour" : server.hostPort) • node \(server.nodeID.prefix(8))"
                              + (connected ? spoolClient.serverWelcome.map { " • Krouton Server \($0.version)" } ?? "" : ""))
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(.secondary)
@@ -99,8 +99,8 @@ extension SettingsWindowView {
                         HStack(spacing: 8) {
                             Image(systemName: "opticaldiscdrive")
                                 .foregroundStyle(drive.busy ? store.activeAccent : .secondary)
-                            Text(drive.name).font(.system(size: 11.5, weight: .semibold))
-                            Text(Self.describe(drive))
+                            Text(verbatim: drive.name).font(.system(size: 11.5, weight: .semibold))
+                            Text(verbatim: Self.describe(drive))
                                 .font(.system(size: 10.5, design: .monospaced))
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -127,8 +127,8 @@ extension SettingsWindowView {
                 HStack(spacing: 8) {
                     Image(systemName: Self.symbol(for: job.state))
                         .foregroundStyle(job.state == .failed ? Color.red : store.activeAccent)
-                    Text(job.label).font(.system(size: 11.5, weight: .semibold))
-                    Text(Self.describe(job))
+                    Text(verbatim: job.label).font(.system(size: 11.5, weight: .semibold))
+                    Text(verbatim: Self.describe(job))
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -174,7 +174,7 @@ extension SettingsWindowView {
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(node.name).font(.system(size: 12, weight: .semibold))
+                    Text(verbatim: node.name).font(.system(size: 12, weight: .semibold))
                     Text(KroutonL10n.tr("Nearby, not paired"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
@@ -224,7 +224,7 @@ struct PairingCodeSheet: View {
                 .foregroundStyle(accent)
             Text(verbatim: String(format: KroutonL10n.tr("Pair with %@"), prompt.serverLabel))
                 .font(.title3.bold())
-            Text(prompt.code)
+            Text(verbatim: prompt.code)
                 .font(.system(size: 40, weight: .bold, design: .monospaced))
                 .kerning(4)
             Text(KroutonL10n.tr("Check that the server shows the same code, then confirm on both. The server's operator types y in the `krouton-server pair` window."))

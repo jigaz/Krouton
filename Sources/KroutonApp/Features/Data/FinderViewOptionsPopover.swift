@@ -13,7 +13,7 @@ struct FinderViewOptionsPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(KroutonL10n.tr(store.discVolumeTitle.isEmpty ? "Disc View Options" : store.discVolumeTitle))
+                Text(verbatim: store.discVolumeTitle.isEmpty ? KroutonL10n.tr("Disc View Options") : store.discVolumeTitle)
                     .font(.headline)
                     .lineLimit(1)
                 Spacer()
@@ -84,7 +84,7 @@ struct FinderViewOptionsPopover: View {
                     Text("Group By:").font(.caption.bold()).frame(width: 68, alignment: .trailing)
                     Picker("", selection: $blueprint.groupBy) {
                         ForEach(FinderGroupKey.allCases, id: \.self) { key in
-                            Text(key.rawValue).tag(key)
+                            Text(verbatim: key.title).tag(key)
                         }
                     }
                     .labelsHidden()
@@ -95,7 +95,7 @@ struct FinderViewOptionsPopover: View {
                 Text("Sort By:").font(.caption.bold()).frame(width: 68, alignment: .trailing)
                 Picker("", selection: $blueprint.sortBy) {
                     ForEach(FinderSortKey.allCases, id: \.self) { key in
-                        Text(key.rawValue).tag(key)
+                        Text(verbatim: key.title).tag(key)
                     }
                 }
                 .labelsHidden()
@@ -155,7 +155,7 @@ struct FinderViewOptionsPopover: View {
                 Text("Label position:").font(.caption.bold())
                 Picker("", selection: $blueprint.labelPosition) {
                     ForEach(FinderLabelPosition.allCases, id: \.self) { pos in
-                        Text(pos.rawValue).tag(pos)
+                        Text(verbatim: pos.title).tag(pos)
                     }
                 }
                 .pickerStyle(.radioGroup)
@@ -240,6 +240,58 @@ struct FinderViewOptionsPopover: View {
             Toggle(KroutonL10n.tr("Show preview column"), isOn: $blueprint.showPreviewColumn).toggleStyle(.checkbox).font(.caption)
             Toggle(KroutonL10n.tr("Show icon preview"), isOn: $blueprint.showIconPreview).toggleStyle(.checkbox).font(.caption)
             Toggle(KroutonL10n.tr("Show filename"), isOn: $blueprint.showGalleryFilename).toggleStyle(.checkbox).font(.caption)
+        }
+    }
+}
+
+// MARK: - Finder Option Names
+
+// The raw values are saved in the disc's layout; these are the names shown.
+
+extension FinderSortKey {
+    var title: String {
+        switch self {
+        case .name: return KroutonL10n.tr("Name")
+        case .kind: return KroutonL10n.tr("Kind")
+        case .dateModified: return KroutonL10n.tr("Date Modified")
+        case .dateCreated: return KroutonL10n.tr("Date Created")
+        case .size: return KroutonL10n.tr("Size")
+        case .tags: return KroutonL10n.tr("Tags")
+        }
+    }
+}
+
+extension FinderGroupKey {
+    var title: String {
+        switch self {
+        case .none: return KroutonL10n.tr("None")
+        case .kind: return KroutonL10n.tr("Kind")
+        case .dateModified: return KroutonL10n.tr("Date Modified")
+        case .tags: return KroutonL10n.tr("Tags")
+        }
+    }
+}
+
+extension FinderLabelPosition {
+    var title: String {
+        switch self {
+        case .bottom: return KroutonL10n.tr("Bottom")
+        case .right: return KroutonL10n.tr("Right")
+        }
+    }
+}
+
+extension FinderTagColor {
+    var title: String {
+        switch self {
+        case .none: return KroutonL10n.tr("None")
+        case .red: return KroutonL10n.tr("Red")
+        case .orange: return KroutonL10n.tr("Orange")
+        case .yellow: return KroutonL10n.tr("Yellow")
+        case .green: return KroutonL10n.tr("Green")
+        case .blue: return KroutonL10n.tr("Blue")
+        case .purple: return KroutonL10n.tr("Purple")
+        case .gray: return KroutonL10n.tr("Gray")
         }
     }
 }

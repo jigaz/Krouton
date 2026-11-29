@@ -56,7 +56,7 @@ extension CopyAndRipWorkspaceView {
                         .buttonStyle(.borderedProminent)
                         .disabled(primarySelectedDrive == nil)
                     }
-                    Text(rescue.status)
+                    Text(verbatim: rescue.status)
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

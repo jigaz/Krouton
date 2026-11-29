@@ -93,7 +93,7 @@ extension DestinationCardView {
                         Image(systemName: item.kind.sfSymbol)
                             .foregroundStyle(store.uiSecondaryAccent)
                         Text(
-                            isRightQueueCompact ? item.kind.compactBadgeTitle : (item.kind == .physicalBurner ? KroutonL10n.tr("USB Burner") : KroutonL10n.tr(item.kind.title))
+                            verbatim: isRightQueueCompact ? item.kind.compactBadgeTitle : (item.kind == .physicalBurner ? KroutonL10n.tr("USB Burner") : KroutonL10n.tr(item.kind.title))
                         )
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.primary)

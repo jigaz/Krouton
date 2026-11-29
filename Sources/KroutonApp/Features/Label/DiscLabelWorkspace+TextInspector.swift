@@ -81,7 +81,7 @@ extension DiscLabelWorkspaceView {
                                 HStack(spacing: 6) {
                                     Image(systemName: item.isCurvedArc ? "dial.medium.fill" : "text.aligncenter")
                                         .font(.caption2)
-                                    Text(item.text.isEmpty ? "(Empty Text)" : item.text)
+                                    Text(verbatim: item.text.isEmpty ? KroutonL10n.tr("(Empty Text)") : item.text)
                                         .font(.caption.bold())
                                         .lineLimit(1)
                                     Spacer()
@@ -247,7 +247,7 @@ extension DiscLabelWorkspaceView {
                             .font(.caption2.bold())
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text(String(format: "%.1f mm", currentElem.radiusMM))
+                        Text(Measurement(value: currentElem.radiusMM, unit: UnitLength.millimeters), format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
                             .font(.caption2.monospaced())
                     }
                     Slider(
@@ -274,7 +274,7 @@ extension DiscLabelWorkspaceView {
                             .font(.caption2.bold())
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text(String(format: "%.2f×", currentElem.letterTracking))
+                        Text(verbatim: String(format: "%.2f×", currentElem.letterTracking))
                             .font(.caption2.monospaced())
                     }
                     Slider(value: safeTextElementBinding(index, \.letterTracking, default: fallbackElem.letterTracking), in: 0.70...1.80)
@@ -322,7 +322,7 @@ extension DiscLabelWorkspaceView {
         } label: {
             HStack(spacing: 4) {
                 Circle().fill(LinearGradient(colors: [c1, c2], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 10, height: 10)
-                Text(label).font(.system(size: 10, weight: .semibold))
+                Text(verbatim: label).font(.system(size: 10, weight: .semibold))
             }
             .padding(.horizontal, 7).padding(.vertical, 4)
             .background(Color.primary.opacity(0.07)).clipShape(Capsule())

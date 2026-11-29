@@ -44,7 +44,7 @@ struct DepotItemCardView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(item.title)
+                        Text(verbatim: item.title)
                             .font(.system(size: 12.5, weight: .bold))
                             .foregroundStyle(isSelectedInHero ? pillAccent : .primary)
                             .lineLimit(1)
@@ -61,7 +61,7 @@ struct DepotItemCardView: View {
                         }
                     }
 
-                    Text(item.subtitle)
+                    Text(verbatim: item.subtitle)
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
@@ -77,7 +77,7 @@ struct DepotItemCardView: View {
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(item.bootStandard)
+                    Text(verbatim: item.bootStandard)
                         .font(.system(size: 9, weight: isSelectedInHero ? .semibold : .regular, design: .monospaced))
                         .foregroundStyle(bootStdColor)
                         .lineLimit(1)

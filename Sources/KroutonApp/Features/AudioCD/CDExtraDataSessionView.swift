@@ -17,7 +17,7 @@ struct CDExtraDataSessionView: View {
         let needed = CDExtraLayout.framesNeeded(audioFrames: audioFrames, dataBytes: dataBytes)
         let minutes = Double(needed) / 75 / 60
         let size = ByteCountFormatter.string(fromByteCount: dataBytes, countStyle: .file)
-        return String(format: "%@ of data · %.1f of 80 minutes with the audio and the second session (about 3 minutes)", size, minutes)
+        return String(format: KroutonL10n.tr("%@ of data · %.1f of 80 minutes with the audio and the second session (about 3 minutes)"), size, minutes)
     }
 
     var body: some View {
@@ -50,9 +50,9 @@ struct CDExtraDataSessionView: View {
                         Image(systemName: entry.isDirectory ? "folder.fill" : "doc.fill")
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
-                        Text(entry.name).lineLimit(1).truncationMode(.middle)
+                        Text(verbatim: entry.name).lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Text(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                        Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                         Button {
@@ -69,7 +69,7 @@ struct CDExtraDataSessionView: View {
                         Button(KroutonL10n.tr("Remove from Data Session")) { remove(entry) }
                     }
                 }
-                Text(roomLine)
+                Text(verbatim: roomLine)
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

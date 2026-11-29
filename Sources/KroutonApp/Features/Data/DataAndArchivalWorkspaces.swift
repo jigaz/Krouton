@@ -63,10 +63,9 @@ struct DataAndArchivalWorkspaceView: View {
                             isDropTargeted: isDropTargeted,
                             sfSymbol: "folder.badge.plus",
                             symbolSize: 34,
-                            headline: "Drag & Drop Files or Folders Here to Author a New Data Disc",
+                            headline: KroutonL10n.tr("Drag & Drop Files or Folders Here to Author a New Data Disc"),
                             subtitle: isUniversalHybrid
-                                ? "One set of files appears in HFS+ (Mac), Joliet and UDF (Windows, Linux) at once. Toggle [Mac] / [PC] to hide platform-specific installers."
-                                : "Add files and directories from Finder to build the optical volume directory tree."
+                                ? KroutonL10n.tr("One set of files appears in HFS+ (Mac), Joliet and UDF (Windows, Linux) at once. Toggle [Mac] / [PC] to hide platform-specific installers.") : KroutonL10n.tr("Add files and directories from Finder to build the optical volume directory tree.")
                         )
                     } else {
                         VStack(spacing: 0) {
@@ -140,7 +139,7 @@ struct DataAndArchivalWorkspaceView: View {
                                                 .frame(width: 24)
 
                                             VStack(alignment: .leading, spacing: 2) {
-                                                Text(isRetro83 ? entry.iso9660Level1Name : entry.name)
+                                                Text(verbatim: isRetro83 ? entry.iso9660Level1Name : entry.name)
                                                     .font(.system(size: 12, weight: .semibold, design: isRetro83 ? .monospaced : .default))
                                                 Text("\(entry.url.path) • Perms: \(entry.posixPermissions) • \(entry.isDirectory ? "\(entry.itemCount) items inside" : "Single file")")
                                                     .font(.system(size: 10))
@@ -198,7 +197,7 @@ struct DataAndArchivalWorkspaceView: View {
                                                 .foregroundStyle(store.activeAccent)
                                                 .frame(width: 86, alignment: .trailing)
 
-                                            Text(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                                            Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                                                 .font(.system(size: 11, design: .monospaced))
                                                 .foregroundStyle(.secondary)
                                                 .frame(width: 72, alignment: .trailing)

@@ -33,7 +33,7 @@ extension DiscLabelArtworkCanvas {
                     isBottomUpright: item.isBottomUpright
                 )
                 ForEach(glyphs, id: \.index) { g in
-                    Text(String(g.char))
+                    Text(verbatim: String(g.char))
                         .font(.system(size: scaledFontPt, weight: weight, design: design))
                         .foregroundStyle(textCol)
                         .shadow(color: .black.opacity(item.hasDropShadow ? 0.65 : 0.0), radius: 2.0, x: 1.0, y: 1.0)
@@ -44,7 +44,7 @@ extension DiscLabelArtworkCanvas {
                 let posAngleRad = (item.angleDegrees - 90.0) * Double.pi / 180.0
                 let dx = CGFloat(cos(posAngleRad)) * radiusPts
                 let dy = CGFloat(sin(posAngleRad)) * radiusPts
-                Text(item.text)
+                Text(verbatim: item.text)
                     .font(.system(size: scaledFontPt, weight: weight, design: design))
                     .foregroundStyle(textCol)
                     .shadow(color: .black.opacity(item.hasDropShadow ? 0.65 : 0.0), radius: 2.0, x: 1.0, y: 1.0)

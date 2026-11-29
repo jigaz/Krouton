@@ -47,11 +47,11 @@ struct SpliceHeaderBar: View {
         switch snapshot.mode {
         case .crossfade:
             let bpmSuffix = bpmReadout.map { " • \($0)" } ?? ""
-            return String(format: "Overlap: %.2fs (%df) • %@%@", spec.overlapSeconds, spec.overlapRedBookFrames, peakReadout, bpmSuffix)
+            return String(format: KroutonL10n.tr("Overlap: %.2fs (%df) • %@%@"), spec.overlapSeconds, spec.overlapRedBookFrames, peakReadout, bpmSuffix)
         case .gap:
             return String(format: "INDEX 00: %.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames)
         case .gapless:
-            return "00:00:00 Gapless"
+            return KroutonL10n.tr("00:00:00 Gapless")
         }
     }
 
@@ -60,7 +60,7 @@ struct SpliceHeaderBar: View {
             HStack(spacing: 5) {
                 Image(systemName: "waveform.path.ecg.rectangle.fill")
                     .foregroundStyle(primaryColor)
-                Text(String(format: "TRACK MONTAGE • %02d ➔ %02d", trackNumber, trackNumber + 1))
+                Text(verbatim: String(format: KroutonL10n.tr("TRACK MONTAGE • %02d ➔ %02d"), trackNumber, trackNumber + 1))
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -87,7 +87,7 @@ struct SpliceHeaderBar: View {
             }
 
             PillPicker(
-                options: SpliceTransitionMode.allCases.map { .init(value: $0, title: $0.rawValue) },
+                options: SpliceTransitionMode.allCases.map { .init(value: $0, title: $0.title) },
                 selection: snapshot.mode,
                 onSelect: onSelectMode
             )
@@ -104,7 +104,7 @@ struct SpliceHeaderBar: View {
             .help(isModifiedFromDefault ? "Reset transition to default settings" : "Transition is currently at default settings")
 
             ViewThatFits(in: .horizontal) {
-                Text(statusSummary)
+                Text(verbatim: statusSummary)
                     .kroutonReadout()
                 EmptyView()
             }
@@ -144,6 +144,19 @@ struct SpliceHeaderBar: View {
             }
             .buttonStyle(PillButtonStyle(isOn: isFloatingWindow))
             .help(isFloatingWindow ? "Dock Track Montage Editor back into the main window" : "Pop out Track Montage Editor into an independent floating window")
+        }
+    }
+}
+
+// MARK: - Transition Mode Names
+
+extension SpliceTransitionMode {
+    /// The mode's name on its pill; the raw values are identifiers.
+    var title: String {
+        switch self {
+        case .gap: return KroutonL10n.tr("Gap")
+        case .gapless: return KroutonL10n.tr("Gapless")
+        case .crossfade: return KroutonL10n.tr("Crossfade")
         }
     }
 }

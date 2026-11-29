@@ -233,7 +233,7 @@ extension SettingsWindowView {
             settingsCard(title: "Temporary Files") {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(KroutonL10n.tr("Staging, conversions and disc images are built in the system's temporary folder and removed when each task ends."))
-                    Text(temporaryFolderFreeSpace)
+                    Text(verbatim: temporaryFolderFreeSpace)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -245,8 +245,8 @@ extension SettingsWindowView {
     var temporaryFolderFreeSpace: String {
         let tmp = FileManager.default.temporaryDirectory
         let values = try? tmp.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeNameKey])
-        guard let free = values?.volumeAvailableCapacityForImportantUsage else { return "Free space unknown" }
+        guard let free = values?.volumeAvailableCapacityForImportantUsage else { return KroutonL10n.tr("Free space unknown") }
         let size = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
-        return "\(size) free on \(values?.volumeName ?? "the startup disk")"
+        return String(format: KroutonL10n.tr("%@ free on %@"), size, values?.volumeName ?? KroutonL10n.tr("the startup disk"))
     }
 }

@@ -13,7 +13,7 @@ extension SettingsWindowView {
         VStack(alignment: .leading, spacing: 18) {
             settingsCard(title: "Burners Connected to This Mac") {
                 HStack {
-                    Text(driveController.hardwareStatusLog)
+                    Text(verbatim: driveController.hardwareStatusLog)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -39,7 +39,7 @@ extension SettingsWindowView {
                                     .foregroundStyle(store.activeAccent)
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 8) {
-                                        Text(drive.displayName)
+                                        Text(verbatim: drive.displayName)
                                             .font(.system(size: 13, weight: .bold))
                                         Text("FW \(drive.firmware) • \(drive.interconnect)")
                                             .font(.system(size: 11, weight: .medium, design: .monospaced))
@@ -54,7 +54,7 @@ extension SettingsWindowView {
                                     Circle()
                                         .fill(drive.isMediaPresent ? Color.green : Color.secondary)
                                         .frame(width: 7, height: 7)
-                                    Text(drive.statusBadgeText)
+                                    Text(verbatim: drive.statusBadgeText)
                                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                         .foregroundStyle(drive.isMediaPresent ? .green : .secondary)
                                 }

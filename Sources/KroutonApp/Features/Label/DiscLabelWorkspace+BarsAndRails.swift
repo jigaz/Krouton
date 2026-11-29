@@ -30,7 +30,7 @@ extension DiscLabelWorkspaceView {
 
             Picker(KroutonL10n.tr("Preset"), selection: Bindable(store).selectedLabelPresetIndex) {
                 ForEach(store.labelPresets.indices, id: \.self) { idx in
-                    Text(store.labelPresets[idx].name).tag(idx)
+                    Text(verbatim: store.labelPresets[idx].name).tag(idx)
                 }
             }
             .labelsHidden()
@@ -89,7 +89,7 @@ extension DiscLabelWorkspaceView {
                     VStack(spacing: 3) {
                         Image(systemName: tool.iconName)
                             .font(.system(size: 15, weight: .semibold))
-                        Text(tool.railLabel)
+                        Text(verbatim: tool.railLabel)
                             .font(.system(size: 9, weight: .semibold))
                     }
                     .frame(width: 44, height: 44)
@@ -215,7 +215,7 @@ extension DiscLabelWorkspaceView {
             Spacer()
 
             if !store.labelWorkspaceSubStore.transientStatusBanner.isEmpty {
-                Text(store.labelWorkspaceSubStore.transientStatusBanner)
+                Text(verbatim: store.labelWorkspaceSubStore.transientStatusBanner)
                     .font(.caption2.bold())
                     .foregroundStyle(.green)
                     .lineLimit(1)

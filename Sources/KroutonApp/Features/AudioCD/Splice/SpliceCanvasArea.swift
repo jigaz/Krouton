@@ -90,16 +90,16 @@ private struct SpliceHandleOverlay: View {
 
     private var outgoingBadgeText: String {
         if let bpm = outgoingBPM {
-            return String(format: "OUT: %02d %@ • %.0f BPM", trackNumber, outgoingTitle, bpm)
+            return String(format: KroutonL10n.tr("OUT: %02d %@ • %.0f BPM"), trackNumber, outgoingTitle, bpm)
         }
-        return String(format: "OUT: %02d %@", trackNumber, outgoingTitle)
+        return String(format: KroutonL10n.tr("OUT: %02d %@"), trackNumber, outgoingTitle)
     }
 
     private var incomingBadgeText: String {
         if let bpm = incomingBPM {
-            return String(format: "IN: %02d %@ • %.0f BPM", trackNumber + 1, incomingTitle, bpm)
+            return String(format: KroutonL10n.tr("IN: %02d %@ • %.0f BPM"), trackNumber + 1, incomingTitle, bpm)
         }
-        return String(format: "IN: %02d %@", trackNumber + 1, incomingTitle)
+        return String(format: KroutonL10n.tr("IN: %02d %@"), trackNumber + 1, incomingTitle)
     }
 
     var body: some View {
@@ -112,7 +112,7 @@ private struct SpliceHandleOverlay: View {
         ZStack(alignment: .topLeading) {
             HStack(spacing: 5) {
                 Circle().fill(palette.outgoing).frame(width: 6, height: 6)
-                Text(outgoingBadgeText)
+                Text(verbatim: outgoingBadgeText)
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.95))
                     .lineLimit(1)
@@ -127,7 +127,7 @@ private struct SpliceHandleOverlay: View {
 
             HStack(spacing: 5) {
                 Circle().fill(palette.incoming).frame(width: 6, height: 6)
-                Text(incomingBadgeText)
+                Text(verbatim: incomingBadgeText)
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.95))
                     .lineLimit(1)
@@ -147,7 +147,7 @@ private struct SpliceHandleOverlay: View {
 
             let idx01Sec = snapshot.mode == .crossfade ? (spec.overlapSeconds * spec.spliceIndex01Ratio) : (snapshot.mode == .gap ? spec.preGapSeconds : 0)
             HStack(spacing: 3) {
-                Text(String(format: "INDEX 01 • %02d • %@", trackNumber + 1, formatMMSSFF(idx01Sec)))
+                Text(verbatim: String(format: "INDEX 01 • %02d • %@", trackNumber + 1, formatMMSSFF(idx01Sec)))
                     .font(.system(size: 9, weight: .heavy, design: .monospaced))
                 Image(systemName: "play.fill").font(.system(size: 9))
             }
@@ -167,7 +167,7 @@ private struct SpliceHandleOverlay: View {
                 }
                 .stroke(flagColor.opacity(0.90), style: StrokeStyle(lineWidth: 1.3, dash: [3, 3]))
 
-                Text(String(format: "%02d • IDX %02d", owningTrackNum, desc.redBookIndexNumber))
+                Text(verbatim: String(format: "%02d • IDX %02d", owningTrackNum, desc.redBookIndexNumber))
                     .font(.system(size: 9, weight: .heavy, design: .monospaced))
                     .padding(.horizontal, 5).padding(.vertical, 1.5)
                     .background(flagColor)
@@ -189,7 +189,7 @@ private struct SpliceHandleOverlay: View {
                 if isRubberBanding {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.left.and.right")
-                        Text(String(format: "X-FADE %.2fs • %df", spec.overlapSeconds, spec.overlapRedBookFrames))
+                        Text(verbatim: String(format: "X-FADE %.2fs • %df", spec.overlapSeconds, spec.overlapRedBookFrames))
                     }
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 8).padding(.vertical, 4)
@@ -240,7 +240,7 @@ private struct SpliceHandleOverlay: View {
                 railBadge(number: 2, color: .white.opacity(0.75), seconds: spec.preGapSeconds)
                     .position(x: zoneX1, y: topY + 13)
 
-                Text(String(format: "INDEX 00 SILENCE • %@ (%df)", formatMMSSFF(spec.preGapSeconds), spec.preGapRedBookFrames))
+                Text(verbatim: String(format: "INDEX 00 SILENCE • %@ (%df)", formatMMSSFF(spec.preGapSeconds), spec.preGapRedBookFrames))
                     .kroutonReadout()
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.black.opacity(0.75))
@@ -296,7 +296,7 @@ private struct SpliceHandleOverlay: View {
                 .foregroundStyle(.black)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(Color.white, lineWidth: 1))
-            Text(formatMMSSFF(seconds))
+            Text(verbatim: formatMMSSFF(seconds))
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.9))
                 .padding(.horizontal, 4).padding(.vertical, 1)
@@ -326,14 +326,14 @@ private struct SpliceHandleOverlay: View {
             }
             switch activeTarget {
             case .fadeOutMidHandle?, .fadeOutQ3Handle?, .fadeInQ1Handle?, .fadeInMidHandle?:
-                return " • Double-click handle to hide"
+                return KroutonL10n.tr(" • Double-click handle to hide")
             default:
                 return ""
             }
         }()
-        let label = String(format: "%@ • Out %@ • In %@%@", formatMMSSFF(abs(relSec)), dbOut, dbIn, hint)
+        let label = String(format: KroutonL10n.tr("%@ • Out %@ • In %@%@"), formatMMSSFF(abs(relSec)), dbOut, dbIn, hint)
 
-        Text(label)
+        Text(verbatim: label)
             .font(.system(size: 9, weight: .bold, design: .monospaced))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)

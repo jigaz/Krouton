@@ -59,14 +59,14 @@ struct CapacityBarView: View {
                 let totalCap = perDiscCap * Int64(discCount)
                 let usedAudioBytes = plan.discs.reduce(Int64(0)) { $0 + ($1.usedFrames * 2352) }
                 let suffix = discCount > 1 ? "\(discCount) Discs • \(plan.discs.reduce(0) { $0 + $1.usedFrames }) Frames" : "\(store.totalStagedSectorsLBA) LBA"
-                return ("DISC SPACE (\(medium.rawValue))", medium.rawValue, max(usedB, usedAudioBytes), totalCap, suffix)
+                return ("DISC SPACE (\(medium.title))", medium.title, max(usedB, usedAudioBytes), totalCap, suffix)
             } else {
                 let plan = store.dataDiscPlan(forFormatID: spec.id)
                 let discCount = max(1, plan.discs.count)
                 let perDiscCap = max(1, medium.maxPayloadBytes)
                 let totalCap = perDiscCap * Int64(discCount)
                 let suffix = discCount > 1 ? "\(discCount) Discs • \(store.totalStagedSectorsLBA) LBA" : "\(store.totalStagedSectorsLBA) LBA"
-                return ("DISC SPACE (\(medium.rawValue))", medium.rawValue, usedB, totalCap, suffix)
+                return ("DISC SPACE (\(medium.title))", medium.title, usedB, totalCap, suffix)
             }
         }
         let gb = spec.capacityGB
@@ -109,7 +109,7 @@ struct CapacityBarView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Text("•").foregroundStyle(.secondary)
-                    Text(String(format: "%.1f%%", ratio * 100.0))
+                    Text(ratio, format: .percent.precision(.fractionLength(1)))
                         .font(DesignTokens.Typography.telemetryMono)
                         .contentTransition(.numericText())
                         .foregroundStyle(isOverburn ? Color.red : store.uiSecondaryAccent)
@@ -127,7 +127,7 @@ struct CapacityBarView: View {
                         .foregroundStyle(isOverburn ? .red : .primary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(String(format: "%.1f%%", ratio * 100.0))
+                    Text(ratio, format: .percent.precision(.fractionLength(1)))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(isOverburn ? Color.red : store.uiSecondaryAccent)
                         .lineLimit(1)

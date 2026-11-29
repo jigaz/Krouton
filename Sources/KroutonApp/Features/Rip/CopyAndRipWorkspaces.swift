@@ -96,7 +96,7 @@ struct CopyAndRipWorkspaceView: View {
                         ProgressView().controlSize(.small)
                     }
                     // A sector copy reports through the rescue engine that does it.
-                    Text(isShrinkTask && store.rescue.isRunning ? store.rescue.status : copyStatusBanner)
+                    Text(verbatim: isShrinkTask && store.rescue.isRunning ? store.rescue.status : copyStatusBanner)
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(store.activeAccent)
                         .lineLimit(1)
@@ -166,7 +166,7 @@ struct CopyAndRipWorkspaceView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(KroutonL10n.tr(isRescueTask ? "Rescue a Damaged Disc" : (isAudioRipTask ? "Audio CD Ripper & AccurateRip Archiver" : (isShrinkTask ? "Duplicate Disc & Fit-to-Disc Requantizer" : "Video Disc Extractor (MKV Remux)"))))
                     .font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.8)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
         }
     }
@@ -267,11 +267,11 @@ struct CopyAndRipWorkspaceView: View {
                                 set: { if $0 { videoExtractSelectedTitles.insert(item.id) } else { videoExtractSelectedTitles.remove(item.id) } }
                             )).labelsHidden().toggleStyle(.checkbox)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.name).font(.system(size: 12, weight: .semibold))
+                                Text(verbatim: item.name).font(.system(size: 12, weight: .semibold))
                                 Text("\(item.streamInfo) • \(item.sizeLabel)").font(.system(size: 10)).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(item.duration).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent)
+                            Text(verbatim: item.duration).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent)
                             Text("\(item.seconds / 60) min").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                         }.padding(.horizontal, 12).padding(.vertical, 8)
                         Divider()
@@ -298,7 +298,7 @@ struct CopyAndRipWorkspaceView: View {
                         Button("Shrink Again at \(kbps) kbps") { startVideoOrDiscExtraction(isShrinkTask: true) }
                             .buttonStyle(.bordered).controlSize(.small).disabled(isRippingCD)
                     }
-                    Text(String(format: "VideoKit Requantizer Ratio: %.1f%% • Output: %.2f GB • Requantize: %@", plan.requantizationRatio * 100.0, Double(plan.estimatedOutputBytes) / 1_000_000_000.0, plan.requiresRequantization ? "ACTIVE" : "PASSTHROUGH"))
+                    Text(verbatim: String(format: KroutonL10n.tr("VideoKit Requantizer Ratio: %.1f%% • Output: %.2f GB • Requantize: %@"), plan.requantizationRatio * 100.0, Double(plan.estimatedOutputBytes) / 1_000_000_000.0, plan.requiresRequantization ? KroutonL10n.tr("ACTIVE") : KroutonL10n.tr("PASSTHROUGH")))
                         .font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent)
                 }
             }

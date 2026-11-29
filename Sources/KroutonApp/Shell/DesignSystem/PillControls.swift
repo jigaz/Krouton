@@ -60,7 +60,7 @@ struct PillPicker<Value: Hashable>: View {
                 Button { onSelect(option.value) } label: {
                     HStack(spacing: 3) {
                         if let systemImage = option.systemImage { Image(systemName: systemImage) }
-                        Text(option.title)
+                        Text(verbatim: option.title)
                     }
                 }
                 .buttonStyle(PillButtonStyle(isOn: option.value == selection, showsInactiveFill: !grouped))
@@ -85,7 +85,7 @@ struct TogglePill: View {
                 Circle()
                     .fill(isOn ? Color.black : Color.secondary.opacity(0.5))
                     .frame(width: 5, height: 5)
-                Text(title)
+                Text(verbatim: title)
             }
         }
         .buttonStyle(PillButtonStyle(isOn: isOn))

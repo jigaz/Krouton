@@ -36,8 +36,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 9 | Unused-code report triage | Partly settled | Mac with Xcode 27.2 | Owner for Auto-Label; Contributor for the rest |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
-| 12 | Can we drop `--build-system native`? | Partly settled (PR #16) | Mac with Xcode 27.2 | Contributor |
-| 13 | Text the String Catalog can't see yet | Partly settled (PR #6, agent/ui-tidy) | No hardware | Contributor; Owner for languages |
+| 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, agent/strings-build); two CI jobs stay on native | CI | Contributor |
+| 13 | Text the String Catalog can't see yet | **Settled** for `Text` (PR #6, agent/ui-tidy, agent/strings-build); library-module text left | No hardware | Contributor; Owner for languages |
 | 14 | The shared workspace parameters | **Settled** (PR #7) | — | — |
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
@@ -188,32 +188,34 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner.
 
 ### 12. Can we drop `--build-system native`?
-- **Status:** partly settled by PR #16 (commit 0d030a8). The main CI jobs now run on the `xcode-27` runner with Xcode 27.2, Swift 6.4 and the default build system (Swift Build).
-- **Needs:** a Mac with Xcode 27.2, or CI.
-- **Still uses `native`:**
-  - `Scripts/bundle-app.sh`, which builds the release app. Its comment blames an "Unknown error parsing property list" from the new build system. That failure was seen while the Command Line Tools were selected instead of Xcode, so it may no longer happen.
+- **Status:** **settled for the release build** by `agent/strings-build` (2026-11-29). PR #16 (commit 0d030a8) moved the main CI jobs to the `xcode-27` runner with Xcode 27.2, Swift 6.4 and the default build system (Swift Build). `Scripts/bundle-app.sh` now builds with the default build system too, and CI's new `bundle-app` job runs it on every push.
+- **Needs:** CI (the `bundle-app` job), or a Mac with Xcode 27.2.
+- **Done:**
+  - `bundle-app.sh` builds with the default build system; `BUILD_SYSTEM=native ./Scripts/bundle-app.sh` still picks SwiftPM's own. A failed build stops with the error and says how to fall back. The old comment's "Unknown error parsing property list" doesn't happen with Xcode 27.2 selected (it was seen with the Command Line Tools).
+  - The script runs its `xcstringstool` step only when the resource bundle has no `.lproj` folders; when the build compiled them, it copies them into the app's own Resources as well (SwiftUI looks literals up there). The `bundle-app` job checks for `zh-Hans.lproj/Localizable.strings` in both places and says in its summary which of the two made them.
+  - CI result: BUNDLE_RESULT
+- **Still uses `native`, on purpose:**
   - CI's `string-catalog-format-keys` job: Swift Build doesn't yet write `-emit-localized-strings-path` output.
   - CI's `unused-code` job: Swift Build writes no index store that Periphery finds.
-- **Answer by:**
-  1. Build the release app with the default build system and list `Krouton_KroutonApp.bundle`. Check for `.lproj` folders. Xcode's build engine compiles `.xcstrings` itself, so it probably does; SwiftPM's native build only copies them, which is why `bundle-app.sh` runs `xcstringstool` itself. If they're there, run that step only when they're missing.
-  2. If the release build works, remove `--build-system native` from `bundle-app.sh`.
-  3. Check the two CI jobs with each new Swift release.
+- **Left:** check those two jobs with each new Swift release, and drop `native` from them when Swift Build writes what they need.
 - **Who decides:** Contributor.
 
 ### 13. Text the String Catalog can't see yet
-- **Status:** partly settled. Part 1 below was done by PR #6 (commit b290b06). Measured 2026-11-26 in `Sources/KroutonApp` (668 keys then; translations into de, es, fr, it, ja, ko, nl, pt-BR and zh-Hans, all marked needs review).
+- **Status:** **settled for `Text`** by PR #6 (commit b290b06), `agent/ui-tidy` and `agent/strings-build` (2026-11-29). What's left is text built outside the app module, listed under **Left**. Measured 2026-11-26 in `Sources/KroutonApp` (668 keys then, 1,391 on 2026-11-29; 15 keys have translations, the rest are new and untranslated, as the catalog marks them: an empty entry).
 - **Needs:** no hardware. `python3 Scripts/extract-strings.py --check` runs anywhere; the Swift changes need a Mac with Xcode 27.2 or CI.
-- **Known:** four kinds of text stayed English.
-  1. **Settled.** Interpolated SwiftUI literals such as `Text("STEP \(n) OF \(count)")`. `extract-strings.py` now writes the format key SwiftUI looks up (`STEP %lld OF %lld`), and CI's `string-catalog-format-keys` job compares it with what the compiler looks up.
-  2. **133 `Text(someString)` calls.** A `String` variable is shown verbatim, never localized. Among them are tutorial step headlines and bodies, chapter titles and preset names. Fix: make those model fields `LocalizedStringResource` (or pass them through `tr`), and mark data that is really data (drive names, file names) with `Text(verbatim:)` so it is clear.
-  3. **Enum raw values.** 14 `Text(x.rawValue)` calls (still 14 on 2026-11-28), plus 30 `tr(nonLiteral)` calls whose keys the script can't see. On 2026-11-26, `SettingsCategory` had 1 of its 9 raw values in the catalog, `PoolDispatchMode` 0 of 2, and 6 of the 7 destination `title`s were missing. Fix: a `title: LocalizedStringResource` on each enum, and stop showing `rawValue`.
-  4. **`tr()` with interpolation**, 3 calls (still 3 on 2026-11-28), such as `tr("Pair with \(name)")`. They look up the finished sentence, so they can never match. Fix: `String(localized: "Pair with \(name)")`.
-  Also, 37 `Text(String(format:))` labels are mostly numbers and units; they need `.formatted()` or `Measurement` so decimals and units follow the locale.
-- **2026-11-28 (branch `agent/ui-tidy`):**
-  - Part 4 **settled**: the last two interpolated `tr()` calls use `String(format: tr("… %@ …"), x)`, and `extract-strings.py --check` now fails on any `KroutonL10n.tr("…\(x)…")`.
-  - Part 3 mostly done: `AppearanceMode`, `IconStyle`, `TrackIconSizeMode`, `StageFolderColorMode`, `AppLanguage`, `SettingsCategory`, `LiveStatus.MenuBarMode`, `LabelTool`, `PoolDispatchMode`, `WorkflowFilterGroup` and `SpanningDiscMedium` (in the data disc banner only) have a `title` built from literal `tr` keys, and the views show it; raw values (saved) are unchanged. `LabelTemplate` and `SidebarGroup` are never shown, so they need none. `settingsCard` and `pillToggleButton` take a `LocalizedStringKey` (the script collects their first argument); `pillToggleButton(verbatim:)` is for text already localized or data. Format Chooser rows and the guided tours (titles, subtitles, every step's text) pass literal `tr` keys.
-  - Left: 9 `Text(x.rawValue)` (Finder view options, planet projection/seam, print target, kaleidoscope rig, disc image track modes; `SpanningDiscMedium` in `BurnWorkspaceView`, `BurnSetSheetView` and `CapacityBarView`, left alone because the burn path was being edited) and 15 `tr(variable)` (notification rows, destination card kinds, `SharedWorkspaceComponents`, Depot hero text, format catalog status). Burn-format names from `OpticalWorkflowCatalog` are shown untranslated on purpose for now.
-- **Answer by:** 3, then 2. Extend `--check` so a new `Text(variable)` without `verbatim:` fails CI.
+- **Done:**
+  1. Interpolated SwiftUI literals such as `Text("STEP \(n) OF \(count)")` are collected under the format key SwiftUI looks up (`STEP %lld OF %lld`); CI's `string-catalog-format-keys` job compares it with what the compiler looks up.
+  2. `Text(someString)`: every one of them now either shows data with `Text(verbatim:)` (drive, file, server and volume names, paths, sizes, user text, cue sheet keywords, Depot feed text, the format catalog's names) or text that is already localized (`KroutonL10n.tr` at the source, also behind helpers such as `EmptyDropZoneView`, `adjustmentSliderRow`, `specTile`, `PillPicker`, `infoLine`). `extract-strings.py --check` now fails on a new `Text(x)` where `x` is a `String` the catalog never sees, including a ternary that mixes a literal with a `String`. It accepts literals, `KroutonL10n.tr`/`String(localized:)`/`String(format: KroutonL10n.tr(…))`, `Text(value, format:)`, names declared only as `LocalizedStringKey`, `LocalizedStringResource` or `AttributedString`, and lines ending in the escape hatch `// extract-strings: localized` (used twice, in `SettingsWindow+AuxPanes.swift`, where `title` is a `LocalizedStringKey` the script can't tell from a `String` of the same name). The rule is at the top of the script. Model text moved to literal `tr` keys rather than `LocalizedStringResource`, because a `LocalizedStringResource` looks in the main bundle by default while the catalog is in the package's resource bundle.
+  3. Enum raw values: none are shown any more. Finder sort, group, label position and tag colour, planet projection and seam, print target, kaleidoscope rig, `SpliceTransitionMode` and `SpanningDiscMedium` (burn workspace, disc set sheet, capacity bar) have a `title` built from literal `tr` keys; saved raw values are unchanged. Disc image track modes (`MODE1/2352`, `AUDIO`) are cue sheet keywords and stay as they are, on purpose. The `tr(variable)` calls are gone except destination card kinds (`kind.title`, `cardActionTitle`, being reworked on another branch); notification rows are named by `id`, Format Chooser statuses by word (`Current`, `2008 (Legacy)`), Depot hero text and `EmptyDropZoneView` take text already localized.
+  4. `tr()` with interpolation: `--check` fails on `KroutonL10n.tr("…\(x)…")`.
+  5. Numbers: the capacity bar's and the burn progress percentages use `.percent`, the label inspector's millimetres `Measurement` (as given, not converted to inches), the drive speed digits `.number`.
+- **Left:**
+  - Text built in library modules is English and shown verbatim: drive status, job phase and detail (`DriveKit`), the server banner and job messages (`NetworkSpool`), drive badges and burn telemetry (`OpticalCore`), console advice, rescue and AVCHD status. Those modules can't use the app's catalog; they'd need to return values the app names.
+  - Sentences composed in the app and still shown verbatim: the burn servers card's drive and job lines, the phase scope tiles, the mastering report rows, the console disc summary, the console pre-burn warnings, the disc set sheet's active and failed lines, the notification banner log, and the queue summary and primary action title in `StateStore` (left alone while the burn path is edited elsewhere).
+  - `String(format:)` readouts kept as they are: timecodes, frame counts, `%02d` track numbers, LBA lines, `%+d%%` curve tension, `KB/s` (Foundation has no unit for it) and `×` factors. Those with words now go through `tr`, but their decimals still use `.` in every language; moving each to `.formatted()` is the next step.
+  - The manual's chapter titles come from the English Markdown manual and are shown as they are, until the manual itself is translated.
+  - `--check` looks at `Text` only: `Label`, `Button`, `Toggle` and `Picker` with a `String` variable (for example the capacity bar's header) are not checked yet.
+  - Burn-format names from `OpticalWorkflowCatalog` are shown untranslated on purpose for now.
 - **Who decides:** Contributor for the code. Owner for which languages to commission, and who reviews them.
 
 ### 14. The shared workspace parameters

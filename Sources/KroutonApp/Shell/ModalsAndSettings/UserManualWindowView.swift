@@ -62,7 +62,7 @@ struct UserManualWindowView: View {
                                         .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(isSelected ? store.activeOnAccentText : store.activeAccent)
                                         .frame(width: 18)
-                                    Text(chapter.title)
+                                    Text(verbatim: chapter.title)
                                         .font(.system(size: 12, weight: isSelected ? .bold : .medium))
                                         .foregroundStyle(isSelected ? store.activeOnAccentText : .primary)
                                         .lineLimit(1)
@@ -96,7 +96,7 @@ struct UserManualWindowView: View {
                                         .foregroundStyle(store.uiSecondaryAccent)
                                         .frame(width: 18)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(tour.title)
+                                        Text(verbatim: tour.title)
                                             .font(.system(size: 11, weight: .semibold))
                                             .foregroundStyle(.primary)
                                             .lineLimit(1)
@@ -129,7 +129,7 @@ struct UserManualWindowView: View {
                             .font(.system(size: 26, weight: .bold))
                             .foregroundStyle(store.activeAccent)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(selectedChapter.title)
+                            Text(verbatim: selectedChapter.title)
                                 .font(.title2.bold())
                             Link("Read this chapter on krouton.app", destination: selectedChapter.onlineURL)
                                 .font(.caption)
@@ -196,7 +196,7 @@ struct UserManualWindowView: View {
 
     private func manualListRow(marker: String, text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(marker)
+            Text(verbatim: marker)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(store.activeAccent)
                 .frame(minWidth: 16, alignment: .trailing)

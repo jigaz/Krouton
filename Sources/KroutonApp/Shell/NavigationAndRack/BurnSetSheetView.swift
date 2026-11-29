@@ -27,7 +27,7 @@ struct BurnSetSheetView: View {
         VStack(alignment: .leading, spacing: 14) {
             header
             if let notice = controller.notice {
-                Text(notice)
+                Text(verbatim: notice)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -73,7 +73,7 @@ struct BurnSetSheetView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Multi-Disc Set")
                     .font(.title3.bold())
-                Text(controller.phase == .idle ? store.discVolumeTitle : controller.setTitle)
+                Text(verbatim: controller.phase == .idle ? store.discVolumeTitle : controller.setTitle)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -105,7 +105,7 @@ struct BurnSetSheetView: View {
 
             Picker(KroutonL10n.tr("Disc type"), selection: $mediumRaw) {
                 ForEach(SpanningDiscMedium.allCases) { option in
-                    Text(option.rawValue).tag(option.rawValue)
+                    Text(verbatim: option.title).tag(option.rawValue)
                 }
             }
             .frame(maxWidth: 380)
@@ -144,12 +144,12 @@ struct BurnSetSheetView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if !controller.drives.isEmpty {
-                    sectionTitle("DRIVES")
+                    sectionTitle(KroutonL10n.tr("DRIVES"))
                     ForEach(controller.drives) { drive in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(drive.name)
+                            Text(verbatim: drive.name)
                                 .font(.system(size: 12, weight: .bold))
-                            Text(drive.message)
+                            Text(verbatim: drive.message)
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -157,7 +157,7 @@ struct BurnSetSheetView: View {
                     }
                 }
                 if !controller.discs.isEmpty {
-                    sectionTitle("DISCS")
+                    sectionTitle(KroutonL10n.tr("DISCS"))
                     ForEach(controller.discs) { disc in
                         discRow(disc)
                     }
@@ -169,7 +169,7 @@ struct BurnSetSheetView: View {
     }
 
     private func sectionTitle(_ text: String) -> some View {
-        Text(text)
+        Text(verbatim: text)
             .font(DesignTokens.Typography.sectionHeader)
             .foregroundStyle(.secondary)
     }
@@ -183,7 +183,7 @@ struct BurnSetSheetView: View {
                 Text("Disc \(disc.id)  \(disc.volumeLabel)")
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .lineLimit(1)
-                Text(detail(for: disc))
+                Text(verbatim: detail(for: disc))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -254,9 +254,9 @@ struct BurnSetSheetView: View {
     private func detail(for disc: BurnSetController.DiscRow) -> String {
         let size = BurnSetController.byteText(disc.imageBytes)
         switch disc.status {
-        case .pending: return "\(size). Waiting for a drive."
+        case .pending: return String(format: KroutonL10n.tr("%@. Waiting for a drive."), size)
         case .active(let what): return "\(size). \(what)."
-        case .done: return "\(size). Burned and verified."
+        case .done: return String(format: KroutonL10n.tr("%@. Burned and verified."), size)
         case .failed(let why): return "\(size). \(why)"
         }
     }
