@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 // MARK: - Loudness (ITU-R BS.1770 integrated, gated)
@@ -10,61 +11,69 @@ import Foundation
 
 /// Integrated loudness to ITU-R BS.1770 (K-weighting, 400 ms blocks, absolute and relative gates).
 public enum LoudnessMeter {
-    private struct Biquad {
-        var b0, b1, b2, a1, a2: Double
-        var z1 = 0.0, z2 = 0.0
-        mutating func process(_ x: Double) -> Double {
-            let y = b0 * x + z1
-            z1 = b1 * x - a1 * y + z2
-            z2 = b2 * x - a2 * y
-            return y
-        }
-    }
-
-    /// K-weighting for any sample rate (the published tables are 48 kHz only).
-    private static func kWeighting(sampleRate fs: Double) -> (shelf: Biquad, highPass: Biquad) {
+    /// The two K-weighting sections for any sample rate (the published tables are 48 kHz only),
+    /// as vDSP wants them: b0, b1, b2, a1, a2 for the shelf, then for the high-pass.
+    static func kWeightingCoefficients(sampleRate fs: Double) -> [Double] {
         var f0 = 1681.974450955533, q = 0.7071752369554196
         let gainDB = 3.999843853973347
         var k = tan(.pi * f0 / fs)
         let vh = pow(10, gainDB / 20), vb = pow(vh, 0.4996667741545416)
         var a0 = 1 + k / q + k * k
-        let shelf = Biquad(b0: (vh + vb * k / q + k * k) / a0, b1: 2 * (k * k - vh) / a0,
-                           b2: (vh - vb * k / q + k * k) / a0, a1: 2 * (k * k - 1) / a0, a2: (1 - k / q + k * k) / a0)
+        let shelf = [(vh + vb * k / q + k * k) / a0, 2 * (k * k - vh) / a0,
+                     (vh - vb * k / q + k * k) / a0, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0]
         f0 = 38.13547087602444; q = 0.5003270373238773
         k = tan(.pi * f0 / fs)
         a0 = 1 + k / q + k * k
-        let highPass = Biquad(b0: 1, b1: -2, b2: 1, a1: 2 * (k * k - 1) / a0, a2: (1 - k / q + k * k) / a0)
-        return (shelf, highPass)
+        let highPass = [1, -2, 1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0]
+        return shelf + highPass
     }
 
     /// Integrated loudness in LUFS for mono or stereo float samples in -1...1.
     /// Returns nil for silence or for clips shorter than one 400 ms block.
     ///
-    /// Plain loops: fine for the 10-30 s windows around a transition. For whole
-    /// albums, run it when files are staged, off the main actor, or swap the inner
-    /// loop for vDSP biquads.
+    /// Accelerate does the work: the K-weighting runs as a two-section `vDSP.Biquad` in Double
+    /// precision, a chunk at a time through reused buffers, and the squares and block sums are
+    /// vDSP calls, so a 35-second window costs one pass and one energy buffer.
     static func integratedLUFS(channels: [[Float]], sampleRate: Double) -> Double? {
-        guard let frameCount = channels.map(\.count).min(), !channels.isEmpty else { return nil }
+        guard !channels.isEmpty, let frameCount = channels.map(\.count).min() else { return nil }
         let block = Int((0.4 * sampleRate).rounded()), hop = Int((0.1 * sampleRate).rounded())
-        guard frameCount >= block else { return nil }
+        guard frameCount >= block, block > 0, hop > 0 else { return nil }
 
         // Squared, K-weighted signal summed across channels (L and R weigh 1.0).
+        let coefficients = kWeightingCoefficients(sampleRate: sampleRate)
+        let chunk = 16_384
         var energy = [Double](repeating: 0, count: frameCount)
+        var input = [Double](repeating: 0, count: chunk)
+        var weighted = [Double](repeating: 0, count: chunk)
         for channel in channels {
-            var (shelf, highPass) = kWeighting(sampleRate: sampleRate)
-            for i in 0..<frameCount {
-                let y = highPass.process(shelf.process(Double(channel[i])))
-                energy[i] += y * y
+            guard var filter = vDSP.Biquad(coefficients: coefficients, channelCount: 1, sectionCount: 2,
+                                           ofType: Double.self) else { return nil }
+            var at = 0
+            while at < frameCount {
+                let n = min(chunk, frameCount - at)
+                vDSP.convertElements(of: channel[at..<(at + n)], to: &input[0..<n])
+                filter.apply(input: input[0..<n], output: &weighted[0..<n])
+                weighted.withUnsafeBufferPointer { y in
+                    energy.withUnsafeMutableBufferPointer { e in
+                        guard let yBase = y.baseAddress, let eBase = e.baseAddress else { return }
+                        vDSP_vmaD(yBase, 1, yBase, 1, eBase + at, 1, eBase + at, 1, vDSP_Length(n))
+                    }
+                }
+                at += n
             }
         }
 
         var blockPowers: [Double] = []
-        var start = 0
-        while start + block <= frameCount {
-            var sum = 0.0
-            for i in start..<(start + block) { sum += energy[i] }
-            blockPowers.append(sum / Double(block))
-            start += hop
+        blockPowers.reserveCapacity((frameCount - block) / hop + 1)
+        energy.withUnsafeBufferPointer { e in
+            guard let base = e.baseAddress else { return }
+            var start = 0
+            while start + block <= frameCount {
+                var mean = 0.0
+                vDSP_meanvD(base + start, 1, &mean, vDSP_Length(block))
+                blockPowers.append(mean)
+                start += hop
+            }
         }
 
         func lufs(_ power: Double) -> Double { power > 0 ? -0.691 + 10 * log10(power) : -.infinity }
@@ -95,13 +104,17 @@ func predictedOverlapPeak(
 ) -> Double {
     let n = min(outgoing.count, incoming.count)
     guard n > 1 else { return 0 }
-    var peak = 0.0
+    var gOut = [Double](repeating: 0, count: n)
+    var gIn = [Double](repeating: 0, count: n)
     for i in 0..<n {
         let t = Double(i) / Double(n - 1)
-        let mixed = Double(outgoing[i]) * gainOut(t) + Double(incoming[i]) * gainIn(t)
-        peak = max(peak, abs(mixed))
+        gOut[i] = gainOut(t)
+        gIn[i] = gainIn(t)
     }
-    return peak
+    // The mix and its peak are vDSP: out * gOut + in * gIn, then the largest magnitude.
+    let mixed = vDSP.add(vDSP.multiply(vDSP.floatToDouble(outgoing[0..<n]), gOut),
+                         vDSP.multiply(vDSP.floatToDouble(incoming[0..<n]), gIn))
+    return vDSP.maximumMagnitude(mixed)
 }
 // Proposal: above about 0.98, show "Overlap clips by +x.x dB" and offer a one-click
 // trim of both sides. Whatever gain is applied, re-dither to 16 bit
