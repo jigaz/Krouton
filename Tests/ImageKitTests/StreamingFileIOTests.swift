@@ -64,7 +64,7 @@ final class StreamingFileIOTests: XCTestCase {
         let image = try write(Data(repeating: 0xEE, count: 10_000), "image.bin")
         let handle = try FileHandle(forUpdating: image)
         var reported = 0
-        let copied = try StreamingFileIO.copyRange(of: source, into: handle, at: 1000, length: 8000) { reported += $0 }
+        let copied = try StreamingFileIO.copyRange(of: source, into: handle, at: 1000, length: 8000, progress: { reported += $0 })
         try handle.close()
         XCTAssertEqual(copied, 5000)
         XCTAssertEqual(reported, 5000)
