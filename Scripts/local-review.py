@@ -234,15 +234,21 @@ def near_the_change(answer, diff):
     return "\n".join(kept) if kept else "No problems found."
 
 
+# Claims a small model can't back up from one file: guesses about code it was not shown, syntax
+# that CI already compiled, and callers of a removed declaration (CI fails if any remain).
+UNSUPPORTED = re.compile(r"(?i)\b(likely|probably|presumably|might be|may be (a|an)\b)|\bif (it|that|this|the \w+) (method|function|property|type|call)?\s*(is|accesses|touches|expects)\b"
+                         r"|\binvalid (syntax|initiali[sz]er)|syntax (is )?invalid|\bis invalid\b"
+                         r"|\bwas removed\b.*\b(code|callers?) that\b")
 NOT_A_PROBLEM = re.compile(r"(?i)\bno (issue|problem|change needed)\b|\bis (fine|correct|acceptable)\b[^.]*\.?\s*$")
 
 
 def without_compile_claims(answer):
     """Drops problems that are only a claimed compile error (CI compiles every change, and a
-    small model's compile claims, a missing await or a "duplicate", are mostly wrong) and lines
-    that say there is no problem after all."""
+    small model's compile claims, a missing await or a "duplicate", are mostly wrong), guesses
+    about code it was not shown, and lines that say there is no problem after all."""
     found = problems(answer)
-    kept = [text for _, text in found if not COMPILE_CLAIM.search(text) and not NOT_A_PROBLEM.search(text)]
+    kept = [text for _, text in found
+            if not COMPILE_CLAIM.search(text) and not NOT_A_PROBLEM.search(text) and not UNSUPPORTED.search(text)]
     if not found or len(kept) == len(found):
         return answer
     return "\n".join(kept) if kept else "No problems found."
