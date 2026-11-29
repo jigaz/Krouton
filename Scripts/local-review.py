@@ -54,7 +54,7 @@ THINK = os.environ.get("KROUTON_REVIEW_THINK", "low")
 MAX_ANSWER_TOKENS = int(os.environ.get("KROUTON_REVIEW_MAX_TOKENS", "8192"))
 # A file and its diff stay well inside the context, leaving room for the rules and the answer.
 MAX_PROMPT_CHARS = CONTEXT * 2
-SKIPPED_SUFFIXES = (".xcstrings", ".lock", ".png", ".jpg", ".tar", ".sha256", ".pdf", ".txt")
+SKIPPED_SUFFIXES = (".md", ".json", ".xcstrings", ".lock", ".png", ".jpg", ".tar", ".sha256", ".pdf", ".txt")
 
 
 def rules():
@@ -131,7 +131,7 @@ def split_by_file(diff):
 
 def reviewable(path, diff):
     if path.endswith(SKIPPED_SUFFIXES) or path.startswith(("docs/", "Vectors/")):
-        return False  # generated, binary or prose: nothing a code reviewer can act on
+        return False  # prose, generated or binary: nothing a code reviewer can act on
     return "\n+++ /dev/null" not in diff  # a deleted file has nothing left to review
 
 
