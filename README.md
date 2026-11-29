@@ -69,7 +69,7 @@ This writes `dist/macos-<arch>/Krouton.app` and `dist/Krouton-<version>-macOS-<a
 
 ## Krouton Server
 
-[`krouton-server/`](krouton-server/README.md) is a small Rust server for a Raspberry Pi, Linux box, Proxmox host, NAS, Windows 10 or 11 PC, or older Mac with a burner attached. Pair it once from **Settings › Burners & Network**, then add it as a destination. It burns disc images, and builds discs from folders the app sends. Set `backend = simulate` in its `server.conf` to try it without a burner.
+[`krouton-server/`](krouton-server/README.md) is a small Rust server for a Raspberry Pi, Linux box, Proxmox host, NAS, Windows 10 or 11 PC, or older Mac with a burner attached. Pair it once from **Settings › Burners & Network**, then add it as a destination. It burns disc images, and builds discs from folders the app sends. Set `backend = simulate` in its `server.conf` to try it without a burner. CI packages a build for each supported system as a `.tar.gz` (in the **Krouton Server** workflow's artifacts) that keeps the binary executable; [its README](krouton-server/README.md#set-up) says how to unpack and install it.
 
 ```bash
 cd krouton-server

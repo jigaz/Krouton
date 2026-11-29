@@ -43,7 +43,8 @@
 
     <h2>Setting it up</h2>
     <ol>
-      <li>Copy the build onto the computer with the burner and run its installer: <code>sudo deploy/linux/install.sh ./krouton-server</code> on Linux, <code>deploy/macos/install.sh ./krouton-server</code> on a Mac, or <code>deploy\windows\install.ps1</code> in an administrator PowerShell on Windows. The installer starts the service and runs a self-check.</li>
+      <li>Each build is a <code>.tar.gz</code> (GitHub wraps it in a zip when you download it; unzip that first). Copy it onto the computer with the burner and unpack it there, for example <code>tar -xzf krouton-server-linux-arm64.tar.gz</code>; Windows 10 and 11 have <code>tar</code> too. The unpacked folder holds the program, its installers and <code>SHA256SUMS</code>, and the program stays executable.</li>
+      <li>From that folder, run the installer: <code>sudo deploy/linux/install.sh ./krouton-server</code> on Linux, <code>deploy/macos/install.sh ./krouton-server</code> on a Mac, or <code>deploy\windows\install.ps1</code> in an administrator PowerShell on Windows. The installer starts the service and runs a self-check.</li>
       <li>Open pairing on the server with <code>krouton-server pair</code>. In Krouton, open Settings, go to Burners &amp; Network and choose the server under Krouton Servers.</li>
       <li>Both screens show the same six-digit code. Confirm it on both, and the server is paired.</li>
     </ol>

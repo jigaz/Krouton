@@ -116,32 +116,43 @@ jobs:
           else
             cargo build --release -p krouton-server --target ${{ matrix.target }}
           fi
+      # Each package is a .tar.gz inside the workflow artifact: upload-artifact's zip drops the
+      # executable bit, a tarball keeps it, so the binary runs straight from the unpacked folder.
       - name: Package
         shell: bash
         run: |
-          out="dist/krouton-server-${{ matrix.name }}"
+          pkg="krouton-server-${{ matrix.name }}"
+          out="dist/$pkg"
           mkdir -p "$out"
           bin="target/${{ matrix.target }}/release/krouton-server"
           [ -f "$bin.exe" ] && bin="$bin.exe"
           cp "$bin" "$out/"
+          chmod 0755 "$out"/krouton-server*
           cp -R deploy "$out/"
+          chmod 0755 "$out"/deploy/*/*.sh
           cp README.md "$out/"
-          (cd dist && if command -v sha256sum >/dev/null; then sha256sum krouton-server-${{ matrix.name }}/krouton-server*; else shasum -a 256 krouton-server-${{ matrix.name }}/krouton-server*; fi) > "$out/SHA256SUMS"
-      # Unpack the package the way a user would and check that its installer finds the binary
-      # where the package puts it (and that it runs, where this runner can run it).
+          (cd dist && if command -v sha256sum >/dev/null; then sha256sum "$pkg"/krouton-server*; else shasum -a 256 "$pkg"/krouton-server*; fi) > "$out/SHA256SUMS"
+          tar -czf "dist/$pkg.tar.gz" -C dist "$pkg"
+      # Unpack the tarball the way a user would and check that the binary kept its executable bit,
+      # that its installer finds it where the package puts it, and that it runs where this runner
+      # can run it.
       - name: Smoke-test the package
         shell: bash
         run: |
           pkg="krouton-server-${{ matrix.name }}"
           rm -rf smoke && mkdir smoke
-          tar -cf smoke.tar -C dist "$pkg"
-          tar -xf smoke.tar -C smoke
+          tar -xzf "dist/$pkg.tar.gz" -C smoke
           cd smoke
           if command -v sha256sum >/dev/null; then sha256sum -c "$pkg/SHA256SUMS"; else shasum -a 256 -c "$pkg/SHA256SUMS"; fi
           cd "$pkg"
           case "${{ matrix.name }}" in
-            linux-*)   KROUTON_INSTALL_DRY_RUN=1 sh deploy/linux/install.sh ;;
-            macos-*)   KROUTON_INSTALL_DRY_RUN=1 sh deploy/macos/install.sh ;;
+            linux-*|macos-*)
+              [ -x krouton-server ] || { echo "the unpacked binary is not executable" >&2; exit 1; }
+              [ -x deploy/linux/install.sh ] || { echo "the unpacked installer is not executable" >&2; exit 1; } ;;
+          esac
+          case "${{ matrix.name }}" in
+            linux-*)   KROUTON_INSTALL_DRY_RUN=1 deploy/linux/install.sh ./krouton-server ;;
+            macos-*)   KROUTON_INSTALL_DRY_RUN=1 deploy/macos/install.sh ./krouton-server ;;
             windows-*) pwsh -NoProfile -File deploy/windows/install.ps1 -DryRun ;;
           esac
           case "${{ matrix.name }}" in
@@ -150,4 +161,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: krouton-server-${{ matrix.name }}
-          path: krouton-server/dist/krouton-server-${{ matrix.name }}
+          path: krouton-server/dist/krouton-server-${{ matrix.name }}.tar.gz
+          # Already compressed.
+          compression-level: 0
