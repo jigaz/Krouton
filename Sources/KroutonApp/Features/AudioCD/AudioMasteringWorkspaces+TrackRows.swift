@@ -13,7 +13,9 @@ extension RedBookAudioWorkspaceView {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11))
                 .frame(width: 145, alignment: .leading)
-
+        }
+        // ISRC codes are for commercial releases: an Expert Mode column.
+        if !isCenterWorkspaceNarrow, store.showsExpertDetail {
             TextField(
                 "CCXXXYYNNNNN",
                 text: Binding(
@@ -44,6 +46,31 @@ extension RedBookAudioWorkspaceView {
             .frame(width: 118, alignment: .leading)
         }
     }
+
+    // MARK: - Lengths
+
+    /// A track's length: MM:SS:FF (CD frames) in Expert Mode, otherwise minutes and seconds.
+    func audioLengthText(frames: Int64) -> String {
+        store.showsExpertDetail ? RedBookAudio.formatFramesToMMSSFF(frames) : Self.minutesAndSeconds(frames: frames)
+    }
+
+    /// "4:07", or "1:02:09" past an hour, from Red Book frames (75 a second).
+    static func minutesAndSeconds(frames: Int64) -> String {
+        let seconds = Int(frames / 75)
+        let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60)
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+
+    /// The footer's summary outside Expert Mode: tracks, discs when more than one, total time.
+    func plainTracklistSummary(trackCount: Int, discCount: Int, totalFrames: Int64) -> String {
+        let total = Self.minutesAndSeconds(frames: totalFrames)
+        if discCount > 1 {
+            return String(format: KroutonL10n.tr("%lld Tracks on %lld Discs • %@ Total"), trackCount, discCount, total)
+        }
+        return String(format: KroutonL10n.tr("%lld Tracks • %@ Total"), trackCount, total)
+    }
+
+    // MARK: - Track Row
 
     @ViewBuilder
     func trackRowView(track: AudioTrack, discNumber: Int, trackNum: Int, isLastOnDisc: Bool, totalDiscs: Int) -> some View {
@@ -86,8 +113,10 @@ extension RedBookAudioWorkspaceView {
             .frame(width: 42, alignment: .leading)
             .help("Drag row to reorder track position on disc")
 
-            // 3. Pause / Transition Quick Menu
-            if isLastTrack {
+            // 3. Pause / Transition Quick Menu (Expert Mode)
+            if !store.showsExpertDetail {
+                EmptyView()
+            } else if isLastTrack {
                 Text(totalDiscs > 1 ? "Disc \(discNumber) End" : "Lead-Out")
                     .kroutonReadout()
                     .frame(width: 68, alignment: .leading)
@@ -123,7 +152,7 @@ extension RedBookAudioWorkspaceView {
                     TextField(track.source.deletingPathExtension().lastPathComponent, text: controller.titleBinding(track.id))
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11.5, weight: .semibold))
-                    if track.title.count >= 52 {
+                    if track.title.count >= (store.showsExpertDetail ? 52 : 60) {
                         Text("\(track.title.count)/60")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundStyle(track.title.count >= 60 ? .orange : .secondary)
@@ -144,7 +173,7 @@ extension RedBookAudioWorkspaceView {
             // 6. Analysed Red Book Length (MM:SS:FF)
             Group {
                 if let frames = track.frameCount {
-                    Text(verbatim: RedBookAudio.formatFramesToMMSSFF(frames))
+                    Text(verbatim: audioLengthText(frames: frames))
                         .kroutonReadout(emphasised: true)
                 } else if case .failed? = state {
                     Text("Unreadable").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.red)
@@ -154,8 +183,10 @@ extension RedBookAudioWorkspaceView {
             }
             .frame(width: 68, alignment: .trailing)
 
-            // 7. Track Montage Editor Toggle Button
-            if isLastTrack {
+            // 7. Track Montage Editor Toggle Button (Expert Mode)
+            if !store.showsExpertDetail {
+                EmptyView()
+            } else if isLastTrack {
                 Spacer().frame(width: 118)
             } else {
                 Button {
@@ -226,7 +257,7 @@ extension RedBookAudioWorkspaceView {
             Button(isSelected ? "Uncheck Track" : "Check Track") {
                 if isSelected { selectedTrackIDs.remove(track.id) } else { selectedTrackIDs.insert(track.id) }
             }
-            Button(KroutonL10n.tr("Inspect Compiled Red Book CUE Sheet")) { NotificationCenter.default.post(name: .kroutonMenuInspectAudioCue, object: nil) }.keyboardShortcut("u", modifiers: [.command, .control])
+            Button(KroutonL10n.tr(store.showsExpertDetail ? "Inspect Compiled Red Book CUE Sheet" : "Show Cue Sheet")) { NotificationCenter.default.post(name: .kroutonMenuInspectAudioCue, object: nil) }.keyboardShortcut("u", modifiers: [.command, .control])
             Button(role: .destructive) {
                 selectedTrackIDs.remove(track.id)
                 controller.remove(track.id)

@@ -35,11 +35,11 @@ struct BurnWorkspaceView: View {
                         let isCDDA = (activeSpec.id == "cd-da")
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
-                                Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                                Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow || !store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
                                     .font(.title3.bold())
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                if !isCenterWorkspaceNarrow && !isCDDA && !activeSpec.colloquialName.isEmpty {
+                                if store.showsExpertDetail && !isCenterWorkspaceNarrow && !isCDDA && !activeSpec.colloquialName.isEmpty {
                                     Text(verbatim: activeSpec.colloquialName)
                                         .font(.subheadline.weight(.medium))
                                         .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : Color.secondary)
@@ -47,13 +47,13 @@ struct BurnWorkspaceView: View {
                                         .fixedSize(horizontal: true, vertical: false)
                                 }
                             }
-                            Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                            Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow || !store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
                                 .font(.title3.bold())
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.82)
                         }
                     }
-                    if !isCenterWorkspaceNarrow {
+                    if store.showsExpertDetail && !isCenterWorkspaceNarrow {
                         Text("Spec: \(activeSpec.bookOrFileSystem) • Laser: \(activeSpec.laserType) • Source: \(activeSpec.sourceSupport)")
                             .font(.caption)
                             .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.82) : Color.secondary)
@@ -230,8 +230,13 @@ struct BurnWorkspaceView: View {
 
     // MARK: - Game Console Deck and Pre-Burn Checks
 
+    /// A warning before the burn: in Expert Mode with the standards behind it, otherwise in plain words.
     func currentPreFlightSanityWarning(for spec: OpticalWorkflowSpec) -> String? {
+        let expert = store.showsExpertDetail
         if (spec.filterGroup == .console || spec.id.hasPrefix("console-")), let drive = primarySelectedDrive, drive.isMediaPresent && drive.isMediaErasable {
+            if !expert {
+                return String(format: KroutonL10n.tr("%@ has a rewritable disc in it. Older game consoles can't read rewritable discs: use a blank CD-R or DVD-R."), drive.displayName)
+            }
             return String(format: KroutonL10n.tr("Retro Console Pickup Warning: %@ has rewritable %@ loaded (~20%% reflectivity). Vintage PS1/PS2/GameCube/Dreamcast optical pickups require high-reflectivity write-once CD-R or DVD-R media at 4x–8x."),
                           drive.displayName, drive.mediaType)
         }
@@ -239,13 +244,16 @@ struct BurnWorkspaceView: View {
             let hasBin = store.stagedFiles.contains { $0.name.lowercased().hasSuffix(".bin") }
             let hasCue = store.stagedFiles.contains { $0.name.lowercased().hasSuffix(".cue") || $0.name.lowercased().hasSuffix(".ccd") }
             if hasBin && !hasCue {
+                if !expert { return KroutonL10n.tr("Add the .cue file that goes with the .bin file, or the game's music tracks will be lost.") }
                 return KroutonL10n.tr("Missing .CUE Descriptor: A raw .BIN track is staged without its companion .CUE sheet. Add the .CUE file to preserve Red Book audio tracks and 2-second pre-gap offsets.")
             }
         }
         if let hugeFile = store.stagedFiles.first(where: { $0.exceedsISO9660FourGiBLimit }) {
+            if !expert { return String(format: KroutonL10n.tr("'%@' is over 4 GB: Macs and recent PCs can open it from the disc, older computers won't see it."), hugeFile.name) }
             return String(format: KroutonL10n.tr("4 GiB File Limit Notice: '%@' is over 4 GiB, which ISO 9660 can't hold: Macs and recent PCs read it from the disc's UDF and HFS+ sides, older systems won't see it."), hugeFile.name)
         }
         if let longFile = store.stagedFiles.first(where: { $0.exceedsJoliet64CharLimit }) {
+            if !expert { return String(format: KroutonL10n.tr("'%@' has a long name: older Windows PCs will show it shortened."), longFile.name) }
             return String(format: KroutonL10n.tr("Joliet 64-Char Notice: '%@' is %lld characters long. Full name is preserved on Mac (HFS+) and UDF, and safely truncated in legacy Windows Joliet tables."),
                           longFile.name, Int64(longFile.name.count))
         }

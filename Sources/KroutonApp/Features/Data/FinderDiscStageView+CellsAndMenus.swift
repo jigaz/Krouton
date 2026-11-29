@@ -192,7 +192,13 @@ extension FinderDiscStageView {
         let totalBytes = filteredEntries.reduce(Int64(0)) { $0 + $1.byteSize }
         HStack {
             Spacer()
-            Text("\(filteredEntries.count) items, \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)) staged • .DS_Store \(blueprint.displayMode.fourCC) active")
+            Group {
+                if store.showsExpertDetail {
+                    Text("\(filteredEntries.count) items, \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)) staged • .DS_Store \(blueprint.displayMode.fourCC) active")
+                } else {
+                    Text(verbatim: String(format: KroutonL10n.tr("%lld items, %@"), Int64(filteredEntries.count), ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)))
+                }
+            }
                 .font(.system(size: 10.5))
                 .foregroundStyle(.secondary)
             Spacer()
@@ -204,7 +210,9 @@ extension FinderDiscStageView {
     @ViewBuilder
     func itemContextMenu(for entry: StagedFileEntry) -> some View {
         Button(KroutonL10n.tr("Reveal in Finder")) { OSDesktopBridge.revealURLsInFinder([entry.url]) }
-        Button(KroutonL10n.tr("Inspect Hybrid ISO/UDF LBA Layout")) { onInspectLBA() }
+        if store.showsExpertDetail {
+            Button(KroutonL10n.tr("Inspect Hybrid ISO/UDF LBA Layout")) { onInspectLBA() }
+        }
         Divider()
         Button(role: .destructive) { store.removeStagedFile(id: entry.id) } label: { Text("Remove from Stage") }
     }

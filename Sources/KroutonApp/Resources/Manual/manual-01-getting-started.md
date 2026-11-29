@@ -30,6 +30,10 @@ The main window has three columns.
 
 The five workspaces have their own shortcuts: ⌘1 Burn, ⌘2 Disc Image Depot, ⌘3 Copy, Rip & Rescue, ⌘4 Disc Label and ⌘5 Rip Audio CD.
 
+## Expert Mode
+
+Krouton starts with a plain window: what goes on the disc, how long or how big it is, the space left, the burner and the burn button. **Expert Mode** in Settings › General shows the rest: the standards and file systems behind each format, sector, frame and CD-Text pack counts, and the controls most discs never need, such as ISRC and UPC/EAN codes, per-track pauses and the Track Montage Editor, Simulate, the Phase Scope, the sector map and the sector hex viewer. Nothing is switched off when it's hidden: a setting you changed in Expert Mode still applies, and a burner card set to Simulate keeps showing it. While a guided tour runs, the window shows the Expert Mode controls the tour points to. This manual marks the controls that appear only in Expert Mode.
+
 ## Projects
 
 Krouton remembers what you were working on and restores it the next time you open it. To keep a disc layout for later, choose **File › Save Project (.krut)…** (⌘S). A project file stores the file list, track order and transitions, disc breaks and label. It refers to your files where they are; it does not copy them.

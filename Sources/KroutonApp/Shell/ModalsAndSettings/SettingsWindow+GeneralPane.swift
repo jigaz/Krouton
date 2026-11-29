@@ -183,6 +183,14 @@ extension SettingsWindowView {
     private var generalPaneBottomSection: some View {
         VStack(alignment: .leading, spacing: 14) {
 
+            settingsCard(title: "Interface") {
+                Toggle(KroutonL10n.tr("Expert Mode"), isOn: Bindable(store).expertMode)
+                    .fontWeight(.medium)
+                Text(KroutonL10n.tr("Show technical detail and advanced controls, such as standards, sector counts, ISRC codes and test burns."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             settingsCard(title: "Sidebar") {
                 HStack {
                     Text(KroutonL10n.tr("Sidebar icon size"))

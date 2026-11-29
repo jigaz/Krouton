@@ -47,7 +47,7 @@ The list comes from depot.krouton.app and is refreshed when Krouton starts; the 
 
 The Depot holds free software only: no commercial games or operating systems.
 
-You can also open any disc image you already have. Select an image to see:
+You can also open any disc image you already have. Select an image to see the disc it needs and, in Expert Mode:
 
 - whether it can boot (El Torito for PCs, Apple Partition Map for Macs) and which file systems it holds;
 - the **LBA Sector Map**: where each structure sits on the disc, in 2048-byte sectors;
@@ -56,7 +56,7 @@ You can also open any disc image you already have. Select an image to see:
 
 The search field can also search the Internet Archive for CD and DVD images and add the results to the Depot.
 
-**View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the same map in a sheet, for the disc you are building now, before you burn it. To keep a copy, click **Copy Map** in it.
+On a data disc, the **LBA Sector Map** button (Expert Mode) shows this map for the disc you are building. **View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the same map in a sheet, for the disc you are building now, before you burn it. To keep a copy, click **Copy Map** in it.
 
 ## Making an image instead of a disc
 

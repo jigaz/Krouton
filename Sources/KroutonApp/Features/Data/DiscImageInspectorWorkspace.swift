@@ -35,15 +35,17 @@ struct DiscImageInspectorWorkspaceView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "opticaldisc.fill").foregroundStyle(store.activeAccent)
-                        Text("DISC IMAGE DEPOT • BOOT INSPECTOR, CONVERTER & SECTOR VIEWER")
+                        Text(verbatim: store.showsExpertDetail ? KroutonL10n.tr("DISC IMAGE DEPOT • BOOT INSPECTOR, CONVERTER & SECTOR VIEWER") : KroutonL10n.tr("BURN A DISC IMAGE"))
                             .font(.system(size: 10, weight: .heavy, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(imageActionStatusBanner.isEmpty ? ".ISO • .DMG • .CDR • .BIN/.CUE • .IMG" : "[ \(imageActionStatusBanner) ]")
+                        Text(verbatim: imageActionStatusBanner.isEmpty ? (store.showsExpertDetail ? ".ISO • .DMG • .CDR • .BIN/.CUE • .IMG" : "") : "[ \(imageActionStatusBanner) ]")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundStyle(imageActionStatusBanner.isEmpty ? .secondary : store.activeAccent).lineLimit(1)
                     }
-                    Text("Burned as it is: DiscRecording picks the write mode the image needs (disc-at-once for .cue/.bin).")
-                        .font(.caption).foregroundStyle(.secondary)
+                    if store.showsExpertDetail {
+                        Text("Burned as it is: DiscRecording picks the write mode the image needs (disc-at-once for .cue/.bin).")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
 
@@ -80,7 +82,9 @@ struct DiscImageInspectorWorkspaceView: View {
                             Image(systemName: "opticaldisc.fill").font(.title2).foregroundStyle(store.activeAccent)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: entry.name).font(.headline)
-                                Text("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)))")
+                                Text(verbatim: store.showsExpertDetail
+                                     ? String(format: KroutonL10n.tr("%@ • %lld LBA (%@)"), entry.url.path, Int64(entry.sectorsLBA), ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                                     : String(format: KroutonL10n.tr("%@ • %@"), entry.url.path, ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)))
                                     .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
@@ -120,78 +124,33 @@ struct DiscImageInspectorWorkspaceView: View {
 
                         if let report = inspectionReport {
                             HStack(spacing: 8) {
-                                depotBadge(report.classification.detectedFilesystems.joined(separator: " + "), color: store.activeAccent)
-                                depotBadge(report.classification.isBootable ? String(format: KroutonL10n.tr("BOOTABLE: %@"), report.classification.bootStandard) : report.classification.bootStandard,
-                                           color: report.classification.isBootable ? .green : .secondary)
+                                // File systems, boot standard and sector count are Expert Mode detail.
+                                if store.showsExpertDetail {
+                                    depotBadge(report.classification.detectedFilesystems.joined(separator: " + "), color: store.activeAccent)
+                                    depotBadge(report.classification.isBootable ? String(format: KroutonL10n.tr("BOOTABLE: %@"), report.classification.bootStandard) : report.classification.bootStandard,
+                                               color: report.classification.isBootable ? .green : .secondary)
+                                }
                                 depotBadge(String(format: KroutonL10n.tr("Target: %@"), report.classification.recommendedMediaBadge), color: .blue)
-                                depotBadge(String(format: KroutonL10n.tr("%lld Sectors (2048B)"), report.classification.totalSectors2048), color: .secondary)
+                                if store.showsExpertDetail {
+                                    depotBadge(String(format: KroutonL10n.tr("%lld Sectors (2048B)"), report.classification.totalSectors2048), color: .secondary)
+                                }
                                 Spacer()
                             }
 
-                            if !report.cueTracks.isEmpty {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("CUE SHEET TRACK TABLE (\(report.cueTracks.count) TRACKS)")
-                                        .font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-                                    ForEach(report.cueTracks) { trk in
-                                        HStack(spacing: 10) {
-                                            Text(verbatim: String(format: KroutonL10n.tr("Track %02d"), trk.trackNumber))
-                                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                            Text(verbatim: trk.mode.rawValue) // A cue sheet keyword (MODE1/2352, AUDIO), the same in every language.
-                                                .font(.system(size: 10, design: .monospaced)).foregroundStyle(store.activeAccent)
-                                            Text(verbatim: trk.title).font(.caption).lineLimit(1)
-                                            Spacer()
-                                            Text("INDEX 01 LBA \(trk.index01LBA)")
-                                                .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                                .padding(8)
-                                .background(Color.black.opacity(0.16))
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                            }
+                            if store.showsExpertDetail, !report.cueTracks.isEmpty { cueTrackTable(report) }
                         }
 
-                        if !computedImageSHA256.isEmpty {
+                        if store.showsExpertDetail, !computedImageSHA256.isEmpty {
                             Text("SHA-256: \(computedImageSHA256)")
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(.green)
                         }
 
-                        Divider()
-
-                        HStack(spacing: 8) {
-                            Text("Sector Hex Inspector:").font(.caption.bold())
-                            ForEach([(0, KroutonL10n.tr("LBA 0 (System)")), (16, KroutonL10n.tr("LBA 16 (PVD)")), (17, KroutonL10n.tr("LBA 17 (El Torito)")), (256, KroutonL10n.tr("LBA 256 (UDF)"))], id: \.0) { lba, title in
-                                Button(verbatim: title) {
-                                    inspectedImageLBA = lba
-                                    customLBAText = "\(lba)"
-                                }
-                                .buttonStyle(.bordered).controlSize(.mini)
-                                .tint(inspectedImageLBA == lba ? store.activeAccent : .secondary)
-                            }
-                            TextField("LBA", text: $customLBAText)
-                                .textFieldStyle(.roundedBorder)
-                                .font(.system(size: 10, design: .monospaced))
-                                .frame(width: 72)
-                                .onSubmit {
-                                    if let val = Int(customLBAText.trimmingCharacters(in: .whitespaces)), val >= 0 {
-                                        inspectedImageLBA = val
-                                    }
-                                }
-                            Spacer()
+                        if store.showsExpertDetail {
+                            Divider()
+                            sectorHexInspector(entry)
+                        } else {
+                            Spacer(minLength: 0) // keeps the details at the top without the sector viewer
                         }
-
-                        ScrollView {
-                            let dumpURL = inspectionReport?.resolvedBinURL ?? entry.url
-                            let rows = SectorInspector.readSectorHexDump(url: dumpURL, lba: inspectedImageLBA)
-                            let unavailable = SectorInspector.sectorDumpUnavailableReason(url: dumpURL, lba: inspectedImageLBA)
-                                ?? "Nothing could be read at LBA \(inspectedImageLBA)."
-                            Text(verbatim: rows.isEmpty ? unavailable : rows.map { "\($0.offsetHex)  \($0.hexBytes)  |\($0.asciiText)|" }.joined(separator: "\n"))
-                                .font(.system(size: 10.5, design: .monospaced))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(10)
-                        }
-                        .background(Color.black.opacity(0.28))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .padding(14)
                     .onAppear { refreshInspection(for: entry) }
@@ -202,13 +161,77 @@ struct DiscImageInspectorWorkspaceView: View {
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: "opticaldisc.fill",
-                        headline: KroutonL10n.tr("Drop .ISO, .BIN/.CUE, .DMG, .CDR, or .IMG Disc Images into the Depot"),
-                        subtitle: KroutonL10n.tr("Classify ISO-9660/UDF/El Torito bootability, parse .CUE tracks, convert .BIN/.DMG/.ISO, mount in Finder, and inspect 2,048B/2,352B LBA sectors.")
+                        headline: KroutonL10n.tr(store.showsExpertDetail ? "Drop .ISO, .BIN/.CUE, .DMG, .CDR, or .IMG Disc Images into the Depot" : "Drop a Disc Image to Burn"),
+                        subtitle: store.showsExpertDetail ? KroutonL10n.tr("Classify ISO-9660/UDF/El Torito bootability, parse .CUE tracks, convert .BIN/.DMG/.ISO, mount in Finder, and inspect 2,048B/2,352B LBA sectors.") : KroutonL10n.tr(".iso, .dmg, .cdr, .img or .cue/.bin")
                     )
                 }
             }
             .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: onHandleFinderDrop)
         }
+    }
+
+    // MARK: - Expert Mode Sections
+
+    /// The cue sheet's tracks with their modes and start sectors (Expert Mode).
+    private func cueTrackTable(_ report: DiscImageInspectionReport) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("CUE SHEET TRACK TABLE (\(report.cueTracks.count) TRACKS)")
+                .font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+            ForEach(report.cueTracks) { trk in
+                HStack(spacing: 10) {
+                    Text(verbatim: String(format: KroutonL10n.tr("Track %02d"), trk.trackNumber))
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    Text(verbatim: trk.mode.rawValue) // A cue sheet keyword (MODE1/2352, AUDIO), the same in every language.
+                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(store.activeAccent)
+                    Text(verbatim: trk.title).font(.caption).lineLimit(1)
+                    Spacer()
+                    Text("INDEX 01 LBA \(trk.index01LBA)")
+                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(8)
+        .background(Color.black.opacity(0.16))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    /// Hex dumps of the image's key sectors, or any sector by number (Expert Mode).
+    @ViewBuilder
+    private func sectorHexInspector(_ entry: StagedFileEntry) -> some View {
+        HStack(spacing: 8) {
+            Text("Sector Hex Inspector:").font(.caption.bold())
+            ForEach([(0, KroutonL10n.tr("LBA 0 (System)")), (16, KroutonL10n.tr("LBA 16 (PVD)")), (17, KroutonL10n.tr("LBA 17 (El Torito)")), (256, KroutonL10n.tr("LBA 256 (UDF)"))], id: \.0) { lba, title in
+                Button(verbatim: title) {
+                    inspectedImageLBA = lba
+                    customLBAText = "\(lba)"
+                }
+                .buttonStyle(.bordered).controlSize(.mini)
+                .tint(inspectedImageLBA == lba ? store.activeAccent : .secondary)
+            }
+            TextField("LBA", text: $customLBAText)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 10, design: .monospaced))
+                .frame(width: 72)
+                .onSubmit {
+                    if let val = Int(customLBAText.trimmingCharacters(in: .whitespaces)), val >= 0 {
+                        inspectedImageLBA = val
+                    }
+                }
+            Spacer()
+        }
+
+        ScrollView {
+            let dumpURL = inspectionReport?.resolvedBinURL ?? entry.url
+            let rows = SectorInspector.readSectorHexDump(url: dumpURL, lba: inspectedImageLBA)
+            let unavailable = SectorInspector.sectorDumpUnavailableReason(url: dumpURL, lba: inspectedImageLBA)
+                ?? "Nothing could be read at LBA \(inspectedImageLBA)."
+            Text(verbatim: rows.isEmpty ? unavailable : rows.map { "\($0.offsetHex)  \($0.hexBytes)  |\($0.asciiText)|" }.joined(separator: "\n"))
+                .font(.system(size: 10.5, design: .monospaced))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+        }
+        .background(Color.black.opacity(0.28))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private func refreshInspection(for entry: StagedFileEntry) {

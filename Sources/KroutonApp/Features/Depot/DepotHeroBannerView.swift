@@ -125,7 +125,7 @@ struct DepotHeroBannerView: View {
                         Image(systemName: item.sfSymbol)
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.cyan)
-                        Text("\(item.architecture) • \(item.bootStandard)")
+                        Text(verbatim: store.showsExpertDetail ? "\(item.architecture) • \(item.bootStandard)" : item.architecture)
                             .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.95))
                             .lineLimit(1)
@@ -167,7 +167,8 @@ struct DepotHeroBannerView: View {
 
                     // Bottom Row: 3-Segment CAD Sector Map + Stage & Hex Action Buttons
                     HStack(spacing: 8) {
-                        if !isNarrow {
+                        // The sector map is Expert Mode detail.
+                        if !isNarrow, store.showsExpertDetail {
                             ViewThatFits(in: .horizontal) {
                                 HStack(spacing: 2) {
                                     ForEach(Array(segments.enumerated()), id: \.offset) { idx, seg in
@@ -230,24 +231,26 @@ struct DepotHeroBannerView: View {
                             }
                             .buttonStyle(.plain)
 
-                            Button {
-                                store.downloadAndStageDepotItem(id: item.id, jumpToInspector: true)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "magnifyingglass.circle.fill")
-                                    Text("Inspect Hex")
-                                        .lineLimit(1)
+                            if store.showsExpertDetail {
+                                Button {
+                                    store.downloadAndStageDepotItem(id: item.id, jumpToInspector: true)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "magnifyingglass.circle.fill")
+                                        Text("Inspect Hex")
+                                            .lineLimit(1)
+                                    }
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background((store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.45) : Color.white.opacity(0.14)))
+                                    .foregroundStyle(.white)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.28), lineWidth: 1))
+                                    .fixedSize(horizontal: true, vertical: false)
                                 }
-                                .font(.system(size: 10.5, weight: .bold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background((store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.45) : Color.white.opacity(0.14)))
-                                .foregroundStyle(.white)
-                                .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.white.opacity(0.28), lineWidth: 1))
-                                .fixedSize(horizontal: true, vertical: false)
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }

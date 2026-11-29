@@ -116,7 +116,9 @@ struct BurnSetSheetView: View {
                 Text("About \(estimatedDiscCount) disc\(estimatedDiscCount == 1 ? "" : "s"). The exact split is worked out when you start.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                Text("Each disc is a self-contained ISO-9660 + Joliet + UDF volume with a checksum manifest and an index of the whole set. Every connected burner is used, and every disc is read back and compared before it counts as done.")
+                Text(KroutonL10n.tr(store.showsExpertDetail
+                     ? "Each disc is a self-contained ISO-9660 + Joliet + UDF volume with a checksum manifest and an index of the whole set. Every connected burner is used, and every disc is read back and compared before it counts as done."
+                     : "Each disc opens on its own. Every connected burner is used, and every disc is checked after it's burned."))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

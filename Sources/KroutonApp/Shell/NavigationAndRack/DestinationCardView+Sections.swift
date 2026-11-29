@@ -109,41 +109,44 @@ extension DestinationCardView {
                 Spacer(minLength: 2)
 
                 if item.kind == .physicalBurner {
-                    Button {
-                        withAnimation(kroutonMotion(.spring(response: 0.28, dampingFraction: 0.82))) {
-                            if isFloatingOpen {
-                                WindowRouter.shared.closeFloatingPhaseScopeWindow(driveID: activeCardDriveID, suckIntoMiniGraph: true)
-                            } else if isInlineVisible {
-                                driveController.setManualInlinePin(for: activeCardDriveID, isPinned: false)
-                                if var t = driveController.driveTelemetry[activeCardDriveID] {
-                                    t.isActive = false
-                                    driveController.driveTelemetry[activeCardDriveID] = t
+                    // The Phase Scope is an Expert Mode tool.
+                    if store.showsExpertDetail {
+                        Button {
+                            withAnimation(kroutonMotion(.spring(response: 0.28, dampingFraction: 0.82))) {
+                                if isFloatingOpen {
+                                    WindowRouter.shared.closeFloatingPhaseScopeWindow(driveID: activeCardDriveID, suckIntoMiniGraph: true)
+                                } else if isInlineVisible {
+                                    driveController.setManualInlinePin(for: activeCardDriveID, isPinned: false)
+                                    if var t = driveController.driveTelemetry[activeCardDriveID] {
+                                        t.isActive = false
+                                        driveController.driveTelemetry[activeCardDriveID] = t
+                                    }
+                                } else {
+                                    driveController.setManualInlinePin(for: activeCardDriveID, isPinned: true)
+                                    driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
                                 }
-                            } else {
-                                driveController.setManualInlinePin(for: activeCardDriveID, isPinned: true)
-                                driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
                             }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: isFloatingOpen ? "arrow.down.right.and.arrow.up.left" : "waveform.path.ecg")
+                                if !isRightQueueCompact { Text(isFloatingOpen ? "Dock" : "Scope").lineLimit(1) }
+                            }
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                            .background(
+                                isFloatingOpen
+                                    ? (store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : store.uiSecondaryAccent)
+                                    : (isInlineVisible ? store.uiSecondaryAccent : store.uiSecondaryAccent.opacity(0.18))
+                            )
+                            .foregroundStyle((isFloatingOpen || isInlineVisible) ? Color.black.opacity(0.9) : store.uiSecondaryAccent)
+                            .clipShape(Capsule())
                         }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: isFloatingOpen ? "arrow.down.right.and.arrow.up.left" : "waveform.path.ecg")
-                            if !isRightQueueCompact { Text(isFloatingOpen ? "Dock" : "Scope").lineLimit(1) }
-                        }
-                        .font(.system(size: 10, weight: .bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                        .background(
-                            isFloatingOpen
-                                ? (store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : store.uiSecondaryAccent)
-                                : (isInlineVisible ? store.uiSecondaryAccent : store.uiSecondaryAccent.opacity(0.18))
-                        )
-                        .foregroundStyle((isFloatingOpen || isInlineVisible) ? Color.black.opacity(0.9) : store.uiSecondaryAccent)
-                        .clipShape(Capsule())
+                        .buttonStyle(.plain)
+                        .fixedSize()
+                        .accessibilityLabel(isFloatingOpen ? "Dock Phase Scope Inline" : "Toggle Phase Scope")
+                        .help(isFloatingOpen ? "Pull Floating Phase Scope window back into inline mini graph" : "Toggle inline Phase Scope mini graph")
                     }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .accessibilityLabel(isFloatingOpen ? "Dock Phase Scope Inline" : "Toggle Phase Scope")
-                    .help(isFloatingOpen ? "Pull Floating Phase Scope window back into inline mini graph" : "Toggle inline Phase Scope mini graph")
 
                     if canEject {
                         Button {

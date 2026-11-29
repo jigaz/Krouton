@@ -63,28 +63,29 @@ struct DataAndArchivalWorkspaceView: View {
                             isDropTargeted: isDropTargeted,
                             sfSymbol: "folder.badge.plus",
                             symbolSize: 34,
-                            headline: KroutonL10n.tr("Drag & Drop Files or Folders Here to Author a New Data Disc"),
-                            subtitle: isUniversalHybrid
-                                ? KroutonL10n.tr("One set of files appears in HFS+ (Mac), Joliet and UDF (Windows, Linux) at once. Toggle [Mac] / [PC] to hide platform-specific installers.") : KroutonL10n.tr("Add files and directories from Finder to build the optical volume directory tree.")
+                            headline: KroutonL10n.tr(store.showsExpertDetail ? "Drag & Drop Files or Folders Here to Author a New Data Disc" : "Drop Files or Folders Here"),
+                            subtitle: emptyStageSubtitle(isUniversalHybrid: isUniversalHybrid)
                         )
                     } else {
                         VStack(spacing: 0) {
                             HStack(spacing: 12) {
-                                Text(KroutonL10n.tr("ITEM NAME & PATH"))
+                                Text(KroutonL10n.tr(store.showsExpertDetail ? "ITEM NAME & PATH" : "NAME"))
                                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                                     .foregroundStyle(.secondary)
                                     .padding(.leading, 36)
                                 Spacer()
                                 if isUniversalHybrid {
-                                    Text(KroutonL10n.tr("OS VISIBILITY"))
+                                    Text(KroutonL10n.tr(store.showsExpertDetail ? "OS VISIBILITY" : "SHOW ON"))
                                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                                         .foregroundStyle(.secondary)
                                         .frame(width: 112, alignment: .center)
                                 }
-                                Text(KroutonL10n.tr("SECTORS"))
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 86, alignment: .trailing)
+                                if store.showsExpertDetail {
+                                    Text(KroutonL10n.tr("SECTORS"))
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 86, alignment: .trailing)
+                                }
                                 Text(KroutonL10n.tr("SIZE"))
                                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                                     .foregroundStyle(.secondary)
@@ -130,6 +131,16 @@ struct DataAndArchivalWorkspaceView: View {
         }
     }
 
+    /// The empty stage's second line: the file systems in Expert Mode, otherwise only the
+    /// Mac / PC switches on a hybrid disc.
+    func emptyStageSubtitle(isUniversalHybrid: Bool) -> String {
+        if store.showsExpertDetail {
+            return isUniversalHybrid
+                ? KroutonL10n.tr("One set of files appears in HFS+ (Mac), Joliet and UDF (Windows, Linux) at once. Toggle [Mac] / [PC] to hide platform-specific installers.") : KroutonL10n.tr("Add files and directories from Finder to build the optical volume directory tree.")
+        }
+        return isUniversalHybrid ? KroutonL10n.tr("The same files open on Macs and Windows PCs. Use Mac and PC on a file to show it on only one.") : ""
+    }
+
     @ViewBuilder
     func stagedFileTableRow(entry: StagedFileEntry, isUniversalHybrid: Bool, isRetro83: Bool) -> some View {
                                         HStack(spacing: 12) {
@@ -141,10 +152,16 @@ struct DataAndArchivalWorkspaceView: View {
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(verbatim: isRetro83 ? entry.iso9660Level1Name : entry.name)
                                                     .font(.system(size: 12, weight: .semibold, design: isRetro83 ? .monospaced : .default))
-                                                Text("\(entry.url.path) • Perms: \(entry.posixPermissions) • \(entry.isDirectory ? "\(entry.itemCount) items inside" : "Single file")")
-                                                    .font(.system(size: 10))
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(1)
+                                                Group {
+                                                    if store.showsExpertDetail {
+                                                        Text("\(entry.url.path) • Perms: \(entry.posixPermissions) • \(entry.isDirectory ? "\(entry.itemCount) items inside" : "Single file")")
+                                                    } else {
+                                                        Text(verbatim: entry.url.path)
+                                                    }
+                                                }
+                                                .font(.system(size: 10))
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
                                             }
 
                                             Spacer()
@@ -192,10 +209,12 @@ struct DataAndArchivalWorkspaceView: View {
                                                 .frame(width: 112, alignment: .center)
                                             }
 
-                                            Text("\(entry.sectorsLBA) LBA")
-                                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                                .foregroundStyle(store.activeAccent)
-                                                .frame(width: 86, alignment: .trailing)
+                                            if store.showsExpertDetail {
+                                                Text("\(entry.sectorsLBA) LBA")
+                                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                                    .foregroundStyle(store.activeAccent)
+                                                    .frame(width: 86, alignment: .trailing)
+                                            }
 
                                             Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                                                 .font(.system(size: 11, design: .monospaced))
@@ -223,13 +242,22 @@ struct DataAndArchivalWorkspaceView: View {
                                                 Divider()
                                             }
                                             Button(KroutonL10n.tr("Reveal in Finder")) { OSDesktopBridge.revealURLsInFinder([entry.url]) }.keyboardShortcut("f", modifiers: [.command, .shift])
-                                            Button(KroutonL10n.tr("Inspect Hybrid ISO/UDF LBA Layout")) { showHybridLBAMapPopover = true }.keyboardShortcut("l", modifiers: [.command, .control])
-                                            if isUniversalHybrid {
+                                            if store.showsExpertDetail {
+                                                Button(KroutonL10n.tr("Inspect Hybrid ISO/UDF LBA Layout")) { showHybridLBAMapPopover = true }.keyboardShortcut("l", modifiers: [.command, .control])
+                                            }
+                                            if isUniversalHybrid, store.showsExpertDetail {
                                                 Button(KroutonL10n.tr(entry.showOnMac ? "Hide from macOS (HFS+)" : "Show on macOS (HFS+)")) { store.toggleMacVisibility(id: entry.id) }
                                                 Button(KroutonL10n.tr(entry.showOnPC ? "Hide from Windows (Joliet/UDF)" : "Show on Windows (Joliet/UDF)")) { store.togglePCVisibility(id: entry.id) }
+                                            } else if isUniversalHybrid {
+                                                Button(KroutonL10n.tr(entry.showOnMac ? "Hide on Macs" : "Show on Macs")) { store.toggleMacVisibility(id: entry.id) }
+                                                Button(KroutonL10n.tr(entry.showOnPC ? "Hide on Windows" : "Show on Windows")) { store.togglePCVisibility(id: entry.id) }
                                             }
-                                            Button(KroutonL10n.tr("Copy File Path & Sector Count")) {
-                                                OSDesktopBridge.copyTextToClipboard("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(entry.byteSize) B)")
+                                            if store.showsExpertDetail {
+                                                Button(KroutonL10n.tr("Copy File Path & Sector Count")) {
+                                                    OSDesktopBridge.copyTextToClipboard("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(entry.byteSize) B)")
+                                                }
+                                            } else {
+                                                Button(KroutonL10n.tr("Copy File Path")) { OSDesktopBridge.copyTextToClipboard(entry.url.path) }
                                             }
                                             Divider()
                                             Button(role: .destructive) { store.removeStagedFile(id: entry.id) } label: { Text(KroutonL10n.tr("Remove from Stage")) }.keyboardShortcut(.delete, modifiers: .command)

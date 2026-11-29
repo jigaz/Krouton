@@ -27,6 +27,9 @@ enum DefaultsKey: String, CaseIterable, Sendable {
     case menuBarStatus = "krouton.pref.menuBarStatus"
     case labelSuggestions = "krouton.pref.labelSuggestions"
     case labelPresets = "krouton.pref.labelPresets"
+    /// Settings › General › Expert Mode: show the technical detail (standards, encodings, LBA and
+    /// pack counts, byte sizes, expert-only controls) that the normal interface leaves out.
+    case expertMode = "krouton.pref.expertMode"
     /// Open and save projects in Krouton's iCloud Drive folder by default.
     case projectsInICloudDrive = "krouton.pref.projectsInICloudDrive"
     /// Whether this Mac keeps its settings in iCloud. Never synced itself.
