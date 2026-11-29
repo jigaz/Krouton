@@ -45,22 +45,6 @@ enum MMCDirectAccess {
         return drives
     }
 
-    /// Lines for a drive report (Report a drive, burn logs): identity, MMCProfile support and the
-    /// MMCDiscInformation of the loaded disc, from an MMCInquiry and an MMCConfiguration.
-    static func describe(_ report: MMCDriveReport) -> [String] {
-        let who: MMCInquiry = report.inquiry
-        var lines = ["\(who.vendor) \(who.product) (firmware \(who.revision))"]
-        if let configuration: MMCConfiguration = report.configuration {
-            let writable: [MMCProfile] = configuration.supportedProfiles.filter(\.isWritable)
-            lines.append("Writes: " + (writable.isEmpty ? "nothing (a reader)" : writable.map(\.name).joined(separator: ", ")))
-            lines.append("Loaded: \(configuration.currentProfile.name)")
-        }
-        if let disc: MMCDiscInformation = report.disc {
-            lines.append("Disc: \(disc.status), \(disc.sessions) session(s), \(disc.erasable ? "erasable" : "write-once")")
-        }
-        return lines
-    }
-
     static func authoringMatch() -> CFDictionary {
         ["IOPropertyMatch": ["SCSITaskDeviceCategory": "SCSITaskAuthoringDevice"]] as CFDictionary
     }

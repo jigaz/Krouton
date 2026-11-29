@@ -55,6 +55,7 @@ final class LabelRenderCache<Key: Hashable & Sendable>: Sendable {
     }
 
     /// How many images are kept, and their bytes.
+    // periphery:ignore - used by tests to check the cache's limits.
     var usage: (count: Int, bytes: Int) {
         entries.withLock { list in (list.count, list.reduce(0) { $0 + $1.bytes }) }
     }

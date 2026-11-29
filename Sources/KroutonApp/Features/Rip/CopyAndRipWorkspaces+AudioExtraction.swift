@@ -161,8 +161,8 @@ extension CopyAndRipWorkspaceView {
         copyStatusBanner = "Spinning up optical drive for \(selected.count) track(s) -> \(outDir.lastPathComponent)..."
         NotificationPoster.shared.dispatchEvent(
             id: "start",
-            title: "Audio CD Extraction Started",
-            subtitle: "Ripping \(selected.count) track(s) from \(cd.albumTitle) to \(chosenCodec.title)",
+            title: KroutonL10n.tr("Audio CD Extraction Started"),
+            subtitle: String(format: KroutonL10n.tr("Ripping %lld track(s) from %@ to %@"), Int64(selected.count), cd.albumTitle, chosenCodec.title),
             driveName: primarySelectedDrive?.displayName ?? "Optical Drive",
             store: store
         )
@@ -279,15 +279,16 @@ extension CopyAndRipWorkspaceView {
                 activeRippingTrackNum = nil
                 ripProgressFraction = okCount > 0 ? 1.0 : 0.0
                 if cancelCount > 0 && okCount == 0 {
-                    copyStatusBanner = "Canceled optical extraction (\(cancelCount) track(s) stopped)."
+                    copyStatusBanner = String(format: KroutonL10n.tr("Canceled optical extraction (%lld track(s) stopped)."), Int64(cancelCount))
                 } else if errCount == 0 && cancelCount == 0 {
-                    copyStatusBanner = "Ripped \(okCount) Track(s) to \(outDir.path)"
+                    copyStatusBanner = String(format: KroutonL10n.tr("Ripped %lld Track(s) to %@"), Int64(okCount), outDir.path)
                 } else {
-                    copyStatusBanner = "Ripped \(okCount)/\(selected.count) Track(s) (\(cancelCount) canceled, \(errCount) errors)"
+                    copyStatusBanner = String(format: KroutonL10n.tr("Ripped %lld/%lld Track(s) (%lld canceled, %lld errors)"),
+                                              Int64(okCount), Int64(selected.count), Int64(cancelCount), Int64(errCount))
                 }
                 NotificationPoster.shared.dispatchEvent(
                     id: errCount == 0 ? "done" : "err",
-                    title: errCount == 0 ? "Audio CD Extraction Complete" : "Audio CD Extraction Notice",
+                    title: errCount == 0 ? KroutonL10n.tr("Audio CD Extraction Complete") : KroutonL10n.tr("Audio CD Extraction Notice"),
                     subtitle: copyStatusBanner,
                     driveName: primarySelectedDrive?.displayName ?? "Optical Drive",
                     store: store

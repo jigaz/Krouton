@@ -131,23 +131,23 @@ extension StateStore {
         }
     }
     var primaryActionTitle: String {
-        let count = destinationQueue.count
+        let count = Int64(destinationQueue.count)
         switch selectedCategory {
         case .burn:
-            return "BURN (\(count))"
+            return String(format: KroutonL10n.tr("BURN (%lld)"), count)
         case .depot:
-            return "GET & BURN ISO (\(count))"
+            return String(format: KroutonL10n.tr("GET & BURN ISO (%lld)"), count)
         case .copy:
             switch selectedCopyTaskID {
             case .ripAudioCD:
-                return "RIP AUDIO CD (\(count))"
+                return String(format: KroutonL10n.tr("RIP AUDIO CD (%lld)"), count)
             case .extractVideoDisc:
-                return "EXTRACT VIDEO (\(count))"
+                return String(format: KroutonL10n.tr("EXTRACT VIDEO (%lld)"), count)
             default:
-                return "DUPLICATE DISC (\(count))"
+                return String(format: KroutonL10n.tr("DUPLICATE DISC (%lld)"), count)
             }
         case .label:
-            return "PRINT LABEL (\(count))"
+            return String(format: KroutonL10n.tr("PRINT LABEL (%lld)"), count)
         }
     }
     var primaryActionSymbol: String {
@@ -164,26 +164,30 @@ extension StateStore {
         }
     }
     var queueStatusSummaryText: String {
+        let staged = ByteCountFormatter.string(fromByteCount: totalStagedBytes, countStyle: .file)
         switch selectedCategory {
         case .burn:
-            return "Queue Ready • \(stagedFiles.count) Items (\(ByteCountFormatter.string(fromByteCount: totalStagedBytes, countStyle: .file)))"
+            return String(format: KroutonL10n.tr("Queue Ready • %lld Items (%@)"), Int64(stagedFiles.count), staged)
         case .depot:
             guard let item = self.depotItems.first(where: { $0.id == self.selectedDepotHeroItemID }) ?? self.depotItems.first else {
-                return "Depot • No disc images listed"
+                return KroutonL10n.tr("Depot • No disc images listed")
             }
-            return "Depot Ready • \(item.title) (\(item.sizeDisplay))"
+            return String(format: KroutonL10n.tr("Depot Ready • %@ (%@)"), item.title, item.sizeDisplay)
         case .copy:
             switch selectedCopyTaskID {
             case .ripAudioCD:
-                if let cd = mountedAudioCD { return "Audio Rip Ready • \(cd.tracks.count) Red Book Tracks (\(ByteCountFormatter.string(fromByteCount: cd.totalPCMBytes, countStyle: .file)))" }
-                return "Audio Rip Ready • Insert Red Book Audio CD"
+                if let cd = mountedAudioCD {
+                    return String(format: KroutonL10n.tr("Audio Rip Ready • %lld Red Book Tracks (%@)"), Int64(cd.tracks.count),
+                                  ByteCountFormatter.string(fromByteCount: cd.totalPCMBytes, countStyle: .file))
+                }
+                return KroutonL10n.tr("Audio Rip Ready • Insert Red Book Audio CD")
             case .extractVideoDisc:
-                return "Video Extract • \(stagedFiles.count) Source(s) (\(ByteCountFormatter.string(fromByteCount: totalStagedBytes, countStyle: .file)))"
+                return String(format: KroutonL10n.tr("Video Extract • %lld Source(s) (%@)"), Int64(stagedFiles.count), staged)
             default:
-                return "Disc Duplicator • \(ByteCountFormatter.string(fromByteCount: totalStagedBytes, countStyle: .file)) Staged"
+                return String(format: KroutonL10n.tr("Disc Duplicator • %@ Staged"), staged)
             }
         case .label:
-            return "Canvas Ready • 300-DPI Polar Vector Disc Label"
+            return KroutonL10n.tr("Canvas Ready • 300-DPI Polar Vector Disc Label")
         }
     }
     /// Maps any (category, taskID) pair to its logical Destination Domain bucket

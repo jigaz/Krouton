@@ -90,7 +90,7 @@ struct RetroConsoleWorkspaceView: View {
                 HStack(spacing: 6) {
                     Text(verbatim: entry.name).font(.system(size: 12, weight: .semibold))
                     if entry.isConvertibleBinOrIso {
-                        Button(entry.conversionTargetLabel) { store.convertStagedBinOrIso(id: entry.id) }
+                        Button(verbatim: conversionTitle(for: entry)) { store.convertStagedBinOrIso(id: entry.id) }
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .buttonStyle(.bordered).controlSize(.mini)
                     }
@@ -116,11 +116,18 @@ struct RetroConsoleWorkspaceView: View {
     }
 
     static func summary(of disc: ConsoleDisc) -> String {
-        guard disc.platform != .unknown else { return "Not a console disc Krouton recognizes" }
-        var parts = ["\(disc.platform.rawValue) disc"]
+        guard disc.platform != .unknown else { return KroutonL10n.tr("Not a console disc Krouton recognizes") }
+        var parts = [String(format: KroutonL10n.tr("%@ disc"), disc.platform.rawValue)]
         if let title = disc.title { parts.append(title) }
         if let id = disc.gameID { parts.append(id) }
         if let region = disc.region { parts.append(region) }
         return parts.joined(separator: " · ")
+    }
+
+    /// The convert button's title for a staged .bin (to .iso) or .iso (to .bin/.cue).
+    private func conversionTitle(for entry: StagedFileEntry) -> String {
+        entry.url.pathExtension.lowercased() == "bin"
+            ? KroutonL10n.tr("Convert .BIN -> .ISO (2,048 B/sec)")
+            : KroutonL10n.tr("Convert .ISO -> .BIN/.CUE (2,352 B/sec)")
     }
 }

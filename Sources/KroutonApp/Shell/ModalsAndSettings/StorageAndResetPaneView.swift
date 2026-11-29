@@ -78,12 +78,12 @@ struct StorageAndResetPaneView: View {
             }
             HStack {
                 if let lastDone {
-                    Label(lastDone, systemImage: "checkmark.circle.fill")
+                    Label(verbatim: lastDone, systemImage: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(Action.everything.title, role: .destructive) { pending = .everything }
+                Button(verbatim: Action.everything.title, role: .destructive) { pending = .everything }
                     .disabled(isWorking || StorageAndReset.isBusy(store))
             }
             if StorageAndReset.isBusy(store) {
@@ -95,7 +95,7 @@ struct StorageAndResetPaneView: View {
         .task { usage = await StorageAndReset.measure() }
         .confirmationDialog(pending?.title ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                             titleVisibility: .visible, presenting: pending) { action in
-            Button(action.title, role: action.isDestructive ? .destructive : nil) { run(action) }
+            Button(verbatim: action.title, role: action.isDestructive ? .destructive : nil) { run(action) }
             Button(KroutonL10n.tr("Cancel"), role: .cancel) {}
         } message: { action in
             Text(verbatim: action.consequence)
@@ -126,7 +126,7 @@ struct StorageAndResetPaneView: View {
                 .disabled(isWorking || (size == 0) || (action.touchesFiles && StorageAndReset.isBusy(store)))
         }
         .contextMenu {
-            Button(action.title) { pending = action }
+            Button(verbatim: action.title) { pending = action }
         }
     }
 

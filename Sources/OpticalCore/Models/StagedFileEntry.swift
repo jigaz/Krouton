@@ -99,17 +99,3 @@ public struct StagedFileEntry: Identifiable, Hashable, Sendable {
         return l.hasSuffix(".bin") || l.hasSuffix(".iso") || l.hasSuffix(".cue")
     }
 }
-
-// MARK: - .bin and .iso Conversion Labels
-
-extension StagedFileEntry {
-    /// The convert button's title for a staged .bin (to .iso) or .iso (to .bin/.cue).
-    public var conversionTargetLabel: String {
-        let ext = url.pathExtension.lowercased()
-        if ext == "bin" {
-            return "Convert .BIN -> .ISO (2,048 B/sec)"
-        } else {
-            return "Convert .ISO -> .BIN/.CUE (2,352 B/sec)"
-        }
-    }
-}

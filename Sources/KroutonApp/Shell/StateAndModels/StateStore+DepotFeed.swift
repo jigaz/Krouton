@@ -111,11 +111,11 @@ extension StateStore {
                 if let index = self.depotItems.firstIndex(where: { $0.id == id }) { self.depotItems[index].isDownloaded = true }
                 await stageDepotImage(imageURL, for: item, jumpToInspector: jumpToInspector)
                 NotificationPoster.shared.dispatchEvent(
-                    id: "depot", title: "Depot Download Checked",
-                    subtitle: "\(item.title) matched its SHA-256 and is on the deck.", store: self)
+                    id: "depot", title: KroutonL10n.tr("Depot Download Checked"),
+                    subtitle: String(format: KroutonL10n.tr("%@ matched its SHA-256 and is on the deck."), item.title), store: self)
             } catch {
                 self.depotDownloadProgress.removeValue(forKey: id)
-                rejectedDropNotice = "Couldn't get \(item.title): \(error.localizedDescription)"
+                rejectedDropNotice = String(format: KroutonL10n.tr("Couldn't get %@: %@"), item.title, error.localizedDescription)
             }
         }
     }
@@ -170,7 +170,7 @@ extension StateStore {
                 rejectedDropNotice = "\(item.title) came from an Internet Archive search, so it has no checksum to confirm it against."
             } catch {
                 self.depotDownloadProgress.removeValue(forKey: item.id)
-                rejectedDropNotice = "Couldn't get \(item.title): \(error.localizedDescription)"
+                rejectedDropNotice = String(format: KroutonL10n.tr("Couldn't get %@: %@"), item.title, error.localizedDescription)
             }
         }
     }

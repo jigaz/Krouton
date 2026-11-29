@@ -144,8 +144,8 @@ extension SettingsWindowView {
                     Spacer()
                     pillToggleButton(title: "Send Test Notification", sfSymbol: "bell.badge.fill", isSelected: false) {
                         NotificationPoster.shared.dispatchEvent(
-                            id: "done", title: "Krouton Test Notification",
-                            subtitle: "Notifications are working.", store: store
+                            id: "done", title: KroutonL10n.tr("Krouton Test Notification"),
+                            subtitle: KroutonL10n.tr("Notifications are working."), store: store
                         )
                     }
                 }

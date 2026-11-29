@@ -341,15 +341,26 @@ extension StagedFileEntry {
 extension FloatingPhaseScopeView {
     @ViewBuilder
     func floatingTelemetryChannelGrid(primaryColor: Color, harmonyColor: Color, rpmColor: Color, useHarmony: Bool) -> some View {
+        // Words go through the catalog; the drive's own text (write strategy, laser) comes from
+        // OpticalCore and stays English (open question #13).
         let tiles: [(String, String, String, Color)] = [
-            ("THROUGHPUT", telemetry.currentSpeedKBs > 0 ? String(format: "Live %.1fx (%.0f KB/s)", telemetry.currentSpeedX, telemetry.currentSpeedKBs) : "—", telemetry.peakSpeedX > 0 ? String(format: "Avg %.1fx • Peak %.1fx", telemetry.averageSpeedX, telemetry.peakSpeedX) : "Reported by DiscRecording", primaryColor),
+            (KroutonL10n.tr("THROUGHPUT"),
+             telemetry.currentSpeedKBs > 0 ? String(format: KroutonL10n.tr("Live %.1fx (%.0f KB/s)"), telemetry.currentSpeedX, telemetry.currentSpeedKBs) : "—",
+             telemetry.peakSpeedX > 0 ? String(format: KroutonL10n.tr("Avg %.1fx • Peak %.1fx"), telemetry.averageSpeedX, telemetry.peakSpeedX) : KroutonL10n.tr("Reported by DiscRecording"),
+             primaryColor),
             telemetry.currentSpindleRPM > 0
-                ? ("SPINDLE MOTOR", "\(telemetry.currentSpindleRPM) RPM", telemetry.writeStrategyText, rpmColor)
-                : ("TARGET SPEED", telemetry.targetSpeedLabel ?? "—", telemetry.writeStrategyText, rpmColor),
-            ("LASER", telemetry.laserWavelengthText, "Write power is not reported by the drive", primaryColor),
-            ("RADIAL TRACKING", "LBA \(telemetry.currentSectorLBA) / \(telemetry.totalSectorsLBA)", String(format: "Radius r = %.2f / 58.00 mm (%.1f%%)", telemetry.radialMillimeters, telemetry.progressFraction * 100.0), useHarmony ? harmonyColor : primaryColor),
-            ("BUFFER", telemetry.bufferFillPercent > 0 ? String(format: "%.0f%% Full", telemetry.bufferFillPercent) : "Not reported", "Underrun protection is handled inside the drive", primaryColor),
-            ("ERROR SCAN", "Not measured", "No C1/C2 or jitter scan runs during a burn", useHarmony ? harmonyColor : primaryColor)
+                ? (KroutonL10n.tr("SPINDLE MOTOR"), String(format: KroutonL10n.tr("%@ RPM"), telemetry.currentSpindleRPM.formatted()), telemetry.writeStrategyText, rpmColor)
+                : (KroutonL10n.tr("TARGET SPEED"), telemetry.targetSpeedLabel ?? "—", telemetry.writeStrategyText, rpmColor),
+            (KroutonL10n.tr("LASER"), telemetry.laserWavelengthText, KroutonL10n.tr("Write power is not reported by the drive"), primaryColor),
+            (KroutonL10n.tr("RADIAL TRACKING"),
+             String(format: KroutonL10n.tr("LBA %lld / %lld"), Int64(telemetry.currentSectorLBA), Int64(telemetry.totalSectorsLBA)),
+             String(format: KroutonL10n.tr("Radius r = %.2f / 58.00 mm (%@)"), telemetry.radialMillimeters,
+                    telemetry.progressFraction.formatted(.percent.precision(.fractionLength(1)))),
+             useHarmony ? harmonyColor : primaryColor),
+            (KroutonL10n.tr("BUFFER"),
+             telemetry.bufferFillPercent > 0 ? String(format: KroutonL10n.tr("%@ Full"), (telemetry.bufferFillPercent / 100).formatted(.percent.precision(.fractionLength(0)))) : KroutonL10n.tr("Not reported"),
+             KroutonL10n.tr("Underrun protection is handled inside the drive"), primaryColor),
+            (KroutonL10n.tr("ERROR SCAN"), KroutonL10n.tr("Not measured"), KroutonL10n.tr("No C1/C2 or jitter scan runs during a burn"), useHarmony ? harmonyColor : primaryColor)
         ]
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ForEach(tiles, id: \.0) { title, pri, sec, col in

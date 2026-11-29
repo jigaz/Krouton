@@ -39,6 +39,7 @@ struct DVDVideoVOBSet: Sendable, Equatable {
     static let chunkSectors = 512
     let files: [DVDVideoVOBFile]
 
+    // periphery:ignore - used by tests to build a set without files on disk.
     init(files: [DVDVideoVOBFile]) {
         self.files = files
     }

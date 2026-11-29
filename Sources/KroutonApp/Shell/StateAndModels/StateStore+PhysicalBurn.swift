@@ -255,8 +255,8 @@ extension StateStore {
     /// Auto-Load has ejected a finished copy and waits for the next blank.
     private func notifyInsertNextBlank(driveName: String) {
         NotificationPoster.shared.dispatchEvent(
-            id: "swap", title: "Insert the Next Blank",
-            subtitle: "\(discVolumeTitle) finished; the next copy starts when a blank goes in.",
+            id: "swap", title: KroutonL10n.tr("Insert the Next Blank"),
+            subtitle: String(format: KroutonL10n.tr("%@ finished; the next copy starts when a blank goes in."), discVolumeTitle),
             driveName: driveName, store: self)
     }
 

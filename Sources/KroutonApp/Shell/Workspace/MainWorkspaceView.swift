@@ -192,7 +192,7 @@ struct MainWorkspaceView: View {
                 Button {
                     TutorialController.shared.start(tour, store: store, driveController: driveController)
                 } label: {
-                    Label(tour.title, systemImage: tour.sfSymbol)
+                    Label(verbatim: tour.title, systemImage: tour.sfSymbol)
                 }
             }
             if TutorialController.shared.isRunning {

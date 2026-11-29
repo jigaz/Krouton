@@ -63,7 +63,7 @@ struct DiscImageInspectorWorkspaceView: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 6) {
                                     ForEach(store.stagedFiles) { item in
-                                        Button(item.name) {
+                                        Button(verbatim: item.name) {
                                             selectedDepotEntryID = item.id
                                             computedImageSHA256 = ""
                                             refreshInspection(for: item)
@@ -84,9 +84,9 @@ struct DiscImageInspectorWorkspaceView: View {
                                     .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
-                            Button(conversionButtonLabel(for: entry)) {
+                            Button(verbatim: conversionButtonLabel(for: entry)) {
                                 store.convertStagedBinOrIso(id: entry.id)
-                                imageActionStatusBanner = "Converting \(entry.name)..."
+                                imageActionStatusBanner = String(format: KroutonL10n.tr("Converting %@…"), entry.name)
                             }
                             .buttonStyle(.borderedProminent).tint(store.activeAccent).controlSize(.small)
 
@@ -162,8 +162,8 @@ struct DiscImageInspectorWorkspaceView: View {
 
                         HStack(spacing: 8) {
                             Text("Sector Hex Inspector:").font(.caption.bold())
-                            ForEach([(0, "LBA 0 (System)"), (16, "LBA 16 (PVD)"), (17, "LBA 17 (El Torito)"), (256, "LBA 256 (UDF)")], id: \.0) { lba, title in
-                                Button(title) {
+                            ForEach([(0, KroutonL10n.tr("LBA 0 (System)")), (16, KroutonL10n.tr("LBA 16 (PVD)")), (17, KroutonL10n.tr("LBA 17 (El Torito)")), (256, KroutonL10n.tr("LBA 256 (UDF)"))], id: \.0) { lba, title in
+                                Button(verbatim: title) {
                                     inspectedImageLBA = lba
                                     customLBAText = "\(lba)"
                                 }
@@ -219,9 +219,9 @@ struct DiscImageInspectorWorkspaceView: View {
 
     private func conversionButtonLabel(for entry: StagedFileEntry) -> String {
         let lower = entry.name.lowercased()
-        if lower.hasSuffix(".bin") || lower.hasSuffix(".cue") { return "Extract .ISO (2048B)" }
-        if lower.hasSuffix(".dmg") { return "Convert to .ISO" }
-        return "Convert to .DMG"
+        if lower.hasSuffix(".bin") || lower.hasSuffix(".cue") { return KroutonL10n.tr("Extract .ISO (2048B)") }
+        if lower.hasSuffix(".dmg") { return KroutonL10n.tr("Convert to .ISO") }
+        return KroutonL10n.tr("Convert to .DMG")
     }
 
     private func depotBadge(_ text: String, color: Color) -> some View {

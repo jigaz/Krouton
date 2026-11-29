@@ -265,12 +265,12 @@ struct ServerDriveSectionView: View {
             }
 
             HStack(spacing: 6) {
-                capsuleButton(isConnectedToSelection ? "Refresh" : "Connect", symbol: "arrow.clockwise", tint: store.uiSecondaryAccent) {
+                capsuleButton(isConnectedToSelection ? KroutonL10n.tr("Refresh") : KroutonL10n.tr("Connect"), symbol: "arrow.clockwise", tint: store.uiSecondaryAccent) {
                     Task { await spoolClient.refreshRemoteDrives(serverID: selectedServerID) }
                 }
                 .disabled(selectedServerID.isEmpty)
                 if isConnectedToSelection, let drive = spoolClient.remoteDrives.first(where: { $0.id == item.targetDriveID }) ?? spoolClient.remoteDrives.first {
-                    capsuleButton("Eject", symbol: "eject.fill", tint: .primary) {
+                    capsuleButton(KroutonL10n.tr("Eject"), symbol: "eject.fill", tint: .primary) {
                         Task { await spoolClient.ejectRemoteDrive(drive.id, serverID: selectedServerID) }
                     }
                     .disabled(drive.busy)
@@ -319,7 +319,7 @@ struct ServerDriveSectionView: View {
 
     private func capsuleButton(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
+            Label(verbatim: title, systemImage: symbol)
                 .font(.system(size: 9.5, weight: .bold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
