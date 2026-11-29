@@ -5,6 +5,7 @@ set -euo pipefail
 #
 #   ./Scripts/bundle-app.sh                    # this Mac's architecture, version 1.0.0
 #   ARCH=x86_64 VERSION=1.1.0 ./Scripts/bundle-app.sh
+#   BUILD_SYSTEM=native ./Scripts/bundle-app.sh   # SwiftPM's own build system instead of the default
 #
 # Output: dist/macos-<arch>/Krouton.app and dist/Krouton-<version>-macOS-<arch>.zip, the file
 # the Homebrew cask in Packaging/Homebrew/Casks downloads. Signs with a "Developer ID
@@ -29,14 +30,22 @@ ZIP_PATH="$ROOT_DIR/dist/Krouton-$VERSION-macOS-$SWIFT_ARCH.zip"
 
 echo "=== 1. Building Krouton for $SWIFT_ARCH ==="
 cd "$ROOT_DIR"
-# Newer toolchains default to the swift-build backend, which can't load this package yet
-# ("Unknown error parsing property list"); use SwiftPM's own build system where it's offered.
-BUILD_SYSTEM=()
-if swift build --help 2>/dev/null | grep -q -- "--build-system"; then
-  BUILD_SYSTEM=(--build-system native)
+# The toolchain's default build system (Swift Build with Xcode 27). CI's bundle-app job builds
+# with it on every push (dev-notes/open-questions.md #12). BUILD_SYSTEM=native picks SwiftPM's
+# own build system instead, if the default one ever can't build the package.
+BUILD_FLAGS=()
+if [ -n "${BUILD_SYSTEM:-}" ]; then
+  BUILD_FLAGS=(--build-system "$BUILD_SYSTEM")
 fi
-swift build ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} -c release --arch "$SWIFT_ARCH" --product Krouton
-BIN_DIR="$(swift build ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} -c release --arch "$SWIFT_ARCH" --show-bin-path)"
+if ! swift build ${BUILD_FLAGS[@]+"${BUILD_FLAGS[@]}"} -c release --arch "$SWIFT_ARCH" --product Krouton; then
+  echo "error: swift build failed with the ${BUILD_SYSTEM:-default} build system (the errors are above)." >&2
+  if [ -z "${BUILD_SYSTEM:-}" ]; then
+    echo "If the build system itself is at fault, try BUILD_SYSTEM=native ./Scripts/bundle-app.sh" >&2
+    echo "and record the error in dev-notes/open-questions.md #12." >&2
+  fi
+  exit 1
+fi
+BIN_DIR="$(swift build ${BUILD_FLAGS[@]+"${BUILD_FLAGS[@]}"} -c release --arch "$SWIFT_ARCH" --show-bin-path)"
 
 echo "=== 2. Assembling Krouton.app ==="
 rm -rf "$APP_DIR"
@@ -51,30 +60,39 @@ for icns in AppIcon AppIcon-Dark AppIcon-Light AppIcon-Clear AppIcon-Tinted; do
 done
 # SwiftPM's resource bundle: the manual, localization catalog and asset catalog. Without it the
 # app only finds its resources on the machine that built it.
-RESOURCE_BUNDLE="$BIN_DIR/krouton_KroutonApp.bundle"
-if [ ! -d "$RESOURCE_BUNDLE" ]; then
-  echo "Missing $RESOURCE_BUNDLE" >&2
+# SwiftPM's native build names it krouton_KroutonApp.bundle; look for either spelling.
+RESOURCE_BUNDLE="$(find "$BIN_DIR" -maxdepth 1 -type d -iname 'krouton_KroutonApp.bundle' | head -n 1)"
+if [ -z "$RESOURCE_BUNDLE" ]; then
+  echo "error: no krouton_KroutonApp.bundle in $BIN_DIR, which has:" >&2
+  ls "$BIN_DIR" >&2
   exit 1
 fi
 cp -R "$RESOURCE_BUNDLE" "$CONTENTS_DIR/Resources/"
-# The String Catalog: SwiftPM's command-line build copies it as a plain file, so compile it here
-# (Xcode's xcstringstool) into one .lproj per language. SwiftUI looks literals such as
-# Text("Burn") up in the app's bundle and KroutonL10n.tr in the resource bundle, so both get them.
+# The String Catalog, as one .lproj per language. Swift Build compiles it into the resource
+# bundle; SwiftPM's native build only copies the .xcstrings file, so then compile it here with
+# Xcode's xcstringstool. SwiftUI looks literals such as Text("Burn") up in the app's bundle and
+# KroutonL10n.tr in the resource bundle, so both get the .lproj folders.
 COPIED_BUNDLE="$CONTENTS_DIR/Resources/$(basename "$RESOURCE_BUNDLE")"
 BUNDLE_RESOURCES="$COPIED_BUNDLE"
 if [ -d "$COPIED_BUNDLE/Contents/Resources" ]; then BUNDLE_RESOURCES="$COPIED_BUNDLE/Contents/Resources"; fi
-STRINGS_DIR="$(mktemp -d)"
-if xcrun xcstringstool compile "Sources/KroutonApp/Resources/Localizable.xcstrings" --output-directory "$STRINGS_DIR"; then
-  for lproj in "$STRINGS_DIR"/*.lproj; do
-    [ -d "$lproj" ] || continue
-    cp -R "$lproj" "$CONTENTS_DIR/Resources/"
-    cp -R "$lproj" "$BUNDLE_RESOURCES/"
-  done
-  echo "Localizations: $(cd "$STRINGS_DIR" && ls -d *.lproj | tr '\n' ' ')"
+BUILT_LPROJS="$(find "$BUNDLE_RESOURCES" -maxdepth 1 -type d -name '*.lproj' | sort)"
+if [ -n "$BUILT_LPROJS" ]; then
+  echo "The build compiled the String Catalog: $(echo "$BUILT_LPROJS" | xargs -n 1 basename | tr '\n' ' ')"
+  while IFS= read -r lproj; do cp -R "$lproj" "$CONTENTS_DIR/Resources/"; done <<< "$BUILT_LPROJS"
 else
-  echo "warning: xcstringstool isn't available (it comes with Xcode); the app will be in English only" >&2
+  STRINGS_DIR="$(mktemp -d)"
+  if xcrun xcstringstool compile "Sources/KroutonApp/Resources/Localizable.xcstrings" --output-directory "$STRINGS_DIR"; then
+    for lproj in "$STRINGS_DIR"/*.lproj; do
+      [ -d "$lproj" ] || continue
+      cp -R "$lproj" "$CONTENTS_DIR/Resources/"
+      cp -R "$lproj" "$BUNDLE_RESOURCES/"
+    done
+    echo "Localizations (xcstringstool): $(cd "$STRINGS_DIR" && ls -d *.lproj | tr '\n' ' ')"
+  else
+    echo "warning: xcstringstool isn't available (it comes with Xcode); the app will be in English only" >&2
+  fi
+  rm -rf "$STRINGS_DIR"
 fi
-rm -rf "$STRINGS_DIR"
 
 echo "=== 3. Signing ==="
 DEV_ID_CERT="$(security find-identity -v -p codesigning 2>/dev/null | grep "Developer ID Application" | grep "$TEAM_ID" | head -n 1 | awk -F '"' '{print $2}' || true)"

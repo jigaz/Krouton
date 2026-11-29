@@ -10,7 +10,7 @@ extension SettingsWindowView {
         VStack(alignment: .leading, spacing: 18) {
             settingsCard(title: "Disc Image Depot — Sections from depot.krouton.app") {
                 if store.depotChannels.isEmpty {
-                    Text(store.depotFeedStatus ?? "The depot list hasn't loaded yet.")
+                    Text(verbatim: store.depotFeedStatus ?? KroutonL10n.tr("The depot list hasn't loaded yet."))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -23,13 +23,13 @@ extension SettingsWindowView {
                                 .frame(width: 24)
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 8) {
-                                    Text(channel.name)
+                                    Text(verbatim: channel.name)
                                         .font(.system(size: 13, weight: .semibold))
                                     Text("• \(channel.itemCount) Images")
                                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                         .foregroundStyle(store.activeAccent)
                                 }
-                                Text(channel.description)
+                                Text(verbatim: channel.description)
                                     .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                             }
@@ -60,7 +60,7 @@ extension SettingsWindowView {
                         Task { await store.refreshDepotFeed() }
                     }
                 }
-                Text(store.depotFeedGenerated.map { "List last checked by the depot on \($0)." } ?? "")
+                Text(verbatim: store.depotFeedGenerated.map { String(format: KroutonL10n.tr("List last checked by the depot on %@."), "\($0)") } ?? "")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -116,7 +116,7 @@ extension SettingsWindowView {
                                 store.namingTokens.remove(at: idx)
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text(tok)
+                                    Text(verbatim: tok)
                                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                     Image(systemName: "xmark.circle.fill")
                                         .font(.system(size: 10))

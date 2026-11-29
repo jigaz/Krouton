@@ -45,7 +45,7 @@ extension StateStore {
         let built: URL?
         if let sole {
             built = sole
-        } else if activeBurnSupport == .bluRayVideo, case .success(let root) = bluRayVideoRoot() {
+        } else if activeBurnSupport == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
             do {
                 built = try await buildBluRayImage(root: root)
             } catch {
@@ -66,7 +66,8 @@ extension StateStore {
         }
         defer { if sole == nil { try? FileManager.default.removeItem(at: image.deletingLastPathComponent()) } }
         let bytes = (try? FileManager.default.attributesOfItem(atPath: image.path)[.size] as? Int64) ?? 0
-        let options = SpoolBurnOptions(speed: Int(target.speedOrCodec.prefix { $0.isNumber }) ?? 0,
+        // A Krouton Server card shows no speed, so the server's drive burns at its own maximum.
+        let options = SpoolBurnOptions(speed: 0,
                                        verify: target.verifyAfterBurn, simulate: target.simulationMode, eject: true)
         let outcome: SpoolRemoteBurnOutcome = await SpoolRemoteNodeClient.shared.burnImage(
             at: image, label: discVolumeTitle, serverID: target.hardwareOrPath, driveID: target.targetDriveID,
@@ -91,7 +92,7 @@ extension StateStore {
     private func runNetworkFolderBurn(_ target: DestinationCard, driveController: DriveController, started: Date) async {
         let tree = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonNetworkFolder_\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tree) }
-        guard let entries = dvdVideoItems(stagedFiles) else {
+        guard let entries = await dvdVideoItems(stagedFiles) else {
             driveController.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc",
                                                           summary: "Add the folder that holds VIDEO_TS (or VIDEO_TS and AUDIO_TS themselves).",
                                                           server: "", drive: "", bytes: 0, started: started)
@@ -104,7 +105,8 @@ extension StateStore {
             return
         }
         let bytes = stagedFiles.reduce(0) { $0 + $1.byteSize }
-        let options = SpoolBurnOptions(speed: Int(target.speedOrCodec.prefix { $0.isNumber }) ?? 0,
+        // A Krouton Server card shows no speed, so the server's drive burns at its own maximum.
+        let options = SpoolBurnOptions(speed: 0,
                                        verify: target.verifyAfterBurn, simulate: target.simulationMode, eject: true)
         let outcome = await SpoolRemoteNodeClient.shared.burnFolder(
             at: tree, label: discVolumeTitle, serverID: target.hardwareOrPath, driveID: target.targetDriveID,

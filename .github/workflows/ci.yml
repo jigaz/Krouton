@@ -138,6 +138,37 @@ jobs:
           # The library's intents, not only the host's, made it into the metadata.
           grep -rlq KroutonEjectIntent $(cat intents.txt)
 
+  bundle-app:
+    # The release app, built by Scripts/bundle-app.sh with the default build system (Swift
+    # Build) instead of --build-system native (dev-notes/open-questions.md #12). Checks that the
+    # String Catalog ends up as .lproj folders in the app and in its resource bundle, and says in
+    # the summary whether the build compiled them or the script's xcstringstool step did.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode 27.2 and Swift 6.4
+        run: Scripts/ci-select-xcode.sh 27.2
+      - name: Build Krouton.app
+        shell: bash
+        run: ./Scripts/bundle-app.sh 2>&1 | tee bundle.log
+      - name: The app and its resource bundle have the .lproj folders
+        shell: bash
+        run: |
+          app="dist/macos-$(uname -m)/Krouton.app"
+          bundle=$(find "$app/Contents/Resources" -maxdepth 1 -type d -iname 'krouton_KroutonApp.bundle' | head -n 1)
+          test -n "$bundle"
+          resources="$bundle"
+          if [ -d "$bundle/Contents/Resources" ]; then resources="$bundle/Contents/Resources"; fi
+          echo "Resource bundle:"; ls "$resources"
+          if grep -q "The build compiled the String Catalog" bundle.log; then
+            echo "The default build system compiled the String Catalog into .lproj folders itself." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The default build system left the String Catalog uncompiled; bundle-app.sh compiled it with xcstringstool." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          test -f "$resources/zh-Hans.lproj/Localizable.strings"
+          test -f "$app/Contents/Resources/zh-Hans.lproj/Localizable.strings"
+          ls -d "$resources"/*.lproj | xargs -n 1 basename | tr '\n' ' ' | tee -a "$GITHUB_STEP_SUMMARY"
+
   unused-code:
     # A report, not a gate: Periphery lists declarations nothing uses, from the compiler's index.
     runs-on: xcode-27

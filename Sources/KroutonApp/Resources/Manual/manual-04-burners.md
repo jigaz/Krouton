@@ -6,7 +6,7 @@ The right-hand column lists where the disc goes. Each destination is a card. **F
 
 A burner card has:
 
-- **Speed**. The fastest speed isn't always best. On cheap media, or for discs meant for old players, half the rated speed often gives fewer errors.
+- **Speed**, from the speeds the drive offers for the disc in it. The fastest speed isn't always best. On cheap media, or for discs meant for old players, half the rated speed often gives fewer errors. When the drive doesn't offer the chosen speed for the disc in it (a different kind of blank, say), the card shows **Max** and burns at the drive's safe maximum. A **Krouton Server** card has no speed setting: the server's drive burns at its own maximum.
 - **Verify**, which reads the disc back after burning and compares it with what was written. Leave it on unless you are short of time.
 - **Simulate Burn**, which runs the whole burn with the laser at reading power. Use it to test a new drive or a new kind of blank without wasting one. Not every drive supports it.
 - **Copies**, from 1 to 99.
@@ -14,10 +14,10 @@ A burner card has:
 
 Cards that don't burn:
 
-- **Audio Rip**, under **Rip Audio CD**, rips the CD in the drive into the folder shown, one folder per album, as FLAC, Apple Lossless, WAV or AIFF; pick the format on the card. **Add Output** adds a card for another format, so one rip can make both FLAC and Apple Lossless files.
+- **Audio Rip**, under **Rip Audio CD**, rips the CD in the drive into the folder shown, one folder per album, as FLAC, Apple Lossless, WAV or AIFF; pick the format on the card, and click **Choose…** to save into another folder. Until you choose one, the folder follows the format (Music › Krouton Rips › FLAC, for example). **Add Output** adds a card for another format, so one rip can make both FLAC and Apple Lossless files.
 - **Video Extract**, under **Extract Video Disc**, reminds you that titles are chosen and extracted in the workspace.
-- **Label Print Sheet** saves the label as a PNG and a PDF, and **Vector PDF Label** as a PDF only, into the folder shown on the card (Downloads for a new card), named after the disc title.
-- A **Disc Image File** card saves the disc you're burning. To save the disc in the drive as an .iso, use **Duplicate Disc** in Copy.
+- **Label Print Sheet** saves the label as a PNG and a PDF, and **Vector PDF Label** as a PDF only, into the folder shown on the card (Downloads for a new card; **Choose…** picks another), named after the disc title.
+- A **Disc Image File** card saves the disc you're burning. Under **Duplicate Disc** and **Rescue a Damaged Disc** in Copy, it instead copies the disc in the drive sector by sector into an .iso at the card's path, as Duplicate Disc does, with the rescue engine's map file beside it. **Abort** stops the copy after the current read; run the card again with the same path to carry on.
 
 ## Several burners at once
 

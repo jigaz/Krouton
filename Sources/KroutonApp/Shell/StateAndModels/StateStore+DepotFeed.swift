@@ -14,17 +14,24 @@ extension StateStore {
         return support.appendingPathComponent("app.krouton/depot-feed.json")
     }
 
-    /// Shows the cached (or bundled) feed at once, then fetches the current one in the background.
+    /// Shows the cached (or bundled) feed as soon as it is read (off the main actor), then
+    /// fetches the current one.
     func loadDepotFeed() {
         let bundled = Bundle.main.url(forResource: "depot-snapshot", withExtension: "json")
             ?? Bundle.module.url(forResource: "depot-snapshot", withExtension: "json")
-        for candidate in [Self.depotFeedCacheURL, bundled].compactMap({ $0 }) {
-            if let data = try? Data(contentsOf: candidate), let feed = try? DepotFeed.decode(data) {
-                applyDepotFeed(feed)
-                break
-            }
+        let candidates = [Self.depotFeedCacheURL, bundled].compactMap { $0 }
+        Task { @MainActor in
+            let saved = await Task.detached(priority: .utility) { () -> DepotFeedRead? in
+                for candidate in candidates {
+                    if let data = try? Data(contentsOf: candidate), let feed = try? DepotFeed.decode(data) {
+                        return DepotFeedRead(feed: feed)
+                    }
+                }
+                return nil
+            }.value
+            if let saved { applyDepotFeed(saved) }
+            await refreshDepotFeed()
         }
-        Task { await refreshDepotFeed() }
     }
 
     func refreshDepotFeed() async {
@@ -38,17 +45,23 @@ extension StateStore {
                 self.depotFeedStatus = "The depot didn't answer. Showing the list from \(self.depotFeedGenerated ?? "an earlier visit")."
                 return
             }
-            let feed = try DepotFeed.decode(data)
-            applyDepotFeed(feed)
-            try? FileManager.default.createDirectory(at: Self.depotFeedCacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: Self.depotFeedCacheURL, options: .atomic)
+            // Decoded, checked against the image cache and saved for next time, off the main actor.
+            let cacheURL = Self.depotFeedCacheURL
+            let read = try await Task.detached(priority: .utility) { () throws -> DepotFeedRead in
+                let feed = try DepotFeed.decode(data)
+                try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? data.write(to: cacheURL, options: .atomic)
+                return DepotFeedRead(feed: feed)
+            }.value
+            applyDepotFeed(read)
             self.depotFeedStatus = nil
         } catch {
             self.depotFeedStatus = "Couldn't update the depot list: \(error.localizedDescription)"
         }
     }
 
-    func applyDepotFeed(_ feed: DepotFeed) {
+    func applyDepotFeed(_ read: DepotFeedRead) {
+        let feed = read.feed
         let enabled = Dictionary(self.depotChannels.map { ($0.id, $0.isEnabled) }, uniquingKeysWith: { first, _ in first })
         self.depotChannels = feed.channels.map { channel in
             DepotFeedSubscription(
@@ -60,8 +73,7 @@ extension StateStore {
         let symbols = Dictionary(self.depotChannels.map { ($0.id, $0.sfSymbol) }, uniquingKeysWith: { first, _ in first })
         let searchResults = self.depotItems.filter { $0.feed == nil }
         self.depotItems = feed.items.map { item in
-            let cached = DepotDownloader.imageURL(for: item).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-            return item.catalogItem(channelSymbols: symbols, isDownloaded: cached)
+            item.catalogItem(channelSymbols: symbols, isDownloaded: read.downloadedItemIDs.contains(item.id))
         } + searchResults
         self.depotFeedGenerated = feed.generated.map { String($0.prefix(10)) }
     }
@@ -98,7 +110,7 @@ extension StateStore {
                 }.value
                 self.depotDownloadProgress.removeValue(forKey: id)
                 if let index = self.depotItems.firstIndex(where: { $0.id == id }) { self.depotItems[index].isDownloaded = true }
-                stageDepotImage(imageURL, for: item, jumpToInspector: jumpToInspector)
+                await stageDepotImage(imageURL, for: item, jumpToInspector: jumpToInspector)
                 NotificationPoster.shared.dispatchEvent(
                     id: "depot", title: "Depot Download Checked",
                     subtitle: "\(item.title) matched its SHA-256 and is on the deck.", store: self)
@@ -109,16 +121,24 @@ extension StateStore {
         }
     }
 
-    /// Puts a finished disc image on the deck and opens Burn Disc Image.
+    /// Puts a finished disc image on the deck and opens Burn Disc Image. The image is read off
+    /// the main actor, after any files still being added.
     func stageImageForBurning(_ url: URL) {
-        stagedFiles = [DriveController.inspectFileOrFolder(url: url)]
-        self.leaveDiscOpenForMoreSessions = false
-        selectedCategory = .burn
-        selectedTaskID = "image-burn"
+        let previous = stagingTask
+        stagingTask = Task { @MainActor [weak self] in
+            if let previous { await previous.value }
+            let entry = await StateStore.inspectedOffMain(url)
+            guard let self else { return }
+            self.stagedFiles = [entry]
+            self.leaveDiscOpenForMoreSessions = false
+            self.selectedCategory = .burn
+            self.selectedTaskID = "image-burn"
+        }
     }
 
-    private func stageDepotImage(_ url: URL, for item: DepotCatalogItem, jumpToInspector: Bool) {
-        stagedFiles = [DriveController.inspectFileOrFolder(url: url)]
+    private func stageDepotImage(_ url: URL, for item: DepotCatalogItem, jumpToInspector: Bool) async {
+        let entry = await Self.inspectedOffMain(url)
+        stagedFiles = [entry]
         self.stagedDepotItemID = item.id
         self.leaveDiscOpenForMoreSessions = item.feed?.burn?.leaveOpen ?? false
         discVolumeTitle = String(item.id.uppercased().replacingOccurrences(of: "-", with: "_")
@@ -131,24 +151,45 @@ extension StateStore {
 
     private func downloadInternetArchiveResult(_ item: DepotCatalogItem, jumpToInspector: Bool) {
         let folder = DepotDownloader.cacheDirectory
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = folder.appendingPathComponent(item.id + ".iso")
-        if FileManager.default.fileExists(atPath: target.path) {
-            stageDepotImage(target, for: item, jumpToInspector: jumpToInspector)
-            return
-        }
         if self.depotDownloadProgress[item.id] != nil { return }
         self.depotDownloadProgress[item.id] = 0.05
         Task { @MainActor in
+            let cached = await Task.detached(priority: .userInitiated) { () -> Bool in
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                return FileManager.default.fileExists(atPath: target.path)
+            }.value
+            if cached {
+                self.depotDownloadProgress.removeValue(forKey: item.id)
+                await stageDepotImage(target, for: item, jumpToInspector: jumpToInspector)
+                return
+            }
             do {
                 try await Self.materializeDepotImageToCache(item: item, destinationURL: target)
                 self.depotDownloadProgress.removeValue(forKey: item.id)
-                stageDepotImage(target, for: item, jumpToInspector: jumpToInspector)
+                await stageDepotImage(target, for: item, jumpToInspector: jumpToInspector)
                 rejectedDropNotice = "\(item.title) came from an Internet Archive search, so it has no checksum to confirm it against."
             } catch {
                 self.depotDownloadProgress.removeValue(forKey: item.id)
                 rejectedDropNotice = "Couldn't get \(item.title): \(error.localizedDescription)"
             }
         }
+    }
+}
+
+// MARK: - A Feed as Read From Disk
+
+/// A depot feed, and which of its items' images are already in the cache: read together off the
+/// main actor, so showing the list doesn't check the disk once per item.
+struct DepotFeedRead: Sendable {
+    let feed: DepotFeed
+    let downloadedItemIDs: Set<String>
+
+    /// Reads the cache for `feed`. Checks the disk, so call it off the main actor.
+    init(feed: DepotFeed) {
+        self.feed = feed
+        self.downloadedItemIDs = Set(feed.items.compactMap { item in
+            DepotDownloader.imageURL(for: item).flatMap { FileManager.default.fileExists(atPath: $0.path) ? item.id : nil }
+        })
     }
 }

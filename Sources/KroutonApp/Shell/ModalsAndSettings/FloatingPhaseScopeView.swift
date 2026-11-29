@@ -42,7 +42,7 @@ struct FloatingPhaseScopeView: View {
                     isBlank: drive?.isMediaBlank ?? false
                 )
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(telemetry.driveName).font(.system(size: 14, weight: .bold))
+                    Text(verbatim: telemetry.driveName).font(.system(size: 14, weight: .bold))
                     Text("\(telemetry.phaseTitle) • LBA \(telemetry.currentSectorLBA) / \(telemetry.totalSectorsLBA) • Elapsed \(formatMMSS(elapsedSec)), \(formatMMSS(remainingSec)) left")
                         .font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                 }

@@ -125,12 +125,9 @@ struct KroutonPlanMultiDiscSpanIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let entries: [StagedFileEntry] = filePaths.compactMap { raw in
-            let path = (raw as NSString).expandingTildeInPath
-            let url = URL(fileURLWithPath: path)
-            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-            return DriveController.inspectFileOrFolder(url: url)
-        }
+        // Folders are walked off the main actor.
+        let urls = filePaths.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
+        let entries = await StateStore.inspectedOffMain(existing: urls)
         let medium = targetDiscSize.spanningMedium
         let plan = DiscPlanner<StagedFileEntry>(dataMedium: medium).plan(entries)
         let totalBytes = entries.reduce(Int64(0)) { $0 + $1.byteSize }

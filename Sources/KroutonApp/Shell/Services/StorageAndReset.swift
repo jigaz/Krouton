@@ -219,15 +219,6 @@ extension StateStore {
 
     /// One disc burner card: the queue a new workspace starts with.
     nonisolated static var defaultDestinationQueue: [DestinationCard] {
-        [
-            DestinationCard(
-                kind: .physicalBurner,
-                hardwareOrPath: "",
-                speedOrCodec: "Max Safe (Auto)",
-                simulationMode: false,
-                verifyAfterBurn: true,
-                compressAfterCreation: false
-            )
-        ]
+        [.physicalBurner()]
     }
 }

@@ -41,7 +41,7 @@ extension DiscLabelWorkspaceView {
 
             // 1. BLUR
             adjustmentSliderRow(
-                title: "Blur",
+                title: KroutonL10n.tr("Blur"),
                 valueText: String(format: "%.1f px", store.labelBgAdjustments.blurRadius),
                 value: Bindable(store).labelBgAdjustments.blurRadius,
                 range: 0.0...35.0,
@@ -52,7 +52,7 @@ extension DiscLabelWorkspaceView {
 
             // 2. BRIGHTNESS & CONTRAST
             adjustmentSliderRow(
-                title: "Brightness",
+                title: KroutonL10n.tr("Brightness"),
                 valueText: String(format: "%+.0f%%", store.labelBgAdjustments.brightness * 200.0),
                 value: Bindable(store).labelBgAdjustments.brightness,
                 range: -0.45...0.45,
@@ -60,7 +60,7 @@ extension DiscLabelWorkspaceView {
             )
 
             adjustmentSliderRow(
-                title: "Contrast",
+                title: KroutonL10n.tr("Contrast"),
                 valueText: String(format: "%.2f×", store.labelBgAdjustments.contrast),
                 value: Bindable(store).labelBgAdjustments.contrast,
                 range: 0.50...1.80,
@@ -71,7 +71,7 @@ extension DiscLabelWorkspaceView {
 
             // 3. HUE & SATURATION
             adjustmentSliderRow(
-                title: "Hue Shift",
+                title: KroutonL10n.tr("Hue Shift"),
                 valueText: String(format: "%+.0f°", store.labelBgAdjustments.hueDegrees),
                 value: Bindable(store).labelBgAdjustments.hueDegrees,
                 range: -180.0...180.0,
@@ -79,7 +79,7 @@ extension DiscLabelWorkspaceView {
             )
 
             adjustmentSliderRow(
-                title: "Saturation",
+                title: KroutonL10n.tr("Saturation"),
                 valueText: String(format: "%.2f×", store.labelBgAdjustments.saturation),
                 value: Bindable(store).labelBgAdjustments.saturation,
                 range: 0.0...2.0,
@@ -123,7 +123,7 @@ extension DiscLabelWorkspaceView {
     ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(title)
+                Text(verbatim: title)
                     .font(.caption2.bold())
                     .foregroundStyle(.secondary)
                 Spacer()

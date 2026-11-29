@@ -25,7 +25,12 @@ extension DestinationCardView {
         }()
 
         let activeCardDriveID = (item.kind == .networkBurner) ? "network-spool-drive" : (cardDrive?.id ?? "")
-        let validSpeeds = cardDrive?.availableWriteSpeeds ?? ["Max Safe (Auto)"]
+        // The speeds the card's drive offers for the disc in it. The card shows the speed it will
+        // burn at: a chosen speed the drive doesn't offer now reads as the maximum, here and in
+        // the burn (`runPhysicalBurn`).
+        let driveSpeedLabels = cardDrive?.availableWriteSpeeds ?? []
+        let offeredSpeeds = BurnSpeed.offered(byDriveLabels: driveSpeedLabels)
+        let activeSpeed = item.burnSpeed.offered(byDriveLabels: driveSpeedLabels)
 
         VStack(alignment: .leading, spacing: 10) {
                 if driveController.availableDrives.isEmpty {
@@ -53,14 +58,14 @@ extension DestinationCardView {
                             } label: {
                                 HStack {
                                     if d.id == activeCardDriveID { Image(systemName: "checkmark") }
-                                    Text(isTakenByOther ? "\(d.displayName) — In Use" : d.displayName)
+                                    Text(verbatim: isTakenByOther ? String(format: KroutonL10n.tr("%@ — In Use"), d.displayName) : d.displayName)
                                 }
                             }
                             .disabled(isTakenByOther)
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(cardDrive?.displayName ?? "Select Optical Burner")
+                            Text(verbatim: cardDrive?.displayName ?? KroutonL10n.tr("Select Optical Burner"))
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
@@ -88,7 +93,7 @@ extension DestinationCardView {
                                     Circle()
                                         .fill(activeDrive.isMediaPresent ? store.uiSecondaryAccent : Color.secondary)
                                         .frame(width: 6, height: 6)
-                                    Text(activeDrive.statusBadgeText)
+                                    Text(verbatim: activeDrive.statusBadgeText)
                                         .font(.system(size: 10, weight: .semibold))
                                         .lineLimit(1)
                                     Image(systemName: "info.circle")
@@ -113,14 +118,12 @@ extension DestinationCardView {
                 }
 
                 // Adaptive Single-Row / Two-Row: Speed ('Max') + Sim + Verify + Copies ('1x')
-                let activeSpd = validSpeeds.contains(item.speedOrCodec) ? item.speedOrCodec : "Max Safe (Auto)"
-                let shortSpd = activeSpd.hasPrefix("Max") ? "Max" : (activeSpd.components(separatedBy: " ").first ?? activeSpd)
 
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 4) {
-                        speedPickerMenu(cardID: cardID, validSpeeds: validSpeeds, activeSpd: activeSpd, shortSpd: shortSpd).fixedSize()
+                        speedPickerMenu(cardID: cardID, offeredSpeeds: offeredSpeeds, activeSpeed: activeSpeed).fixedSize()
                         Spacer(minLength: 2)
-                        simCheckboxToggle(cardID: cardID, label: isRightQueueCompact ? "Sim" : KroutonL10n.tr("Simulate")).fixedSize()
+                        simCheckboxToggle(cardID: cardID, label: isRightQueueCompact ? KroutonL10n.tr("Sim") : KroutonL10n.tr("Simulate")).fixedSize()
                         Spacer(minLength: 2)
                         verifyCheckboxToggle(cardID: cardID).fixedSize()
                         Spacer(minLength: 2)
@@ -128,12 +131,12 @@ extension DestinationCardView {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
-                            speedPickerMenu(cardID: cardID, validSpeeds: validSpeeds, activeSpd: activeSpd, shortSpd: shortSpd)
+                            speedPickerMenu(cardID: cardID, offeredSpeeds: offeredSpeeds, activeSpeed: activeSpeed)
                             Spacer(minLength: 4)
                             copiesStepperView(cardID: cardID)
                         }
                         HStack(spacing: 10) {
-                            simCheckboxToggle(cardID: cardID, label: "Sim")
+                            simCheckboxToggle(cardID: cardID, label: KroutonL10n.tr("Sim"))
                             verifyCheckboxToggle(cardID: cardID)
                             Spacer(minLength: 0)
                         }
@@ -189,7 +192,7 @@ extension DestinationCardView {
                         HStack(spacing: 6) {
                             Image(systemName: batchSt.countdownSecondsRemaining != nil ? "timer" : "opticaldisc.fill")
                                 .foregroundStyle(batchSt.countdownSecondsRemaining != nil ? .orange : store.uiSecondaryAccent)
-                            Text(batchSt.statusMessage)
+                            Text(verbatim: batchSt.statusMessage)
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .foregroundStyle(.primary)
                                 .lineLimit(2)

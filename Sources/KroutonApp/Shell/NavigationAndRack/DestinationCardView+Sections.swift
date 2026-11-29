@@ -62,17 +62,14 @@ extension DestinationCardView {
                                         qItem.hardwareOrPath = spoolClient.pairedServers.first?.nodeID ?? ""
                                     }
                                 case .discImage:
-                                    let imgTarget = store.defaultDiscImageTarget
                                     qItem.targetDriveID = ""
-                                    qItem.hardwareOrPath = imgTarget.path
-                                    qItem.speedOrCodec = imgTarget.description
+                                    qItem.hardwareOrPath = store.defaultDiscImagePath
                                 case .audioRip:
                                     qItem.becomeAudioRip()
                                 case .videoExtract, .discPrinter, .pdfVector:
                                     let preset = kind == .videoExtract ? DestinationCard.videoExtract() : DestinationCard.label(kind)
                                     qItem.targetDriveID = ""
                                     qItem.hardwareOrPath = preset.hardwareOrPath
-                                    qItem.speedOrCodec = preset.speedOrCodec
                                 }
                             }
                             store.reconcileUniqueDriveAssignments(driveController: driveController)
@@ -80,9 +77,9 @@ extension DestinationCardView {
                             HStack {
                                 if item.kind == kind { Image(systemName: "checkmark") }
                                 Text(
-                                    kind == .physicalBurner
+                                    verbatim: kind == .physicalBurner
                                         ? (isUSBAlreadyExhausted ? KroutonL10n.tr("USB Burner — In Use") : KroutonL10n.tr("USB Burner"))
-                                        : KroutonL10n.tr(kind.title)
+                                        : kind.title
                                 )
                             }
                         }
@@ -93,7 +90,7 @@ extension DestinationCardView {
                         Image(systemName: item.kind.sfSymbol)
                             .foregroundStyle(store.uiSecondaryAccent)
                         Text(
-                            isRightQueueCompact ? item.kind.compactBadgeTitle : (item.kind == .physicalBurner ? KroutonL10n.tr("USB Burner") : KroutonL10n.tr(item.kind.title))
+                            verbatim: isRightQueueCompact ? item.kind.compactBadgeTitle : (item.kind == .physicalBurner ? KroutonL10n.tr("USB Burner") : item.kind.title)
                         )
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.primary)

@@ -80,7 +80,7 @@ struct DiscImageInspectorWorkspaceView: View {
                         HStack(spacing: 10) {
                             Image(systemName: "opticaldisc.fill").font(.title2).foregroundStyle(store.activeAccent)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.name).font(.headline)
+                                Text(verbatim: entry.name).font(.headline)
                                 Text("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)))")
                                     .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                             }
@@ -124,10 +124,10 @@ struct DiscImageInspectorWorkspaceView: View {
                         if let report = inspectionReport {
                             HStack(spacing: 8) {
                                 depotBadge(report.classification.detectedFilesystems.joined(separator: " + "), color: store.activeAccent)
-                                depotBadge(report.classification.isBootable ? "BOOTABLE: \(report.classification.bootStandard)" : report.classification.bootStandard,
+                                depotBadge(report.classification.isBootable ? String(format: KroutonL10n.tr("BOOTABLE: %@"), report.classification.bootStandard) : report.classification.bootStandard,
                                            color: report.classification.isBootable ? .green : .secondary)
-                                depotBadge("Target: \(report.classification.recommendedMediaBadge)", color: .blue)
-                                depotBadge("\(report.classification.totalSectors2048) Sectors (2048B)", color: .secondary)
+                                depotBadge(String(format: KroutonL10n.tr("Target: %@"), report.classification.recommendedMediaBadge), color: .blue)
+                                depotBadge(String(format: KroutonL10n.tr("%lld Sectors (2048B)"), report.classification.totalSectors2048), color: .secondary)
                                 Spacer()
                             }
 
@@ -137,11 +137,11 @@ struct DiscImageInspectorWorkspaceView: View {
                                         .font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
                                     ForEach(report.cueTracks) { trk in
                                         HStack(spacing: 10) {
-                                            Text(String(format: "Track %02d", trk.trackNumber))
+                                            Text(verbatim: String(format: KroutonL10n.tr("Track %02d"), trk.trackNumber))
                                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                            Text(trk.mode.rawValue)
+                                            Text(verbatim: trk.mode.rawValue) // A cue sheet keyword (MODE1/2352, AUDIO), the same in every language.
                                                 .font(.system(size: 10, design: .monospaced)).foregroundStyle(store.activeAccent)
-                                            Text(trk.title).font(.caption).lineLimit(1)
+                                            Text(verbatim: trk.title).font(.caption).lineLimit(1)
                                             Spacer()
                                             Text("INDEX 01 LBA \(trk.index01LBA)")
                                                 .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
@@ -188,7 +188,7 @@ struct DiscImageInspectorWorkspaceView: View {
                             let rows = SectorInspector.readSectorHexDump(url: dumpURL, lba: inspectedImageLBA)
                             let unavailable = SectorInspector.sectorDumpUnavailableReason(url: dumpURL, lba: inspectedImageLBA)
                                 ?? "Nothing could be read at LBA \(inspectedImageLBA)."
-                            Text(rows.isEmpty ? unavailable : rows.map { "\($0.offsetHex)  \($0.hexBytes)  |\($0.asciiText)|" }.joined(separator: "\n"))
+                            Text(verbatim: rows.isEmpty ? unavailable : rows.map { "\($0.offsetHex)  \($0.hexBytes)  |\($0.asciiText)|" }.joined(separator: "\n"))
                                 .font(.system(size: 10.5, design: .monospaced))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(10)
@@ -205,8 +205,8 @@ struct DiscImageInspectorWorkspaceView: View {
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: "opticaldisc.fill",
-                        headline: "Drop .ISO, .BIN/.CUE, .DMG, .CDR, or .IMG Disc Images into the Depot",
-                        subtitle: "Classify ISO-9660/UDF/El Torito bootability, parse .CUE tracks, convert .BIN/.DMG/.ISO, mount in Finder, and inspect 2,048B/2,352B LBA sectors."
+                        headline: KroutonL10n.tr("Drop .ISO, .BIN/.CUE, .DMG, .CDR, or .IMG Disc Images into the Depot"),
+                        subtitle: KroutonL10n.tr("Classify ISO-9660/UDF/El Torito bootability, parse .CUE tracks, convert .BIN/.DMG/.ISO, mount in Finder, and inspect 2,048B/2,352B LBA sectors.")
                     )
                 }
             }
@@ -226,7 +226,7 @@ struct DiscImageInspectorWorkspaceView: View {
     }
 
     private func depotBadge(_ text: String, color: Color) -> some View {
-        Text(text)
+        Text(verbatim: text)
             .font(.system(size: 9.5, weight: .bold, design: .monospaced))
             .padding(.horizontal, 7)
             .padding(.vertical, 3)

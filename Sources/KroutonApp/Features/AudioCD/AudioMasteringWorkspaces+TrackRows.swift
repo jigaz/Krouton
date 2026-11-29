@@ -79,7 +79,7 @@ extension RedBookAudioWorkspaceView {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary.opacity(0.8))
-                Text(String(format: "%02d", trackNum))
+                Text(verbatim: String(format: "%02d", trackNum))
                     .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
                     .foregroundStyle(isSelected ? store.activeAccent : .primary)
             }
@@ -110,7 +110,7 @@ extension RedBookAudioWorkspaceView {
                         controller.commitTransition(tr.switched(to: .crossfade), after: track.id, actionName: "Set Crossfade")
                     }
                 } label: {
-                    Text(tr.isCrossfading ? String(format: "%.1fs X", tr.overlapSeconds) : String(format: "%.0f sec", tr.preGapSeconds))
+                    Text(verbatim: tr.isCrossfading ? String(format: KroutonL10n.tr("%.1fs X"), tr.overlapSeconds) : String(format: KroutonL10n.tr("%.0f sec"), tr.preGapSeconds))
                         .kroutonReadout()
                 }
                 .menuStyle(.borderlessButton)
@@ -130,7 +130,7 @@ extension RedBookAudioWorkspaceView {
                     }
                 }
                 if case .failed(let reason)? = state {
-                    Text(reason)
+                    Text(verbatim: reason)
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(.red)
                         .lineLimit(1)
@@ -144,7 +144,7 @@ extension RedBookAudioWorkspaceView {
             // 6. Analysed Red Book Length (MM:SS:FF)
             Group {
                 if let frames = track.frameCount {
-                    Text(RedBookAudio.formatFramesToMMSSFF(frames))
+                    Text(verbatim: RedBookAudio.formatFramesToMMSSFF(frames))
                         .kroutonReadout(emphasised: true)
                 } else if case .failed? = state {
                     Text("Unreadable").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.red)
@@ -166,7 +166,7 @@ extension RedBookAudioWorkspaceView {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(tr.isCrossfading ? String(format: "%.1fs X-Fade", tr.overlapSeconds) : (tr.preGapSeconds <= 0.01 ? "Gapless" : String(format: "%.1fs Gap", tr.preGapSeconds)))
+                        Text(verbatim: tr.isCrossfading ? String(format: KroutonL10n.tr("%.1fs X-Fade"), tr.overlapSeconds) : (tr.preGapSeconds <= 0.01 ? KroutonL10n.tr("Gapless") : String(format: KroutonL10n.tr("%.1fs Gap"), tr.preGapSeconds)))
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
                     }
                 }

@@ -38,10 +38,10 @@ struct RedBookAudioWorkspaceView: View {
 
     var deckHeaderTitle: String {
         switch spec.id {
-        case "cd-extra": return "BLUE BOOK 2-SESSION AUDIO + DATA DECK"
-        case "dts-cd": return "IEC 61937 5.1 DTS-CD SURROUND MASTERING DECK"
-        case "dvd-audio": return "DVD-AUDIO HIGH-RESOLUTION MASTERING DECK (24-BIT / 192 kHz MLP)"
-        default: return "RED BOOK AUDIO CD & CD-TEXT MASTERING DECK (44.1 kHz / 16-BIT PCM)"
+        case "cd-extra": return KroutonL10n.tr("BLUE BOOK 2-SESSION AUDIO + DATA DECK")
+        case "dts-cd": return KroutonL10n.tr("IEC 61937 5.1 DTS-CD SURROUND MASTERING DECK")
+        case "dvd-audio": return KroutonL10n.tr("DVD-AUDIO HIGH-RESOLUTION MASTERING DECK (24-BIT / 192 kHz MLP)")
+        default: return KroutonL10n.tr("RED BOOK AUDIO CD & CD-TEXT MASTERING DECK (44.1 kHz / 16-BIT PCM)")
         }
     }
 
@@ -129,7 +129,7 @@ struct RedBookAudioWorkspaceView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: spec.sfSymbol).foregroundStyle(store.activeAccent)
-                    Text(deckHeaderTitle)
+                    Text(verbatim: deckHeaderTitle)
                         .font(.system(size: 10, weight: .heavy, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -211,8 +211,8 @@ struct RedBookAudioWorkspaceView: View {
                     store: store,
                     isDropTargeted: isDropTargeted,
                     sfSymbol: spec.sfSymbol,
-                    headline: "Drop Audio Tracks or Album Folders (.WAV, .FLAC, .AIFF, .M4A, .MP3)",
-                    subtitle: "Folders and nested album subfolders are unpacked in alphabetical order with off-main-actor analysis."
+                    headline: KroutonL10n.tr("Drop Audio Tracks or Album Folders (.WAV, .FLAC, .AIFF, .M4A, .MP3)"),
+                    subtitle: KroutonL10n.tr("Folders and nested album subfolders are unpacked in alphabetical order with off-main-actor analysis.")
                 )
             } else {
                 VStack(spacing: 0) {

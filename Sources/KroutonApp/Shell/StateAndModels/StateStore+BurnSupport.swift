@@ -19,8 +19,9 @@ extension StateStore {
         selectedCategory == .burn ? activeFormatSpec().formatID?.burnSupport : nil
     }
 
-    /// Why a destination of this kind can't run on the current deck, or nil if it can.
-    func burnRefusal(for kind: DestinationKind) -> String? {
+    /// Why a destination of this kind can't run on the current deck, or nil if it can. The
+    /// Blu-ray folder and DTS tracks are read off the main actor.
+    func burnRefusal(for kind: DestinationKind) async -> String? {
         guard [.physicalBurner, .networkBurner, .discImage].contains(kind), let support = activeBurnSupport else { return nil }
         switch support {
         case .notYet(let reason):
@@ -46,7 +47,7 @@ extension StateStore {
                 || DriveController.unburnableImageExtensions[ext] != nil
             return known ? nil : "Krouton can't burn a .\(ext) file as a disc image. Add an .iso, .cue/.bin, .dmg, .cdr or .toc."
         case .bluRayVideo:
-            if case .failure(let error) = bluRayVideoRoot() { return error.message }
+            if case .failure(let error) = await bluRayVideoRoot() { return error.message }
             return nil
         case .audioCD:
             if kind == .networkBurner {
@@ -65,8 +66,12 @@ extension StateStore {
                 }
             }
             if activeFormatSpec().formatID == .dtsCD {
-                if let track = project.tracks.first(where: { !AudioDiscRenderer.isRedBookWAV($0.source) }) {
-                    return "\(track.source.lastPathComponent) isn't a 44.1 kHz 16-bit stereo WAV. A DTS CD needs the DTS-encoded WAV files exactly as they are; converting them would destroy the DTS stream. Nothing was written."
+                let sources = project.tracks.map(\.source)
+                let notRedBook = await Task.detached(priority: .userInitiated) {
+                    sources.first { !AudioDiscRenderer.isRedBookWAV($0) }
+                }.value
+                if let source = notRedBook {
+                    return "\(source.lastPathComponent) isn't a 44.1 kHz 16-bit stereo WAV. A DTS CD needs the DTS-encoded WAV files exactly as they are; converting them would destroy the DTS stream. Nothing was written."
                 }
                 if project.tracks.dropLast().contains(where: { $0.transitionToNext.isCrossfading }) {
                     return "A crossfade would mix two DTS streams into noise. Use pauses or gapless joins on a DTS CD. Nothing was written."
@@ -140,7 +145,16 @@ extension StateStore {
 
     /// The folder to put at the root of a Blu-ray disc: the staged folder that holds `BDMV`, or
     /// the folder holding staged `BDMV` (and `CERTIFICATE`) when nothing else is beside them.
-    func bluRayVideoRoot() -> Result<URL, BluRayRootError> {
+    /// The folders are read off the main actor.
+    func bluRayVideoRoot() async -> Result<URL, BluRayRootError> {
+        let staged = stagedFiles
+        return await Task.detached(priority: .userInitiated) {
+            StateStore.bluRayVideoRoot(of: staged)
+        }.value
+    }
+
+    /// `bluRayVideoRoot()` for these staged files. Reads the disk.
+    nonisolated static func bluRayVideoRoot(of stagedFiles: [StagedFileEntry]) -> Result<URL, BluRayRootError> {
         let fm = FileManager.default
         func hasBDMV(_ url: URL) -> Bool {
             var isDir: ObjCBool = false

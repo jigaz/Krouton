@@ -35,19 +35,19 @@ struct BurnWorkspaceView: View {
                         let isCDDA = (activeSpec.id == "cd-da")
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
-                                Text(isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                                Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
                                     .font(.title3.bold())
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                                 if !isCenterWorkspaceNarrow && !isCDDA && !activeSpec.colloquialName.isEmpty {
-                                    Text(activeSpec.colloquialName)
+                                    Text(verbatim: activeSpec.colloquialName)
                                         .font(.subheadline.weight(.medium))
                                         .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : Color.secondary)
                                         .lineLimit(1)
                                         .fixedSize(horizontal: true, vertical: false)
                                 }
                             }
-                            Text(isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                            Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
                                 .font(.title3.bold())
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.82)
@@ -78,7 +78,7 @@ struct BurnWorkspaceView: View {
                         }
                         Picker("", selection: store.targetDiscMediumBinding(forFormatID: activeSpec.id)) {
                             ForEach(SpanningDiscMedium.allowedMedia(forFormatID: activeSpec.id)) { med in
-                                Text(med.rawValue).tag(med)
+                                Text(verbatim: med.title).tag(med)
                             }
                         }
                         .labelsHidden()
@@ -120,7 +120,7 @@ struct BurnWorkspaceView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: addButtonSymbol(for: activeSpec))
-                        Text(isCenterWorkspaceNarrow ? KroutonL10n.tr("Add Files...") : KroutonL10n.tr(addButtonTitle(for: activeSpec)))
+                        Text(verbatim: isCenterWorkspaceNarrow ? KroutonL10n.tr("Add Files...") : addButtonTitle(for: activeSpec))
                             .lineLimit(1)
                     }
                     .font(.system(size: 12, weight: .semibold))
@@ -141,7 +141,7 @@ struct BurnWorkspaceView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.shield.fill")
                         .foregroundStyle(.orange)
-                    Text(sanityWarning)
+                    Text(verbatim: sanityWarning)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.primary)
                     Spacer()
@@ -206,12 +206,12 @@ struct BurnWorkspaceView: View {
 
     func addButtonTitle(for spec: OpticalWorkflowSpec) -> String {
         switch spec.workspaceKind {
-        case .redBookAudio:       return "Add Audio Tracks..."
-        case .carSafeMP3Audio:    return "Add Audio or Folders..."
-        case .videoAuthoring:     return "Add Video Titles..."
-        case .discImageInspector: return "Select Disc Image..."
-        case .retroConsole:       return "Select Disc Image..."
-        case .dataAndArchival:    return "Add Files or Folders..."
+        case .redBookAudio:       return KroutonL10n.tr("Add Audio Tracks...")
+        case .carSafeMP3Audio:    return KroutonL10n.tr("Add Audio or Folders...")
+        case .videoAuthoring:     return KroutonL10n.tr("Add Video Titles...")
+        case .discImageInspector: return KroutonL10n.tr("Select Disc Image...")
+        case .retroConsole:       return KroutonL10n.tr("Select Disc Image...")
+        case .dataAndArchival:    return KroutonL10n.tr("Add Files or Folders...")
         }
     }
 

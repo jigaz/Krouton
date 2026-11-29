@@ -54,8 +54,8 @@ struct RetroConsoleWorkspaceView: View {
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: spec.sfSymbol,
-                        headline: "Drop a \(spec.colloquialName) disc image",
-                        subtitle: "Homebrew boot discs such as Swiss, Unirom and DreamShell are in the Disc Image Depot."
+                        headline: String(format: KroutonL10n.tr("Drop a %@ disc image"), spec.colloquialName),
+                        subtitle: KroutonL10n.tr("Homebrew boot discs such as Swiss, Unirom and DreamShell are in the Disc Image Depot.")
                     )
                 } else {
                     ScrollView {
@@ -88,7 +88,7 @@ struct RetroConsoleWorkspaceView: View {
                 .foregroundStyle(identity?.canBurn == false ? Color.orange : store.activeAccent).frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entry.name).font(.system(size: 12, weight: .semibold))
+                    Text(verbatim: entry.name).font(.system(size: 12, weight: .semibold))
                     if entry.isConvertibleBinOrIso {
                         Button(entry.conversionTargetLabel) { store.convertStagedBinOrIso(id: entry.id) }
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -96,9 +96,9 @@ struct RetroConsoleWorkspaceView: View {
                     }
                 }
                 if let identity {
-                    Text(Self.summary(of: identity))
+                    Text(verbatim: Self.summary(of: identity))
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(store.activeAccent)
-                    Text(identity.advice)
+                    Text(verbatim: identity.advice)
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Text("Burn to: \(identity.recommendedMedia)")
                         .font(.system(size: 10)).foregroundStyle(.secondary)
@@ -107,7 +107,7 @@ struct RetroConsoleWorkspaceView: View {
                 }
             }
             Spacer()
-            Text(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+            Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                 .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
             Button { store.removeStagedFile(id: entry.id) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                 .buttonStyle(.plain).accessibilityLabel(KroutonL10n.tr("Remove Item")).help(KroutonL10n.tr("Remove Item"))

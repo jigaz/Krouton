@@ -47,15 +47,15 @@ struct SpliceControlsBar: View {
             controlPod {
                 PillPicker(
                     options: [
-                        .init(value: true, title: "Overlap"),
-                        .init(value: false, title: "Split Lanes")
+                        .init(value: true, title: KroutonL10n.tr("Overlap")),
+                        .init(value: false, title: KroutonL10n.tr("Split Lanes"))
                     ],
                     selection: superimposed,
                     onSelect: { superimposed = $0 }
                 )
 
                 if snapshot.mode == .crossfade {
-                    TogglePill(title: "Sum", isOn: showSum) {
+                    TogglePill(title: KroutonL10n.tr("Sum"), isOn: showSum) {
                         showSum.toggle()
                     }
                 }
@@ -117,7 +117,7 @@ struct SpliceControlsBar: View {
                         .tint(PillMetrics.activeFill)
                         .frame(minWidth: 78, idealWidth: 96, maxWidth: 115)
 
-                        Text(String(format: "%+d%%", Int((spec.curveTension * 100).rounded())))
+                        Text(verbatim: String(format: "%+d%%", Int((spec.curveTension * 100).rounded())))
                             .kroutonReadout(emphasised: true)
                             .frame(width: 36, alignment: .trailing)
                     }
@@ -156,7 +156,7 @@ struct SpliceControlsBar: View {
                         .tint(isSlidingXFade ? Color.orange : PillMetrics.activeFill)
                         .frame(minWidth: 105, idealWidth: 135, maxWidth: 165)
 
-                        Text(String(format: "%.2fs (%df)", spec.overlapSeconds, spec.overlapRedBookFrames))
+                        Text(verbatim: String(format: "%.2fs (%df)", spec.overlapSeconds, spec.overlapRedBookFrames))
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(isSlidingXFade ? Color.orange : .white.opacity(0.92))
                             .padding(.horizontal, 6)
@@ -191,7 +191,7 @@ struct SpliceControlsBar: View {
                         .tint(PillMetrics.activeFill)
                         .frame(minWidth: 110, idealWidth: 130, maxWidth: 155)
 
-                        Text(String(format: "%.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames))
+                        Text(verbatim: String(format: "%.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames))
                             .kroutonReadout(emphasised: true)
                             .frame(minWidth: 74, alignment: .trailing)
                     }
@@ -205,19 +205,19 @@ struct SpliceControlsBar: View {
                 ViewThatFits(in: .horizontal) {
                     PillPicker(
                         options: [
-                            .init(value: 1.0, title: "±1s"),
-                            .init(value: 2.0, title: "±2s"),
-                            .init(value: 3.0, title: "±3s"),
-                            .init(value: 10.0, title: "±10s")
+                            .init(value: 1.0, title: KroutonL10n.tr("±1s")),
+                            .init(value: 2.0, title: KroutonL10n.tr("±2s")),
+                            .init(value: 3.0, title: KroutonL10n.tr("±3s")),
+                            .init(value: 10.0, title: KroutonL10n.tr("±10s"))
                         ],
                         selection: auditioner.leadLagSeconds,
                         onSelect: { auditioner.leadLagSeconds = $0 }
                     )
                     PillPicker(
                         options: [
-                            .init(value: 1.0, title: "±1s"),
-                            .init(value: 2.0, title: "±2s"),
-                            .init(value: 3.0, title: "±3s")
+                            .init(value: 1.0, title: KroutonL10n.tr("±1s")),
+                            .init(value: 2.0, title: KroutonL10n.tr("±2s")),
+                            .init(value: 3.0, title: KroutonL10n.tr("±3s"))
                         ],
                         selection: auditioner.leadLagSeconds == 10.0 ? 3.0 : auditioner.leadLagSeconds,
                         onSelect: { auditioner.leadLagSeconds = $0 }
@@ -264,10 +264,10 @@ struct SpliceControlsBar: View {
 
     private func shortLabel(for curve: CrossfadeCurve) -> String {
         switch curve {
-        case .equalPower: return "Equal-Power"
-        case .sCurveHermite: return "S-Curve"
-        case .linear: return "Linear"
-        case .exponential: return "Exponential"
+        case .equalPower: return KroutonL10n.tr("Equal-Power")
+        case .sCurveHermite: return KroutonL10n.tr("S-Curve")
+        case .linear: return KroutonL10n.tr("Linear")
+        case .exponential: return KroutonL10n.tr("Exponential")
         }
     }
 }

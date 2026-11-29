@@ -42,14 +42,14 @@ extension DiscLabelWorkspaceView {
 
             // 6 Clean Background & GPU Procedural Modes
             VStack(spacing: 6) {
-                backgroundModeButton(title: "Blank White Printable Disc", subtitle: "Clean white ink-saving surface", style: .templateDefault, icon: "circle")
-                backgroundModeButton(title: "Circular (Radial) Gradient", subtitle: "Hub-to-rim concentric color blend", style: .radialGradient, icon: "circle.circle.fill")
-                backgroundModeButton(title: "Linear Gradient", subtitle: "Directional angled color blend", style: .linearGradient, icon: "lessthan.circle.fill")
-                backgroundModeButton(title: "Solid Disc Color", subtitle: "Uniform edge-to-edge fill", style: .solidColor, icon: "circle.fill")
-                backgroundModeButton(title: "GPU Silk Kaleidoscope", subtitle: "Radial symmetric prism reflections", style: .gpuKaleidoscope, icon: "sparkles")
-                backgroundModeButton(title: "Panorama Planet", subtitle: "Wrap a panorama photo into the disc", style: .tinyPlanetGlobe, icon: "globe.americas.fill")
+                backgroundModeButton(title: KroutonL10n.tr("Blank White Printable Disc"), subtitle: KroutonL10n.tr("Clean white ink-saving surface"), style: .templateDefault, icon: "circle")
+                backgroundModeButton(title: KroutonL10n.tr("Circular (Radial) Gradient"), subtitle: KroutonL10n.tr("Hub-to-rim concentric color blend"), style: .radialGradient, icon: "circle.circle.fill")
+                backgroundModeButton(title: KroutonL10n.tr("Linear Gradient"), subtitle: KroutonL10n.tr("Directional angled color blend"), style: .linearGradient, icon: "lessthan.circle.fill")
+                backgroundModeButton(title: KroutonL10n.tr("Solid Disc Color"), subtitle: KroutonL10n.tr("Uniform edge-to-edge fill"), style: .solidColor, icon: "circle.fill")
+                backgroundModeButton(title: KroutonL10n.tr("GPU Silk Kaleidoscope"), subtitle: KroutonL10n.tr("Radial symmetric prism reflections"), style: .gpuKaleidoscope, icon: "sparkles")
+                backgroundModeButton(title: KroutonL10n.tr("Panorama Planet"), subtitle: KroutonL10n.tr("Wrap a panorama photo into the disc"), style: .tinyPlanetGlobe, icon: "globe.americas.fill")
                 if store.labelArtwork != nil {
-                    backgroundModeButton(title: "Cover Artwork", subtitle: "The artwork Auto-Label found", style: .coverArtwork, icon: "photo.circle.fill")
+                    backgroundModeButton(title: KroutonL10n.tr("Cover Artwork"), subtitle: KroutonL10n.tr("The artwork Auto-Label found"), style: .coverArtwork, icon: "photo.circle.fill")
                 }
             }
 
@@ -94,10 +94,10 @@ extension DiscLabelWorkspaceView {
                                 .font(.caption2.bold())
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 5) {
-                                workspaceSwatchButton("Paper", c1: .white, c2: Color(red: 0.88, green: 0.93, blue: 0.98))
-                                workspaceSwatchButton("Ocean", c1: Color(red: 0.78, green: 0.96, blue: 0.99), c2: Color(red: 0.16, green: 0.56, blue: 0.92))
-                                workspaceSwatchButton("Sunset", c1: Color(red: 0.99, green: 0.92, blue: 0.76), c2: Color(red: 0.94, green: 0.38, blue: 0.52))
-                                workspaceSwatchButton("Mint", c1: Color(red: 0.86, green: 0.98, blue: 0.91), c2: Color(red: 0.18, green: 0.78, blue: 0.58))
+                                workspaceSwatchButton(KroutonL10n.tr("Paper"), c1: .white, c2: Color(red: 0.88, green: 0.93, blue: 0.98))
+                                workspaceSwatchButton(KroutonL10n.tr("Ocean"), c1: Color(red: 0.78, green: 0.96, blue: 0.99), c2: Color(red: 0.16, green: 0.56, blue: 0.92))
+                                workspaceSwatchButton(KroutonL10n.tr("Sunset"), c1: Color(red: 0.99, green: 0.92, blue: 0.76), c2: Color(red: 0.94, green: 0.38, blue: 0.52))
+                                workspaceSwatchButton(KroutonL10n.tr("Mint"), c1: Color(red: 0.86, green: 0.98, blue: 0.91), c2: Color(red: 0.18, green: 0.78, blue: 0.58))
                             }
                         }
 
@@ -181,7 +181,7 @@ extension DiscLabelWorkspaceView {
 
                                 Picker(KroutonL10n.tr("Mirror Rig"), selection: Bindable(store).labelKaleidoscopeRig) {
                                     ForEach(KaleidoscopeMirrorRig.allCases) { rig in
-                                        Text(rig.rawValue).tag(rig)
+                                        Text(verbatim: rig.title).tag(rig)
                                     }
                                 }
                                 .labelsHidden()
@@ -206,8 +206,8 @@ extension DiscLabelWorkspaceView {
                     .font(.system(size: 15, weight: .semibold))
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.caption.bold())
-                    Text(subtitle).font(.system(size: 10)).opacity(0.8)
+                    Text(verbatim: title).font(.caption.bold())
+                    Text(verbatim: subtitle).font(.system(size: 10)).opacity(0.8)
                 }
                 Spacer()
             }
@@ -218,5 +218,18 @@ extension DiscLabelWorkspaceView {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Mirror Rig Names
+
+extension KaleidoscopeMirrorRig {
+    /// The rig's name as shown; the raw values are saved in label designs.
+    var title: String {
+        switch self {
+        case .twoMirrorRosette: return KroutonL10n.tr("2-Mirror Mandala")
+        case .threeMirrorPrism: return KroutonL10n.tr("3-Mirror Triangle Lattice")
+        case .eightFoldStarTile: return KroutonL10n.tr("8-Fold Star Tile")
+        }
     }
 }

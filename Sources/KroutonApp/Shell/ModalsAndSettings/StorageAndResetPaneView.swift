@@ -98,7 +98,7 @@ struct StorageAndResetPaneView: View {
             Button(action.title, role: action.isDestructive ? .destructive : nil) { run(action) }
             Button(KroutonL10n.tr("Cancel"), role: .cancel) {}
         } message: { action in
-            Text(action.consequence)
+            Text(verbatim: action.consequence)
         }
     }
 
@@ -107,9 +107,9 @@ struct StorageAndResetPaneView: View {
     private func row(_ action: Action, detail: String, size: Int64? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(action.title)
+                Text(verbatim: action.title)
                     .fontWeight(.semibold)
-                Text(detail)
+                Text(verbatim: detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -132,7 +132,7 @@ struct StorageAndResetPaneView: View {
 
     private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
+            Text(verbatim: title)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 12) { content() }

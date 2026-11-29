@@ -16,7 +16,7 @@ extension FinderDiscStageView {
                             if blueprint.showIconsInColumnView {
                                 itemThumbnail(for: entry, size: 15)
                             }
-                            Text(entry.name)
+                            Text(verbatim: entry.name)
                                 .font(.system(size: CGFloat(blueprint.textSize)))
                                 .lineLimit(1)
                             Spacer()
@@ -52,7 +52,7 @@ extension FinderDiscStageView {
                                 Image(systemName: child.hasDirectoryPath ? "folder.fill" : "doc.fill")
                                     .font(.system(size: 12))
                                     .foregroundStyle(child.hasDirectoryPath ? store.resolvedFolderIconColor : store.activeAccent)
-                                Text(child.lastPathComponent)
+                                Text(verbatim: child.lastPathComponent)
                                     .font(.system(size: 12))
                                     .lineLimit(1)
                                 Spacer()
@@ -84,7 +84,7 @@ extension FinderDiscStageView {
                         Spacer(minLength: 8)
                         itemThumbnail(for: entry, size: 148)
                         if blueprint.showGalleryFilename {
-                            Text(entry.name)
+                            Text(verbatim: entry.name)
                                 .font(.headline)
                                 .lineLimit(1)
                         }
@@ -135,7 +135,7 @@ extension FinderDiscStageView {
                 itemThumbnail(for: entry, size: 84)
                 Spacer()
             }
-            Text(entry.name)
+            Text(verbatim: entry.name)
                 .font(.system(size: 13, weight: .bold))
                 .lineLimit(2)
             Text("\(entry.isDirectory ? "Folder" : "File") • \(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))")
@@ -145,9 +145,9 @@ extension FinderDiscStageView {
             Divider()
 
             Group {
-                infoLine("LBA Sectors", "\(entry.sectorsLBA) sectors")
-                infoLine("Permissions", entry.posixPermissions)
-                infoLine("Finder Tag", ann.tagColor.rawValue)
+                infoLine(KroutonL10n.tr("LBA Sectors"), "\(entry.sectorsLBA) sectors")
+                infoLine(KroutonL10n.tr("Permissions"), entry.posixPermissions)
+                infoLine(KroutonL10n.tr("Finder Tag"), ann.tagColor.title)
             }
 
             Text("Spotlight Comment")
@@ -174,9 +174,9 @@ extension FinderDiscStageView {
     @ViewBuilder
     func infoLine(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.system(size: 10.5)).foregroundStyle(.secondary)
+            Text(verbatim: label).font(.system(size: 10.5)).foregroundStyle(.secondary)
             Spacer()
-            Text(value).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+            Text(verbatim: value).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
         }
     }
 
