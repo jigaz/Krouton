@@ -293,18 +293,17 @@ public enum BurnSetStager {
     private static func buildFrozenDiscImage(
         fromDirectory dir: URL, volumeLabel: String, outputURL: URL, cancellation: ImageBuildCancellation
     ) throws -> (Int64, String) {
-        let built: BuiltDiscImage
         do {
-            built = try HybridImageBuilder.buildBlocking(
+            let built = try HybridImageBuilder.buildBlocking(
                 sourceDirectory: dir,
                 outputURL: outputURL,
                 options: HybridImageOptions(volumeName: volumeLabel),
                 cancellation: cancellation
             )
+            return (built.byteCount, built.sha256Hex)
         } catch {
             if cancellation.isCancelled { throw CancellationError() }
             throw error
         }
-        return (built.byteCount, built.sha256Hex)
     }
 }
