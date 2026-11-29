@@ -82,9 +82,16 @@ public struct M2TSAnalyzer: Sendable {
         defer { try? handle.close() }
         var analyzer = M2TSAnalyzer()
         let chunk = packetSize * 5_461
-        while let data = try handle.read(upToCount: chunk), !data.isEmpty {
-            guard data.count % packetSize == 0 || data.count < chunk else { throw M2TSError.notM2TS(name) }
-            try analyzer.feed([UInt8](data), name: name)
+        // One chunk in memory at a time: the pool frees each read's buffer before the next,
+        // also on threads with no autorelease pool of their own.
+        var more = true
+        while more {
+            more = try autoreleasepool {
+                guard let data = try handle.read(upToCount: chunk), !data.isEmpty else { return false }
+                guard data.count % packetSize == 0 || data.count < chunk else { throw M2TSError.notM2TS(name) }
+                try analyzer.feed([UInt8](data), name: name)
+                return true
+            }
         }
         return try analyzer.finish(name: name)
     }

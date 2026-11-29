@@ -50,7 +50,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47) | Mac with Xcode 27.2 | Contributor |
 | 25 | Resource use: the app, rescue, persistence and the server client | Partly settled (agent/res-app) | Mac with Instruments | Contributor |
-| 26 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
+| 26 | Resource pass: video encode and label rendering | Implemented (agent/res-video-gpu); hardware checks left | A Mac with Apple silicon; a Blu-ray player | Owner for the AVCHD encoder rule |
+| 27 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); listening check left | A Mac and a person | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -344,13 +345,29 @@ without that Mac can still open a PR and let CI check it.
   - **Memory pressure.** `MemoryPressureRelief` (one `DispatchSource` memory-pressure source, warning and critical, started by `KroutonApp.init`) empties the previews and the prepared sound cues.
   - **Idle cost.** `SoundCuePlayer`'s `AVAudioEngine` ran from the first cue to quit (an audio render thread and the device held open); it stops 2 s after a cue. The crossfade audition's 60 Hz timer made a `Task` per tick and wrote the playhead each time; it now ticks in place with tolerance and writes only visible steps, and its 45 s track edges decode off the main actor. Tolerance on the Krouton Server keep-alive (20 s ± 5), Run All's wait loop and the session-save debounce.
 - **Left (outside this area, reported to the lead):**
-  - `LabelKit`: `PlanetProjection.render`'s and `renderOpticalPlaygroundCGImage`'s render caches are small rings (3 images, up to 1,440² each) with no way to empty them on memory pressure; `LabelGeometry.applyAdjustments` runs in the canvas's `body` uncached. A `purgeCaches()` for `MemoryPressureRelief` to call would return up to ~25 MB.
+  - `LabelKit`: `PlanetProjection.render`'s and `renderOpticalPlaygroundCGImage`'s render caches are small rings (3 images, up to 1,440² each) with no way to empty them on memory pressure; `LabelGeometry.applyAdjustments` runs in the canvas's `body` uncached. A `purgeCaches()` for `MemoryPressureRelief` to call would return up to ~25 MB. Done in #26: `LabelGeometry.purgeRenderCaches()`, called by `MemoryPressureRelief`, and the adjusted planet is cached.
   - `DriveKit`: drive polling and any per-sample arrays there were not reviewed.
 - **Left (in this area):** the Finder preview cache keys on path and size, so a file changed while staged keeps its old preview until memory pressure or relaunch; an `@Observable` over-tracking audit of the progress views needs Instruments' SwiftUI template on a Mac; `ProjectFile`, the Depot feed and `SessionStore` still read their (small JSON) files whole, which is fine at their size.
 - **Answer by:** Instruments (Allocations, SwiftUI, Energy Log) on a Mac: stage a folder of large photos in the Finder stage and scroll; play a notification sound and check the audio thread goes away after it; upload a BD-25 to a server and compare the allocations per extent.
 - **Who decides:** Contributor.
 
-### 26. Audio resources: streaming decode and Accelerate
+
+### 26. Resource pass: video encode and label rendering
+- **Status:** implemented on `agent/res-video-gpu` (2026-11-28); needs a run on Apple silicon and a player check.
+- **Done:**
+  - AVCHD: `AVCHDAuthoring.encodePlan` picks `h264_videotoolbox` (`-allow_sw 0`, High profile, `-level:v 41`, `-g` one second, `-maxrate` 18 Mbit/s, AUDs from `-bsf:v h264_metadata=aud=insert`) when VideoToolbox can open a hardware H.264 session (`VideoKit/VideoHardware.swift`), the format is progressive (1080p23.976/24, 720p50/59.94) and the clips fit at the 18 Mbit/s ceiling. The 1-second rate limit then bounds the size by what was planned. Everything else, and any hardware failure, runs the x264 arguments unchanged (a test compares them byte for byte). `-hwaccel videotoolbox` decodes sources when the Mac has a hardware decoder. ffmpeg and ffprobe run at user-initiated QoS; the DVD shrink's MPEG-2 encode (no hardware encoder exists) says `-threads 0`, which is ffmpeg's default.
+  - Streaming: M2TS analysis and VOB reads already streamed in 1 MiB pieces; each read now drains an autorelease pool, so a background thread can't keep every chunk until the file ends. Title extraction reads with `F_NOCACHE`.
+  - Label: the background is its own `Equatable` view (`DiscLabelBackgroundLayer`), keyed by `LabelBackgroundRequest`, so dragging text or a shape no longer re-evaluates it, and the planet's Core Image adjustments, which ran on every canvas redraw, are cached (`PlanetProjection.render(..., adjustments:)`). On screen a slider drag shows the last image while `LabelBackgroundRenderer` (an actor) renders the next one off the main actor, skipping requests whose task was cancelled; the first draw, a style change and the print render are synchronous, as before. Text and shapes are composited with `drawingGroup()` on screen only; the print render draws them as before.
+  - Caches (`LabelRenderCache`): least recently used, with byte budgets (36 MB kaleidoscope, 24 MB planet, 16 MB adjusted planet). A render larger than the budget (a 1,200 dpi print: 128 MB) isn't kept; before, the last three such planet renders stayed in memory. All empty when `MemoryPressureRelief` (#25) gets a memory-pressure notice, through `LabelGeometry.purgeRenderCaches()`, and when the label workspace closes.
+- **Left:**
+  - CI's `avchd-real-encode` runner has a hardware H.264 encoder, so `AVCHDEncodeTests` runs the media-engine path there: it checks profile 100, level 41, AUDs and key frames, and authors a 24p clip. Nobody has played a hardware-encoded disc yet: burn a short 24p disc and play it.
+  - The media engine writes one slice per picture and no HRD parameters; x264's `bluray-compat` writes four slices and `nal-hrd=vbr`, as the Blu-ray spec asks. Players we know of don't check, but strict ones may. **Owner decides** whether that's acceptable, or the hardware path should be limited to 720p (where the slice rule doesn't apply) or dropped.
+  - 1080i (25 and 29.97 fps sources, phone video included) stays on x264: VideoToolbox can't flag frames "fake interlaced".
+  - The Panorama Planet projection is CPU (`concurrentPerform`). A Metal kernel would need a compiled `.metallib` in the package and wouldn't match today's pixels exactly.
+  - Outside this area: the store keeps the decoded preview `PlanetSource` (2,400 pixels wide, about 11 MB) while other workspaces are showing; it could be decoded again from `labelPlanetPhotoURL` when the label workspace opens.
+- **Who decides:** Owner for the AVCHD encoder rule; Contributor for the rest.
+
+### 27. Audio resources: streaming decode and Accelerate
 - **Status:** implemented on `agent/res-audio` (resource pass, 2026-11-28); a listening check is left.
 - **Done:**
   - `AudioDiscRenderer` streams each track through `RedBookSampleStream` (ExtAudioFile, one reused buffer) only while the render's one-second window touches it, instead of decoding whole tracks into `Data` and then `[Int16]` (up to three tracks, two copies each: roughly 100 MB per 5-minute track). Peak memory is now a few hundred kilobytes per sounding track. Mixing, gain, clipping and the 16-bit rounding are vDSP (`MixBuffers`, `AudioDiscMixing.swift`). A CD-format WAV is still read as its own 16-bit samples with no converter, so it comes out bit for bit.

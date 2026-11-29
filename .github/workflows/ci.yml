@@ -99,6 +99,8 @@ jobs:
           hdiutil detach "$mnt"
       - name: DVD-9 shrink re-encodes a two-chapter title with ffmpeg and keeps both chapters
         run: swift test --filter DVDShrinkRealEncodeTests
+      - name: A 23.976 clip authors on whichever engine the runner has (media engine checks skip without one)
+        run: swift test --filter AVCHDEncodeTests
       - name: Keep the DVD-Video image when the vector fails
         if: failure()
         uses: actions/upload-artifact@v5
