@@ -1,91 +1,62 @@
 import Foundation
-import IOKit.pwr_mgt
 import OSLog
 import OpticalCore
 import os
 
-/// Prevents macOS system idle sleep, display sleep, App Nap, and Sudden Termination
-/// while a physical optical burn, disc image master, or extraction is actively running.
+// MARK: - Power Guard
+
+/// Keeps the Mac awake while a physical optical burn, disc image master or extraction runs:
+/// no idle system sleep, no App Nap, no sudden termination. The display may still sleep (owner's
+/// decision, 2026-11-28): an hour-long Blu-ray burn doesn't need the screen on, and a sleeping
+/// display doesn't slow the burn. One `ProcessInfo` activity does all of it; `.userInitiated`
+/// on its own leaves display sleep alone, and `.idleDisplaySleepDisabled` is never asked for.
 final class PowerAndBurnAssertion: Sendable {
     static let shared = PowerAndBurnAssertion()
 
     static let logger = Logger(subsystem: KroutonDomainIdentity.Module.kroutonApp.subsystem, category: "HardwareBurnGuard")
     static let signposter = OSSignposter(logger: logger)
 
+    /// What the activity asks for. Idle system sleep is held off; display sleep is not.
+    static let activityOptions: ProcessInfo.ActivityOptions = [.userInitiated, .idleSystemSleepDisabled, .suddenTerminationDisabled]
+
     private struct AssertionState {
-        var systemSleepAssertionID: IOPMAssertionID = IOPMAssertionID(0)
-        var displaySleepAssertionID: IOPMAssertionID = IOPMAssertionID(0)
         var processActivityToken: NSObjectProtocol? = nil
         var signpostState: OSSignpostIntervalState? = nil
-        var isHeld: Bool = false
     }
 
     private let stateLock = OSAllocatedUnfairLock(uncheckedState: AssertionState())
 
-    private init() {}
+    init() {}
 
-    /// Acquires IOKit power assertions + ProcessInfo activity lock for an active optical job.
+    // MARK: - Acquire and Release
+
+    /// True between `acquire` and `releaseAssertion`.
+    var isHeld: Bool {
+        stateLock.withLockUnchecked { $0.processActivityToken != nil }
+    }
+
+    /// Begins the activity for an optical job. A second call while it is held does nothing.
     func acquire(reason: String = "Krouton Optical Laser Mastering Active") {
         stateLock.withLockUnchecked { st in
-            guard !st.isHeld else { return }
-
-            var sysID = IOPMAssertionID(0)
-            let sysRet = IOPMAssertionCreateWithName(
-                kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                reason as CFString,
-                &sysID
-            )
-            if sysRet == kIOReturnSuccess {
-                st.systemSleepAssertionID = sysID
-            }
-
-            var dispID = IOPMAssertionID(0)
-            let dispRet = IOPMAssertionCreateWithName(
-                kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                reason as CFString,
-                &dispID
-            )
-            if dispRet == kIOReturnSuccess {
-                st.displaySleepAssertionID = dispID
-            }
-
-            st.processActivityToken = ProcessInfo.processInfo.beginActivity(
-                options: [.userInitiated, .idleSystemSleepDisabled, .idleDisplaySleepDisabled, .suddenTerminationDisabled],
-                reason: reason
-            )
-
+            guard st.processActivityToken == nil else { return }
+            st.processActivityToken = ProcessInfo.processInfo.beginActivity(options: Self.activityOptions, reason: reason)
             let spID = Self.signposter.makeSignpostID()
             st.signpostState = Self.signposter.beginInterval("OpticalMasteringJob", id: spID, "\(reason, privacy: .public)")
-            Self.logger.notice("Acquired IOKit sleep assertion (sys=\(sysID), disp=\(dispID)) for: \(reason, privacy: .public)")
-            st.isHeld = true
+            Self.logger.notice("Holding off idle system sleep (the display may sleep) for: \(reason, privacy: .public)")
         }
     }
 
-    /// Releases IOKit power assertions and restores normal macOS power management.
+    /// Ends the activity and restores normal power management. Safe to call when nothing is held.
     func releaseAssertion() {
         stateLock.withLockUnchecked { st in
-            guard st.isHeld else { return }
-
-            if st.systemSleepAssertionID != 0 {
-                IOPMAssertionRelease(st.systemSleepAssertionID)
-                st.systemSleepAssertionID = 0
-            }
-            if st.displaySleepAssertionID != 0 {
-                IOPMAssertionRelease(st.displaySleepAssertionID)
-                st.displaySleepAssertionID = 0
-            }
-            if let token = st.processActivityToken {
-                ProcessInfo.processInfo.endActivity(token)
-                st.processActivityToken = nil
-            }
+            guard let token = st.processActivityToken else { return }
+            ProcessInfo.processInfo.endActivity(token)
+            st.processActivityToken = nil
             if let spState = st.signpostState {
                 Self.signposter.endInterval("OpticalMasteringJob", spState)
                 st.signpostState = nil
             }
-            Self.logger.notice("Released IOKit sleep assertion; normal system sleep restored.")
-            st.isHeld = false
+            Self.logger.notice("Released the burn's sleep hold; normal system sleep restored.")
         }
     }
 
