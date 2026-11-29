@@ -6,6 +6,10 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 
 ### Added
 - App: **Match Loudness** in the Track Montage Editor measures the end of the outgoing track and the start of the incoming one (ITU-R BS.1770 integrated loudness, over the crossfade plus 5 s) and raises or lowers the incoming track in the crossfade to match, showing the figure ("Incoming +2.4 dB to match"); Preview and the burn use the same gain. It can be measured again or turned off, with undo. A crossfade whose sum would clip shows "Overlap clips by +x.x dB" with a one-click trim of both sides. (#9) After the crossfade the match eases back over three seconds, and a boost stops at the incoming track's headroom.
+- App: **Move Up** and **Move Down** (⌥⌘↑ / ⌥⌘↓) in the Audio CD selection bar move the ticked tracks together, as one undo step.
+- App: each sound Krouton plays also taps a Force Touch trackpad (Settings › Notifications › **Tap the trackpad with each sound**).
+- App: between Auto-Load copies, the burner's card shows "Copy 3 of 5", a bar of the copies done and **Waiting for a blank**. The Phase Scope shows the speed the burn asked for ("Target 24x") where it said "RPM n/a".
+- App: the manual window's list of guided tours says what each one covers.
 - App: **Auto Label** now lays out the whole label in one undoable step: the title on the top arc, the first artwork it finds (a staged picture, a track's embedded art, or a cover.jpg/folder.jpg beside the files) as a new **Cover Artwork** background framed so its subject clears the hole, the label colors taken from that artwork, a numbered track list, and the album and artist round the rim. It says only what it set; the artwork is saved in the project.
 - App: a **Disc Image File** card under Duplicate Disc or Rescue a Damaged Disc copies the disc in the drive sector by sector into the card's .iso, as Duplicate Disc does, instead of refusing. Abort stops it after the current read; running it again resumes. (#8)
 - App: **Read Track List from Photo…** in the Audio CD editor reads the album, artist and track titles from a photo of the case or back cover with Vision text recognition, on the Mac. Numbered and unnumbered lists, lengths, several columns and "Artist – Title" lines; titles are matched by order and by length (±2 s) and shown for review, editable, before anything changes; typed titles are replaced only when ticked; one undo step. With Apple Intelligence on, the on-device model corrects misread letters (answers that change more are ignored).
@@ -87,6 +91,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Burning: with Run All, a later card on the same drive could burn on the blank an Auto-Load copy was waiting for. It now waits for that card's copies to finish; a card set to any drive uses another drive.
 
 ### Removed
+- Code: the per-disc cue sheet, the server list's `save`, `FormatBurnSupport`'s unused checks and the never-drawn "show track list on disc" label setting (also gone from `.krut`).
 - App: the Sound Lab card (each notification's sound picker already plays and shapes the same sounds), the second language picker in Settings › General, the second Settings scene, and settings-search words for features Krouton doesn't have. **Show the Restore Prompt** is in debug builds only.
 - Depot: the made-up catalogue and placeholder images.
 - Consoles: the console toggles that did nothing.

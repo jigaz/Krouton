@@ -248,6 +248,9 @@ extension DriveController {
             laserText: context.laserText,
             strategyText: context.strategyText
         )
+        // The speed asked for, as a multiple of 1x (0 for the drive's maximum), for the phase scope.
+        let requestedKBs = Self.requestedSpeedKBs(from: context.requestedSpeedLabel)
+        driveTelemetry[context.driveKey]?.targetSpeedX = requestedKBs < 65535 ? Double(requestedKBs) / context.speedDivisor : 0
         totalTargetSectorsLBA = context.totalLBA
         laserWavelengthText = context.laserText
         writeStrategyText = context.strategyText

@@ -4,7 +4,7 @@
 
 1. Choose **Red Book Audio CD (CD-DA)** in the Format Chooser (⌃⌘2).
 2. Drag in audio files. WAV, AIFF, FLAC, ALAC, MP3 and AAC all work; Krouton converts each to CD audio (44.1 kHz, 16-bit stereo).
-3. Drag tracks to reorder them. The capacity bar counts minutes: 74 on a 650 MB blank, 80 on a 700 MB blank.
+3. Drag tracks to reorder them, or tick some and press ⌥⌘↑ or ⌥⌘↓ (the arrows in the bar above the list) to move them together. The capacity bar counts minutes: 74 on a 650 MB blank, 80 on a 700 MB blank.
 4. Fill in the disc's title and artist. These become CD-Text, which many car stereos and CD players show.
 5. Check it with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U).
 6. Insert a blank CD-R and press **Burn** on a burner card.

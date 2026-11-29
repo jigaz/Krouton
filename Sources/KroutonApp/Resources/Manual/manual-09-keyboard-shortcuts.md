@@ -18,6 +18,7 @@
 - ⌘T Add Curved Text Layer (labels)
 - ⌘D Duplicate Selected Text Layer (labels)
 - ⌘⌫ Delete Selected Text Layer (labels)
+- ⌥⌘↑ and ⌥⌘↓ Move the selected Audio CD tracks up or down (while tracks are selected)
 
 ## View
 

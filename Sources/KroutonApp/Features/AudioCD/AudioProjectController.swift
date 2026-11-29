@@ -128,8 +128,24 @@ final class AudioProjectController {
         return accepted
     }
 
-    func move(_ trackID: UUID, by delta: Int) {
-        edit("Reorder Tracks") { $0.move(trackID, by: delta) }
+    /// Whether every track in `ids` can move one place by `delta` (-1 up, +1 down): none is
+    /// already first (or last).
+    func canMove(_ ids: Set<UUID>, by delta: Int) -> Bool {
+        let indices = project.tracks.indices.filter { ids.contains(project.tracks[$0].id) }
+        guard let first = indices.first, let last = indices.last else { return false }
+        return delta < 0 ? first > 0 : last < project.tracks.count - 1
+    }
+
+    /// Moves the tracks in `ids` one place up (-1) or down (+1) together, keeping their order,
+    /// as one undo step. Nothing moves when one of them is already at that end.
+    func move(_ ids: Set<UUID>, by delta: Int) {
+        guard delta != 0, canMove(ids, by: delta) else { return }
+        let step = delta < 0 ? -1 : 1
+        // Moving up, the topmost goes first; moving down, the bottom one, so none jumps another.
+        let ordered = project.tracks.map(\.id).filter { ids.contains($0) }
+        edit("Reorder Tracks") { project in
+            for id in step < 0 ? ordered : ordered.reversed() { project.move(id, by: step) }
+        }
     }
 
     func moveTrack(from sourceIndex: Int, to destinationIndex: Int) {

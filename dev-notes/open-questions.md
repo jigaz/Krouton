@@ -33,7 +33,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 6 | The archival quality grade can never be shown | Open | Research; drives for the scanning option | Owner |
 | 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (PR #53) | — | Owner, at the first release |
 | 8 | Destination cards that say one thing and do another | Mostly settled (PR #5, agent/cards-state); item 1 left (audio CD .bin/.cue) | CD drive for item 1 | Contributor |
-| 9 | Unused-code report triage | Mostly settled (agent/tests-unused, agent/unused-pass); 9 half-built features wait for the owner | Mac with Xcode 27.2 | Owner for the half-built features; Contributor for the rest |
+| 9 | Unused-code report triage | Mostly settled (agent/tests-unused, agent/unused-pass); half-built features decided by the owner 2026-11-29: 1–5 finished (agent/half-built, agent/gain-match), 6–9 deleted | Mac with Xcode 27.2 | Contributor |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
 | 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, #68); two CI jobs stay on native | CI | Contributor |
@@ -162,7 +162,10 @@ without that Mac can still open a PR and let CI check it.
   - `MetadataSource`, `Sourced`, `TrackMetadata` and `FilenameTitleGuess` are internal now that `mergeMetadata` is gone (their `PENDING_INTEGRATION.md` entries went with them).
   - Marked `// periphery:ignore` with the reason: the App Intents' `description`s (the system reads them), `appDelegate`, `selectedFormatIDs` (a table selection binding), the IOKit and DiskArbitration callback parameters, `ByteOrder.readBE`'s `type`, the server capability bits that mirror krsp's, `PowerAndBurnAssertion.isHeld` (read by tests), and 95 write-only fields: cache keys compared whole, values read from discs, drives and files and kept with their records, and result fields.
 - **Still open:**
-  - **Half-built features, owner decides (wire in or delete):**
+  - **Half-built features: decided by the owner 2026-11-29.** Keep and finish 1–5; 6–9 were deleted (agent/half-built).
+    - Done in agent/half-built: 1 (**Move Up**/**Move Down** in the selection bar, ⌥⌘↑/⌥⌘↓, one undo step for all ticked tracks, `AudioProjectController.move(_:by:)`/`canMove`); 2 (`HapticPulse`: each sound taps a Force Touch trackpad through `.sensoryFeedback` on the main window; Settings › Notifications › **Tap the trackpad with each sound**); 3 (the manual window's tour list shows each tour's subtitle; the label tour's text now matches Auto-Label); 4 (the card's Auto-Load banner leads with "Copy 3 of 5", a bar of copies done and **Waiting for a blank**; `targetSpeedX` is filled from the burn's requested speed and shown as "Target 24x"/"Target Max" where the phase scope said "RPM n/a"; `bitsetDVDROMActive`, always false, is gone; `throughputKBs` stays with each graph point). 5 is agent/gain-match.
+    - Deleted: 6 `compileCueSheet(forDisc:)`, 7 `SpoolPairedServerStore.save` (callers use `update`), 8 `FormatBurnSupport.isBurnable`/`refusal`, 9 `labelShowTracklistOnDisc` (label spec, `.krut` and its schema).
+    - The list as it was:
     1. `AudioProjectController.move(_:by:)`: moving a track up or down from the keyboard; nothing calls it.
     2. `SoundCue.hapticRole`: a trackpad haptic with each sound (SwiftUI's `.sensoryFeedback` could play it); nothing plays it.
     3. `TutorialController`'s tour `subtitle`: translated text the tour list never shows.

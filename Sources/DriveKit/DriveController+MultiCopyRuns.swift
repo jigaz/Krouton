@@ -43,8 +43,7 @@ extension DriveController {
             totalCopies: totalCopies,
             isWaitingForBlankDisc: true,
             countdownSecondsRemaining: nil,
-            statusMessage: "Copy \(completedCopy)/\(totalCopies) Ejected — Insert Blank Disc #\(nextCopy) to Auto-Start",
-            bitsetDVDROMActive: false
+            statusMessage: "Copy \(completedCopy)/\(totalCopies) Ejected — Insert Blank Disc #\(nextCopy) to Auto-Start"
         )
         hardwareStatusLog = "[Duplication Station] Copy \(completedCopy)/\(totalCopies) complete on \(name). Waiting for Blank Disc #\(nextCopy)..."
 

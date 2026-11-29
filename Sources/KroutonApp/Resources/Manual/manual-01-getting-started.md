@@ -65,7 +65,7 @@ These are still being built. Their screens are there so you can see where Krouto
 
 ## Getting help
 
-- Choose **Help › Guided Tours** for a tour that highlights the controls on screen.
+- Choose **Help › Guided Tours** for a tour that highlights the controls on screen. The manual window lists the tours too, each with a line on what it covers.
 - Every chapter of this manual is also online at krouton.app/manual.
 - **Help › Report a Problem** opens the project's issue tracker on GitHub.
 - **Help › Report a Drive** explains how to share what your burner can do, so people with the same model know what to expect.

@@ -21,7 +21,6 @@
     "labelSubtitle",
     "labelTemplateRaw",
     "labelPresetIndex",
-    "labelShowTracklistOnDisc",
     "stagedSources",
     "activeQueue",
     "savedQueuesByDomain"
@@ -136,9 +135,6 @@
     },
     "labelPresetIndex": {
       "type": "integer"
-    },
-    "labelShowTracklistOnDisc": {
-      "type": "boolean"
     },
     "stagedSources": {
       "type": "array",

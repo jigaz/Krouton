@@ -280,38 +280,4 @@ extension AudioProject {
               !disc.tracks.isEmpty else { return nil }
         return keeping(disc.tracks, as: disc.metadata)
     }
-
-    /// The cue sheet of one disc of the plan, or nil while the plan can't be burned.
-    public func compileCueSheet(forDisc discNumber: Int, masterBinFilename: String? = nil) -> String? {
-        let plan = discPlan()
-        guard plan.isBurnable,
-              let targetDisc = plan.discs.first(where: { $0.number == discNumber }),
-              let discLayout = targetDisc.layout,
-              !targetDisc.tracks.isEmpty else { return nil }
-
-        var subProject = AudioProject(
-            albumTitle: targetDisc.metadata.title,
-            albumPerformer: targetDisc.metadata.performer,
-            upc: targetDisc.metadata.upc,
-            writeCDText: targetDisc.metadata.writeCDText,
-            defaultTransition: defaultTransition
-        )
-        let binName = masterBinFilename ?? (plan.discs.count > 1 ? String(format: "KROUTON_AUDIO_DISC_%02d.BIN", discNumber) : "KROUTON_AUDIO_MASTER.BIN")
-        let _ = subProject.append(targetDisc.tracks.map(\.source))
-        for (i, src) in targetDisc.tracks.enumerated() {
-            let dstID = subProject.tracks[i].id
-            subProject.update(dstID) {
-                $0.title = src.title
-                $0.performer = src.performer
-                _ = $0.setISRC(src.isrc)
-                $0.frameCount = src.frameCount
-                $0.transitionToNext = src.transitionToNext
-            }
-        }
-        return RedBookAudio.compileCueSheet(
-            project: subProject,
-            layout: discLayout,
-            masterBinFilename: binName
-        )
-    }
 }

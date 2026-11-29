@@ -60,7 +60,7 @@ struct SoundCue: Hashable, Sendable {
         }
     }
 
-    /// Maps the acoustic cue to a synchronized macOS Force Touch trackpad haptic response.
+    /// The trackpad haptic played with the cue (`HapticPulse`).
     enum HapticRole: Hashable, Sendable {
         case impact, success, warning
     }

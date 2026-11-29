@@ -9,7 +9,6 @@ import SwiftUI
 @MainActor
 final class LabelDocument {
     var selectedLabelTemplate: LabelTemplate = .synthGrid
-    var labelShowTracklistOnDisc: Bool = true
     var labelDiscTitle: String = ""
     var labelSubtitle: String = ""
     var autoLabelSearchQuery: String = ""

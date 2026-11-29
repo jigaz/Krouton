@@ -96,13 +96,6 @@ public enum SpoolPairedServerStore {
         }
     }
 
-    /// Saves `servers` (see `update`).
-    /// - Returns: false if nothing was written.
-    @discardableResult
-    public static func save(_ servers: [SpoolPairedServer], vault: Vault = .keychain) -> Bool {
-        update(servers, vault: vault) != nil
-    }
-
     /// Saves `servers` and returns the list now stored, or nil when nothing was written. After a
     /// load that couldn't read the keychain, the stored list is read first and `servers` merged
     /// into it (a server in `servers` replaces the stored one with its node ID); if it still can't
