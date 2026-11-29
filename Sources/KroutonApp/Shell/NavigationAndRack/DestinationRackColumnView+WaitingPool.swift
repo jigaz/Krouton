@@ -259,7 +259,7 @@ extension DestinationRackColumnView {
 
                     Spacer(minLength: 2)
 
-                    Stepper(value: Binding(get: { store.poolTotalCopies }, set: { store.setPoolTotalCopies($0) }), in: 1...99) {
+                    Stepper(value: Binding(get: { store.poolTotalCopies }, set: { store.setPoolTotalCopies($0, driveController: driveController) }), in: 1...99) {
                         Text("\(store.poolTotalCopies) Cop\(store.poolTotalCopies == 1 ? "y" : "ies")")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(secondaryTint)

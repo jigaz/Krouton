@@ -31,6 +31,8 @@ struct SpliceWorkspaceView: View {
     @State private var superimposed = true
     @State private var highlightLoudFrames = false
     @State private var dragStartHeightScale: Double? = nil
+    // periphery:ignore - the canvas's drag handlers write it through the binding.
+    @State private var rubberBandSpan: Double? = nil
 
     private var palette: SplicePalette {
         SplicePalette(outgoing: primaryColor, incoming: harmonyColor)
