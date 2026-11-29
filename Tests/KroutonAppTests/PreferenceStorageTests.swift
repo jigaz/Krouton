@@ -11,34 +11,42 @@ private final class MemoryPreferenceStore: PreferenceStore {
     func removeObject(forKey key: String) { values[key] = nil }
 }
 
+/// This Mac's store and iCloud's, both in memory, made fresh for each test.
+private struct Stores {
+    let local = MemoryPreferenceStore()
+    let cloud = MemoryPreferenceStore()
+    var storage: PreferenceStorage { PreferenceStorage(local: local, cloud: { [cloud] in cloud }) }
+
+    func cloudValue(_ key: DefaultsKey) -> Any? { cloud.values[key.rawValue] }
+}
+
 // MARK: - Saved Notifications
 
 final class SavedNotificationTests: XCTestCase {
-    private let local = MemoryPreferenceStore()
-    private let cloud = MemoryPreferenceStore()
-    private var storage: PreferenceStorage { PreferenceStorage(local: local, cloud: { [cloud] in cloud }) }
-
     private func row(_ id: String, banner: Bool = true, sound: Bool = true, source: String = "toaster-ding") -> NotificationEventSetting {
         NotificationEventSetting(id: id, eventTitle: id.uppercased(), eventSubtitle: "about \(id)", bannerEnabled: banner,
                                  soundEnabled: sound, sound: NotificationSound(source: source))
     }
 
     func testNothingSavedGivesTheDefaults() {
+        let s = Stores()
         let defaults = [row("done"), row("failed")]
-        XCTAssertEqual(storage.notificationEvents(defaults: defaults), defaults)
+        XCTAssertEqual(s.storage.notificationEvents(defaults: defaults), defaults)
     }
 
     func testSavedRowsRoundTrip() {
+        let s = Stores()
         let rows = [row("done", banner: false, source: "servo-thud"), row("failed", sound: false)]
-        storage.saveNotificationEvents(rows)
-        XCTAssertEqual(storage.notificationEvents(defaults: [row("done"), row("failed")]), rows)
+        s.storage.saveNotificationEvents(rows)
+        XCTAssertEqual(s.storage.notificationEvents(defaults: [row("done"), row("failed")]), rows)
     }
 
     func testSavedRowsKeepTheTitlesFromTheCode() {
-        storage.saveNotificationEvents([NotificationEventSetting(id: "done", eventTitle: "Old title", eventSubtitle: "Old",
+        let s = Stores()
+        s.storage.saveNotificationEvents([NotificationEventSetting(id: "done", eventTitle: "Old title", eventSubtitle: "Old",
                                                                  bannerEnabled: false, soundEnabled: true,
                                                                  sound: NotificationSound(source: "servo-thud"))])
-        let merged = storage.notificationEvents(defaults: [row("done")])
+        let merged = s.storage.notificationEvents(defaults: [row("done")])
         XCTAssertEqual(merged.map(\.eventTitle), ["DONE"])
         XCTAssertEqual(merged.map(\.eventSubtitle), ["about done"])
         XCTAssertFalse(merged[0].bannerEnabled)
@@ -46,24 +54,27 @@ final class SavedNotificationTests: XCTestCase {
     }
 
     func testEventsKroutonNoLongerHasAreIgnoredAndNewOnesKeepTheirDefaults() {
-        storage.saveNotificationEvents([row("retired", banner: false), row("done", sound: false)])
-        let merged = storage.notificationEvents(defaults: [row("done"), row("new")])
+        let s = Stores()
+        s.storage.saveNotificationEvents([row("retired", banner: false), row("done", sound: false)])
+        let merged = s.storage.notificationEvents(defaults: [row("done"), row("new")])
         XCTAssertEqual(merged.map(\.id), ["done", "new"])
         XCTAssertFalse(merged[0].soundEnabled)
         XCTAssertEqual(merged[1], row("new"))
     }
 
     func testTheFirstOfTwoSavedRowsForOneEventWins() {
-        storage.saveNotificationEvents([row("done", banner: false), row("done", banner: true)])
-        XCTAssertFalse(storage.notificationEvents(defaults: [row("done")])[0].bannerEnabled)
+        let s = Stores()
+        s.storage.saveNotificationEvents([row("done", banner: false), row("done", banner: true)])
+        XCTAssertFalse(s.storage.notificationEvents(defaults: [row("done")])[0].bannerEnabled)
     }
 
     func testUnreadableSavedRowsGiveTheDefaults() {
+        let s = Stores()
         let defaults = [row("done")]
-        local.values[DefaultsKey.notificationEvents.rawValue] = "not json"
-        XCTAssertEqual(storage.notificationEvents(defaults: defaults), defaults)
-        local.values[DefaultsKey.notificationEvents.rawValue] = #"[{"id":"done"}]"#
-        XCTAssertEqual(storage.notificationEvents(defaults: defaults), defaults)
+        s.local.values[DefaultsKey.notificationEvents.rawValue] = "not json"
+        XCTAssertEqual(s.storage.notificationEvents(defaults: defaults), defaults)
+        s.local.values[DefaultsKey.notificationEvents.rawValue] = #"[{"id":"done"}]"#
+        XCTAssertEqual(s.storage.notificationEvents(defaults: defaults), defaults)
     }
 }
 
@@ -71,86 +82,89 @@ final class SavedNotificationTests: XCTestCase {
 
 @MainActor
 final class CloudMirrorTests: XCTestCase {
-    private let local = MemoryPreferenceStore()
-    private let cloud = MemoryPreferenceStore()
-    private var storage: PreferenceStorage { PreferenceStorage(local: local, cloud: { [cloud] in cloud }) }
-
-    private func cloudValue(_ key: DefaultsKey) -> Any? { cloud.values[key.rawValue] }
-
     func testChangesStayHereWhileSyncIsOff() {
-        storage.set(3, for: .selectedAccentIndex)
-        XCTAssertEqual(storage.integer(for: .selectedAccentIndex), 3)
-        XCTAssertTrue(cloud.values.isEmpty)
+        let s = Stores()
+        s.storage.set(3, for: .selectedAccentIndex)
+        XCTAssertEqual(s.storage.integer(for: .selectedAccentIndex), 3)
+        XCTAssertTrue(s.cloud.values.isEmpty)
     }
 
     func testSyncedChangesGoToICloudWithAStamp() {
-        storage.setLocally(true, for: .syncSettingsWithICloud)
-        storage.set(3, for: .selectedAccentIndex)
-        XCTAssertEqual(cloudValue(.selectedAccentIndex) as? Int, 3)
-        XCTAssertGreaterThan(CloudSettings.savedAtSeconds(in: cloud), 0)
+        let s = Stores()
+        s.storage.setLocally(true, for: .syncSettingsWithICloud)
+        s.storage.set(3, for: .selectedAccentIndex)
+        XCTAssertEqual(s.cloudValue(.selectedAccentIndex) as? Int, 3)
+        XCTAssertGreaterThan(CloudSettings.savedAtSeconds(in: s.cloud), 0)
     }
 
     func testThisMacsOwnChoicesNeverGoToICloud() {
-        storage.setLocally(true, for: .syncSettingsWithICloud)
-        storage.set("de", for: .appLanguage)
-        storage.set(false, for: .syncSettingsWithICloud)
-        XCTAssertTrue(cloud.values.isEmpty)
+        let s = Stores()
+        s.storage.setLocally(true, for: .syncSettingsWithICloud)
+        s.storage.set("de", for: .appLanguage)
+        s.storage.set(false, for: .syncSettingsWithICloud)
+        XCTAssertTrue(s.cloud.values.isEmpty)
     }
 
     func testPushAllMakesICloudMatchThisMacDefaultsIncluded() {
-        storage.setLocally(4, for: .selectedAccentIndex)
-        storage.setLocally("Never", for: .menuBarStatus)
-        storage.setLocally("de", for: .appLanguage)
-        cloud.values[DefaultsKey.harmonyEnabled.rawValue] = true
-        CloudSettings.pushAll(in: storage)
-        XCTAssertEqual(cloudValue(.selectedAccentIndex) as? Int, 4)
-        XCTAssertEqual(cloudValue(.menuBarStatus) as? String, "Never")
-        XCTAssertNil(cloudValue(.harmonyEnabled), "a setting at its default is a missing key")
-        XCTAssertNil(cloudValue(.appLanguage))
-        XCTAssertGreaterThan(CloudSettings.savedAtSeconds(in: cloud), 0)
+        let s = Stores()
+        s.storage.setLocally(4, for: .selectedAccentIndex)
+        s.storage.setLocally("Never", for: .menuBarStatus)
+        s.storage.setLocally("de", for: .appLanguage)
+        s.cloud.values[DefaultsKey.harmonyEnabled.rawValue] = true
+        CloudSettings.pushAll(in: s.storage)
+        XCTAssertEqual(s.cloudValue(.selectedAccentIndex) as? Int, 4)
+        XCTAssertEqual(s.cloudValue(.menuBarStatus) as? String, "Never")
+        XCTAssertNil(s.cloudValue(.harmonyEnabled), "a setting at its default is a missing key")
+        XCTAssertNil(s.cloudValue(.appLanguage))
+        XCTAssertGreaterThan(CloudSettings.savedAtSeconds(in: s.cloud), 0)
     }
 
     func testPullTakesICloudsValues() {
-        cloud.values[DefaultsKey.selectedAccentIndex.rawValue] = 2
-        cloud.values[DefaultsKey.appearanceMode.rawValue] = "dark"
-        cloud.values[CloudSettings.stampKey] = 1_000.0
-        CloudSettings.pullValues(in: storage)
-        XCTAssertEqual(storage.integer(for: .selectedAccentIndex), 2)
-        XCTAssertEqual(storage.string(for: .appearanceMode), "dark")
-        XCTAssertTrue(cloud.values.count == 3, "pulling sends nothing back")
+        let s = Stores()
+        s.cloud.values[DefaultsKey.selectedAccentIndex.rawValue] = 2
+        s.cloud.values[DefaultsKey.appearanceMode.rawValue] = "dark"
+        s.cloud.values[CloudSettings.stampKey] = 1_000.0
+        CloudSettings.pullValues(in: s.storage)
+        XCTAssertEqual(s.storage.integer(for: .selectedAccentIndex), 2)
+        XCTAssertEqual(s.storage.string(for: .appearanceMode), "dark")
+        XCTAssertTrue(s.cloud.values.count == 3, "pulling sends nothing back")
     }
 
     func testAMissingKeyMeansTheDefaultOnceAMacHasSaved() {
-        storage.setLocally(5, for: .selectedAccentIndex)
-        storage.setLocally("de", for: .appLanguage)
-        cloud.values[CloudSettings.stampKey] = 1_000.0
-        CloudSettings.pullValues(in: storage)
-        XCTAssertFalse(storage.has(.selectedAccentIndex))
-        XCTAssertEqual(storage.string(for: .appLanguage), "de", "settings that don't travel stay")
+        let s = Stores()
+        s.storage.setLocally(5, for: .selectedAccentIndex)
+        s.storage.setLocally("de", for: .appLanguage)
+        s.cloud.values[CloudSettings.stampKey] = 1_000.0
+        CloudSettings.pullValues(in: s.storage)
+        XCTAssertFalse(s.storage.has(.selectedAccentIndex))
+        XCTAssertEqual(s.storage.string(for: .appLanguage), "de", "settings that don't travel stay")
     }
 
     func testAMissingKeySaysNothingBeforeAnyMacHasSaved() {
-        storage.setLocally(5, for: .selectedAccentIndex)
-        CloudSettings.pullValues(in: storage)
-        XCTAssertEqual(storage.integer(for: .selectedAccentIndex), 5)
+        let s = Stores()
+        s.storage.setLocally(5, for: .selectedAccentIndex)
+        CloudSettings.pullValues(in: s.storage)
+        XCTAssertEqual(s.storage.integer(for: .selectedAccentIndex), 5)
     }
 
     func testPullCanTakeOnlyTheKeysThatChanged() {
-        storage.setLocally(5, for: .selectedAccentIndex)
-        cloud.values[DefaultsKey.menuBarStatus.rawValue] = "Always"
-        cloud.values[CloudSettings.stampKey] = 1_000.0
-        CloudSettings.pullValues(keys: [DefaultsKey.menuBarStatus.rawValue, "someone.elses.key"], in: storage)
-        XCTAssertEqual(storage.string(for: .menuBarStatus), "Always")
-        XCTAssertEqual(storage.integer(for: .selectedAccentIndex), 5)
+        let s = Stores()
+        s.storage.setLocally(5, for: .selectedAccentIndex)
+        s.cloud.values[DefaultsKey.menuBarStatus.rawValue] = "Always"
+        s.cloud.values[CloudSettings.stampKey] = 1_000.0
+        CloudSettings.pullValues(keys: [DefaultsKey.menuBarStatus.rawValue, "someone.elses.key"], in: s.storage)
+        XCTAssertEqual(s.storage.string(for: .menuBarStatus), "Always")
+        XCTAssertEqual(s.storage.integer(for: .selectedAccentIndex), 5)
     }
 
     func testResettingTheCloudCopyLeavesOnlyTheStamp() {
-        cloud.values[DefaultsKey.selectedAccentIndex.rawValue] = 2
-        cloud.values["someone.elses.key"] = 1
-        CloudSettings.resetCloudCopy(in: storage)
-        XCTAssertNil(cloudValue(.selectedAccentIndex))
-        XCTAssertNotNil(cloud.values["someone.elses.key"])
-        XCTAssertGreaterThan(CloudSettings.savedAtSeconds(in: cloud), 0)
+        let s = Stores()
+        s.cloud.values[DefaultsKey.selectedAccentIndex.rawValue] = 2
+        s.cloud.values["someone.elses.key"] = 1
+        CloudSettings.resetCloudCopy(in: s.storage)
+        XCTAssertNil(s.cloudValue(.selectedAccentIndex))
+        XCTAssertNotNil(s.cloud.values["someone.elses.key"])
+        XCTAssertGreaterThan(CloudSettings.savedAtSeconds(in: s.cloud), 0)
     }
 }
 
