@@ -38,11 +38,11 @@ public struct TrackAnalysis: Sendable {
 }
 
 /// Why a file couldn't be analysed. The descriptions are for the user.
-public enum AudioAnalysisError: LocalizedError {
+enum AudioAnalysisError: LocalizedError {
     case empty(URL)
     case unreadable(URL, reason: String)
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .empty(let url): return "\(url.lastPathComponent) contains no audio."
         case .unreadable(let url, let reason): return "\(url.lastPathComponent) could not be read: \(reason)"

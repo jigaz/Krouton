@@ -216,7 +216,7 @@ public actor SessionStore<Payload: Codable & Sendable> {
 private final class OnceGate: Sendable {
     private let claimed = OSAllocatedUnfairLock(initialState: false)
     /// True for the first caller only.
-    public func claim() -> Bool {
+    func claim() -> Bool {
         claimed.withLock { flag in
             if flag { return false }
             flag = true

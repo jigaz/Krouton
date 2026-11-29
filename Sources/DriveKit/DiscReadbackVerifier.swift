@@ -8,15 +8,15 @@ import os
 
 /// Compares what a drive reads back with the image that was burned.
 /// Uses only file handles, so it is unit-tested with ordinary files.
-public enum DiscReadbackVerifier {
+enum DiscReadbackVerifier {
     /// The sector size reads are aligned to.
-    public static let sectorSize = 2048
+    static let sectorSize = 2048
     static let sectorsPerRead = 2048 // 4 MiB
 
     /// Reads `byteCount` bytes from both `deviceURL` and `imageURL` once, in step.
     /// - Throws: `.verifyMismatch` with the first sector that differs or cannot be read;
     ///   `.writeError` if the image no longer matches `expectedSHA256`; `.cancelledByUser`.
-    public static func verify(
+    static func verify(
         deviceURL: URL,
         imageURL: URL,
         expectedSHA256: String,

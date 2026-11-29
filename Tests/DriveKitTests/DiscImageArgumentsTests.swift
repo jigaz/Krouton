@@ -2,7 +2,7 @@
 import XCTest
 #endif
 import Foundation
-import DriveKit
+@testable import DriveKit
 
 final class DiscImageArgumentsTests: XCTestCase {
     func testISOOutputBuildsAHybridWithUDF() {

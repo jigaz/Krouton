@@ -6,7 +6,7 @@ import Foundation
 // DiscRecording, so it is covered by ordinary unit tests without a drive.
 
 /// What to do with the disc that is in the tray when a burn is requested.
-public enum BurnMediaDecision: Equatable, Sendable {
+enum BurnMediaDecision: Equatable, Sendable {
     /// Start the burn. `overwriteExistingData` is passed to DiscRecording as-is.
     case proceed(overwriteExistingData: Bool)
     /// The disc holds data that the burn would erase, and nobody approved that.
@@ -16,13 +16,13 @@ public enum BurnMediaDecision: Equatable, Sendable {
 }
 
 /// Decides whether a burn may use the disc in the tray.
-public enum BurnMediaPolicy {
+enum BurnMediaPolicy {
     /// Blank discs and open write-once discs proceed; rewritable discs with data proceed only
     /// when `allowOverwrite`; closed write-once discs are refused.
     ///
     /// - Parameter allowOverwrite: true only when a person started this burn with
     ///   this disc in the drive. Unattended continuations (auto-load batches) pass false.
-    public static func evaluate(
+    static func evaluate(
         isBlank: Bool,
         isErasable: Bool,
         isOverwritable: Bool,

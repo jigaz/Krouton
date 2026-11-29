@@ -24,18 +24,18 @@ public struct SpoolNodeCapabilities: OptionSet, Sendable, Hashable {
 }
 
 /// Reading the TXT record Krouton Server advertises over Bonjour.
-public enum SpoolBonjour {
+enum SpoolBonjour {
     /// The TXT record's keys.
-    public enum TXTKey {
-        public static let version = "txtvers"
-        public static let protocolVersion = "pv"
-        public static let nodeID = "id"
-        public static let capabilities = "caps"
+    enum TXTKey {
+        static let version = "txtvers"
+        static let protocolVersion = "pv"
+        static let nodeID = "id"
+        static let capabilities = "caps"
     }
 
     /// Reads the unauthenticated hints a server advertises. Used to label browse results and
     /// match them to paired servers, never to decide trust: the TLS key pin does that.
-    public static func hints(from txt: NWTXTRecord) -> (nodeID: String?, protocolVersion: Int?, capabilities: SpoolNodeCapabilities) {
+    static func hints(from txt: NWTXTRecord) -> (nodeID: String?, protocolVersion: Int?, capabilities: SpoolNodeCapabilities) {
         let caps = txt[TXTKey.capabilities].flatMap { UInt32($0, radix: 16) } ?? 0
         return (txt[TXTKey.nodeID], txt[TXTKey.protocolVersion].flatMap { Int($0) }, SpoolNodeCapabilities(rawValue: caps))
     }
@@ -44,14 +44,14 @@ public enum SpoolBonjour {
 // MARK: - Pinned Mutual TLS 1.3 (no certificate authority)
 
 /// TLS setup for connections to Krouton Server.
-public enum SpoolTLS {
+enum SpoolTLS {
     /// The TLS exporter label both sides derive the session secret with.
-    public static let exporterLabel = "EXPORTER-krouton-spool-session"
+    static let exporterLabel = "EXPORTER-krouton-spool-session"
 
     /// TLS 1.3 parameters that present `localIdentity` (a P-256 key and certificate) and require
     /// one from the server. The server's certificate chain isn't checked: its leaf key's pin
     /// (SHA-256 of the X9.63 public key) must pass `isPinnedPeerKey`.
-    public static func mutualTLSParameters(
+    static func mutualTLSParameters(
         localIdentity: SecIdentity,
         isPinnedPeerKey: @escaping @Sendable (Data) -> Bool,
         verificationQueue: DispatchQueue
@@ -80,7 +80,7 @@ public enum SpoolTLS {
 
     /// The connection's 32-byte TLS exporter secret, which both session proofs sign; nil before the
     /// handshake completes.
-    public static func exporterSecret(of connection: NWConnection) -> Data? {
+    static func exporterSecret(of connection: NWConnection) -> Data? {
         guard let metadata = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata else {
             return nil
         }
@@ -127,7 +127,7 @@ public enum SpoolTransportError: Error, Sendable, Equatable {
 }
 
 /// A byte stream the connection reads and writes, so tests can replace the network.
-public protocol SpoolTransportChannel: Sendable {
+protocol SpoolTransportChannel: Sendable {
     /// Sends `bytes`.
     func send(_ bytes: Data) async throws(SpoolTransportError)
     /// Receives up to `maximumLength` bytes; empty when the peer finished cleanly.
@@ -137,22 +137,22 @@ public protocol SpoolTransportChannel: Sendable {
 }
 
 /// A `SpoolTransportChannel` over an `NWConnection`.
-public actor NWSpoolChannel: SpoolTransportChannel {
+actor NWSpoolChannel: SpoolTransportChannel {
     private let connection: NWConnection
 
     /// Wraps `connection`.
-    public init(_ connection: NWConnection) {
+    init(_ connection: NWConnection) {
         self.connection = connection
     }
 
-    public func send(_ bytes: Data) async throws(SpoolTransportError) {
+    func send(_ bytes: Data) async throws(SpoolTransportError) {
         let failure: NWError? = await withCheckedContinuation { resume in
             connection.send(content: bytes, completion: .contentProcessed { error in resume.resume(returning: error) })
         }
         if let failure { throw .failed(failure.localizedDescription) }
     }
 
-    public func receive(maximumLength: Int) async throws(SpoolTransportError) -> Data {
+    func receive(maximumLength: Int) async throws(SpoolTransportError) -> Data {
         let result: (Data?, Bool, NWError?) = await withCheckedContinuation { resume in
             connection.receive(minimumIncompleteLength: 1, maximumLength: maximumLength) { data, _, isComplete, error in
                 resume.resume(returning: (data, isComplete, error))
@@ -164,7 +164,7 @@ public actor NWSpoolChannel: SpoolTransportChannel {
         throw .closed
     }
 
-    public func cancel() {
+    func cancel() {
         connection.cancel()
     }
 }

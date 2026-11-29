@@ -5,12 +5,12 @@ import OpticalCore
 // MARK: - HFS Image Writer (Mac OS 9 and Earlier)
 
 /// Why an HFS image couldn't be written. The descriptions are for the user.
-public enum HFSError: Error, LocalizedError, Equatable, Sendable {
+enum HFSError: Error, LocalizedError, Equatable, Sendable {
     case tooLarge
     case catalogTooLarge
     case unreadable(String)
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .tooLarge: return "Classic HFS holds at most 2 GB per volume; this is larger."
         case .catalogTooLarge: return "There are too many files and folders for one classic HFS disc."

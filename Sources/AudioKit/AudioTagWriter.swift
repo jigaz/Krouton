@@ -51,11 +51,11 @@ public struct AudioTags: Sendable, Equatable {
 }
 
 /// Why tags couldn't be written. The descriptions are for the user.
-public enum AudioTagError: Error, LocalizedError, Sendable, Equatable {
+enum AudioTagError: Error, LocalizedError, Sendable, Equatable {
     case unreadable(String)
     case exportFailed(String)
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .unreadable(let file): return "Krouton couldn't read \(file) to add its tags."
         case .exportFailed(let file): return "Krouton couldn't write the tags into \(file)."

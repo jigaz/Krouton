@@ -3,11 +3,11 @@ import Foundation
 // MARK: - PAR2 Recovery Files
 
 /// Why recovery files couldn't be written. The descriptions are for the user.
-public enum ParityError: Error, LocalizedError, Sendable, Equatable {
+enum ParityError: Error, LocalizedError, Sendable, Equatable {
     case par2Missing
     case failed(Int32)
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .par2Missing:
             return "Recovery files need par2 (Homebrew: brew install par2). Or set PAR2 to Off to burn without them. Nothing was written."

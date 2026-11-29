@@ -12,21 +12,21 @@ import OpticalCore
 /// The prototype only reads (INQUIRY, GET CONFIGURATION, READ DISC INFORMATION). Commands are
 /// built and parsed by OpticalCore's `MMCCommand` family, so the burning sequence can be added and
 /// tested against a scripted drive before it ever touches a real one.
-public enum MMCDirectAccess {
+enum MMCDirectAccess {
     /// A burner the system lists as an authoring device.
-    public struct Drive: Sendable, Equatable, Identifiable {
+    struct Drive: Sendable, Equatable, Identifiable {
         /// The drive's IORegistry entry ID; pass it to `MMCDeviceSession`.
-        public let id: UInt64
+        let id: UInt64
         /// The vendor name the kernel read.
-        public let vendor: String
+        let vendor: String
         /// The product name the kernel read.
-        public let product: String
+        let product: String
         /// The firmware revision the kernel read.
-        public let revision: String
+        let revision: String
     }
 
     /// Every authoring device, with the identity the kernel already read (no I/O to the drive).
-    public static func authoringDrives() -> [Drive] {
+    static func authoringDrives() -> [Drive] {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, authoringMatch(), &iterator) == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(iterator) }
@@ -46,7 +46,7 @@ public enum MMCDirectAccess {
 
     /// Lines for a drive report (Report a drive, burn logs): identity, MMCProfile support and the
     /// MMCDiscInformation of the loaded disc, from an MMCInquiry and an MMCConfiguration.
-    public static func describe(_ report: MMCDriveReport) -> [String] {
+    static func describe(_ report: MMCDriveReport) -> [String] {
         let who: MMCInquiry = report.inquiry
         var lines = ["\(who.vendor) \(who.product) (firmware \(who.revision))"]
         if let configuration: MMCConfiguration = report.configuration {

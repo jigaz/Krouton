@@ -3,7 +3,7 @@ import XCTest
 #endif
 import CryptoKit
 import Foundation
-import DriveKit
+@testable import DriveKit
 import OpticalCore
 
 /// The "device" here is an ordinary file, which is all the verifier needs.

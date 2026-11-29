@@ -52,7 +52,7 @@ enum M2TSError: Error, LocalizedError, Sendable, Equatable {
     case notM2TS(String)
     case noVideo(String)
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .notM2TS(let name): return "\(name) is not a Blu-ray transport stream (192-byte packets)."
         case .noVideo(let name): return "\(name) has no H.264 video Krouton can find key frames in."

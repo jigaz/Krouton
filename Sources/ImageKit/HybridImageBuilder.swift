@@ -54,14 +54,14 @@ public struct BuiltDiscImage: Sendable, Equatable {
 }
 
 /// Why an image couldn't be built. The descriptions are for the user.
-public enum HybridImageError: Error, LocalizedError, Sendable, Equatable {
+enum HybridImageError: Error, LocalizedError, Sendable, Equatable {
     case sourceDirectoryMissing(String)
     case noFilesystemSelected
     case hdiutilFailed(status: Int32, message: String)
     case outputMissing(String)
     case cancelled
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .sourceDirectoryMissing(let path): return "The folder to master does not exist: \(path)"
         case .noFilesystemSelected: return "Choose at least one filesystem (ISO-9660, Joliet, UDF or HFS+)."

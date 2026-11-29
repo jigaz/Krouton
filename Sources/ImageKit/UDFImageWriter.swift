@@ -425,7 +425,7 @@ enum UDFError: Error, LocalizedError, Sendable, Equatable {
     case changed(String)
     case dvdFileTooLarge
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .nameTooLong(let name): return "“\(name)” is too long a name for a disc."
         case .tooLarge: return "The disc would be too large to describe."

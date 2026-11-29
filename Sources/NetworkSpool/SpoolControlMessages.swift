@@ -378,14 +378,14 @@ extension SpoolTelemetryPacket {
 // MARK: - Hex
 
 /// Lowercase hex, as the control messages carry keys and signatures.
-public enum SpoolHex {
+enum SpoolHex {
     /// Lowercase hex of `data`.
-    public static func encode(_ data: Data) -> String {
+    static func encode(_ data: Data) -> String {
         data.map { String(format: "%02x", $0) }.joined()
     }
 
     /// The bytes of `text`; nil for odd length or a non-hex character.
-    public static func decode(_ text: String) -> Data? {
+    static func decode(_ text: String) -> Data? {
         let chars = Array(text.utf8)
         guard chars.count % 2 == 0 else { return nil }
         var out = Data(capacity: chars.count / 2)
