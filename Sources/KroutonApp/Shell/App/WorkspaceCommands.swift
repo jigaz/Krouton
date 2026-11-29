@@ -1,5 +1,4 @@
 import Foundation
-import LabelKit
 import OpticalCore
 import RescueKit
 import SwiftUI
@@ -32,7 +31,7 @@ struct WorkspaceCommands: Commands {
     var archivalCertificate: ArchivalQualityCertificate {
         let drv = wm.driveController.availableDrives.first
         let lba = max(150, Int64((drv?.usedBytes ?? wm.store.totalStagedBytes) / 2048))
-        return LabelGeometry.evaluateArchivalDiscGrade(
+        return RescuePolicy.evaluateArchivalDiscGrade(
             driveModel: drv?.displayName ?? "Optical Drive",
             mediaType: drv?.mediaType ?? "Optical Media",
             sectorsWrittenLBA: lba

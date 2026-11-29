@@ -23,17 +23,29 @@ extension LabelGeometry {
         ])
     )
 
+    /// A cache key: its fields are only ever compared and hashed as a whole, so Periphery's "assigned but never read" is expected.
     struct OpticalRenderCacheKey: Hashable, Sendable {
+        // periphery:ignore
         let style: VectorBackgroundStyle
+        // periphery:ignore
         let seedPattern: GPUSeedPattern
+        // periphery:ignore
         let mirrorRig: KaleidoscopeMirrorRig
+        // periphery:ignore
         let chamberTumbleQuantized: Int
+        // periphery:ignore
         let backdropLightnessQuantized: Int
+        // periphery:ignore
         let primaryRGBA: [Int]
+        // periphery:ignore
         let secondaryRGBA: [Int]
+        // periphery:ignore
         let angleQuantized: Int
+        // periphery:ignore
         let facetCount: Int
+        // periphery:ignore
         let adjustments: BackgroundAdjustments
+        // periphery:ignore
         let dimensionPixels: Int
     }
 

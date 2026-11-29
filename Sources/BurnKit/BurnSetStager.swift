@@ -108,13 +108,20 @@ public enum BurnSetStager {
         case streamedCopy
     }
 
+    /// A file-identity snapshot, compared whole: its fields are never read one by one (hence the Periphery ignores).
     struct SourceFileStamp: Equatable {
+        // periphery:ignore
         let dev: dev_t
+        // periphery:ignore
         let ino: ino_t
         let size: off_t
+        // periphery:ignore
         let mtimeSec: Int
+        // periphery:ignore
         let mtimeNsec: Int
+        // periphery:ignore
         let ctimeSec: Int
+        // periphery:ignore
         let ctimeNsec: Int
 
         init?(fd: Int32) {

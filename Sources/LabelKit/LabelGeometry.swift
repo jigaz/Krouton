@@ -1,7 +1,6 @@
 import CoreGraphics
 import CoreImage
 import Foundation
-import RescueKit
 import Vision
 
 // MARK: - Label Geometry
@@ -51,48 +50,6 @@ public struct LabelGeometry {
     /// The module version krouton-verify checks.
     public static let version = "0.1.0-alpha.1"
 
-    /// A copy of `RescuePolicy.evaluateSectorRescue` (RescueKit), not a call to it. Only
-    /// krouton-verify calls it.
-    public static func evaluateSectorRescue(
-        lba: Int64,
-        c2ErrorCount: Int,
-        retryAttempt: Int,
-        maxRetries: Int = 5,
-        normalSpeedX: Int = 16,
-        sectorSizeBytes: Int = 2048,
-        fastSkipStepLBA: Int64 = 16
-    ) -> SectorRescueDecision {
-        if c2ErrorCount <= 0 {
-            return SectorRescueDecision(
-                lba: lba,
-                action: .readCleanFullSpeed,
-                recommendedSpindleSpeedX: normalSpeedX,
-                nextCursorLBA: lba + 1,
-                replacementSectorBytes: 0
-            )
-        }
-
-        if retryAttempt < maxRetries {
-            return SectorRescueDecision(
-                lba: lba,
-                action: .downshiftRetry2xCLV,
-                recommendedSpindleSpeedX: 2,
-                nextCursorLBA: lba, // read the same sector again, slower
-                replacementSectorBytes: 0
-            )
-        }
-
-        // Out of retries: substitute zeros so every later sector keeps its offset, and skip ahead.
-        let step = max(1, fastSkipStepLBA)
-        return SectorRescueDecision(
-            lba: lba,
-            action: .substituteZeroSector,
-            recommendedSpindleSpeedX: 2,
-            nextCursorLBA: lba + step,
-            replacementSectorBytes: sectorSizeBytes
-        )
-    }
-
     /// Places each character of `text` evenly along an arc of `arcSpanRadians` centred on
     /// `centerAngleRadians` (the top by default), with the rotation that keeps it tangent.
     public static func computePolarArcGlyphLayout(
@@ -137,42 +94,5 @@ public struct LabelGeometry {
                 tangentRotationRadians: theta + (.pi / 2.0)
             )
         }
-    }
-}
-
-// MARK: - Rescue Map and Archival Grade (pass-throughs to RescueKit)
-
-// These are the only reason LabelKit depends on RescueKit (open question #6).
-
-extension LabelGeometry {
-    /// Calls `RescuePolicy.buildOpticalRescueMap`: a fixed sample pattern, not a disc.
-    public static func buildOpticalRescueMap(
-        totalSectorsLBA: Int64 = 333_000,
-        scratchSeverity: Int = 0
-    ) -> OpticalRescueMapSnapshot {
-        RescuePolicy.buildOpticalRescueMap(
-            totalSectorsLBA: totalSectorsLBA,
-            scratchSeverity: scratchSeverity
-        )
-    }
-
-    /// Calls `RescuePolicy.evaluateArchivalDiscGrade`. The app passes no measurements, so
-    /// the result is always "NOT MEASURED".
-    public static func evaluateArchivalDiscGrade(
-        driveModel: String,
-        mediaType: String,
-        sectorsWrittenLBA: Int64,
-        c1Rate: Double? = nil,
-        c2Count: Int? = nil,
-        jitterPercent: Double? = nil
-    ) -> ArchivalQualityCertificate {
-        RescuePolicy.evaluateArchivalDiscGrade(
-            driveModel: driveModel,
-            mediaType: mediaType,
-            sectorsWrittenLBA: sectorsWrittenLBA,
-            c1Rate: c1Rate,
-            c2Count: c2Count,
-            jitterPercent: jitterPercent
-        )
     }
 }

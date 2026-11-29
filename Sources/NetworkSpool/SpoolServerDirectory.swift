@@ -36,7 +36,7 @@ public struct SpoolPairedServer: Codable, Sendable, Equatable, Identifiable {
         if let bonjourName {
             return .service(name: bonjourName, type: KroutonDomainIdentity.spoolServiceType, domain: "local.", interface: nil)
         }
-        return .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? NWEndpoint.Port(integerLiteral: 7420))
+        return .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? NWEndpoint.Port(integerLiteral: KroutonDomainIdentity.spoolDefaultPort))
     }
 }
 

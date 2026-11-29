@@ -6,11 +6,11 @@ import Foundation
 // Measured, never made up: loudness is measured to ITU-R BS.1770 (`LoudnessMeter`),
 // and clipping is reported (`predictedOverlapPeak`), not clamped.
 //
-// Not wired up yet: `predictedOverlapPeak` has no caller in the app, and the
-// measured loudness isn't used for gain matching.
+// Not wired up yet: neither has a caller in the app. The analysis measured head and
+// tail loudness until nothing read it; gain matching would measure it again here.
 
 /// Integrated loudness to ITU-R BS.1770 (K-weighting, 400 ms blocks, absolute and relative gates).
-public enum LoudnessMeter {
+enum LoudnessMeter {
     /// The two K-weighting sections for any sample rate (the published tables are 48 kHz only),
     /// as vDSP wants them: b0, b1, b2, a1, a2 for the shelf, then for the high-pass.
     static func kWeightingCoefficients(sampleRate fs: Double) -> [Double] {

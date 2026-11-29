@@ -12,7 +12,7 @@ extension SpoolRemoteNodeClient {
     /// at this Mac answers `confirmPairingCode(_:)`; the operator confirms the same code on the server.
     /// Returns the paired server, or nil (with `statusBannerText` saying why).
     @discardableResult
-    public func pair(host: String, port: UInt16 = 7420, bonjourName: String? = nil) async -> SpoolPairedServer? {
+    public func pair(host: String, port: UInt16 = KroutonDomainIdentity.spoolDefaultPort, bonjourName: String? = nil) async -> SpoolPairedServer? {
         let label = bonjourName ?? host
         if bonjourName == nil, !SpoolHostCheck.isAllowedLANEndpoint(host) {
             statusBannerText = "\(host) is not a local network address or .local name"
@@ -20,7 +20,7 @@ extension SpoolRemoteNodeClient {
         }
         let endpoint: NWEndpoint = bonjourName.map {
             .service(name: $0, type: KroutonDomainIdentity.spoolServiceType, domain: "local.", interface: nil)
-        } ?? .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? 7420)
+        } ?? .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? NWEndpoint.Port(integerLiteral: KroutonDomainIdentity.spoolDefaultPort))
         statusBannerText = "Pairing with \(label)…"
         do {
             let identity = try SpoolClientIdentity.tlsIdentity(deviceName: deviceName)

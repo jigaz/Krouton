@@ -37,27 +37,7 @@ public struct SectorRescueDecision: Sendable, Equatable {
     }
 }
 
-// MARK: - Sample Rescue Map and Archival Grade
-
-/// The state of one cell of the sample rescue map.
-public enum RescueSectorStatus: String, Codable, Sendable, CaseIterable {
-    case healthyBurst      = "CLEAN_BURST"
-    case retried2xCLV      = "DOWNSHIFT_2X_RETRY"
-    case c2Interpolated    = "C2_ECC_RECOVERED"
-    case zeroPaddedDefect  = "ZERO_PAD_SUBSTITUTE"
-}
-
-/// A 64-cell rescue map for display. `buildOpticalRescueMap` fills it with a fixed sample pattern,
-/// not with a disc's read results.
-public struct OpticalRescueMapSnapshot: Sendable, Equatable {
-    let buckets: [RescueSectorStatus]
-    /// The disc's size in sectors.
-    public let totalSectorsLBA: Int64
-    let healthyCount: Int
-    let retriedCount: Int
-    let c2InterpolatedCount: Int
-    let zeroPaddedCount: Int
-}
+// MARK: - Archival Grade
 
 /// The result of `evaluateArchivalDiscGrade`: a grade, a one-line summary and the certificate text.
 public struct ArchivalQualityCertificate: Sendable, Equatable {
@@ -117,42 +97,6 @@ public enum RescuePolicy {
             recommendedSpindleSpeedX: 2,
             nextCursorLBA: lba + step,
             replacementSectorBytes: sectorSizeBytes
-        )
-    }
-
-    /// A sample map with a fixed pattern for `scratchSeverity` 0, 1 or 2+. No disc is read.
-    public static func buildOpticalRescueMap(
-        totalSectorsLBA: Int64 = 333_000,
-        scratchSeverity: Int = 0
-    ) -> OpticalRescueMapSnapshot {
-        var buckets: [RescueSectorStatus] = []
-        var healthy = 0, retried = 0, c2 = 0, bad = 0
-        for i in 0..<64 {
-            let status: RescueSectorStatus
-            if scratchSeverity <= 0 {
-                status = .healthyBurst
-            } else if scratchSeverity == 1 && (i == 41 || i == 42 || i == 55) {
-                status = (i == 42) ? .c2Interpolated : .retried2xCLV
-            } else if scratchSeverity >= 2 && (i >= 46 && i <= 51) {
-                status = (i == 49) ? .zeroPaddedDefect : ((i % 2 == 0) ? .c2Interpolated : .retried2xCLV)
-            } else {
-                status = .healthyBurst
-            }
-            buckets.append(status)
-            switch status {
-            case .healthyBurst:     healthy += 1
-            case .retried2xCLV:     retried += 1
-            case .c2Interpolated:   c2 += 1
-            case .zeroPaddedDefect: bad += 1
-            }
-        }
-        return OpticalRescueMapSnapshot(
-            buckets: buckets,
-            totalSectorsLBA: max(1, totalSectorsLBA),
-            healthyCount: healthy,
-            retriedCount: retried,
-            c2InterpolatedCount: c2,
-            zeroPaddedCount: bad
         )
     }
 

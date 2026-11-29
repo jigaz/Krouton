@@ -19,14 +19,14 @@ extension VerifyHarness {
 
     self.runSuite("16. RescueKit Optical Bad-Sector Rescue Copy Engine & Archival Disc Quality Grading") { h in
     // 15a. Optical Rescue 3-stage state machine (Clean -> 2x CLV Downshift -> Zero-Pad Substitute)
-    let clean = LabelGeometry.evaluateSectorRescue(lba: 1000, c2ErrorCount: 0, retryAttempt: 0)
+    let clean = RescuePolicy.evaluateSectorRescue(lba: 1000, c2ErrorCount: 0, retryAttempt: 0)
     h.check(clean.action == .readCleanFullSpeed && clean.nextCursorLBA == 1001, "Clean sector advances LBA by 1 at full speed")
 
-    let retry = LabelGeometry.evaluateSectorRescue(lba: 1000, c2ErrorCount: 4, retryAttempt: 2, maxRetries: 5)
+    let retry = RescuePolicy.evaluateSectorRescue(lba: 1000, c2ErrorCount: 4, retryAttempt: 2, maxRetries: 5)
     h.check(retry.action == .downshiftRetry2xCLV && retry.recommendedSpindleSpeedX == 2 && retry.nextCursorLBA == 1000,
             "Damaged sector under retry threshold downshifts to 2x CLV and re-reads same LBA")
 
-    let exhausted = LabelGeometry.evaluateSectorRescue(
+    let exhausted = RescuePolicy.evaluateSectorRescue(
         lba: 1000,
         c2ErrorCount: 12,
         retryAttempt: 5,
