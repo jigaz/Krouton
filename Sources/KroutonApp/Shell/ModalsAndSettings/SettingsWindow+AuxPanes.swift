@@ -14,7 +14,7 @@ extension SettingsWindowView {
                 Toggle(KroutonL10n.tr("Turn volume and file names into a readable title with Apple Intelligence"),
                        isOn: Bindable(store).labelSuggestionsEnabled)
                 Text(LabelSuggester.isAvailable
-                     ? KroutonL10n.tr("Runs on this Mac; nothing is sent anywhere. Only titles that look like file or volume names, such as SUMMER_2026_FINAL, are changed. Tidy Titles in the Audio CD editor also uses it to fix the capitalization of track titles.")
+                     ? KroutonL10n.tr("Runs on this Mac; nothing is sent anywhere. Only titles that look like file or volume names, such as SUMMER_2026_FINAL, are changed. Tidy Titles in the Audio CD editor also uses it to fix the capitalization of track titles, and Read Track List from Photo to correct misread letters.")
                      : KroutonL10n.tr("Needs macOS 26 or later on Apple silicon with Apple Intelligence turned on. Until then, Auto-Label uses titles as they are."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
