@@ -8,9 +8,8 @@
 //! [`Session::tick_interval`] while one is asked for), and writes whatever frames come back.
 
 use crate::clients::{ClientRecord, ClientStore, Upserted};
-use crate::jobs::{Event, JobManager, Notify, Submission, SubmitError};
+use crate::jobs::{Event, JobManager, Notify, Submission, SubmitError, UploadError, UploadHandle};
 use crate::pairing_window::{PairingWindow, unix_now};
-use crate::store::StagedImage;
 use krsp::control::{BurnOptions, Content, Control, ErrorCode, telemetry_frame};
 use krsp::frame::{Frame, FrameKind};
 use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
@@ -104,7 +103,7 @@ enum PairingStep {
 #[derive(Debug)]
 struct Upload {
     job: String,
-    staged: StagedImage,
+    staged: UploadHandle,
     receiver: StagingReceiver,
     last_progress: Instant,
     last_persist: Instant,
@@ -342,20 +341,32 @@ impl Session {
             options: &submit.options,
         };
         match self.ctx.jobs.begin_upload(&submission, &manifest) {
-            Ok(mut staged) => {
+            Ok(staged) => {
                 let mut out = vec![Control::Accepted { job: submit.job.clone() }.to_frame()];
                 if staged.is_complete() {
                     // A retry of a failed job whose image is still staged: no upload needed, the
                     // burn is queued right away.
-                    if let Err(e) = self.ctx.jobs.finish_upload(&submit.job, &mut staged) {
-                        out.push(error(ErrorCode::Internal, &e.to_string(), Some(submit.job)));
-                        return out;
+                    match self.ctx.jobs.finish_upload(&staged) {
+                        Ok(()) => {}
+                        Err(UploadError::TakenOver) => {
+                            out.push(taken_over(&submit.job));
+                            return out;
+                        }
+                        Err(e) => {
+                            out.push(error(ErrorCode::Internal, &e.to_string(), Some(submit.job)));
+                            return out;
+                        }
                     }
                     crate::log(&format!("{}: upload {} already complete", self.peer.address, submit.job));
                     self.settled = Some(settled_receiver(manifest));
                     return out;
                 }
-                let receiver = StagingReceiver::new(manifest, staged.committed().clone(), UPLOAD_WINDOW);
+                let Some(committed) = staged.committed() else {
+                    // Taken over by yet another connection before this one sent anything.
+                    out.push(taken_over(&submit.job));
+                    return out;
+                };
+                let receiver = StagingReceiver::new(manifest, committed, UPLOAD_WINDOW);
                 crate::log(&format!("{}: upload {} started", self.peer.address, submit.job));
                 let now = Instant::now();
                 self.upload = Some(Upload { job: submit.job, staged, receiver, last_progress: now, last_persist: now });
@@ -415,35 +426,48 @@ impl Session {
         let Some(upload) = self.upload.as_mut() else {
             return vec![error(ErrorCode::BadRequest, "No upload in progress", None)];
         };
+        if !upload.staged.is_held() {
+            // A newer connection of this Mac resumed the job: this one stops here.
+            let job = upload.job.clone();
+            self.upload = None;
+            crate::log(&format!("{}: upload {job} continued on a newer connection", self.peer.address));
+            return vec![taken_over(&job)];
+        }
         let still_wanted =
             self.ctx.jobs.job_info(&owner, &upload.job).is_some_and(|j| j.state == krsp::control::JobState::Receiving);
         if !still_wanted {
             self.upload = None;
             return Vec::new();
         }
-        let mut io_error = None;
-        let staged = &mut upload.staged;
+        let mut failure = None;
+        let staged = &upload.staged;
         let replies = upload.receiver.handle_frame(frame, |index, bytes| match staged.commit(index, bytes) {
             Ok(()) => true,
             Err(e) => {
-                io_error = Some(e.to_string());
+                failure = Some(e);
                 false
             }
         });
         let mut out = replies;
-        if let Some(e) = io_error {
+        if let Some(e) = failure {
             let job = upload.job.clone();
             self.upload = None;
-            out.push(error(ErrorCode::Internal, &format!("Could not write to the spool disk: {e}"), Some(job)));
+            out.push(match e {
+                UploadError::TakenOver => taken_over(&job),
+                UploadError::Io(e) => {
+                    error(ErrorCode::Internal, &format!("Could not write to the spool disk: {e}"), Some(job))
+                }
+            });
             return out;
         }
         if upload.staged.is_complete() {
             let job = upload.job.clone();
-            let result = self.ctx.jobs.finish_upload(&job, &mut upload.staged);
+            let result = self.ctx.jobs.finish_upload(&upload.staged);
             self.upload = None;
-            crate::log(&format!("{}: upload {job} complete", self.peer.address));
-            if let Err(e) = result {
-                out.push(error(ErrorCode::Internal, &e.to_string(), Some(job)));
+            match result {
+                Ok(()) => crate::log(&format!("{}: upload {job} complete", self.peer.address)),
+                Err(UploadError::TakenOver) => out.push(taken_over(&job)),
+                Err(e) => out.push(error(ErrorCode::Internal, &e.to_string(), Some(job))),
             }
         } else if upload.last_progress.elapsed() >= Duration::from_millis(500) {
             upload.last_progress = Instant::now();
@@ -451,8 +475,9 @@ impl Session {
             if persist {
                 upload.last_persist = upload.last_progress;
             }
-            let c = upload.staged.committed();
-            self.ctx.jobs.upload_progress(&upload.job, c.committed_count(), c.count(), persist);
+            if let Some(c) = upload.staged.committed() {
+                self.ctx.jobs.upload_progress(&upload.job, c.committed_count(), c.count(), persist);
+            }
         }
         out
     }
@@ -633,6 +658,11 @@ fn settled_receiver(manifest: TransferManifest) -> StagingReceiver {
         all.insert(index);
     }
     StagingReceiver::new(manifest, all, UPLOAD_WINDOW)
+}
+
+/// Sent to a connection whose upload a newer connection of the same Mac took over.
+fn taken_over(job: &str) -> Frame {
+    error(ErrorCode::BadRequest, "This upload continued on a newer connection", Some(job.to_owned()))
 }
 
 fn error(code: ErrorCode, message: &str, job: Option<String>) -> Frame {

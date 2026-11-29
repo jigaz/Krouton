@@ -30,11 +30,23 @@ Krouton (Mac)                                    Krouton Server (any OS, burner 
 The Linux builds are static (musl), so one binary runs on any distribution. CI builds all of
 them for every change to the server; download them from the **Krouton Server** workflow's
 artifacts, or build one yourself with `cargo build --release -p krouton-server` in this folder.
-Each download holds the binary, the `deploy/` installers, this README and `SHA256SUMS`.
+Each artifact is `krouton-server-<download>.tar.gz` (GitHub wraps it in a zip when you download
+it; unzip that first). The tarball holds a `krouton-server-<download>/` folder with the binary,
+the `deploy/` installers, this README and `SHA256SUMS`, and keeps the binary's executable bit, so
+it runs straight from the unpacked folder.
 
 ## Set up
 
-1. Copy the download for your box onto it and, from the download's folder, run its installer:
+1. Copy the tarball for your box onto it, unpack it and go into its folder:
+
+   ```sh
+   tar -xzf krouton-server-linux-arm64.tar.gz    # or your box's download
+   cd krouton-server-linux-arm64
+   sha256sum -c SHA256SUMS                       # macOS: shasum -a 256 -c SHA256SUMS
+   ```
+
+   Windows 10 and 11 have `tar` built in: run the same `tar -xzf` in PowerShell. Then run the
+   installer from that folder:
 
    | System | Command |
    |---|---|
