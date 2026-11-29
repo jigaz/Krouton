@@ -17,10 +17,17 @@ extension StateStore {
     ///   disc with VIDEO_TS first and in player order, as hdiutil can't promise;
     /// - anything else: an ISO 9660 + Joliet + UDF image of the staged files (`hdiutil makehybrid`).
     /// `burnRefusal(for:)` has already stopped formats the server can't burn, audio CDs included.
+    /// A deck that the split plan spreads over several discs is refused before anything is built
+    /// or sent (`networkSplitDeckRefusal`).
     func runNetworkBurn(_ target: DestinationCard, driveController: DriveController) async {
         let telemetryKey = "network-spool-drive"
         driveController.setManualInlinePin(for: telemetryKey, isPinned: true)
         let started = Date()
+        if let refusal = networkSplitDeckRefusal() {
+            driveController.completionReport = networkReport(ok: false, title: "This Set Needs More Than One Disc", summary: refusal,
+                                                          server: "", drive: "", bytes: 0, started: started)
+            return
+        }
         if activeFormatSpec().formatID == .dvdVideo, SpoolRemoteNodeClient.shared.serverWelcome?.buildsDiscsFromFolders != false {
             await runNetworkFolderBurn(target, driveController: driveController, started: started)
             return
@@ -80,6 +87,16 @@ extension StateStore {
             summary: outcome.message, server: outcome.serverName, drive: outcome.driveName, bytes: bytes, started: started,
             verified: target.verifyAfterBurn
         )
+    }
+
+    /// Why a Krouton Server card can't burn the deck: the split plan (the one burner cards build
+    /// their disc from, `plannedBurnDisc(for:)`) needs more than one disc. Server cards aren't in
+    /// the waiting pool, so they burn one disc each and would otherwise send the whole deck. Nil
+    /// for a deck that fits one disc; copies of one disc are unaffected.
+    func networkSplitDeckRefusal() -> String? {
+        let discsNeeded = activeSpannedDiscLabels().count
+        guard discsNeeded > 1 else { return nil }
+        return "This set needs \(discsNeeded) discs. Krouton Server cards burn one disc each; burn the set from this Mac's burners, or make it fit one disc. Nothing was sent."
     }
 
     /// The disc families the active format takes, so a server drive that can't write them is

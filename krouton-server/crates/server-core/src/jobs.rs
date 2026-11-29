@@ -8,6 +8,8 @@
 //! * Events go only to connections of the Mac that owns the job; other Macs cannot see or touch it.
 //! * `files` jobs (a folder rather than an image) pass through one mastering worker
 //!   (`jobs/mastering.rs`) between the upload and the drive queue.
+//! * One connection at a time writes a job's upload; a newer connection of the same Mac that
+//!   resumes it takes it over (`jobs/uploads.rs`).
 //! * Finished images are deleted right away; failed, cancelled and abandoned ones are kept for
 //!   `keep_incomplete_hours` so the app can retry or resume without uploading again.
 
@@ -22,10 +24,14 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 mod mastering;
+mod uploads;
+
+use uploads::UploadSlot;
+pub use uploads::{UploadError, UploadHandle};
 
 const JOB_FILE: &str = "job.json";
 /// The image a `files` job burns, built from the uploaded bundle (`store::IMAGE_FILE`).
@@ -101,6 +107,8 @@ struct State {
     /// Job directories being opened by `begin_upload` or deleted by `prune`, by lowercased id,
     /// with the owner of the job: no other submission may touch that directory meanwhile.
     busy_dirs: HashMap<String, String>,
+    /// The connection holding each job directory's upload, by lowercased id (`jobs/uploads.rs`).
+    uploads: HashMap<String, Weak<UploadSlot>>,
     shutting_down: bool,
 }
 
@@ -374,12 +382,14 @@ impl JobManager {
 
     // MARK: Submission and uploads
 
-    /// Validates a submission and opens (or resumes) its staging directory.
+    /// Validates a submission and opens (or resumes) its staging directory. If another connection
+    /// of the same Mac holds this job's upload, this one takes it over: the other connection's
+    /// handle is emptied (after any extent it is writing is durable) before the files are opened.
     pub fn begin_upload(
         &self,
         submission: &Submission<'_>,
         manifest: &krsp::manifest::TransferManifest,
-    ) -> Result<StagedImage, SubmitError> {
+    ) -> Result<UploadHandle, SubmitError> {
         let Submission { owner, job: job_id, drive, label, content, options } = *submission;
         if !self.drives.iter().any(|d| d.id == drive) {
             return Err(SubmitError::UnknownDrive);
@@ -397,7 +407,19 @@ impl JobManager {
         // One guarded step from here to the job's insertion: the directory is reserved under the
         // lock, so a second submission of the same id (in any letter case) cannot open, discard
         // or prune the staging files while this one is opening them.
-        let _reservation = self.reserve_dir(owner, job_id)?;
+        let (_reservation, previous) = self.reserve_dir(owner, job_id)?;
+        // Newest connection wins. Once the old slot is empty the old connection can neither write
+        // nor finish, so the job's state read next is the one this submission works from.
+        self.take_over_upload(previous, job_id);
+        let moved_on = self
+            .lock()
+            .jobs
+            .get(job_id)
+            .is_some_and(|j| !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Cancelled));
+        if moved_on {
+            // The old connection finished the upload just before it was taken over.
+            return Err(SubmitError::AlreadySubmitted);
+        }
         let dir = self.job_dir(job_id);
         // How much is already staged, read without creating or truncating anything, so a
         // submission refused for lack of space leaves the disk as it was.
@@ -412,6 +434,7 @@ impl JobManager {
             return Err(SubmitError::NoSpace { free, needed });
         }
         let staged = StagedImage::open(&dir, manifest).map_err(|e| SubmitError::Io(e.to_string()))?;
+        let handle = UploadHandle::new(job_id, staged);
         let now = unix_now();
         let job = Job {
             id: job_id.to_owned(),
@@ -430,14 +453,20 @@ impl JobManager {
         };
         self.persist(&job);
         self.lock().jobs.insert(job_id.to_owned(), job);
+        self.register_upload(&handle);
         self.publish_queue(drive);
-        Ok(staged)
+        Ok(handle)
     }
 
     /// Checks that `owner` may stage `job_id` and reserves its directory until the returned
     /// guard drops. A job whose id matches another only case-insensitively is refused: on APFS
     /// and NTFS both would share one directory, so one owner could discard another's upload.
-    fn reserve_dir(&self, owner: &str, job_id: &str) -> Result<DirReservation<'_>, SubmitError> {
+    /// Also returns the slot of the connection holding the job's upload now, for a takeover.
+    fn reserve_dir(
+        &self,
+        owner: &str,
+        job_id: &str,
+    ) -> Result<(DirReservation<'_>, Option<Weak<UploadSlot>>), SubmitError> {
         let key = dir_key(job_id);
         let mut state = self.lock();
         let holder = state
@@ -457,7 +486,9 @@ impl JobManager {
             }
         }
         state.busy_dirs.insert(key.clone(), owner.to_owned());
-        Ok(DirReservation { manager: self, key })
+        // Only the owner's own job gets here (another Mac's was refused above).
+        let previous = state.uploads.remove(&key);
+        Ok((DirReservation { manager: self, key }, previous))
     }
 
     /// Whether `owner`'s job `job_id` already has every extent of `manifest` and has moved on
@@ -482,8 +513,15 @@ impl JobManager {
     /// Called once the last extent is durable: seals the upload and queues the burn (or, for a
     /// folder, the mastering step). Only a job still receiving moves on: one cancelled while its
     /// last extent was being written stays cancelled, and one already queued is not queued again.
-    pub fn finish_upload(&self, job_id: &str, staged: &mut StagedImage) -> std::io::Result<()> {
+    /// Refused with [`UploadError::TakenOver`] if a newer connection holds the upload. The handle
+    /// holds nothing afterwards.
+    pub fn finish_upload(&self, handle: &UploadHandle) -> Result<(), UploadError> {
+        // Held to the end: a takeover waits until the job has moved on, then sees that it has.
+        let mut slot = handle.slot().lock();
+        let staged = slot.as_mut().ok_or(UploadError::TakenOver)?;
         staged.seal()?;
+        let job_id = handle.job();
+        *slot = None;
         let drive = {
             let state = self.lock();
             match state.jobs.get(job_id) {
@@ -512,6 +550,7 @@ impl JobManager {
         );
         self.wake.notify_all();
         self.publish_queue(&drive);
+        drop(slot);
         Ok(())
     }
 
@@ -827,6 +866,7 @@ impl JobManager {
                     _ => false,
                 })
                 .filter(|j| !state.busy_dirs.contains_key(&dir_key(&j.id)))
+                .filter(|j| state.uploads.get(&dir_key(&j.id)).is_none_or(|w| w.strong_count() == 0))
                 .map(|j| (j.id.clone(), j.owner.clone()))
                 .collect();
             // Reserved while they are deleted, so a resubmission cannot open them half-gone.
@@ -911,7 +951,7 @@ mod tests {
             jobs.begin_upload(&s, m).map(|_| ())
         };
 
-        let reservation = jobs.reserve_dir("mac", "Race").unwrap();
+        let (reservation, _) = jobs.reserve_dir("mac", "Race").unwrap();
         assert_eq!(submit("mac", "Race", &other_manifest), Err(SubmitError::AlreadySubmitted));
         assert_eq!(submit("mac", "race", &other_manifest), Err(SubmitError::AlreadySubmitted));
         assert_eq!(submit("other", "RACE", &other_manifest), Err(SubmitError::UnknownJob));

@@ -51,7 +51,7 @@
     </ol>
     <p>The laser never waits on your Wi-Fi: the whole image is on the server before the burn starts.</p>
     <h2>Setting up the server</h2>
-    <p>Follow the instructions at krouton.app/server for your kind of computer. In short: copy the server program to it and run the installer, which starts the service and runs a self-check. To test without a burner, set <code>backend = simulate</code> in the server's server.conf.</p>
+    <p>Follow the instructions at krouton.app/server for your kind of computer. In short: copy the package for that computer to it, unpack it with <code>tar -xzf</code>, for example <code>tar -xzf krouton-server-linux-arm64.tar.gz</code> on a Raspberry Pi (Windows 10 and 11 have <code>tar</code> too), and run the installer from the unpacked folder. It starts the service and runs a self-check. To test without a burner, set <code>backend = simulate</code> in the server's server.conf.</p>
     <h2>Pairing</h2>
     <ol>
       <li>On the server, run <code>krouton-server pair</code>.</li>
@@ -62,6 +62,7 @@
     <h2>Burning on the server</h2>
     <p>Add a destination with <strong>Add Output</strong> and choose <strong>Krouton Server</strong>, then pick the server and one of its drives. Speed, Verify and Simulate work as they do for a local burner.</p>
     <p>Krouton Server burns data discs and disc images. Audio CDs burn on a drive connected to this Mac.</p>
+    <p>A Krouton Server card burns one disc. If the deck needs a set of several discs, the card stops before it builds or sends anything and says how many discs the set needs: burn the set on this Mac's burners, or make it fit one disc. Copies of a deck that fits one disc burn as usual.</p>
     <p>Each of the server's drives shows what it writes (CD, DVD, Blu-ray) and, with a disc in the tray, its type and free space. Before uploading, Krouton checks the drive you picked: a job it can't write, such as a Blu-ray image on a DVD burner, or one too big for the disc in the tray, stops with the reason and nothing is uploaded. With no drive picked, the job goes to one that can burn it. The server checks again before it burns. A server from before November 2026 doesn't report its drives' abilities, and its jobs are sent as before.</p>
     <h2>When it doesn't connect</h2>
     <ul>

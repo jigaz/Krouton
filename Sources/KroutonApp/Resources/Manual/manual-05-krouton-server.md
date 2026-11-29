@@ -15,7 +15,7 @@ The laser never waits on your Wi-Fi: the whole image is on the server before the
 
 ## Setting up the server
 
-Follow the instructions at krouton.app/server for your kind of computer. In short: copy the server program to it and run the installer, which starts the service and runs a self-check. To test without a burner, set `backend = simulate` in the server's server.conf.
+Follow the instructions at krouton.app/server for your kind of computer. In short: copy the package for that computer to it, unpack it with `tar -xzf`, for example `tar -xzf krouton-server-linux-arm64.tar.gz` on a Raspberry Pi (Windows 10 and 11 have `tar` too), and run the installer from the unpacked folder. It starts the service and runs a self-check. To test without a burner, set `backend = simulate` in the server's server.conf.
 
 ## Pairing
 
@@ -30,6 +30,8 @@ Pairing happens once. From then on the two computers recognize each other by the
 Add a destination with **Add Output** and choose **Krouton Server**, then pick the server and one of its drives. Speed, Verify and Simulate work as they do for a local burner.
 
 Krouton Server burns data discs and disc images. Audio CDs burn on a drive connected to this Mac.
+
+A Krouton Server card burns one disc. If the deck needs a set of several discs, the card stops before it builds or sends anything and says how many discs the set needs: burn the set on this Mac's burners, or make it fit one disc. Copies of a deck that fits one disc burn as usual.
 
 Each of the server's drives shows what it writes (CD, DVD, Blu-ray) and, with a disc in the tray, its type and free space. Before uploading, Krouton checks the drive you picked: a job it can't write, such as a Blu-ray image on a DVD burner, or one too big for the disc in the tray, stops with the reason and nothing is uploaded. With no drive picked, the job goes to one that can burn it. The server checks again before it burns. A server from before November 2026 doesn't report its drives' abilities, and its jobs are sent as before.
 
