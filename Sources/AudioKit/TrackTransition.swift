@@ -71,7 +71,10 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
     /// With `asymmetricUnlinked`, where the fade-in ends, 0.55 to 1 of the overlap.
     public var fadeInEndRatio: Double
     var spectralTransientTint: Bool
-    var gainMatchLUFS: Bool
+    /// Loudness matching: dB added to the incoming trim so the incoming track's head is as loud
+    /// as the outgoing track's tail (`CrossfadeLoudnessMatch` measures it); nil is off. It applies
+    /// during the overlap, like the trim, in the burn and in the Splice editor's audition.
+    public var gainMatchOffsetDB: Double?
     /// Extra index marks (INDEX 02 and on) placed in the splice editor around this boundary, as
     /// fractions (0.05 to 0.95) of its view, sorted. The cue sheet maps marks before INDEX 01
     /// into this track and marks after it into the next.
@@ -99,7 +102,7 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
         fadeOutStartRatio: Double = 0.0,
         fadeInEndRatio: Double = 1.0,
         spectralTransientTint: Bool = true,
-        gainMatchLUFS: Bool = false,
+        gainMatchOffsetDB: Double? = nil,
         subIndexRatios: [Double] = [],
         fadeOutMidTrim: Double? = nil,
         fadeOutThreeQuarterTrim: Double? = nil,
@@ -119,7 +122,7 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
         self.fadeOutStartRatio = max(0.0, min(0.45, fadeOutStartRatio))
         self.fadeInEndRatio = max(0.55, min(1.0, fadeInEndRatio))
         self.spectralTransientTint = spectralTransientTint
-        self.gainMatchLUFS = gainMatchLUFS
+        self.gainMatchOffsetDB = gainMatchOffsetDB.map { max(-12.0, min(6.0, $0)) }
         self.subIndexRatios = subIndexRatios.map { max(0.05, min(0.95, $0)) }.sorted()
         self.fadeOutMidTrim = fadeOutMidTrim.map { max(-0.45, min(0.45, $0)) }
         self.fadeOutThreeQuarterTrim = fadeOutThreeQuarterTrim.map { max(-0.45, min(0.45, $0)) }
@@ -163,8 +166,19 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
             let bell = 4.0 * normT * (1.0 - normT)
             shaped = max(0.0, min(1.0, shaped + q3 * bell))
         }
-        let trimLinear = pow(10.0, incomingTrimDB / 20.0)
+        let trimLinear = pow(10.0, effectiveIncomingTrimDB / 20.0)
         return max(0.0, shaped * trimLinear)
+    }
+
+    /// Seconds after the overlap over which the loudness match eases back to 0 dB, so the
+    /// incoming track returns to its own level without a step.
+    public static let gainMatchEaseSeconds = 3.0
+
+    /// The incoming track's gain in the overlap, in dB: its trim plus the loudness match, within
+    /// the trim range (-12 to +6 dB). After the overlap the match eases back over
+    /// `gainMatchEaseSeconds` (`CrossfadeRenderParams.easeBackGain`).
+    public var effectiveIncomingTrimDB: Double {
+        max(-12.0, min(6.0, incomingTrimDB + (gainMatchOffsetDB ?? 0)))
     }
 
     /// True for an overlap of at least 0.1 s.

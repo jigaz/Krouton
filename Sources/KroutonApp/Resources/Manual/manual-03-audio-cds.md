@@ -34,6 +34,10 @@ The editor can float in its own window: **Window › Track Montage Editor** (⌥
 
 The montage header shows the tempo of both tracks and the difference between them, which helps match beat-driven music.
 
+**Match Loudness**, under the crossfade controls, evens out a crossfade between a quiet track and a loud one. It measures the loudness of the end of the outgoing track and the start of the incoming one (ITU-R BS.1770, the method broadcasters use), each over the crossfade plus five seconds of the music next to it, and raises or lowers the incoming track by the difference: "Incoming +2.4 dB to match". The change applies during the crossfade and then eases back over three seconds, so the incoming track settles at its own level without a jump; Preview and the disc sound the same. It is limited to -12 to +6 dB, and a boost stops where the incoming track's own peaks would come close to full scale. If either side is silent there is nothing to measure, and the editor says so. **Measure Again** measures after you change the crossfade's length; click **Match Loudness** again to turn it off. **Edit › Undo** reverts either.
+
+When the two tracks added together in the crossfade would go over full scale, the editor shows "Overlap clips by +x.x dB". Nothing is turned down for you: **Trim Both** lowers both tracks in the crossfade by that much. Where a fade or a gain changes the level, the burned audio is dithered to 16 bits; the rest of each track is written exactly as decoded.
+
 ## CD-Text, ISRC and barcodes
 
 CD-Text holds the disc title and artist and each track's title and artist. The format is old: it only stores Latin-1 characters (ISO-8859-1), at most about 60 characters per field, in no more than 255 small packs for the whole disc. The CD-Text counter warns you before you run out, and characters outside Latin-1 are flagged.

@@ -43,12 +43,21 @@ final class TrackFeed {
 /// The render's working memory, allocated once per render: the mix of one chunk, the track
 /// being added to it, a gain per frame, and the 16-bit output. Samples are interleaved stereo
 /// `Float` in 16-bit units, so a CD-format source at unity gain comes out bit for bit.
+///
+/// Frames where a gain other than unity (or silence) was applied get TPDF dither before they
+/// are rounded to 16 bits: two uniform values of one step each, subtracted, so the rounding
+/// error is noise instead of distortion that follows the music. Unity frames are left alone,
+/// which keeps DTS-CD and other bit-exact sources intact. The noise comes from a fixed-seed
+/// generator, so the same project renders to the same bytes every time.
 final class MixBuffers {
     let frames: Int
     let mix: UnsafeMutablePointer<Float>
     let scratch: UnsafeMutablePointer<Float>
     let gains: UnsafeMutablePointer<Float>
     private let pcm: UnsafeMutablePointer<Int16>
+    /// 1 for a frame of the current chunk that had gain applied, else 0.
+    private let dithered: UnsafeMutablePointer<UInt8>
+    private var noiseState: UInt64 = 0x4B52_4F55_544F_4E31
 
     init(frames: Int) {
         self.frames = frames
@@ -56,6 +65,8 @@ final class MixBuffers {
         scratch = .allocate(capacity: frames * 2)
         gains = .allocate(capacity: frames)
         pcm = .allocate(capacity: frames * 2)
+        dithered = .allocate(capacity: frames)
+        dithered.initialize(repeating: 0, count: frames)
         mix.initialize(repeating: 0, count: frames * 2)
         scratch.initialize(repeating: 0, count: frames * 2)
         gains.initialize(repeating: 1, count: frames)
@@ -67,11 +78,13 @@ final class MixBuffers {
         scratch.deallocate()
         gains.deallocate()
         pcm.deallocate()
+        dithered.deallocate()
     }
 
     /// Silences the first `frames` frames of the mix.
     func clear(frames count: Int) {
         vDSP_vclr(mix, 1, vDSP_Length(count * 2))
+        dithered.update(repeating: 0, count: count)
     }
 
     /// Adds `scratch` to the mix from frame `offset`, at unity gain.
@@ -85,11 +98,27 @@ final class MixBuffers {
         let dst = mix + offset * 2
         vDSP_vma(scratch, 2, gains, 1, dst, 2, dst, 2, vDSP_Length(count))
         vDSP_vma(scratch + 1, 2, gains, 1, dst + 1, 2, dst + 1, 2, vDSP_Length(count))
+        for k in 0..<count where gains[k] != 1 && gains[k] != 0 { dithered[offset + k] = 1 }
     }
 
-    /// The first `frames` frames of the mix as 16-bit little-endian PCM: clipped to full scale and
-    /// rounded to the nearest sample. Valid until the next call.
+    /// One TPDF dither value in -1...1 steps (the difference of two uniform values in 0..<1).
+    private func tpdf() -> Float {
+        func uniform() -> Float {
+            noiseState ^= noiseState << 13
+            noiseState ^= noiseState >> 7
+            noiseState ^= noiseState << 17
+            return Float(noiseState >> 40) / Float(1 << 24)
+        }
+        return uniform() - uniform()
+    }
+
+    /// The first `frames` frames of the mix as 16-bit little-endian PCM: dithered where gain was
+    /// applied, clipped to full scale and rounded to the nearest sample. Valid until the next call.
     func quantized(frames count: Int) -> UnsafeRawBufferPointer {
+        for k in 0..<count where dithered[k] != 0 {
+            mix[k * 2] += tpdf()
+            mix[k * 2 + 1] += tpdf()
+        }
         var lowest: Float = -32_768
         var highest: Float = 32_767
         let n = vDSP_Length(count * 2)

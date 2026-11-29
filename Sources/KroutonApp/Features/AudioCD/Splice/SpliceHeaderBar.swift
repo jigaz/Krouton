@@ -31,6 +31,7 @@ struct SpliceHeaderBar: View {
                 || spec.fadeInQuarterTrim != nil
                 || spec.fadeInMidTrim != nil
             return hasQuarterHandles
+                || spec.gainMatchOffsetDB != nil
                 || abs(spec.overlapSeconds - 2.5) > 0.015
                 || spec.fadeOutCurve != .equalPower
                 || spec.fadeInCurve != .equalPower

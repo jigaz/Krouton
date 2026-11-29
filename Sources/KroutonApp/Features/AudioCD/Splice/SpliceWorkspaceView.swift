@@ -14,6 +14,9 @@ struct SpliceWorkspaceView: View {
     let spec: TrackTransitionSpec
     let outgoing: TrackAnalysis?
     let incoming: TrackAnalysis?
+    /// The two tracks' files, for Match Loudness and the clip check.
+    var outgoingURL: URL? = nil
+    var incomingURL: URL? = nil
     var primaryColor: Color = Color(red: 0.38, green: 0.56, blue: 0.84)
     var harmonyColor: Color = Color(red: 0.98, green: 0.36, blue: 0.76)
     var isFloatingWindow: Bool = false
@@ -221,6 +224,15 @@ struct SpliceWorkspaceView: View {
                     onCommit: onCommit,
                     onAudition: onAudition
                 )
+
+                if snapshot.mode == .crossfade {
+                    SpliceLoudnessBar(
+                        spec: spec,
+                        outgoingURL: outgoingURL,
+                        incomingURL: incomingURL,
+                        onCommit: onCommit
+                    )
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

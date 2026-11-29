@@ -5,6 +5,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- App: **Match Loudness** in the Track Montage Editor measures the end of the outgoing track and the start of the incoming one (ITU-R BS.1770 integrated loudness, over the crossfade plus 5 s) and raises or lowers the incoming track in the crossfade to match, showing the figure ("Incoming +2.4 dB to match"); Preview and the burn use the same gain. It can be measured again or turned off, with undo. A crossfade whose sum would clip shows "Overlap clips by +x.x dB" with a one-click trim of both sides. (#9) After the crossfade the match eases back over three seconds, and a boost stops at the incoming track's headroom.
 - App: **Move Up** and **Move Down** (⌥⌘↑ / ⌥⌘↓) in the Audio CD selection bar move the ticked tracks together, as one undo step.
 - App: each sound Krouton plays also taps a Force Touch trackpad (Settings › Notifications › **Tap the trackpad with each sound**).
 - App: between Auto-Load copies, the burner's card shows "Copy 3 of 5", a bar of the copies done and **Waiting for a blank**. The Phase Scope shows the speed the burn asked for ("Target 24x") where it said "RPM n/a".
@@ -38,6 +39,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- Audio CD: where a fade or gain other than unity is applied, the render adds TPDF dither before rounding to 16 bits (deterministic, so a project renders to the same bytes each time); audio at unity gain is still written bit for bit. (#9)
 - App: a finished burn's notification adds what the drive measured, such as "24.0x average · 04:12". Banners no longer carry a progress value they couldn't update. Preparing a disc of a set says which one ("Disc 2 of 3").
 - App: rip and label destination cards have **Choose…** to pick the folder they save into; destination card kinds and action buttons are in the String Catalog. (#8)
 - App: more disk reads moved off the main thread: files opened from Finder, the Depot feed and its cache checks, images staged from the Depot or AVCHD, the burn's own preparation (renamed .gcm images, the Finder layout, VIDEO_TS and Blu-ray folder checks, DTS track checks, the built images), the queue's audio CD scan, and the Shortcuts disc-span plan. (#24)

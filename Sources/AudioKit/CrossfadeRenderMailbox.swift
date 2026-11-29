@@ -22,6 +22,10 @@ public struct CrossfadeRenderParams: Sendable, Equatable {
     public var fadeInMidTrim: Double
     public var outgoingTrimLinear: Double
     public var incomingTrimLinear: Double
+    /// The loudness match the overlap applies to the incoming track, in dB; 0 when off.
+    public var matchOffsetDB: Double
+    /// Sample frames after the overlap over which that match eases back to 0 dB; 0 when off.
+    public var matchEaseFrames: Int
 
     /// The parameters for `spec` at `sampleRate`. With `suppressedAtDiscBoundary` (a disc change
     /// between the two tracks) the crossfade becomes a pause.
@@ -39,7 +43,20 @@ public struct CrossfadeRenderParams: Sendable, Equatable {
         fadeInQuarterTrim = spec.fadeInQuarterTrim ?? 0.0
         fadeInMidTrim = spec.fadeInMidTrim ?? 0.0
         outgoingTrimLinear = pow(10.0, spec.outgoingTrimDB / 20.0)
-        incomingTrimLinear = pow(10.0, spec.incomingTrimDB / 20.0)
+        incomingTrimLinear = pow(10.0, spec.effectiveIncomingTrimDB / 20.0)
+        // The match, as applied (the trim range may have cut it): the trim itself is unchanged.
+        let applied = crossfade ? spec.effectiveIncomingTrimDB - spec.incomingTrimDB : 0
+        matchOffsetDB = applied
+        matchEaseFrames = applied != 0 ? Int((TrackTransitionSpec.gainMatchEaseSeconds * sampleRate).rounded()) : 0
+    }
+
+    /// The incoming track's gain `frames` after the overlap ends: the loudness match easing back
+    /// to 0 dB on a raised cosine, from exactly the level the overlap ended at, so the track
+    /// returns to its own level without a step. 1 once the ease is over, or with no match.
+    public func easeBackGain(framesAfterOverlap frames: Int) -> Double {
+        guard matchEaseFrames > 0, frames >= 0, frames < matchEaseFrames else { return 1 }
+        let x = Double(frames) / Double(matchEaseFrames)
+        return pow(10.0, matchOffsetDB * 0.5 * (1 + cos(.pi * x)) / 20.0)
     }
 
     /// The outgoing and incoming linear gains at progress `t` (0…1) through the overlap, the same
@@ -168,6 +185,9 @@ public enum CrossfadeRenderer {
             var gIn = f >= inOrigin ? 1.0 : 0.0
             if overlap > 0, f >= preRollFrames, f < preRollFrames + overlap {
                 (gOut, gIn) = p.gains(at: Double(f - preRollFrames) / Double(overlap))
+            } else if overlap > 0, f >= preRollFrames + overlap {
+                // After the overlap the loudness match eases back, as on the disc.
+                gIn = p.easeBackGain(framesAfterOverlap: f - preRollFrames - overlap)
             }
             var l = 0.0
             var r = 0.0
