@@ -144,14 +144,24 @@ public enum AVCHDAuthoring {
         static let software = EncodePlan(hardwareEncode: false, hardwareDecode: false)
     }
 
-    /// The media engine encodes only progressive formats (it can't flag frames "fake
-    /// interlaced", which 1080i at 25 and 29.97 needs) and only when the clips leave room on the
-    /// disc at the 18 Mbit/s ceiling. Then its rate limit (18 Mbit/s in every second) keeps the
-    /// size within what was planned whatever its average does, and the bit rate is high enough
-    /// that its quality matches x264's. When bits are tight, x264's better quality per bit wins.
+    /// The media engine encodes only the 720p formats (owner's decision, 2026-11-28). It writes
+    /// one slice per picture and no HRD parameters, and Blu-ray asks 1080 lines for four slices
+    /// and `nal-hrd`, which x264's `bluray-compat` writes; so 1080p at every frame rate stays on
+    /// x264 until a hardware-encoded 1080p disc is confirmed in a real Blu-ray player (1080i
+    /// needs x264's "fake interlaced" flags anyway). It is also used only when the clips leave
+    /// room on the disc at the 18 Mbit/s ceiling. Then its rate limit (18 Mbit/s in every second)
+    /// keeps the size within what was planned whatever its average does, and the bit rate is high
+    /// enough that its quality matches x264's. When bits are tight, x264's better quality per bit
+    /// wins.
     static func encodePlan(format: BDMVVideoFormat, videoKbps: Int, hardwareEncoder: Bool, hardwareDecoder: Bool) -> EncodePlan {
-        EncodePlan(hardwareEncode: hardwareEncoder && !format.interlaced && videoKbps >= maxVideoKbps,
+        EncodePlan(hardwareEncode: hardwareEncoder && mediaEngineEncodes(format) && videoKbps >= maxVideoKbps,
                    hardwareDecode: hardwareDecoder)
+    }
+
+    /// The formats the media engine may encode: 720p (50 and 59.94), which are progressive and
+    /// outside Blu-ray's slice rule for 1080 lines.
+    static func mediaEngineEncodes(_ format: BDMVVideoFormat) -> Bool {
+        format.height == 720 && !format.interlaced
     }
 
     /// The ffmpeg arguments for one clip: x264 in Blu-ray-compatible mode (level 4.1, one-second
