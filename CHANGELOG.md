@@ -32,6 +32,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- App: the burn pool deals discs late. A burner card's next disc is only offered until its burn starts with a blank in the drive; a burner that finishes first takes a disc offered to one that is still empty, and the pool header counts the discs burning, offered, waiting and done.
 - Video: AVCHD uses the Mac's hardware H.264 encoder only for 720p. 1080p (every frame rate) and 1080i are converted with x264, which writes the four slices and HRD parameters Blu-ray asks for at 1080 lines, until a hardware-encoded 1080p disc has been checked in a Blu-ray player.
 - App: during a burn Krouton keeps the Mac from idle sleep but lets the display sleep; before, the screen stayed on for the whole burn. Normal sleep returns when the queue or multi-disc set ends, however it ends.
 - Krouton Server: pairing binds the TLS session and both identities. The pairing transcript covers the connection's TLS exporter and both sides sign it with their Ed25519 identity, so a computer can no longer pair in another Mac's name or relay a pairing between two connections. Pairing a new identity never removes another Mac's record. New shared vectors: `Vectors/krsp-pairing-v1.txt`.
@@ -51,6 +52,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: putting a blank in a drive no longer refills the burn pool, which had reset a running pool's progress and dealt its discs again from the start.
 - App: **View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the sector map in a sheet; it used to copy a one-line summary to the clipboard without saying so.
 - App: Settings, the sidebar, the guided tours and the waiting pool show names from the String Catalog instead of saved raw values, so they can be translated; the interface text and the manual use US English.
 - App: every notification played the failure buzzer, so a finished burn sounded like a failed one, and notification choices were lost at every launch. (#14)
