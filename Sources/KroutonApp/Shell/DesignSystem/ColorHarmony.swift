@@ -10,8 +10,6 @@ fileprivate final class ColorHarmonyLUT: Sendable {
     static let shared = ColorHarmonyLUT()
     private struct CacheState: Sendable {
         var complement: [Int: Color] = [:]
-        var backing: [Int: Color] = [:]
-        var surface: [Int: Color] = [:]
     }
     private let state = OSAllocatedUnfairLock(initialState: CacheState())
 

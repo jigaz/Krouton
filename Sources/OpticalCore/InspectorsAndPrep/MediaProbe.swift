@@ -17,9 +17,13 @@ public struct MediaProbeResult: Identifiable, Hashable, Sendable {
     public let id = UUID()
     /// The file's extension, upper case.
     public let fileExtension: String
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let containerFormat: String
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let videoCodecName: String?
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let audioCodecName: String
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let subtitleSummary: String?
     /// The decode path named for this file type.
     public let accelerationTier: DecoderPath
@@ -27,6 +31,7 @@ public struct MediaProbeResult: Identifiable, Hashable, Sendable {
     public let shortHardwareBadge: String
     /// True when the named decode path uses hardware.
     public let isHardwareAccelerated: Bool
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let targetMasteringPipeline: String
 
     public init(

@@ -127,13 +127,13 @@ extension DestinationCardView {
                         Spacer(minLength: 2)
                         verifyCheckboxToggle(cardID: cardID).fixedSize()
                         Spacer(minLength: 2)
-                        copiesStepperView(cardID: cardID).fixedSize()
+                        copiesStepperView().fixedSize()
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             speedPickerMenu(cardID: cardID, offeredSpeeds: offeredSpeeds, activeSpeed: activeSpeed)
                             Spacer(minLength: 4)
-                            copiesStepperView(cardID: cardID)
+                            copiesStepperView()
                         }
                         HStack(spacing: 10) {
                             simCheckboxToggle(cardID: cardID, label: KroutonL10n.tr("Sim"))

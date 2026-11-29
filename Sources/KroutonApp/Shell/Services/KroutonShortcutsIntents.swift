@@ -43,6 +43,7 @@ enum KroutonShortcutDiscMedium: String, AppEnum, CaseIterable, Sendable {
 
 struct KroutonListOpticalDrivesIntent: AppIntent {
     static let title: LocalizedStringResource = "List Optical Drives & Media Status"
+    // periphery:ignore - read by the system (Shortcuts and Spotlight).
     static let description = IntentDescription("Scans connected USB, SATA, FireWire, and Thunderbolt optical drives and reports loaded disc capacity and ATIP/MID manufacturer.")
     static let openAppWhenRun: Bool = false
 
@@ -70,6 +71,7 @@ struct KroutonListOpticalDrivesIntent: AppIntent {
 
 struct KroutonInspectDiscImageIntent: AppIntent {
     static let title: LocalizedStringResource = "Inspect Optical Disc Image"
+    // periphery:ignore - read by the system (Shortcuts and Spotlight).
     static let description = IntentDescription("Inspects an .ISO, .DMG, .BIN, or .CUE disc image for El Torito / APM bootability, filesystems, 2048-byte LBA sector count, and optional SHA-256 digest.")
     static let openAppWhenRun: Bool = false
 
@@ -112,6 +114,7 @@ struct KroutonInspectDiscImageIntent: AppIntent {
 
 struct KroutonPlanMultiDiscSpanIntent: AppIntent {
     static let title: LocalizedStringResource = "Calculate Multi-Disc Spanning Plan"
+    // periphery:ignore - read by the system (Shortcuts and Spotlight).
     static let description = IntentDescription("Calculates how many optical discs are required to span a list of files or folders for a selected target disc storage size (650 MB CD-R up to 128 GB BDXL).")
     static let openAppWhenRun: Bool = false
 
@@ -142,6 +145,7 @@ struct KroutonPlanMultiDiscSpanIntent: AppIntent {
 
 struct KroutonBuildHybridISOIntent: AppIntent {
     static let title: LocalizedStringResource = "Master Hybrid UDF/ISO-9660 Disc Image"
+    // periphery:ignore - read by the system (Shortcuts and Spotlight).
     static let description = IntentDescription("Builds a mountable hybrid UDF + ISO-9660 + Joliet .iso optical disc image from a source folder.")
     static let openAppWhenRun: Bool = false
 
@@ -174,6 +178,7 @@ struct KroutonBuildHybridISOIntent: AppIntent {
 
 struct KroutonOpenWorkspaceIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Krouton Mastering Format"
+    // periphery:ignore - read by the system (Shortcuts and Spotlight).
     static let description = IntentDescription("Opens the Krouton macOS app directly into the specified optical format workspace (e.g., cd-da, dvd-video, bd-on-dvd, data-hybrid).")
     static let openAppWhenRun: Bool = true
 

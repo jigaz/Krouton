@@ -95,7 +95,7 @@ extension CopyAndRipWorkspaceView {
                             }.buttonStyle(.bordered).controlSize(.mini).fixedSize()
                             Button {
                                 if let snap = mountedCDSnapshot { lookupMusicBrainzMetadata(for: snap) }
-                                else { rescanOpticalDiscForCopyTask(isAudioRipTask: true, isShrinkTask: false, fetchMetadata: true) }
+                                else { rescanOpticalDiscForCopyTask(isAudioRipTask: true, fetchMetadata: true) }
                             } label: {
                                 Label(KroutonL10n.tr("Get Track Names"), systemImage: "sparkles.tv")
                             }.buttonStyle(.bordered).controlSize(.mini).fixedSize()

@@ -8,7 +8,9 @@ public struct IdentifiedTrackMetadata: Sendable, Equatable {
     public let title: String
     public let performer: String
     /// Always empty: an ISRC can't be guessed.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let isrcCode: String
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let confidenceSource: String
 }
 

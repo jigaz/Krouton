@@ -118,8 +118,11 @@ public enum DiscJobState: Sendable, Equatable {
 
 /// An event that doesn't fit the disc's state, such as a success for an attempt that never started.
 public struct BurnTransitionError: Error, Equatable {
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let disc: Int
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let from: DiscJobState
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let event: BurnEvent
 }
 

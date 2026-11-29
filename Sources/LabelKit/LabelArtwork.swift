@@ -54,8 +54,10 @@ public final class LabelArtwork: Sendable {
     // MARK: - Rendering
 
     struct RenderKey: Hashable, Sendable {
+        // periphery:ignore - part of the artwork render cache key, compared whole.
         let identity: UUID
         let pixels: Int
+        // periphery:ignore - part of the artwork render cache key, compared whole.
         let adjustments: BackgroundAdjustments
     }
 

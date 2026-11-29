@@ -170,7 +170,7 @@ The *Hazards* column is what `apply-renames.py --report` found for each row, che
 | 11 | 2 | `KroutonBytes` → `ByteOrder` | type | OpticalCore/Bytes/ByteOrder.swift | Matches its file; reads ByteOrder.u32be | — |
 | 12 | 2 | `KroutonPrimitive` → `PersistedPrimitive` | type | OpticalCore/Codable/PersistedDecoder.swift | Pairs with PersistedDecoder; Primitive alone is too generic | — |
 | 13 | 2 | `KroutonSector` → `DataSector` | type | OpticalCore/DriveCommands/SectorSource.swift | DataSector.size = 2048; Sector alone is too generic | — |
-| 14 | 2 | `KroutonDiagnostics` → `DiagnosticLog` | type | OpticalCore/Models/OpticalDriveControlling.swift | Holds the os.Logger | — |
+| 14 | 2 | `KroutonDiagnostics` → `DiagnosticLog` | type | OpticalCore/Models/DiagnosticLog.swift | Holds the os.Logger | — |
 
 #### DriveKit
 

@@ -17,8 +17,10 @@ public struct SpoolNodeCapabilities: OptionSet, Sendable, Hashable {
     public static let writesDVD = SpoolNodeCapabilities(rawValue: 1 << 1)
     /// Has a drive that writes Blu-ray discs.
     public static let writesBD = SpoolNodeCapabilities(rawValue: 1 << 2)
+    // periphery:ignore - mirrors krsp's RESCUE_READS bit, so the two sides list the same capabilities.
     /// Can read damaged discs for rescue.
     public static let rescueReads = SpoolNodeCapabilities(rawValue: 1 << 3)
+    // periphery:ignore - mirrors krsp's ROLLING_SPOOL bit.
     /// Burns while an upload is still arriving. This client always uploads first.
     public static let rollingSpool = SpoolNodeCapabilities(rawValue: 1 << 4)
 }

@@ -8,7 +8,6 @@ import UniformTypeIdentifiers
 
 struct DiscImageInspectorWorkspaceView: View {
     var store: StateStore
-    let spec: OpticalWorkflowSpec
     @Binding var isDropTargeted: Bool
     let onPromptToAddFiles: () -> Void
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool

@@ -153,33 +153,4 @@ struct SoundCue: Hashable, Sendable {
         )
     }
 
-    // MARK: - Fluent Composable Modifiers
-
-    /// Returns a time-reversed copy of this cue.
-    func reversed(_ isReversed: Bool = true) -> SoundCue {
-        var copy = self
-        copy.dsp.reversed = isReversed
-        return copy
-    }
-
-    /// Returns a copy of this cue with adjusted output gain (`0.0 ... 2.0`).
-    func gain(_ level: Float) -> SoundCue {
-        var copy = self
-        copy.dsp.gain = max(0.0, min(2.0, level))
-        return copy
-    }
-
-    /// Returns a copy of this cue modulated with a metallic ring-modulator carrier frequency.
-    func ringModulated(hz: Double) -> SoundCue {
-        var copy = self
-        copy.dsp.ringModHz = max(0.0, hz)
-        return copy
-    }
-
-    /// Returns a retro lo-fi bitcrushed copy quantized to `bits` resolution (`1 ... 16`).
-    func bitcrushed(bits: Int) -> SoundCue {
-        var copy = self
-        copy.dsp.crushBits = max(1, min(16, bits))
-        return copy
-    }
 }

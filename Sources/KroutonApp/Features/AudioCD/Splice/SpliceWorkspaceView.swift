@@ -31,10 +31,9 @@ struct SpliceWorkspaceView: View {
     @State private var superimposed = true
     @State private var highlightLoudFrames = false
     @State private var dragStartHeightScale: Double? = nil
-    @State private var rubberBandSpan: Double? = nil
 
     private var palette: SplicePalette {
-        SplicePalette(outgoing: primaryColor, incoming: harmonyColor, highlight: .yellow)
+        SplicePalette(outgoing: primaryColor, incoming: harmonyColor)
     }
 
     private var snapshot: SpliceCanvasSnapshot {

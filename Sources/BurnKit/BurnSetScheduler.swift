@@ -34,6 +34,7 @@ public struct BlankMedia: Sendable, Equatable {
 /// What a drive asks the user to insert for one disc of the set.
 public struct BlankRequest: Sendable, Equatable {
     /// The set's title.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let setTitle: String
     /// The disc's number, from 1.
     public let discIndex: Int

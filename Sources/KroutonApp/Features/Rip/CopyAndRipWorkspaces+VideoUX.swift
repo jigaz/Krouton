@@ -12,7 +12,7 @@ extension CopyAndRipWorkspaceView {
             let fm = FileManager.default
             if fm.fileExists(atPath: url.appendingPathComponent(".TOC.plist").path) {
                 copySourceOverrideLabel = url.path
-                rescanOpticalDiscForCopyTask(isAudioRipTask: true, isShrinkTask: false, fetchMetadata: true)
+                rescanOpticalDiscForCopyTask(isAudioRipTask: true, fetchMetadata: true)
             } else if !isAudioRipTask && (
                 url.lastPathComponent.uppercased() == "VIDEO_TS" ||
                 url.lastPathComponent.uppercased() == "BDMV" ||
@@ -21,7 +21,7 @@ extension CopyAndRipWorkspaceView {
                 url.path.hasPrefix("/Volumes/")
             ) {
                 copySourceOverrideLabel = url.path
-                rescanOpticalDiscForCopyTask(isAudioRipTask: false, isShrinkTask: isShrinkTask, fetchMetadata: false)
+                rescanOpticalDiscForCopyTask(isAudioRipTask: false, fetchMetadata: false)
             } else {
                 copyOutputFolderPath = url.path
                 copyStatusBanner = "Output folder set to \(url.path)"

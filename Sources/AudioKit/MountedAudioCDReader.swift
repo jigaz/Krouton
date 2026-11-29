@@ -17,6 +17,7 @@ public struct MountedCDTrackDescriptor: Identifiable, Sendable, Equatable {
     public let durationMMSSFF: String
     /// Its PCM size in bytes.
     public let byteSize: Int64
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let preEmphasis: Bool
     public var title: String
     public var performer: String
@@ -25,8 +26,11 @@ public struct MountedCDTrackDescriptor: Identifiable, Sendable, Equatable {
 /// A mounted audio CD: its table of contents (from `.TOC.plist`) and tracks.
 public struct MountedAudioCDSnapshot: Sendable, Equatable {
     public let mountPath: String
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let volumeName: String
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let firstTrack: Int
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let lastTrack: Int
     /// Where the lead-out starts.
     public let leadoutBlockLBA: Int
@@ -41,6 +45,7 @@ public struct MountedAudioCDSnapshot: Sendable, Equatable {
 
 /// One ripped track: where it went, its CRC-32 and size.
 public struct RippedTrackResult: Sendable {
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let trackNumber: Int
     public let outputURL: URL
     /// CRC-32 of the track's PCM, as rip logs print it.

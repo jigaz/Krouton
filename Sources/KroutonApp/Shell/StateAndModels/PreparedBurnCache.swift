@@ -28,21 +28,32 @@ struct PreparedBurnInputs: Equatable, Sendable {
     /// One staged file or folder: its path, and for a folder the count, size and newest change of
     /// everything inside it.
     struct Source: Equatable, Sendable {
+        // periphery:ignore - part of the prepared-burn cache key, compared whole.
         var path: String
+        // periphery:ignore - part of the prepared-burn cache key, compared whole.
         var name: String
         var itemCount: Int
         var byteSize: Int64
         var newestChange: Date?
     }
 
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var support: BurnSupport?
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var formatID: FormatID?
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var volumeTitle: String
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var sources: [Source]
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var cdExtraSources: [Source]
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var audioProject: AudioProject?
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var carAudioOptions: CarAudioOptions
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var parityPercent: Double
+    // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var finderLayout: FinderLayoutBlueprint?
 
     /// Walks the sources off the main actor; a folder is read item by item, so a file changed

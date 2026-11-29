@@ -5,13 +5,16 @@ import Foundation
 /// What the image inspector shows about one file.
 public struct DiscImageInspectionReport: Sendable, Equatable {
     /// The file that was inspected.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let fileURL: URL
     /// Its name.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let fileName: String
     /// The size of the data file (the .bin for a .cue).
     public let byteSize: Int64
     /// File systems, boot format and suggested blank.
     public let classification: DiscImageClassification
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let bootClassification: DiscImageBootClassification
     /// The cue sheet's tracks, when there is one.
     public let cueTracks: [DiscImageCueTrack]

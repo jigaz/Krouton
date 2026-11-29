@@ -320,6 +320,7 @@ public struct BurnPoolSnapshot: Sendable, Equatable {
     /// Discs no drive holds yet.
     public let waiting: [Int]
     /// Discs that burned.
+    // periphery:ignore - part of the ledger snapshot (BurnPool leaves it empty and counts instead).
     public let finished: [Int]
 
     public init(active: [Slot] = [], waiting: [Int] = [], finished: [Int] = []) {

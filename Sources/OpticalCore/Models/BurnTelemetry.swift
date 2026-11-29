@@ -288,3 +288,22 @@ public protocol DriveTelemetryStore: AnyObject, Sendable {
     /// Telemetry per drive ID.
     var driveTelemetry: [String: DrivePhaseScopeTelemetry] { get set }
 }
+
+// MARK: - The Result in One Line
+
+extension BurnSessionReport {
+    /// What a finished burn measured, for its notification banner: "24.0x average · 04:12".
+    /// Nil when nothing was measured (refusals, burns that never reached the disc).
+    public var resultLine: String? {
+        // The speed texts read "24.0x (3600 KB/s)"; the banner keeps the "24.0x".
+        let speed = averageSpeedText.components(separatedBy: " (").first ?? ""
+        let measuredSpeed = speed.hasSuffix("x") && (Double(speed.dropLast()) ?? 0) > 0
+        let measuredTime = elapsedDurationText.contains(":") && elapsedDurationText != "00:00"
+        switch (measuredSpeed, measuredTime) {
+        case (true, true): return "\(speed) average · \(elapsedDurationText)"
+        case (true, false): return "\(speed) average"
+        case (false, true): return elapsedDurationText
+        case (false, false): return nil
+        }
+    }
+}

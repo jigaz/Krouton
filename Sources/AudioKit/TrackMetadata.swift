@@ -8,13 +8,11 @@ import Foundation
 // an unknown performer stays nil, so no CD-Text field is written; file names give
 // only a conservative suggestion (`FilenameTitleGuess`). Loudness and clipping are
 // in LoudnessMeter.swift, waveform data in its own file next to it.
-//
-// Not wired up yet: `mergeMetadata` has no caller in the app.
 
 // MARK: - Provenance
 
 /// Where a metadata value came from.
-public enum MetadataSource: String, Codable, Sendable {
+enum MetadataSource: String, Codable, Sendable {
     /// Typed in Krouton; always wins.
     case userEntered
     /// ID3, iTunes or BWF metadata in the file.
@@ -28,12 +26,12 @@ public enum MetadataSource: String, Codable, Sendable {
 }
 
 /// A value and where it came from.
-public struct Sourced<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
+struct Sourced<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
     /// The value.
-    public var value: Value
+    var value: Value
     /// Where it came from.
-    public var source: MetadataSource
-    public init(_ value: Value, _ source: MetadataSource) {
+    var source: MetadataSource
+    init(_ value: Value, _ source: MetadataSource) {
         self.value = value
         self.source = source
     }
@@ -41,14 +39,14 @@ public struct Sourced<Value: Codable & Sendable & Equatable>: Codable, Sendable,
 
 /// Everything optional. An absent field is written nowhere: no CD-TEXT pack,
 /// no cue line, no subcode.
-public struct TrackMetadata: Codable, Sendable, Equatable {
+struct TrackMetadata: Codable, Sendable, Equatable {
     /// The title, if known.
-    public var title: Sourced<String>?
+    var title: Sourced<String>?
     /// The performer, if known.
-    public var performer: Sourced<String>?
+    var performer: Sourced<String>?
     /// The ISRC, if known.
-    public var isrc: Sourced<ISRC>?
-    public init(title: Sourced<String>? = nil, performer: Sourced<String>? = nil, isrc: Sourced<ISRC>? = nil) {
+    var isrc: Sourced<ISRC>?
+    init(title: Sourced<String>? = nil, performer: Sourced<String>? = nil, isrc: Sourced<ISRC>? = nil) {
         self.title = title
         self.performer = performer
         self.isrc = isrc
@@ -81,7 +79,7 @@ public struct ISRC: Codable, Sendable, Equatable, CustomStringConvertible {
 // MARK: - Filename guess (a suggestion, labelled as one)
 
 /// Suggests a title and performer from a file name.
-public enum FilenameTitleGuess {
+enum FilenameTitleGuess {
     /// Only tokens that are unambiguous export clutter, and only at the END of the
     /// name. "Final Countdown", "Radio Edit" and "Demo Tape" survive.
     private static let trailingClutter: Set<String> = [
@@ -91,7 +89,7 @@ public enum FilenameTitleGuess {
 
     /// Strips a leading track number and trailing export words, splits "Artist - Title", and
     /// fixes the case only of names that are all one case. Never guesses an ISRC.
-    public static func guess(from url: URL) -> TrackMetadata {
+    static func guess(from url: URL) -> TrackMetadata {
         var name = url.deletingPathExtension().lastPathComponent
         if !name.contains(" ") { name = name.replacingOccurrences(of: "_", with: " ") }
         // Leading track number: "03 ", "03. ", "03 - ", "03) "
@@ -121,16 +119,5 @@ public enum FilenameTitleGuess {
             isrc: nil // never guessed
         )
     }
-}
-
-/// Merge order: later sources only fill gaps left by earlier ones.
-func mergeMetadata(_ candidates: TrackMetadata...) -> TrackMetadata {
-    var merged = TrackMetadata()
-    for candidate in candidates {
-        merged.title = merged.title ?? candidate.title
-        merged.performer = merged.performer ?? candidate.performer
-        merged.isrc = merged.isrc ?? candidate.isrc
-    }
-    return merged
 }
 // Meant to be called with the user's edits, then the file's tags, then the file name guess.

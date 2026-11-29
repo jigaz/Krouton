@@ -75,6 +75,7 @@ public struct AudioTrack: DiscBreakableItem, Identifiable, Equatable, Codable, S
 /// audio sample of track 1 (the mandatory 2 s lead-in pregap is not included).
 public struct AudioTrackLayout: Equatable, Sendable {
     /// The track.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let trackID: UUID
     /// The track number on its disc.
     public let number: Int

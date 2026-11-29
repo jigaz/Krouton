@@ -12,6 +12,7 @@ public enum SectorRescueAction: String, Codable, Sendable, Equatable {
 /// One sector's rescue decision: what to do, at what speed, and where to read next.
 public struct SectorRescueDecision: Sendable, Equatable {
     /// The sector the decision is for.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let lba: Int64
     /// What to do with it.
     public let action: SectorRescueAction
@@ -44,9 +45,13 @@ public struct ArchivalQualityCertificate: Sendable, Equatable {
     /// The grade, such as "A+ ARCHIVAL MASTER", or "NOT MEASURED".
     public let gradeBadge: String
     /// C1 block error rate (BLER) per second; the Red Book limit is 220.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let c1BlockErrorRate: Double
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let c2UncorrectableCount: Int
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let servoJitterPercent: Double
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let radialStabilityScore: Double
     /// One line for lists.
     public let summaryLine: String

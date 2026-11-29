@@ -147,10 +147,6 @@ final class AppearancePreferences {
 
     init() {}
 
-    /// Single source of truth for SwiftUI `.preferredColorScheme(...)` (`nil` when `.auto`).
-    var resolvedColorScheme: ColorScheme? {
-        appearanceMode.colorScheme
-    }
 
     /// Single source of truth for concrete `.light` / `.dark` accent evaluation.
     @MainActor

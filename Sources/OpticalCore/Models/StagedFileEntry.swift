@@ -16,6 +16,7 @@ public struct StagedFileEntry: Identifiable, Hashable, Sendable {
     /// The permissions in octal, such as "0644", for display.
     public let posixPermissions: String
     /// When the source was last modified.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let modifiedDate: Date
     /// Visible in the HFS+ side of a hybrid disc.
     public var showOnMac: Bool

@@ -5,13 +5,17 @@ import Foundation
 /// What `DVDVideoPlayAllNavigation.convert` did to a `VIDEO_TS` folder.
 public struct DVDVideoPlayAllResult: Sendable, Equatable {
     /// Title numbers (as on the disc) in the order the new disc plays them.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let playOrder: [Int]
     /// Titles left out of the order because they are shorter than the threshold (blank or
     /// placeholder titles many discs carry).
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let skippedShortTitles: [Int]
     /// Titles whose program chain had no command slot to continue from; the player stops after them.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let titlesThatStop: [Int]
     /// Bytes of menu video removed.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let removedMenuBytes: Int64
 }
 

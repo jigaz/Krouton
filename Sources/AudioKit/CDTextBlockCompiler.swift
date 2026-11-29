@@ -64,8 +64,6 @@ public struct CDTextBlock: Sendable, Equatable {
     /// Fields whose text could not be represented exactly in ISO 8859-1.
     public let warnings: [String]
 
-    /// Concatenated packs, as the drive expects them.
-    var packBytes: [UInt8] { packs.flatMap { $0 } }
 }
 
 /// Why a block couldn't be compiled.

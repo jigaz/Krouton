@@ -21,19 +21,21 @@ final class NotificationPoster {
         id eventID: String,
         title: String,
         subtitle: String,
-        progress: Double = 1.0,
+        resultLine: String? = nil,
         driveName: String = "Optical Drive",
-        speedLabel: String = "Max Safe",
         store: StateStore
     ) {
+        // A banner is posted once and never updates, so it carries no progress: the drive's card,
+        // the menu bar and the Dock badge show that live. A finished burn adds what it measured.
+        let body = resultLine.map { "\(subtitle)\n\($0)" } ?? subtitle
         let matchedRow = store.notificationMatrix.first(where: { $0.id == eventID })
         let bannerOn = matchedRow?.bannerEnabled ?? true
         let soundOn = matchedRow?.soundEnabled ?? false
 
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         if bannerOn {
-            lastDispatchedBannerText = "[\(stamp)] \(title) — \(subtitle)"
-            postSystemNotificationIfBundled(id: eventID, title: title, body: subtitle)
+            lastDispatchedBannerText = "[\(stamp)] \(title) — \(body.replacingOccurrences(of: "\n", with: " · "))"
+            postSystemNotificationIfBundled(id: eventID, title: title, body: body)
         }
         if soundOn, let sound = matchedRow?.sound {
             // A real drive gets its own pitch; tests and events without a drive don't.

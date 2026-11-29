@@ -75,7 +75,7 @@ struct EmptyDropZoneView: View {
         VStack(spacing: 10) {
             Image(systemName: sfSymbol)
                 .font(.system(size: symbolSize))
-                .foregroundStyle(store.uiSecondaryAccent.opacity(0.85))
+                .foregroundStyle(isDropTargeted ? store.activeAccent : store.uiSecondaryAccent.opacity(0.85))
             Text(verbatim: headline)
                 .font(.headline)
                 .multilineTextAlignment(.center)
@@ -105,5 +105,17 @@ struct EmptyDropZoneView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Files dragged over the deck: an accent outline says they can be dropped here.
+        .background {
+            RoundedRectangle(cornerRadius: DesignTokens.Radius.card, style: .continuous)
+                .fill(store.activeAccent.opacity(isDropTargeted ? 0.07 : 0))
+                .overlay(
+                    RoundedRectangle(cornerRadius: DesignTokens.Radius.card, style: .continuous)
+                        .strokeBorder(store.activeAccent.opacity(isDropTargeted ? 0.85 : 0),
+                                      style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                )
+                .padding(8)
+        }
+        .animation(.easeOut(duration: 0.15), value: isDropTargeted)
     }
 }

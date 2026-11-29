@@ -7,6 +7,7 @@ import SwiftUI
 /// owns the state store and the drive bank they all share. Started by `KroutonEntryPoint` when
 /// Krouton isn't run as a command-line tool.
 struct KroutonApp: App {
+    // periphery:ignore - the adaptor installs the delegate; nothing reads the property.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var wm = WindowRouter.shared
 
@@ -67,7 +68,7 @@ struct KroutonApp: App {
         .defaultSize(width: 960, height: 280)
 
         Window("Krouton User Manual", id: "user-manual") {
-            UserManualWindowView(store: wm.store, driveController: wm.driveController)
+            UserManualWindowView(store: wm.store)
                 .modifier(SceneActionBinder())
         }
         .defaultSize(width: 980, height: 660)

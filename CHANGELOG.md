@@ -34,6 +34,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- App: a finished burn's notification adds what the drive measured, such as "24.0x average · 04:12". Banners no longer carry a progress value they couldn't update. Preparing a disc of a set says which one ("Disc 2 of 3").
 - App: rip and label destination cards have **Choose…** to pick the folder they save into; destination card kinds and action buttons are in the String Catalog. (#8)
 - App: more disk reads moved off the main thread: files opened from Finder, the Depot feed and its cache checks, images staged from the Depot or AVCHD, the burn's own preparation (renamed .gcm images, the Finder layout, VIDEO_TS and Blu-ray folder checks, DTS track checks, the built images), the queue's audio CD scan, and the Shortcuts disc-span plan. (#24)
 - App: more of the interface can be translated. Finder view options, the planet projection and seam, the print target, the kaleidoscope rig, the disc size pickers in the burn workspace and the disc set sheet, notification rows, Format Chooser statuses, deck headers, empty-workspace prompts, label tool buttons and many readouts now come from the String Catalog. Measurements in the label inspector and percentages in the capacity bar and burn progress follow the Mac's number format. Saved projects and settings are unchanged.
@@ -59,6 +60,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: an empty deck shows an accent outline while files are dragged over it; it was told, but never showed it.
 - App: destination cards keep typed settings instead of one free-text field: a burner's speed (`BurnSpeed`) and a rip's format. A card that became another kind no longer carries a rip format or a stale speed into a burn; a speed the drive doesn't offer for the disc in it shows as **Max** and burns at the maximum; a Krouton Server card, which shows no speed, burns at the server drive's maximum. `.krut` saves `burnSpeed` and `ripCodec` in place of `speedOrCodec` (one format until the first release). (#8)
 - App: in a set of several discs, each burner card burns only its own disc: that disc's files, or for an Audio CD that disc's tracks with its own title, performer and CD-Text, under its volume label. Before, every card burned the whole deck under the set's title, and a split Audio CD project couldn't be burned from the queue at all.
 - App: putting a blank in a drive no longer refills the burn pool, which had reset a running pool's progress and dealt its discs again from the start.

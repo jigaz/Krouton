@@ -47,6 +47,5 @@ enum OSDesktopBridge {
 
     static var didBecomeActiveNotification: Notification.Name { Notification.Name("KroutonDidBecomeActive") }
     static var didResignActiveNotification: Notification.Name { Notification.Name("KroutonDidResignActive") }
-    static var didChangeWindowOcclusionNotification: Notification.Name { Notification.Name("KroutonOcclusion") }
 
 }

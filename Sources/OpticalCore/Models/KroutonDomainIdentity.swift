@@ -18,16 +18,6 @@ public enum KroutonDomainIdentity: Sendable {
     /// Where users open a bug report (GitHub issues).
     public static let problemReportURL = URL(string: "https://github.com/jigaz/Krouton/issues/new")!
 
-    // MARK: - Uniform Type Identifiers (UTIs)
-    /// The document types Krouton declares. Only `project` is listed in the app's Info.plist today.
-    public enum UTI: String, Sendable, CaseIterable {
-        case project       = "app.krouton.project"
-        case burnSet       = "app.krouton.burnset"
-        case discLabel     = "app.krouton.label"
-        case rescueMap     = "app.krouton.rescue-map"
-        case archivalCert  = "app.krouton.archival-certificate"
-    }
-
     // MARK: - Bonjour & NetworkSpool
     /// Also list this under NSBonjourServices in the app's Info.plist, with an
     /// NSLocalNetworkUsageDescription, or browsing silently finds nothing under Local Network privacy.

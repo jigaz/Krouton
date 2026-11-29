@@ -130,7 +130,7 @@ struct MainWorkspaceView: View {
                 toolbarManualAndToursMenu
 
                 Button {
-                    WindowRouter.shared.openSettingsWindow(store: store, driveController: driveController)
+                    WindowRouter.shared.openSettingsWindow(store: store)
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "gearshape.fill")

@@ -112,7 +112,7 @@ extension StateStore {
         let drvName = primarySelectedDrive?.displayName ?? "Optical Drive"
         NotificationPoster.shared.dispatchEvent(
             id: "start", title: "Optical Mastering Started", subtitle: "\(target.kind.title) • \(discVolumeTitle)",
-            progress: 0.05, driveName: drvName, store: self
+            driveName: drvName, store: self
         )
         defer {
             let rep = driveController.completionReport
@@ -120,7 +120,7 @@ extension StateStore {
             NotificationPoster.shared.dispatchEvent(
                 id: ok ? "done" : "err", title: rep?.title ?? "Mastering Task Complete",
                 subtitle: rep?.summary ?? "\(target.kind.title) finished for \(discVolumeTitle)",
-                progress: ok ? 1.0 : 0.0, driveName: drvName, store: self
+                resultLine: ok ? rep?.resultLine : nil, driveName: drvName, store: self
             )
         }
         // Formats Krouton can't make yet stop here, before anything is staged or written.

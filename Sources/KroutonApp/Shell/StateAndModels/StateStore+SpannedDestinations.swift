@@ -234,7 +234,7 @@ extension StateStore {
 
     /// Moves a waiting ticket onto a burner card (or the first idle one when `targetCardID` is
     /// nil); whatever that card held goes back to the waiting tickets.
-    func promoteWaitingTicket(_ ticketID: UUID, toCardID targetCardID: UUID? = nil, driveController: DriveController) {
+    func promoteWaitingTicket(_ ticketID: UUID, toCardID targetCardID: UUID? = nil) {
         withBurnPool { $0.promote(ticketID, toCardID: targetCardID) }
     }
 
