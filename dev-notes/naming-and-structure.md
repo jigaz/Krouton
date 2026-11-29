@@ -626,7 +626,7 @@ and KroutonVerify, 500 elsewhere):
 | `AudioKit/TrackMetadata.swift` (was `HonestTrackData.swift`) | 305 | `LoudnessMeter.swift`, `PeakPyramid.swift` |
 | `DriveKit/BurnPreflight.swift` (was `KroutonBurnPreflight.swift`) | 143 | `DriveIdentity.swift`, `BurnMediaPolicy.swift`, `DiscImageArguments.swift`, `BurnFolderStager.swift` |
 | `NetworkSpool/SpoolTelemetry.swift` | 126 | move `SpoolHostCheck` to `SpoolEndpointPolicy.swift`, the other half of the same check |
-| `LabelKit/LabelGeometry.swift` | 161 | `evaluateSectorRescue`, `buildOpticalRescueMap`, `evaluateArchivalDiscGrade` are RescueKit pass-throughs: call `RescuePolicy` directly and drop LabelKit's RescueKit dependency (open question 6) |
+| `LabelKit/LabelGeometry.swift` | 161 | Done: the RescueKit pass-throughs are gone, the app calls `RescuePolicy` directly, and LabelKit no longer depends on RescueKit (open question 9) |
 | `KroutonApp/…/Splice/SpliceWindowState.swift` (was `SpliceDragController.swift`) | 211 | `SpliceDragModifier.swift` |
 | `KroutonApp/…/Splice/SpliceWorkspaceView.swift` | 324 | `SpliceFloatingWindowView.swift` |
 | `KroutonApp/Shell/StateAndModels/SessionSnapshot.swift` | 370 | `CrashRecoveryController.swift`; `CrashRecoveryBannerView` moves to `Shell/ModalsAndSettings/` (a view in StateAndModels) |

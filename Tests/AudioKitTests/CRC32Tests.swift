@@ -2,7 +2,7 @@
 import XCTest
 #endif
 import Foundation
-import AudioKit
+@testable import AudioKit
 
 final class CRC32Tests: XCTestCase {
     func testStandardCheckValue() {

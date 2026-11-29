@@ -43,7 +43,7 @@ A burn set (**Burn as Multi-Disc Set…** in the destination column) goes: `Burn
 
 ## 2. Dependency rules
 
-- `OpticalCore` depends on nothing. Every other library depends on it; beyond that, `BurnKit` uses `DriveKit` and `ImageKit`, `DriveKit` uses `ImageKit` (`ImageToolProcess`, so `hdiutil` runs in the imaging layer and Abort can stop it), and `LabelKit` uses `AudioKit` and `RescueKit`. Nothing else crosses between libraries.
+- `OpticalCore` depends on nothing. Every other library depends on it; beyond that, `BurnKit` uses `DriveKit` and `ImageKit`, `DriveKit` uses `ImageKit` (`ImageToolProcess`, so `hdiutil` runs in the imaging layer and Abort can stop it), and `LabelKit` uses `AudioKit`. Nothing else crosses between libraries.
 - `DriveKit` talks to hardware and never imports UI or networking frameworks.
 - The portable six (`OpticalCore`, `AudioKit`, `LabelKit`, `RescueKit`, `Persistence`, `NetworkSpool`) depend only on each other and compile for iPadOS.
 - Only `KroutonApp` and `KroutonVerify` see every library module; `KroutonMain` sees only `KroutonApp`.

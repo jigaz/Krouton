@@ -26,7 +26,26 @@ public enum VectorBackgroundStyle: String, Codable, CaseIterable, Identifiable, 
     case angularGradient = "Angular Sweep"
     case gpuKaleidoscope = "GPU Kaleidoscope"
     case tinyPlanetGlobe = "360° Tiny Planet"
+    /// Cover artwork filling the disc (`LabelArtworkPlacement`), as Auto-Label sets it.
+    case coverArtwork    = "Cover Artwork"
     public var id: String { rawValue }
+}
+
+/// Cover artwork on the label: the picture, as PNG, and where it sits. It fills the disc, is
+/// scaled by `scale`, and is moved by `offsetX`/`offsetY` (fractions of the disc's diameter,
+/// positive is right and up) so its subject clears the centre hole.
+public struct LabelArtworkPlacement: Codable, Hashable, Sendable {
+    public var pngData: Data
+    public var offsetX: Double
+    public var offsetY: Double
+    public var scale: Double
+
+    public init(pngData: Data, offsetX: Double = 0, offsetY: Double = 0, scale: Double = 1) {
+        self.pngData = pngData
+        self.offsetX = offsetX
+        self.offsetY = offsetY
+        self.scale = scale
+    }
 }
 
 /// Image adjustments for the label background.
@@ -222,6 +241,8 @@ public struct EmbeddedLabelSpec: Codable, Hashable, Sendable {
     /// The panorama planet's settings, and its photo when one was chosen.
     public var planet: PlanetSettings = PlanetSettings()
     public var planetPhotoPath: String?
+    /// The cover artwork, when the background is `.coverArtwork` or was once.
+    public var artwork: LabelArtworkPlacement?
     public var printSettings: LabelPrintSettings = LabelPrintSettings()
     public var useVisionForegroundCutout: Bool = false
     public var topArcRadiusMM: Double = 47.0

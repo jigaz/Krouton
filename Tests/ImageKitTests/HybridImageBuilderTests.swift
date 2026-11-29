@@ -2,7 +2,7 @@
 import XCTest
 #endif
 import Foundation
-import ImageKit
+@testable import ImageKit
 
 final class HybridImageBuilderTests: XCTestCase {
     func testArgumentsRequestAllThreeTreesWithoutAShell() throws {

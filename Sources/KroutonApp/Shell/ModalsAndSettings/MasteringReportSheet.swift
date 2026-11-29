@@ -1,5 +1,4 @@
 import Foundation
-import LabelKit
 import OpticalCore
 import RescueKit
 import SwiftUI
@@ -21,7 +20,7 @@ struct MasteringReportSheet: View {
             ("Sectors & Data Written", "\(report.sectorsWrittenLBA) LBA (\(ByteCountFormatter.string(fromByteCount: report.bytesWritten, countStyle: .file)))"),
             ("Transfer Rate (Avg / Peak)", "\(report.averageSpeedText) • Peak \(report.peakSpeedText)"),
             ("Time Taken", report.elapsedDurationText),
-            ("Archival Quality Grade", LabelGeometry.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA).summaryLine)
+            ("Archival Quality Grade", RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA).summaryLine)
         ]
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
@@ -45,7 +44,7 @@ struct MasteringReportSheet: View {
             Label(report.diagnosticAdvice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(.secondary)
             Spacer()
             HStack {
-                let cert = LabelGeometry.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)
+                let cert = RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)
                 Button(KroutonL10n.tr("Copy Archival Certificate")) {
                     OSDesktopBridge.copyTextToClipboard(cert.certificateText)
                 }

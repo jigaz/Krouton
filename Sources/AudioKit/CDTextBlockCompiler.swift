@@ -35,16 +35,16 @@ public enum CDTextField: UInt8, CaseIterable, Sendable, Codable {
 }
 
 /// The strings of a CD-Text block: the album's and each track's.
-public struct CDTextInput: Sendable {
+struct CDTextInput: Sendable {
     /// Album-level strings (header track number 0).
-    public var album: [CDTextField: String]
+    var album: [CDTextField: String]
     /// One dictionary per audio track, in disc order.
-    public var tracks: [[CDTextField: String]]
+    var tracks: [[CDTextField: String]]
     var firstTrackNumber: UInt8
     /// 0x09 = English. See the language table in MMC-3 Annex J / EBU Tech 3264.
     var languageCode: UInt8
 
-    public init(
+    init(
         album: [CDTextField: String],
         tracks: [[CDTextField: String]],
         firstTrackNumber: UInt8 = 1,
@@ -69,7 +69,7 @@ public struct CDTextBlock: Sendable, Equatable {
 }
 
 /// Why a block couldn't be compiled.
-public enum CDTextError: Error, Equatable {
+enum CDTextError: Error, Equatable {
     case noTracks
     case tooManyTracks(Int)
     /// Conservative ceiling of 255 packs per block (one-byte sequence number).
@@ -77,9 +77,9 @@ public enum CDTextError: Error, Equatable {
 }
 
 /// Compiles a CD-Text block as a whole (see the comment at the top of this file).
-public enum CDTextBlockCompiler {
+enum CDTextBlockCompiler {
     /// Compiles `input` into block `blockNumber` (0 for the first language).
-    public static func compile(_ input: CDTextInput, blockNumber: UInt8 = 0) throws -> CDTextBlock {
+    static func compile(_ input: CDTextInput, blockNumber: UInt8 = 0) throws -> CDTextBlock {
         guard !input.tracks.isEmpty else { throw CDTextError.noTracks }
         guard Int(input.firstTrackNumber) + input.tracks.count - 1 <= 99 else {
             throw CDTextError.tooManyTracks(input.tracks.count)
@@ -157,7 +157,7 @@ public enum CDTextBlockCompiler {
 
     /// CRC-16, polynomial 0x1021, initial value 0, result inverted, stored big-endian.
     /// Check value: `crc16Inverted(Array("123456789".utf8)) == 0xCE3C`.
-    public static func crc16Inverted(_ bytes: [UInt8]) -> UInt16 {
+    static func crc16Inverted(_ bytes: [UInt8]) -> UInt16 {
         var crc: UInt16 = 0
         for byte in bytes {
             crc ^= UInt16(byte) << 8

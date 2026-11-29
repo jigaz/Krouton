@@ -37,7 +37,7 @@ let package = Package(
         .target(name: "AudioKit", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
         .target(name: "ImageKit", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
         .target(name: "RescueKit", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
-        .target(name: "LabelKit", dependencies: ["OpticalCore", "AudioKit", "RescueKit"], swiftSettings: strictSwiftSettings),
+        .target(name: "LabelKit", dependencies: ["OpticalCore", "AudioKit"], swiftSettings: strictSwiftSettings),
         .target(name: "VideoKit", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
         .target(name: "NetworkSpool", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
         .target(name: "Persistence", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
@@ -83,10 +83,10 @@ let package = Package(
         .testTarget(name: "AudioKitTests", dependencies: ["OpticalCore", "AudioKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "ImageKitTests", dependencies: ["OpticalCore", "ImageKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "RescueKitTests", dependencies: ["OpticalCore", "RescueKit"], swiftSettings: strictSwiftSettings),
-        .testTarget(name: "LabelKitTests", dependencies: ["OpticalCore", "AudioKit", "RescueKit", "LabelKit"], swiftSettings: strictSwiftSettings),
+        .testTarget(name: "LabelKitTests", dependencies: ["OpticalCore", "AudioKit", "LabelKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "VideoKitTests", dependencies: ["OpticalCore", "VideoKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "PersistenceTests", dependencies: ["OpticalCore", "Persistence"], swiftSettings: strictSwiftSettings),
-        .testTarget(name: "KroutonAppTests", dependencies: ["OpticalCore", "AudioKit", "KroutonApp"], swiftSettings: strictSwiftSettings),
+        .testTarget(name: "KroutonAppTests", dependencies: ["OpticalCore", "AudioKit", "LabelKit", "KroutonApp"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "KroutonVerifyTests", dependencies: ["KroutonVerify"], swiftSettings: strictSwiftSettings)
     ]
 )

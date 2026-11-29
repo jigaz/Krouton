@@ -274,6 +274,7 @@ extension StateStore {
         embeddedLabel.kaleidoscopeChamberTumble = self.labelChamberTumble
         embeddedLabel.planet = self.labelPlanet
         embeddedLabel.planetPhotoPath = self.labelPlanetPhotoURL?.path
+        embeddedLabel.artwork = self.labelArtwork?.placement
         embeddedLabel.printSettings = self.labelPrint
         embeddedLabel.useVisionForegroundCutout = self.labelUseVisionForeground
 

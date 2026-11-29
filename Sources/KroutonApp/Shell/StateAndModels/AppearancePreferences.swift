@@ -34,40 +34,94 @@ enum DefaultsKey: String, CaseIterable, Sendable {
     case appleLanguages = "AppleLanguages"
 }
 
-/// Typed access to the saved preferences. `set` also hands the change to
-/// `CloudSettings`, which sends it to iCloud when settings sync is on.
+// MARK: - Preference Stores
+
+/// A key-value store preferences can live in: `UserDefaults` on this Mac, iCloud's key-value
+/// store, or a dictionary in the tests.
+protocol PreferenceStore: AnyObject {
+    func object(forKey key: String) -> Any?
+    func set(_ value: Any?, forKey key: String)
+    func removeObject(forKey key: String)
+}
+
+extension UserDefaults: PreferenceStore {}
+extension NSUbiquitousKeyValueStore: PreferenceStore {}
+
+/// Where `Defaults` reads and writes: this Mac's store, and iCloud's for settings sync. iCloud's
+/// store is fetched only when a value goes there, so a copy that never syncs never opens it.
+/// The app uses `standard`; the tests pass stores of their own.
+struct PreferenceStorage {
+    let local: any PreferenceStore
+    let cloud: () -> any PreferenceStore
+
+    init(local: any PreferenceStore, cloud: @escaping () -> any PreferenceStore) {
+        self.local = local
+        self.cloud = cloud
+    }
+
+    /// `UserDefaults.standard` and `NSUbiquitousKeyValueStore.default`.
+    static var standard: PreferenceStorage {
+        PreferenceStorage(local: UserDefaults.standard, cloud: { NSUbiquitousKeyValueStore.default })
+    }
+
+    func string(for key: DefaultsKey) -> String? {
+        local.object(forKey: key.rawValue) as? String
+    }
+    func bool(for key: DefaultsKey, default defaultValue: Bool = false) -> Bool {
+        guard let value = local.object(forKey: key.rawValue) else { return defaultValue }
+        return (value as? NSNumber)?.boolValue ?? defaultValue
+    }
+    func integer(for key: DefaultsKey) -> Int? {
+        (local.object(forKey: key.rawValue) as? NSNumber)?.intValue
+    }
+    func set(_ value: Any?, for key: DefaultsKey) {
+        local.set(value, forKey: key.rawValue)
+        CloudSettings.didChange(key, to: value, in: self)
+    }
+    /// A value from iCloud: stored here without being sent back.
+    func setLocally(_ value: Any?, for key: DefaultsKey) {
+        local.set(value, forKey: key.rawValue)
+    }
+    func object(for key: DefaultsKey) -> Any? {
+        local.object(forKey: key.rawValue)
+    }
+    func has(_ key: DefaultsKey) -> Bool {
+        local.object(forKey: key.rawValue) != nil
+    }
+    func removeAll() {
+        for key in DefaultsKey.allCases { local.removeObject(forKey: key.rawValue) }
+    }
+}
+
+/// Typed access to the saved preferences, in `PreferenceStorage.standard`. `set` also hands the
+/// change to `CloudSettings`, which sends it to iCloud when settings sync is on.
 enum Defaults {
     static func string(for key: DefaultsKey) -> String? {
-        UserDefaults.standard.string(forKey: key.rawValue)
+        PreferenceStorage.standard.string(for: key)
     }
     static func bool(for key: DefaultsKey, default defaultValue: Bool = false) -> Bool {
-        UserDefaults.standard.object(forKey: key.rawValue) != nil
-            ? UserDefaults.standard.bool(forKey: key.rawValue)
-            : defaultValue
+        PreferenceStorage.standard.bool(for: key, default: defaultValue)
     }
     static func integer(for key: DefaultsKey) -> Int? {
-        UserDefaults.standard.object(forKey: key.rawValue) != nil
-            ? UserDefaults.standard.integer(forKey: key.rawValue)
-            : nil
+        PreferenceStorage.standard.integer(for: key)
     }
     static func set(_ value: Any?, for key: DefaultsKey) {
-        UserDefaults.standard.set(value, forKey: key.rawValue)
-        CloudSettings.didChange(key, to: value)
+        PreferenceStorage.standard.set(value, for: key)
     }
     /// A value from iCloud: stored here without being sent back.
     static func setLocally(_ value: Any?, for key: DefaultsKey) {
-        UserDefaults.standard.set(value, forKey: key.rawValue)
+        PreferenceStorage.standard.setLocally(value, for: key)
     }
     static func object(for key: DefaultsKey) -> Any? {
-        UserDefaults.standard.object(forKey: key.rawValue)
+        PreferenceStorage.standard.object(for: key)
     }
     static func has(_ key: DefaultsKey) -> Bool {
-        UserDefaults.standard.object(forKey: key.rawValue) != nil
+        PreferenceStorage.standard.has(key)
     }
     /// Removes every Krouton preference, so each one reads as its default again. The app's own
     /// language list goes too, which means following the system's languages from the next launch.
     static func removeAll() {
-        for key in DefaultsKey.allCases { UserDefaults.standard.removeObject(forKey: key.rawValue) }
+        PreferenceStorage.standard.removeAll()
     }
 }
 

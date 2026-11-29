@@ -33,7 +33,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 6 | The archival quality grade can never be shown | Open | Research; drives for the scanning option | Owner |
 | 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (PR #53) | — | Owner, at the first release |
 | 8 | Destination cards that say one thing and do another | Mostly settled (PR #5, agent/cards-state); item 1 left (audio CD .bin/.cue) | CD drive for item 1 | Contributor |
-| 9 | Unused-code report triage | Partly settled | Mac with Xcode 27.2 | Owner for Auto-Label; Contributor for the rest |
+| 9 | Unused-code report triage | Mostly settled (agent/tests-unused); Auto-Label wired in (owner, 2026-11-29); the notification note left | Mac with Xcode 27.2 | Contributor |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
 | 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, #68); two CI jobs stay on native | CI | Contributor |
@@ -46,7 +46,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 19 | Pairing doesn't prove the identity key | Implemented in PR #50 | No hardware | Owner |
 | 20 | Paired-server pins in UserDefaults | Implemented in PR #50 | No hardware | Contributor |
 | 21 | Queue burns write no crash journal | Partly settled (PR #49, PR #54); check on a drive | A drive to test | Contributor |
-| 22 | DriveKit and KroutonApp had no unit tests | Partly settled (PR #44) | Mac with Xcode 27.2 | Contributor |
+| 22 | DriveKit and KroutonApp had no unit tests | **Settled** (PR #44, agent/tests-unused) | — | — |
 | 23 | Krouton Server robustness: job ids, submit race, RNG | **Settled** (PR #46); 2 follow-ups | No hardware | Contributor |
 | 24 | App state: session saves and main-thread disk reads | Mostly settled (PR #47, agent/cards-state); bookmarks and sector count left | Mac with Xcode 27.2 | Contributor |
 | 25 | Resource use: the app, rescue, persistence and the server client | Partly settled (agent/res-app) | Mac with Instruments | Contributor |
@@ -112,7 +112,7 @@ without that Mac can still open a PR and let CI check it.
 - **Known:** `RescueKit/RescuePolicy.swift` `evaluateArchivalDiscGrade` grades C1/C2/jitter and prints an "ISO/IEC 10149 & ECMA-267 Compliant" certificate. But every caller (`MasteringReportSheet.swift`, `WorkspaceCommands.swift`, through a pass-through in `LabelKit/LabelGeometry.swift`) passes no measurements, so the result is always "NOT MEASURED". The grading branch is unreachable, and the standards claim was never checked.
 - **Done 2026-11-28 (PR #32):** the certificate no longer claims "ISO/IEC 10149 & ECMA-267 Compliant" (a test keeps it out), and Copy Archival Certificate is disabled while the grade is NOT MEASURED.
 - **Answer by:** Find out whether any drive Krouton supports can report C1/C2 errors (vendor commands, as used by QPxTool or Opti Drive Control).
-- **Also:** LabelKit wraps two RescueKit functions (`evaluateArchivalDiscGrade`, `buildOpticalRescueMap`). That is the only reason LabelKit depends on RescueKit.
+- **Also (done, agent/tests-unused):** LabelKit's RescueKit pass-throughs and its copy of `evaluateSectorRescue` are gone; the app calls `RescuePolicy.evaluateArchivalDiscGrade` directly, and LabelKit no longer depends on RescueKit. The fixed sample rescue map (`buildOpticalRescueMap`) had no caller and was deleted.
 - **Who decides:** Owner: implement real scanning for the drives that support it, or remove the grade, its menu item and the certificate text.
 
 ### 7. Do projects saved by earlier versions still open?
@@ -141,22 +141,26 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Contributor for each item; ask the owner first if an item changes what a card offers.
 
 ### 9. Unused-code report triage
-- **Status:** partly settled. Counts are from the CI log of `main` at 0c569bc (2026-11-26): 248 findings, of which 70 unused, 120 assigned but never read, 56 needlessly public, 2 redundant protocols or conformances. Re-run the `unused-code` job for current numbers.
+- **Status:** mostly settled (agent/tests-unused, 2026-11-29). The report on `main` at 08c5bce had 301 findings: 84 unused, 135 assigned but never read, 80 needlessly public, 2 redundant protocols or conformances. On this branch (608f2d5) it had 212: 77 unused, 116 assigned but never read, 17 needlessly public (10 of them the App Intents), 2 redundant. Re-run the `unused-code` job for current numbers.
 - **Needs:** a Mac with Xcode 27.2 (or let CI check the PR); `brew install periphery && periphery scan` to see the report locally.
 - **Settled since:**
   - `preserveMenus`: the Settings toggle now works. A DVD copy without menus plays every title in order (PR #11, commit d13cd22).
   - Capability bits: the client now checks what a server's drive writes, the disc in the tray and its free space before uploading (PR #9, commit de28227, `SpoolControlMessages+DriveFit.swift`).
-  - The notification service now uses `driveName` to give each drive its own sound (PR #14). It still ignores `progress` and `speedLabel`.
+  - The notification service now uses `driveName` to give each drive its own sound (PR #14).
   - `KroutonViewportTier` was replaced by `WindowLayout` (PR #7, see #14).
+  - Head and tail loudness: `AudioAnalysisService` no longer measures `headLUFS`/`tailLUFS`. Nothing read them; the only would-be reader is crossfade gain matching, which is a proposal (`TrackTransitionSpec.gainMatchLUFS` is a flag nothing reads; see the note in `LoudnessMeter.swift`). `LoudnessMeter` stays, tested and now internal, for when gain matching is built.
+  - Port 7420: `SpoolRemoteNodeClient+Pairing.swift`, `SpoolServerDirectory.swift` and `SettingsWindow+BurnServersCard.swift` use `KroutonDomainIdentity.spoolDefaultPort`. The server's `krsp::identity::DEFAULT_PORT` is 7420 too; the wire is unchanged.
+  - Duplicates: `DiscImageClassifier` has one cue sheet parser. The second, `parseCueSheet(cueText:)`, had no caller and went with its `DiscImageParsedCueSheet`/`DiscImageParsedTrack`. LabelKit's RescueKit wrappers are gone (#6).
+  - Write-only properties: the render cache key (`LabelGeometry+OpticalPlayground.swift`, 11) and the source file stamp (`BurnSetStager`, 6) are marked `// periphery:ignore`, since they are compared whole.
+  - **Auto-Label: decided by the owner 2026-11-29: wired in** (agent/tests-unused). `AutoLabelStoreAdapter` applies everything `AutoLabelComposer` makes, as one undo step: the title on the top arc (still tidied on this Mac, PR #17), the harvested artwork (a staged picture, embedded art, or cover/folder art beside the files) as the new `.coverArtwork` background (`LabelArtwork` in LabelKit, `LabelArtworkPlacement` in the project's `EmbeddedLabelSpec`), framed with the Vision placement, the palette as the label's two colors, the track list as a text layer, and the rim line, which is now the album and artist only. The summary names only what was set ("Set the title, artwork, colors, track list and rim."). Decoding, Vision and scaling run off the main actor; the canvas shows the disc's color until the render arrives. Auto-Label's three text layers have fixed ids, so running it again replaces them.
+  - Needlessly public: made internal in AudioKit (`AudioAnalysisError`, `AudioTagError`, `CDTextError`, `CDTextBlockCompiler`, `CDTextInput`, `CRC32`, `LoudnessMeter`), DriveKit (`BurnMediaPolicy`/`BurnMediaDecision`, `DiscImageArguments`/`DiscImageError`, `DiscReadbackVerifier`, `DiscUnmounter`, `DriveIdentity`, `MMCDirectAccess`), ImageKit (`HFSError`, `HybridImageError`, `ParityError`, two `errorDescription`s), NetworkSpool (`SpoolBonjour`, `SpoolTLS`, `SpoolHex`, `SpoolTransportChannel`, `SpoolTransportError`, `NWSpoolChannel`), VideoKit (`DVDVideoPlayAllNavigation`, `DVDVideoVTSLayout`, two `errorDescription`s), Persistence (`OnceGate.claim`) and KroutonApp (`burnJournal`). Their `PENDING_INTEGRATION.md` entries went with them.
 - **Still open:**
-  - **Auto-Label** (`LabelKit/AutoLabelComposer.swift`) harvests artwork, frames it around the hole with Vision, extracts a palette, and builds a tracklist and rim banner. `AutoLabelStoreAdapter` applies only the title and subtitle, yet the summary says "embedded/folder artwork + Vision center-hole framing". PR #17 added title tidying with the on-device model, but the rest is still unused. Since PR #32 the summary says only that the title (and subtitle) were set, and the rim no longer gets "MASTERED WITH KROUTON". Whether to wire in the artwork, palette, tracklist and rim, or delete them: **owner decides.**
-  - Head and tail loudness (`AudioAnalysisService`, `headLUFS`/`tailLUFS`) are measured for every track and never read.
-  - `KroutonDomainIdentity.spoolDefaultPort` exists, while 7420 is still written out in `SpoolRemoteNodeClient+Pairing.swift`, `SpoolServerDirectory.swift` and `SettingsWindow+BurnServersCard.swift`.
-  - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageClassifier.swift`, and the LabelKit wrappers around RescueKit (#6).
-  - The 120 write-only properties are mostly harmless: fields of hashable cache keys (`LabelGeometry+OpticalPlayground.swift`, 11), file-identity snapshots compared whole (`BurnSetStager`, 6), and result fields. Leave them, or mark them with `// periphery:ignore` once checked.
-  - The 56 needlessly public declarations: making them internal also shrinks Suite 28's surface. Do it module by module, with the iOS build of the portable libraries in the loop.
+  - The notification service still ignores `progress` and `speedLabel`. Four calls pass them (two each in `StateStore+DestinationExecution.swift` and `CopyAndRipWorkspaces+AudioExtraction.swift`), but a banner shows only the title and subtitle. Either put the speed or codec in the banner's body, or drop both parameters and their arguments.
+  - Left public on purpose: `FilenameTitleGuess` (making it internal strands `TrackMetadata` and `Sourced`, which `PENDING_INTEGRATION.md` lists as its API; do them together with `mergeMetadata`), and the App Intents in `KroutonAppIntents.swift` (the Xcode app target, which Periphery doesn't see, needs them public).
+  - `labelShowTracklistOnDisc` / `EmbeddedLabelSpec.showTracklistOnDisc` is saved but nothing draws or sets it; Auto-Label's track list is an ordinary text layer. Remove the flag, or make it show and hide that layer.
+  - The other write-only properties (`PreparedBurnCache.swift`'s inputs, compared whole, 11; result fields elsewhere) and the 84 unused declarations are not sorted yet.
 - **Likely false positives, keep:** `appDelegate` (an adaptor), the App Intents' `description` (read by the system), `burnQueueSubStore` (key paths).
-- **Who decides:** Owner for Auto-Label. Contributor for the rest.
+- **Who decides:** Contributor (Auto-Label was the owner's, decided 2026-11-29).
 
 ### 10. Periphery is archived: what should CI run?
 - **Status:** open. CI still runs `brew install periphery` (the last open-source release, 3.8.0).
@@ -305,10 +309,10 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Contributor, for the drive check.
 
 ### 22. DriveKit and KroutonApp had no unit tests
-- **Status:** partly settled (PR #44, found 2026-11-28).
+- **Status:** settled (PR #44; agent/tests-unused, 2026-11-29).
 - **Done:** `Tests/DriveKitTests` and `Tests/KroutonAppTests` are new test targets (24 targets now; Suite 1 counts them). The DriveKit tests that lived in `BurnKitTests` (`DiscImageArguments`, `DriveIdentity`, `BurnMediaPolicy`, `BurnFolderStager`, `DiscReadbackVerifier`) moved to `DriveKitTests`, joined by .iso ⇄ .bin/.cue conversion (sector layout, BCD addresses, the cue text, Mode 2 Form 1, the 99:59:74 limit), media names, staged-file inspection and `soleDiscImage`. `KroutonAppTests` covers Storage & Reset's leftover folders, newest change and sizes, notification sounds saved by earlier versions and each drive's interval, the menu bar label, `LabelSuggester.needsTidying`, which settings travel to iCloud, and `DestinationKind(storedValue:)`. None needs a drive, a window or iCloud, and none reads or writes `UserDefaults`.
 - **Fixed:** `DriveController.formatHumanMediaType` checked "CDR", "DVDR" and "BDR" before the ROM names that contain them, so pressed CDs, DVDs and Blu-rays read as recordable. ROM is now checked first in each family, with tests.
-- **Left:** `Defaults` always uses `UserDefaults.standard`, and `CloudSettings` always uses `NSUbiquitousKeyValueStore.default`, so the saved-notification merge (`Defaults.notificationEvents`) and iCloud mirroring (`didChange`, `pushAll`, `pull`) can't be tested without touching real stores. A store the tests can swap in (passed in, not a `nonisolated(unsafe)` global, which Suite 1 bans) would open both. `LiveStatus.items` needs a `StateStore` and a `DriveController`, whose `init`s read preferences and poll drives; testing it wants the inputs passed as values.
+- **Done since (agent/tests-unused):** `Defaults` and `CloudSettings` read and write through `PreferenceStorage`, which holds this Mac's store and iCloud's: `UserDefaults.standard` and `NSUbiquitousKeyValueStore.default` in the app (`PreferenceStorage.standard`), in-memory stores in the tests. Nothing is global, so Suite 1's ban on `nonisolated(unsafe)` holds. `PreferenceStorageTests.swift` covers the saved-notification merge (defaults, round trip, titles from the code, retired and new events, duplicates, unreadable JSON) and iCloud mirroring: `didChange` (sync off, synced keys, this Mac's own keys), `pushAll` (defaults as missing keys), `pullValues` (the stamp rule, changed keys only) and `resetCloudCopy`. `LiveStatus.items` takes `LiveStatus.Inputs`, plain values built from `StateStore` and `DriveController` by the old entry point, and its tests check each task, the order, clamping and the Depot titles.
 
 ### 23. Krouton Server robustness: job ids, the submit race, the RNG
 - **Status:** settled (PR #46, 2026-11-28), with two follow-ups below.

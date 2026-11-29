@@ -2,7 +2,7 @@
 import XCTest
 #endif
 import Foundation
-import DriveKit
+@testable import DriveKit
 
 final class DriveBurnPreflightTests: XCTestCase {
     // MARK: - Drive identifiers

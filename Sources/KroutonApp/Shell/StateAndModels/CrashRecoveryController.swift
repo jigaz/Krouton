@@ -25,7 +25,7 @@ final class CrashRecoveryController {
         directory: sessionDirectory,
         schemaVersion: 3
     )
-    @ObservationIgnored public lazy var burnJournal = BurnJournal(directory: sessionDirectory)
+    @ObservationIgnored lazy var burnJournal = BurnJournal(directory: sessionDirectory)
     /// One bookmark per staged file, made off the main actor and kept between saves.
     @ObservationIgnored private let referenceCache = FileReferenceCache()
     /// The save being prepared; the next one waits for it, so saves reach the store in order.

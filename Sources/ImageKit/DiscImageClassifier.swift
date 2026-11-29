@@ -191,18 +191,6 @@ public struct DiscImageBootClassification: Sendable, Equatable {
     public let architectureDescription: String
 }
 
-/// One track from `parseCueSheet(cueText:)`.
-public struct DiscImageParsedTrack: Sendable, Equatable {
-    public let trackNumber: Int
-    public let mode: String
-    public let sectorSize: Int
-}
-
-/// The tracks of a cue sheet, from `parseCueSheet(cueText:)`.
-public struct DiscImageParsedCueSheet: Sendable, Equatable {
-    public let tracks: [DiscImageParsedTrack]
-}
-
 extension DiscImageClassifier {
     /// Looks for an ISO 9660 primary volume descriptor at sector 16 and an El Torito boot record at
     /// sector 17. Any image with either counts as bootable, so a plain ISO 9660 image is reported
@@ -219,22 +207,5 @@ extension DiscImageClassifier {
             isBootable: hasElTorito || hasCD001,
             architectureDescription: hasElTorito ? "El Torito x86_64 / EFI Boot Catalog (LBA 18)" : "Data Archive Volume"
         )
-    }
-
-    /// The `TRACK` lines of a cue sheet: number, mode and sector size. A second, simpler parser
-    /// than `parseCueSheet(_:)`, kept for the image inspector.
-    public static func parseCueSheet(cueText: String) -> DiscImageParsedCueSheet {
-        var tracks: [DiscImageParsedTrack] = []
-        for rawLine in cueText.components(separatedBy: .newlines) {
-            let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            if trimmed.hasPrefix("TRACK ") {
-                let parts = trimmed.split(separator: " ").map(String.init)
-                let num = parts.count > 1 ? (Int(parts[1]) ?? (tracks.count + 1)) : (tracks.count + 1)
-                let mode = parts.count > 2 ? parts[2] : "MODE1/2352"
-                let secSize = mode.contains("2048") ? 2048 : 2352
-                tracks.append(DiscImageParsedTrack(trackNumber: num, mode: mode, sectorSize: secSize))
-            }
-        }
-        return DiscImageParsedCueSheet(tracks: tracks)
     }
 }

@@ -8,7 +8,7 @@ import OpticalCore
 //
 // Opening an audio file and reading its length touches only the header, so 40
 // files probe in a few milliseconds in total. The full analysis (peaks,
-// loudness, tags) follows at its own pace and replaces the probed figure with
+// tags, tempo) follows at its own pace and replaces the probed figure with
 // the exact one. Order of events after a drop:
 //
 //   1. append tracks                      -> one provisional disc, no headers

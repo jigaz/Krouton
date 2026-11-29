@@ -14,7 +14,7 @@ import Foundation
 //   - Peaks are true sample values, not normalized.
 //   - Length is an exact frame count from the file, not seconds as a Double.
 
-/// What one audio file holds: its length, the peaks at its start and end, loudness, tags and tempo.
+/// What one audio file holds: its length, the peaks at its start and end, tags and tempo.
 public struct TrackAnalysis: Sendable {
     /// The file's sample rate.
     public let sampleRate: Double
@@ -24,9 +24,6 @@ public struct TrackAnalysis: Sendable {
     public let headPeaks: FramePeaks
     /// Last `windowSeconds` of the track; the last element is the final frame.
     public let tailPeaks: FramePeaks
-    /// BS.1770 loudness of each window, for gain matching across a transition.
-    let headLUFS: Double?
-    let tailLUFS: Double?
     /// The title tag, exactly as found; nil when the file has none. The same goes for the
     /// fields below.
     public let title: String?
@@ -41,11 +38,11 @@ public struct TrackAnalysis: Sendable {
 }
 
 /// Why a file couldn't be analysed. The descriptions are for the user.
-public enum AudioAnalysisError: LocalizedError {
+enum AudioAnalysisError: LocalizedError {
     case empty(URL)
     case unreadable(URL, reason: String)
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .empty(let url): return "\(url.lastPathComponent) contains no audio."
         case .unreadable(let url, let reason): return "\(url.lastPathComponent) could not be read: \(reason)"
@@ -158,8 +155,6 @@ public actor AudioAnalysisService {
             redBookFrames: Int64((Double(length) * 75.0 / rate).rounded(.up)),
             headPeaks: hPeaks,
             tailPeaks: tPeaks,
-            headLUFS: LoudnessMeter.integratedLUFS(channels: head, sampleRate: rate),
-            tailLUFS: LoudnessMeter.integratedLUFS(channels: tail, sampleRate: rate),
             title: tags.title,
             performer: tags.performer,
             album: tags.album,

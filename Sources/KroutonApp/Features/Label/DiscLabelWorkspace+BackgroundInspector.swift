@@ -48,6 +48,9 @@ extension DiscLabelWorkspaceView {
                 backgroundModeButton(title: KroutonL10n.tr("Solid Disc Color"), subtitle: KroutonL10n.tr("Uniform edge-to-edge fill"), style: .solidColor, icon: "circle.fill")
                 backgroundModeButton(title: KroutonL10n.tr("GPU Silk Kaleidoscope"), subtitle: KroutonL10n.tr("Radial symmetric prism reflections"), style: .gpuKaleidoscope, icon: "sparkles")
                 backgroundModeButton(title: KroutonL10n.tr("Panorama Planet"), subtitle: KroutonL10n.tr("Wrap a panorama photo into the disc"), style: .tinyPlanetGlobe, icon: "globe.americas.fill")
+                if store.labelArtwork != nil {
+                    backgroundModeButton(title: KroutonL10n.tr("Cover Artwork"), subtitle: KroutonL10n.tr("The artwork Auto-Label found"), style: .coverArtwork, icon: "photo.circle.fill")
+                }
             }
 
             if store.labelBackgroundStyle == .tinyPlanetGlobe {

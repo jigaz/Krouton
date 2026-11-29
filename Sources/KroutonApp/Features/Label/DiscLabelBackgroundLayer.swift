@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The printable surface under the label's text and shapes. It compares equal while its own
 /// inputs stay the same, so dragging text or a shape doesn't redraw it. A bitmap background
-/// (planet or Core Image) comes from LabelKit's cache; while a slider moves, the last image
+/// (planet, cover artwork or Core Image) comes from LabelKit's cache; while a slider moves, the last image
 /// stays up and the next renders off the main actor. A print render is made synchronously,
 /// as `ImageRenderer` needs.
 struct DiscLabelBackgroundLayer: View, Equatable {
@@ -41,7 +41,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
         switch request.kind {
         case .vector:
             vectorFill
-        case .planet, .optical:
+        case .planet, .optical, .artwork:
             bitmapFill
                 .task(id: request) { await renderOffMainActor() }
         }
@@ -55,6 +55,8 @@ struct DiscLabelBackgroundLayer: View, Equatable {
         if request.isExport { return request.render() }
         if let cached = request.cachedImage() { return cached }
         if let lastRender, lastRender.style == request.style { return lastRender.image }
+        // Artwork is scaled off the main actor (the task); until then the disc shows its colour.
+        if request.kind == .artwork { return nil }
         return request.render()
     }
 
@@ -143,7 +145,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
                         angle: ang
                     )
                 )
-        case .gpuKaleidoscope, .tinyPlanetGlobe:
+        case .gpuKaleidoscope, .tinyPlanetGlobe, .coverArtwork:
             Circle().fill(bgPrimaryColor)
         }
     }

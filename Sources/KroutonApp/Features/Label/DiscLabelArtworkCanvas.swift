@@ -25,6 +25,8 @@ struct DiscLabelArtworkCanvas: View {
     var chamberTumble: Double
     var planet: PlanetSettings
     var planetSource: PlanetSource?
+    /// The cover artwork a `.coverArtwork` background shows.
+    var artwork: LabelArtwork?
     /// Soft proof: lightens the canvas as the print's ink density will.
     var inkDensityPreview: Double
     var bgAdjustments: BackgroundAdjustments
@@ -50,6 +52,7 @@ struct DiscLabelArtworkCanvas: View {
         chamberTumble: Double = 0.35,
         planet: PlanetSettings = PlanetSettings(),
         planetSource: PlanetSource? = nil,
+        artwork: LabelArtwork? = nil,
         inkDensityPreview: Double = 1.0,
         bgAdjustments: BackgroundAdjustments = BackgroundAdjustments(),
         vectorShapes: [VectorShapeLayer] = [],
@@ -74,6 +77,7 @@ struct DiscLabelArtworkCanvas: View {
         self.chamberTumble = chamberTumble
         self.planet = planet
         self.planetSource = planetSource
+        self.artwork = artwork
         self.inkDensityPreview = inkDensityPreview
         self.bgAdjustments = bgAdjustments
         self.vectorShapes = vectorShapes
@@ -225,7 +229,8 @@ struct DiscLabelArtworkCanvas: View {
             planetSource: planetSource,
             hubRatio: innerMM / outerMM,
             diameterPoints: Double(diameterPoints),
-            isExport: isExportMode
+            isExport: isExportMode,
+            artwork: artwork
         )
     }
 

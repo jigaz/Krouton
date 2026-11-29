@@ -1,5 +1,6 @@
 import Foundation
 import NetworkSpool
+import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -206,7 +207,7 @@ extension SettingsWindowView {
            let port = UInt16(trimmed[trimmed.index(after: colon)...]) {
             return (String(trimmed[..<colon]), port)
         }
-        return (trimmed, 7420)
+        return (trimmed, KroutonDomainIdentity.spoolDefaultPort)
     }
 }
 

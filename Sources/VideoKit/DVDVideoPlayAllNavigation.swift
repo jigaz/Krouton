@@ -19,7 +19,7 @@ enum DVDVideoPlayAllError: Error, LocalizedError, Sendable, Equatable {
     case notAVideoTSFolder
     case noPlayableTitles
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .notAVideoTSFolder: return "The folder has no VIDEO_TS.IFO, so it isn't a DVD-Video folder."
         case .noPlayableTitles: return "The disc has no title long enough to play without its menus."
@@ -35,13 +35,13 @@ enum DVDVideoPlayAllError: Error, LocalizedError, Sendable, Equatable {
 /// title, a command that would have gone to a menu or ended playback now calls the next step.
 /// Conditions on rewritten commands are kept. Menu VOBs are deleted and every sector address that
 /// depends on them is recomputed. Video, audio and subtitles are untouched.
-public enum DVDVideoPlayAllNavigation {
+enum DVDVideoPlayAllNavigation {
     static let sector = DVDVideoIFORelinker.sectorBytes
     static let pgcHeaderBytes = 0xEC
 
     /// Rewrites `videoTSDirectory` in place.
     @discardableResult
-    public static func convert(videoTSDirectory: URL, minimumTitleSeconds: Double = 5) throws -> DVDVideoPlayAllResult {
+    static func convert(videoTSDirectory: URL, minimumTitleSeconds: Double = 5) throws -> DVDVideoPlayAllResult {
         let fm = FileManager.default
         let vmgURL = videoTSDirectory.appendingPathComponent("VIDEO_TS.IFO")
         guard var vmg = try? [UInt8](Data(contentsOf: vmgURL)), vmg.count >= sector else {

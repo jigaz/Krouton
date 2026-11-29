@@ -75,23 +75,16 @@ Swift requires them to be public, so making them internal isn't an option. Suite
 the owner type uses each one and that the owner (or its owner) has a production caller, so an
 entry fails as soon as its owner stops being used. These are not tasks.
 
-- `AudioAnalysisError` — `AudioAnalysisService` · thrown
 - `AudioDiscPlan` — `AudioProject` · returned by `discPlan()`, which the audio workspace and spanning use
 - `AudioDiscWarning` — `AudioDiscPlan` · its warnings, shown in the audio workspace
-- `AutoLabelComposition` — `AutoLabelComposer` · returned
 - `BurnJournaling` — `BurnSetScheduler` · the journal it writes to
 - `BurnTransitionError` — `DiscJob` · thrown
-- `CDTextError` — `CDTextBlockCompiler` · thrown
-- `DiscImageParsedCueSheet` — `DiscImageClassifier` · returned
-- `DiscImageParsedTrack` — `DiscImageParsedCueSheet` · its tracks
 - `DiscJobState` — `DiscJob` · its state
 - `AccurateRipReport` — `AccurateRipVerifier` · returned
 - `AccurateRipTrackResult` — `AccurateRipReport` · its tracks
 - `AfterBurnStep` — `BurnCoordinator` · what `stepAfterBurn` returns
-- `AudioTagError` — `AudioTagWriter` · thrown
 - `BlankDiscInfo` — `DiscImageBurner` · returned
 - `BuiltDiscImage` — `HybridImageBuilder` · returned
-- `BurnMediaDecision` — `BurnMediaPolicy` · returned
 - `CarAudioError` — `CarAudioDiscPreparer` · thrown
 - `CDTextPack` — `RedBookAudio` · returned
 - `ColumnBreakpoint` — `WindowLayout` · its breakpoints
@@ -101,14 +94,12 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `FinderBackgroundKind` — `FinderLayoutBlueprint` · a property
 - `DecoderPath` — `MediaProbeResult` · a property
 - `HybridExtent` — `HybridLayoutPlan` · its extents
-- `HybridImageError` — `HybridImageBuilder` · thrown
 - `MasteringWorkspaceKind` — `OpticalWorkflowSpec` · a property
-- `ParityError` — `ParityRecoveryWriter` · thrown
 - `PolarArcGlyphPlacement` — `LabelGeometry` · returned
 - `RawSectorMode` — `DiscImageCueTrack` · a property
-- `RescueSectorStatus` — `RescuePolicy` · returned
 - `RippedTrackResult` — `MountedAudioCDReader` · returned
 - `SectorRescueAction` — `SectorRescueDecision` · a property
+- `SectorRescueDecision` — `RescuePolicy` · returned by `evaluateSectorRescue` (only krouton-verify and the tests call it so far)
 - `ShrunkDVD5CellEntry` — `DVD9MenuShrinkBlueprint` · its cells
 - `MediaProbeResult` — `MediaProbe` · returned
 - `LaunchVerdict` — `RunLock` · returned

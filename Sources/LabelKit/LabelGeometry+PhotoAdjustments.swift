@@ -91,7 +91,7 @@ extension LabelGeometry {
         case .solidColor:
             ctx.setFillColor(c1)
             ctx.fill(CGRect(x: 0, y: 0, width: dimension, height: dimension))
-        case .radialGradient, .gpuKaleidoscope, .tinyPlanetGlobe:
+        case .radialGradient, .gpuKaleidoscope, .tinyPlanetGlobe, .coverArtwork:
             let midCol = CGColor(
                 colorSpace: sRGBColorSpace,
                 components: [

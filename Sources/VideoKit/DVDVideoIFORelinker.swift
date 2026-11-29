@@ -31,13 +31,13 @@ public struct DVDVideoRelinkedCellRange: Sendable, Equatable {
 }
 
 /// The sizes of one title set after a shrink, in sectors.
-public struct DVDVideoVTSLayout: Sendable, Equatable {
+struct DVDVideoVTSLayout: Sendable, Equatable {
     let vtsNumber: Int
     let ifoSectors: UInt32
     /// The menu VOB's size.
-    public let menuVobSectors: UInt32
+    let menuVobSectors: UInt32
     /// The title VOBs' size.
-    public let titleVobSectors: UInt32
+    let titleVobSectors: UInt32
     var totalVTSSectors: UInt32 {
         (ifoSectors * 2) + menuVobSectors + titleVobSectors
     }

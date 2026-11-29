@@ -218,12 +218,12 @@ jobs:
 
   ipados-portable-core:
     # The libraries an iPad app would share (krouton-verify Suite 31) must compile for iPadOS.
-    # NetworkSpool pulls in OpticalCore; LabelKit pulls in AudioKit and RescueKit.
+    # NetworkSpool pulls in OpticalCore; LabelKit pulls in AudioKit. RescueKit is built on its own.
     runs-on: xcode-27
     strategy:
       fail-fast: false
       matrix:
-        scheme: [ NetworkSpool, LabelKit, Persistence ]
+        scheme: [ NetworkSpool, LabelKit, Persistence, RescueKit ]
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4

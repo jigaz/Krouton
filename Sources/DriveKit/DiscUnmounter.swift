@@ -6,14 +6,14 @@ import OpticalCore
 
 /// Lets go of a mounted disc so Krouton can talk to the drive directly. macOS won't grant
 /// exclusive access to a drive whose disc is mounted.
-public enum DiscUnmounter {
+enum DiscUnmounter {
     private final class Reply: Sendable {
         let continuation: CheckedContinuation<String?, Never>
         init(_ continuation: CheckedContinuation<String?, Never>) { self.continuation = continuation }
     }
 
     /// Unmounts every volume on the whole disc named `bsdName` (for example `disk4`).
-    public static func unmount(bsdName: String) async throws(MMCTransportError) {
+    static func unmount(bsdName: String) async throws(MMCTransportError) {
         guard let session = DASessionCreate(kCFAllocatorDefault) else {
             throw .unavailable("Disk Arbitration is not available")
         }

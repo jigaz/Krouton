@@ -149,6 +149,7 @@ struct DiscLabelWorkspaceView: View {
                                 chamberTumble: store.labelChamberTumble,
                                 planet: store.labelPlanet,
                                 planetSource: store.labelPlanetPreviewSource,
+                                artwork: store.labelArtwork,
                                 inkDensityPreview: store.labelPreviewInkDensity ? store.labelPrint.inkDensity : 1.0,
                                 bgAdjustments: store.labelBgAdjustments,
                                 vectorShapes: store.labelVectorShapes,
