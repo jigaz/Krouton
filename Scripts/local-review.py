@@ -73,18 +73,45 @@ CONCURRENT = re.compile(r"Task\.detached|@MainActor|nonisolated|\bactor\b|Mutex|
 
 # MARK: - Prompt
 
-def numbered(text):
-    return "".join(f"{n:4d}  {line}\n" for n, line in enumerate(text.splitlines(), 1))
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def marked_file(after, diff):
+    """The file after the change, numbered, with each line the change adds marked + and each
+    line it removes shown, unnumbered, as -, where it was. One copy of every line: given the
+    file and the diff apart, a small model reads an added function as defined twice."""
+    lines = after.splitlines()
+    added, removed_before = set(), {}
+    new_line = None
+    for row in diff.splitlines():
+        header = HUNK.match(row)
+        if header:
+            new_line = int(header.group(1))
+        elif new_line is None or row.startswith(("+++", "---", "\\")):
+            continue
+        elif row.startswith("+"):
+            added.add(new_line)
+            new_line += 1
+        elif row.startswith("-"):
+            removed_before.setdefault(new_line, []).append(row[1:])
+        else:
+            new_line += 1
+    out = []
+    for number in range(1, len(lines) + 2):
+        out.extend(f"     -  {text}\n" for text in removed_before.get(number, []))
+        if number <= len(lines):
+            out.append(f"{number:4d} {'+' if number in added else ' '}  {lines[number - 1]}\n")
+    return "".join(out)
 
 
 def user_message(path, after, diff):
-    """The request for one file: the file after the change, numbered, then its diff. A file too
-    large for the context, or one the change deletes, goes as its diff alone."""
-    parts = [f"File: {path}\n"]
+    """The request for one file: the whole file after the change with the change marked in it.
+    A file too large for the context, or one the change deletes, goes as its diff alone."""
     if after is not None and len(after) + len(diff) < MAX_PROMPT_CHARS:
-        parts.append("\nThe whole file after the change:\n```\n" + numbered(after) + "```\n")
-    parts.append("\nThe change:\n```diff\n" + diff + "```\n")
-    return "".join(parts)
+        return (f"File: {path}\n\nThe whole file after the change. Lines marked + are new or changed;"
+                " lines marked - were removed and are no longer in the file:\n```\n"
+                + marked_file(after, diff) + "```\n")
+    return f"File: {path}\n\nThe change (only part of the file):\n```diff\n{diff}```\n"
 
 
 def split_by_file(diff):
@@ -153,7 +180,7 @@ def ask(message):
 
 
 PROBLEM_LINE = re.compile(r"(?im)^\s*[-*]?\s*\**line\s+(\d+)")
-COMPILE_CLAIM = re.compile(r"(?i)compile[- ]?(time )?error|does(n't| not) compile|won't compile|fails? to compile")
+COMPILE_CLAIM = re.compile(r"(?i)compil\w*\W{1,3}(time\W)?(\w+\W){0,3}(error|conflict)|duplicate (definition|declaration|symbol)|redeclar|does(n't| not) compile|won't compile|fails? to compile")
 
 
 def problems(answer):
