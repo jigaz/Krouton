@@ -185,6 +185,8 @@ struct RedBookAudioWorkspaceView: View {
 
                         tidyTitlesButton
 
+                        CasePhotoTrackListButton(controller: controller)
+
                         Spacer(minLength: 0)
                     }
                 }
