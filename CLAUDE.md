@@ -10,8 +10,8 @@ This file provides canonical architectural context, build/verification commands,
 - **Launch macOS App:** `swift run Krouton`
 - **Xcode project (widget extension, App Intents):** `brew install xcodegen && cd XcodeHost && xcodegen generate`, then open `XcodeHost/Krouton.xcodeproj` (generated; not committed). CI's `xcode-app` job builds it.
 - **User Manual:** chapters are Markdown in `Sources/KroutonApp/Resources/Manual/` (read by the app); after editing run `python3 Scripts/build-manual.py`, and CI runs it with `--check` (also fails if a menu shortcut is missing from `manual-09-keyboard-shortcuts.md`). Describe only what works today.
-- **Interface text:** `Sources/KroutonApp/Resources/Localizable.xcstrings` (String Catalog). After adding or changing text run `python3 Scripts/extract-strings.py`; CI runs it with `--check`. Write user-facing text as SwiftUI literals or `KroutonL10n.tr("…")`.
-- **Package the App:** `./Scripts/bundle-app.sh` (`ARCH`, `VERSION`)
+- **Interface text:** `Sources/KroutonApp/Resources/Localizable.xcstrings` (String Catalog). After adding or changing text run `python3 Scripts/extract-strings.py`; CI runs it with `--check`. Write user-facing text as SwiftUI literals or `KroutonL10n.tr("…")`; show data (names, paths, numbers) with `Text(verbatim:)`, since `--check` fails on a `Text(someString)` (escape hatch: `// extract-strings: localized`).
+- **Package the App:** `./Scripts/bundle-app.sh` (`ARCH`, `VERSION`; `BUILD_SYSTEM=native` for SwiftPM's own build system). CI's `bundle-app` job runs it.
 - **Open questions:** `dev-notes/open-questions.md` lists investigations and decisions waiting for an answer; check it before starting larger work, and record findings there.
 - **Subagents:** each gets its own git worktree and branch (`Scripts/agent-worktree.sh add <name>` → `../krouton-agents/<name>`, branch `agent/<name>`), commits there and opens a draft PR; see `dev-notes/agents.md`.
 - **Unused code:** CI's `unused-code` job runs Periphery (`.periphery.yml`) and lists declarations nothing uses in the job summary. It's a report, not a gate; locally, `brew install periphery && periphery scan`.

@@ -79,10 +79,10 @@ extension SettingsWindowView {
                             .font(.system(size: 13, weight: .semibold))
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(fmt.technicalName)
+                            Text(verbatim: fmt.technicalName)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.primary)
-                            Text(fmt.colloquialName)
+                            Text(verbatim: fmt.colloquialName)
                                 .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                         }
@@ -93,28 +93,28 @@ extension SettingsWindowView {
                 .customizationID("col-format")
 
                 TableColumn(KroutonL10n.tr("Year"), value: \.launchYear) { fmt in
-                    Text(fmt.launchYear)
+                    Text(verbatim: fmt.launchYear)
                         .font(.system(size: 11, design: .monospaced))
                 }
                 .width(min: 50, ideal: 58, max: 80)
                 .customizationID("col-year")
 
                 TableColumn(KroutonL10n.tr("Capacity"), value: \.capacityGB) { fmt in
-                    Text(fmt.capacity)
+                    Text(verbatim: fmt.capacity)
                         .font(.system(size: 11, design: .monospaced))
                 }
                 .width(min: 95, ideal: 115, max: 160)
                 .customizationID("col-capacity")
 
                 TableColumn(KroutonL10n.tr("Laser"), value: \.laserType) { fmt in
-                    Text(fmt.laserType)
+                    Text(verbatim: fmt.laserType)
                         .font(.system(size: 11, design: .monospaced))
                 }
                 .width(min: 80, ideal: 95, max: 140)
                 .customizationID("col-laser")
 
                 TableColumn(KroutonL10n.tr("Platform / Plays On"), value: \.platform) { fmt in
-                    Text(fmt.platform)
+                    Text(verbatim: fmt.platform)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -122,7 +122,7 @@ extension SettingsWindowView {
                 .customizationID("col-platform")
 
                 TableColumn(KroutonL10n.tr("Status"), value: \.deprecationStatus) { fmt in
-                    Text(KroutonL10n.tr(fmt.deprecationStatus))
+                    Text(verbatim: Self.formatStatusTitle(fmt.deprecationStatus))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(fmt.deprecationStatus == "Current" ? .green : .secondary)
                 }
@@ -162,5 +162,30 @@ extension WorkflowFilterGroup {
         case .console: return KroutonL10n.tr("Console ROMs")
         case .legacy: return KroutonL10n.tr("Obsolete / Niche")
         }
+    }
+}
+
+// MARK: - Format Status Names
+
+extension SettingsWindowView {
+    /// A format's status as shown: "Current", "Archival", or the year it faded and why, such
+    /// as "2008 (Legacy)". The format catalog's own text is kept for anything not listed here.
+    static func formatStatusTitle(_ status: String) -> String {
+        let words: [String: String] = [
+            "Current": KroutonL10n.tr("Current"),
+            "Archival": KroutonL10n.tr("Archival"),
+            "Vintage": KroutonL10n.tr("Vintage"),
+            "Obsolete": KroutonL10n.tr("Obsolete"),
+            "Niche": KroutonL10n.tr("Niche"),
+            "Legacy": KroutonL10n.tr("Legacy"),
+            "Audiophile": KroutonL10n.tr("Audiophile"),
+            "Pro Broadcast": KroutonL10n.tr("Pro Broadcast")
+        ]
+        if let word = words[status] { return word }
+        guard let open = status.firstIndex(of: "("), status.hasSuffix(")") else { return status }
+        let year = status[..<open].trimmingCharacters(in: .whitespaces)
+        let reason = String(status[status.index(after: open)..<status.index(before: status.endIndex)])
+        guard let word = words[reason] else { return status }
+        return "\(year) (\(word))"
     }
 }

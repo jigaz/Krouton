@@ -65,6 +65,7 @@ extension StateStore {
     func syncSpannedDestinations(driveController: DriveController) {
         guard selectedCategory == .burn || selectedCategory == .depot || selectedCategory == .copy else {
             waitingBurnPool.removeAll()
+            burnPoolPlanKey = []
             return
         }
         let labels = activeSpannedDiscLabels()
@@ -93,6 +94,7 @@ extension StateStore {
 
         // Pure .discImage queue mode: 1 .discImage card per spanned disc
         waitingBurnPool.removeAll()
+        burnPoolPlanKey = []
         destinationQueue.removeAll { item in
             if let dNum = item.spannedDiscNumber, dNum > requiredDiscs { return true }
             return false
@@ -155,10 +157,13 @@ extension StateStore {
 
     /// Synchronizes the upper assigned physical burner slots and the lower `waitingBurnPool`
     /// based on spanned disc count, requested copy count, and connected burner write speeds.
+    /// The burner cards are put fastest first every time; the tickets are dealt again only when
+    /// the plan changed, not when a drive's disc did (a blank going in mid-run).
     func syncBurnPoolTickets(driveController: DriveController) {
         let burnerIndices = destinationQueue.indices.filter { destinationQueue[$0].kind == .physicalBurner }
         guard !burnerIndices.isEmpty else {
             waitingBurnPool.removeAll()
+            burnPoolPlanKey = []
             return
         }
 
@@ -169,24 +174,20 @@ extension StateStore {
             poolTotalCopies = effectiveCopies
         }
 
-        // Sort physical burner cards in fastest-drive-first order (e.g. 24x -> 10x -> 4x)
-        let speedByDriveID: [String: Double] = Dictionary(
-            uniqueKeysWithValues: driveController.availableDrives.map { ($0.id, $0.parsedMaxWriteSpeedX) }
-        )
-        destinationQueue.sort { lhs, rhs in
-            if lhs.kind == .physicalBurner && rhs.kind == .physicalBurner {
-                let spdL = speedByDriveID[lhs.targetDriveID] ?? 16.0
-                let spdR = speedByDriveID[rhs.targetDriveID] ?? 16.0
-                if abs(spdL - spdR) > 0.001 { return spdL > spdR }
-            }
-            return false
-        }
+        rankBurnerCardsFastestFirst(driveController: driveController)
 
         let labels = activeSpannedDiscLabels()
         let resolvedLabels = labels.isEmpty
             ? [discVolumeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "KROUTON_DISC" : discVolumeTitle]
             : labels
         let byteEstimates = activeSpannedDiscByteEstimates()
+
+        let burnerCardIDs = destinationQueue.filter { $0.kind == .physicalBurner }.map(\.id.uuidString).sorted()
+        let planKey = resolvedLabels + byteEstimates.map { String($0) } + ["copies \(effectiveCopies)"] + burnerCardIDs
+        let poolIsEmpty = waitingBurnPool.isEmpty && completedPoolTicketCount == 0
+            && !destinationQueue.contains { $0.assignedPoolTicket != nil || $0.pendingApprovalTicket != nil }
+        guard planKey != burnPoolPlanKey || poolIsEmpty else { return }
+        burnPoolPlanKey = planKey
 
         let allTickets = DrivePoolState.buildTickets(
             spannedVolumeLabels: resolvedLabels,
@@ -195,6 +196,27 @@ extension StateStore {
         )
 
         withBurnPool { $0.fill(with: allTickets) }
+    }
+
+    /// Puts the burner cards in fastest-drive-first order (e.g. 24x -> 10x -> 4x) in the places
+    /// burner cards already hold; other cards stay where they are. Drives of the same speed keep
+    /// their order.
+    private func rankBurnerCardsFastestFirst(driveController: DriveController) {
+        let speedByDriveID: [String: Double] = Dictionary(
+            driveController.availableDrives.map { ($0.id, $0.parsedMaxWriteSpeedX) }, uniquingKeysWith: { first, _ in first }
+        )
+        let slots = destinationQueue.indices.filter { destinationQueue[$0].kind == .physicalBurner }
+        // The descriptor's ID is the card's place, so equal speeds sort by it and keep their order.
+        let descriptors = slots.enumerated().map { place, index in
+            PoolDriveDescriptor(
+                id: String(format: "%04d", place),
+                displayName: destinationQueue[index].hardwareOrPath,
+                maxWriteSpeedX: speedByDriveID[destinationQueue[index].targetDriveID] ?? 16.0
+            )
+        }
+        let ranked = DrivePoolState.rankDrivesFastestFirst(descriptors).compactMap { Int($0.id) }.map { destinationQueue[slots[$0]] }
+        guard ranked.map(\.id) != slots.map({ destinationQueue[$0].id }) else { return }
+        for (slot, card) in zip(slots, ranked) { destinationQueue[slot] = card }
     }
 
     /// Updates the total copy count for the pool and immediately rebuilds the upper assigned slots & lower waiting tasks.
@@ -255,6 +277,11 @@ extension StateStore {
     /// Skips this burner for its pending ticket, which goes back to the waiting tickets.
     func skipDriveForPendingTicket(onCardID cardID: UUID) {
         withBurnPool { $0.skipPending(cardID: cardID) }
+    }
+
+    /// Which tickets the burner cards hold (claimed or offered) and which wait, for the rack.
+    var burnPoolSnapshot: BurnPoolSnapshot {
+        BurnPool(cards: destinationQueue, waiting: waitingBurnPool, completedTicketCount: completedPoolTicketCount).snapshot
     }
 
     /// Runs `body` on the burn pool (the queue's cards, the waiting tickets and the finished

@@ -85,7 +85,7 @@ struct NotificationSoundControlView: View {
     private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, shown: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(title)
+                Text(verbatim: title)
                 Spacer()
                 Text(verbatim: shown)
                     .font(.system(size: 11, design: .monospaced))

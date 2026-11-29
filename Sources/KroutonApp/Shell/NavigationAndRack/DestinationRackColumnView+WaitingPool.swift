@@ -78,7 +78,7 @@ extension DestinationCardView {
                             Text("ACTIVE SLOT • \(assigned.badgeTitle.uppercased())")
                                 .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                                 .foregroundStyle(store.activeAccent)
-                            Text(assigned.volumeLabel)
+                            Text(verbatim: assigned.volumeLabel)
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
@@ -203,6 +203,12 @@ extension DestinationRackColumnView {
                         .frame(height: 2)
                 }
 
+                // Claimed tickets burn now; offered ones go to whichever burner gets a blank first.
+                let pool = store.burnPoolSnapshot
+                Text("\(pool.active.filter(\.isCommitted).count) burning · \(Int(Set(pool.active.filter { !$0.isCommitted }.map(\.discIndex)).count)) offered · \(pool.waiting.count) waiting · \(store.completedPoolTicketCount) done")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.secondary)
+
                 // Pool Policy & Multi-Burner Controls Bar
                 HStack(spacing: 6) {
                     Menu {
@@ -309,10 +315,10 @@ extension DestinationRackColumnView {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(ticket.badgeTitle)
+                    Text(verbatim: ticket.badgeTitle)
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.primary)
-                    Text(ticket.volumeLabel)
+                    Text(verbatim: ticket.volumeLabel)
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(secondaryTint)
                         .lineLimit(1)

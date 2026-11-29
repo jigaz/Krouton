@@ -339,7 +339,7 @@ public struct BurnClaimLedger: Sendable, Equatable {
     public private(set) var offered: [DriveID: Int] = [:]
     /// The disc each drive claimed.
     public private(set) var committed: [DriveID: Int] = [:]
-    /// Drives whose offer waits for the user. Nothing adds to it yet.
+    /// Drives whose offer waits for the user (Ask / Manual mode).
     public private(set) var awaitingOperator: Set<DriveID> = []
     /// Discs that burned, in the order they finished.
     public private(set) var finished: [Int] = []
@@ -351,12 +351,25 @@ public struct BurnClaimLedger: Sendable, Equatable {
     }
 
     /// Non-exclusive soft peek: prefers a disc no other idle tray is currently offering, else shares the first waiting disc.
-    public mutating func offer(to drive: DriveID) -> Int? {
+    /// With `awaitingOperator`, the offer waits for the user to approve it.
+    @discardableResult
+    public mutating func offer(to drive: DriveID, awaitingOperator waits: Bool = false) -> Int? {
         if let current = committed[drive] { return current }
         let shown = Set(offered.values)
         let pick = waiting.first { !shown.contains($0) } ?? waiting.first
         offered[drive] = pick
+        setAwaiting(drive, pick != nil && waits)
         return pick
+    }
+
+    /// Offers one particular waiting disc to a drive, such as a disc the user moved onto it.
+    /// Returns false, changing nothing, when the disc isn't waiting or the drive has claimed one.
+    @discardableResult
+    public mutating func offer(_ disc: Int, to drive: DriveID, awaitingOperator waits: Bool = false) -> Bool {
+        guard committed[drive] == nil, waiting.contains(disc) else { return false }
+        offered[drive] = disc
+        setAwaiting(drive, waits)
+        return true
     }
 
     /// Atomic claim once a usable blank is confirmed in the tray.
@@ -390,17 +403,23 @@ public struct BurnClaimLedger: Sendable, Equatable {
         awaitingOperator.remove(drive)
     }
 
+    private mutating func setAwaiting(_ drive: DriveID, _ waits: Bool) {
+        if waits { awaitingOperator.insert(drive) } else { awaitingOperator.remove(drive) }
+    }
+
     /// True when no disc is waiting or claimed.
     public var isDrained: Bool {
         waiting.isEmpty && committed.isEmpty
     }
 
+    /// The disc each drive holds, fastest drive first, and the discs waiting and finished.
     public var snapshot: BurnPoolSnapshot {
         let slots: [BurnPoolSnapshot.Slot] = driveOrder.compactMap { d in
             if let c = committed[d] {
                 return .init(drive: d, discIndex: c, isCommitted: true, awaitingOperator: false)
             }
-            if let o = offered[d] {
+            // An offer whose disc another drive claimed (or that burned) shows nothing.
+            if let o = offered[d], waiting.contains(o) {
                 return .init(drive: d, discIndex: o, isCommitted: false, awaitingOperator: awaitingOperator.contains(d))
             }
             return nil

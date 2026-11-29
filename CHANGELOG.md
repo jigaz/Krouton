@@ -32,6 +32,10 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- App: more of the interface can be translated. Finder view options, the planet projection and seam, the print target, the kaleidoscope rig, the disc size pickers in the burn workspace and the disc set sheet, notification rows, Format Chooser statuses, deck headers, empty-workspace prompts, label tool buttons and many readouts now come from the String Catalog. Measurements in the label inspector and percentages in the capacity bar and burn progress follow the Mac's number format. Saved projects and settings are unchanged.
+- CI: `extract-strings.py --check` fails on a `Text` that shows a `String` the catalog never sees; data uses `Text(verbatim:)`. A new `bundle-app` job builds the release app with `Scripts/bundle-app.sh` and checks its `.lproj` folders.
+- Packaging: `bundle-app.sh` builds with the toolchain's default build system instead of `--build-system native` (`BUILD_SYSTEM=native` still picks the old one), and compiles the String Catalog itself only when the build didn't.
+- App: the burn pool deals discs late. A burner card's next disc is only offered until its burn starts with a blank in the drive; a burner that finishes first takes a disc offered to one that is still empty, and the pool header counts the discs burning, offered, waiting and done.
 - Video: AVCHD uses the Mac's hardware H.264 encoder only for 720p. 1080p (every frame rate) and 1080i are converted with x264, which writes the four slices and HRD parameters Blu-ray asks for at 1080 lines, until a hardware-encoded 1080p disc has been checked in a Blu-ray player.
 - App: during a burn Krouton keeps the Mac from idle sleep but lets the display sleep; before, the screen stayed on for the whole burn. Normal sleep returns when the queue or multi-disc set ends, however it ends.
 - Krouton Server: pairing binds the TLS session and both identities. The pairing transcript covers the connection's TLS exporter and both sides sign it with their Ed25519 identity, so a computer can no longer pair in another Mac's name or relay a pairing between two connections. Pairing a new identity never removes another Mac's record. New shared vectors: `Vectors/krsp-pairing-v1.txt`.
@@ -51,6 +55,8 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: in a set of several discs, each burner card burns only its own disc: that disc's files, or for an Audio CD that disc's tracks with its own title, performer and CD-Text, under its volume label. Before, every card burned the whole deck under the set's title, and a split Audio CD project couldn't be burned from the queue at all.
+- App: putting a blank in a drive no longer refills the burn pool, which had reset a running pool's progress and dealt its discs again from the start.
 - App: **View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the sector map in a sheet; it used to copy a one-line summary to the clipboard without saying so.
 - App: Settings, the sidebar, the guided tours and the waiting pool show names from the String Catalog instead of saved raw values, so they can be translated; the interface text and the manual use US English.
 - App: every notification played the failure buzzer, so a finished burn sounded like a failed one, and notification choices were lost at every launch. (#14)

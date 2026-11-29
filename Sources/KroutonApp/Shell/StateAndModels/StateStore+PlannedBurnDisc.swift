@@ -1,0 +1,61 @@
+import AudioKit
+import Foundation
+import OpticalCore
+
+// MARK: - The Disc a Burner Card Burns
+
+/// One disc of the deck's split plan, as a burner card builds it: the whole deck when it fits
+/// one disc.
+struct PlannedBurnDisc {
+    /// Which disc of the plan, from 1.
+    var number: Int
+    /// How many discs the plan has.
+    var total: Int
+    /// The files on this disc (data discs, MP3 CDs, disc images).
+    var files: [StagedFileEntry]
+    /// The disc's volume label.
+    var volumeLabel: String
+    /// This disc's part of the Audio CD project, for audio burns.
+    var audioProject: AudioProject?
+}
+
+@MainActor
+extension StateStore {
+    /// The disc `ticket` asks for: for a split deck, the files (or, for an Audio CD, the tracks
+    /// and album details) the plan puts on that disc, with its volume label; otherwise the whole
+    /// deck. A failure says why the disc can't be built now, in the words the report shows.
+    func plannedBurnDisc(for ticket: PoolBurnTicket?) -> Result<PlannedBurnDisc, BurnInputError> {
+        let isAudio = activeBurnSupport == .audioCD
+        let discsNeeded = activeSpannedDiscLabels().count
+        guard let ticket, ticket.totalSpannedDiscs > 1 else {
+            if discsNeeded > 1 {
+                return .failure(BurnInputError(message: "This needs \(discsNeeded) discs. Each burner card burns the disc the waiting pool gives it; set the copies again to deal the set once more. Nothing was written."))
+            }
+            return .success(PlannedBurnDisc(number: 1, total: 1, files: stagedFiles, volumeLabel: discVolumeTitle,
+                                            audioProject: isAudio ? audioController.project : nil))
+        }
+        let number = ticket.spannedDiscNumber
+        let changed = BurnInputError(message: "The disc set changed after the waiting pool was dealt. Check the discs in the pool, then burn again. Nothing was written.")
+        if isAudio {
+            if activeFormatSpec().formatID == .cdExtra {
+                return .failure(BurnInputError(message: "A CD-Extra keeps its data on one disc, so it must fit one CD. Remove tracks or data, then burn. Nothing was written."))
+            }
+            let plan = audioController.project.discPlan()
+            guard plan.isBurnable else {
+                return .failure(BurnInputError(message: "Some tracks are still being measured, or a track is longer than a CD. Wait for every length, then burn. Nothing was written."))
+            }
+            guard plan.discs.count == ticket.totalSpannedDiscs,
+                  let disc = audioController.project.project(forDisc: number) else { return .failure(changed) }
+            return .success(PlannedBurnDisc(number: number, total: plan.discs.count, files: [],
+                                            volumeLabel: ticket.volumeLabel, audioProject: disc))
+        }
+        let plan = dataDiscPlan(forFormatID: activeFormatSpec().id)
+        guard plan.isBurnable else {
+            return .failure(BurnInputError(message: "Some sizes are still being measured, or an item is larger than one disc. Wait for the sizes, or move that item to a larger disc, then burn. Nothing was written."))
+        }
+        guard plan.discs.count == ticket.totalSpannedDiscs,
+              let disc = plan.discs.first(where: { $0.number == number }) else { return .failure(changed) }
+        return .success(PlannedBurnDisc(number: number, total: plan.discs.count, files: disc.items,
+                                        volumeLabel: ticket.volumeLabel, audioProject: nil))
+    }
+}

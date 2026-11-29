@@ -272,6 +272,15 @@ extension AudioProject {
         }
     }
 
+    /// Disc `discNumber` of the plan as a project of its own, to render and burn that disc, or
+    /// nil while the plan can't be burned or has no such disc.
+    public func project(forDisc discNumber: Int) -> AudioProject? {
+        let plan = discPlan()
+        guard plan.isBurnable, let disc = plan.discs.first(where: { $0.number == discNumber }),
+              !disc.tracks.isEmpty else { return nil }
+        return keeping(disc.tracks, as: disc.metadata)
+    }
+
     /// The cue sheet of one disc of the plan, or nil while the plan can't be burned.
     public func compileCueSheet(forDisc discNumber: Int, masterBinFilename: String? = nil) -> String? {
         let plan = discPlan()

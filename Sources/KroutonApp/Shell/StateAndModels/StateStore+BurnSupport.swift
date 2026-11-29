@@ -78,11 +78,12 @@ extension StateStore {
 
     // MARK: - Audio CD
 
-    /// Renders the Audio CD editor's project off the main actor, into a new temporary folder
-    /// the caller removes. Throws the renderer's own explanation when the project can't be a
-    /// single CD (tracks unanalysed, too long, too short, more than 99).
-    func renderAudioTracks() async throws -> (tracks: [RenderedAudioTrack], folder: URL) {
-        let project = audioController.project
+    /// Renders the Audio CD editor's project, or `disc` (one disc of a split project), off the
+    /// main actor into a new temporary folder the caller removes. Throws the renderer's own
+    /// explanation when the project can't be a single CD (tracks unanalysed, too long, too
+    /// short, more than 99).
+    func renderAudioTracks(_ disc: AudioProject? = nil) async throws -> (tracks: [RenderedAudioTrack], folder: URL) {
+        let project = disc ?? audioController.project
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonAudioCD_\(UUID().uuidString)", isDirectory: true)
         do {
@@ -103,9 +104,11 @@ extension StateStore {
         }
     }
 
-    /// What the drive bank burns for the rendered tracks.
-    func audioBurnDisc(_ rendered: [RenderedAudioTrack]) -> AudioBurnDisc {
-        let project = audioController.project
+    /// What the drive bank burns for the rendered tracks, with the album details of `disc` (one
+    /// disc of a split project) or of the editor's project.
+    func audioBurnDisc(_ rendered: [RenderedAudioTrack], disc: AudioProject? = nil,
+                       volumeLabel: String? = nil) -> AudioBurnDisc {
+        let project = disc ?? audioController.project
         return AudioBurnDisc(
             tracks: rendered.map {
                 AudioBurnTrack(pcm: $0.pcm, frames: $0.frames, pregapFrames: $0.pregapFrames,
@@ -116,7 +119,7 @@ extension StateStore {
             mediaCatalogNumber: AudioDiscRenderer.mediaCatalogNumber(project.upc),
             writeCDText: project.writeCDText,
             dataSessionFiles: activeFormatSpec().formatID == .cdExtra ? cdExtraDataFiles.map(\.url) : [],
-            dataVolumeName: discVolumeTitle)
+            dataVolumeName: volumeLabel ?? discVolumeTitle)
     }
 
     /// Renders the project and saves it as a `.cue` + `.bin` pair at `path`.

@@ -106,7 +106,7 @@ struct CasePhotoTrackListButton: View {
         }
         .onDisappear { reader.cancel() }
         if let problem = reader.problem {
-            Text(problem)
+            Text(verbatim: problem)
                 .font(.caption)
                 .foregroundStyle(.orange)
                 .lineLimit(2)
@@ -219,7 +219,7 @@ struct CasePhotoReviewSheet: View {
                         Image(systemName: "pencil")
                             .help("You typed this title. It's replaced only if you tick it")
                     }
-                    Text(value.currentTitle.isEmpty ? KroutonL10n.tr("No title yet") : value.currentTitle)
+                    Text(verbatim: value.currentTitle.isEmpty ? KroutonL10n.tr("No title yet") : value.currentTitle)
                         .lineLimit(1)
                 }
                 .font(.caption)

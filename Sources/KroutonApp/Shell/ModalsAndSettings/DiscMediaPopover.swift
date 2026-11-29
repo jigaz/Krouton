@@ -18,12 +18,12 @@ struct DiscMediaPopover: View {
                 DiscArtworkView(mediaType: drive.mediaType, isMediaPresent: drive.isMediaPresent, isErasable: drive.isMediaErasable, isBlank: drive.isMediaBlank)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(drive.statusBadgeText).font(.system(size: 15, weight: .bold, design: .rounded))
+                        Text(verbatim: drive.statusBadgeText).font(.system(size: 15, weight: .bold, design: .rounded))
                         Text("• \(modeLabel)").font(.system(size: 10, weight: .heavy, design: .monospaced)).foregroundStyle(accent)
                     }
                     Text("\(drive.displayName) • FW \(drive.firmware) • \(drive.interconnect) • \(drive.bsdDeviceNode)")
                         .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
-                    Text(drive.bookStandard).font(.system(size: 11, weight: .medium))
+                    Text(verbatim: drive.bookStandard).font(.system(size: 11, weight: .medium))
                 }
                 Spacer()
             }
@@ -57,10 +57,10 @@ struct DiscMediaPopover: View {
                 }.padding(9).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 8))
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                    specTile(icon: "building.2.crop.circle.fill", title: "ATIP / MID", value: drive.mediaManufacturer)
-                    specTile(icon: "drop.halffull", title: "RECORDING DYE", value: drive.dyeChemistry)
-                    specTile(icon: "laser.burst", title: "LASER & BLOCK", value: "\(drive.laserWavelengthNA) • \(drive.sectorBlockSize)")
-                    specTile(icon: "gauge.with.dots.needle.67percent", title: "WRITE SPEEDS", value: displaySpeeds.joined(separator: " • "))
+                    specTile(icon: "building.2.crop.circle.fill", title: KroutonL10n.tr("ATIP / MID"), value: drive.mediaManufacturer)
+                    specTile(icon: "drop.halffull", title: KroutonL10n.tr("RECORDING DYE"), value: drive.dyeChemistry)
+                    specTile(icon: "laser.burst", title: KroutonL10n.tr("LASER & BLOCK"), value: "\(drive.laserWavelengthNA) • \(drive.sectorBlockSize)")
+                    specTile(icon: "gauge.with.dots.needle.67percent", title: KroutonL10n.tr("WRITE SPEEDS"), value: displaySpeeds.joined(separator: " • "))
                 }
             }
         }
@@ -71,9 +71,9 @@ struct DiscMediaPopover: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(accent)
-                Text(title).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: title).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).lineLimit(1)
             }
-            Text(value).font(.system(size: 10, weight: .medium, design: .monospaced)).lineLimit(2)
+            Text(verbatim: value).font(.system(size: 10, weight: .medium, design: .monospaced)).lineLimit(2)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(9).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 9))
     }
 }

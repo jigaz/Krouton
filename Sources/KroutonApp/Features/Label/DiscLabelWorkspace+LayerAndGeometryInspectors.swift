@@ -65,7 +65,7 @@ extension DiscLabelWorkspaceView {
                         .font(.caption2.bold())
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(String(format: "%+.1f mm", activePreset.offsetXMM))
+                    Text(Measurement(value: activePreset.offsetXMM, unit: UnitLength.millimeters), format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1)).sign(strategy: .always())))
                         .font(.caption2.monospaced())
                 }
                 Slider(value: activeGeometryBinding.offsetXMM, in: -2.0...2.0, step: 0.1)
@@ -75,7 +75,7 @@ extension DiscLabelWorkspaceView {
                         .font(.caption2.bold())
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(String(format: "%+.1f mm", activePreset.offsetYMM))
+                    Text(Measurement(value: activePreset.offsetYMM, unit: UnitLength.millimeters), format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1)).sign(strategy: .always())))
                         .font(.caption2.monospaced())
                 }
                 Slider(value: activeGeometryBinding.offsetYMM, in: -2.0...2.0, step: 0.1)
@@ -190,7 +190,7 @@ extension DiscLabelWorkspaceView {
                     } label: {
                         HStack {
                             Image(systemName: item.isCurvedArc ? "dial.medium.fill" : "text.aligncenter")
-                            Text(item.text).font(.caption.bold()).lineLimit(1)
+                            Text(verbatim: item.text).font(.caption.bold()).lineLimit(1)
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption2)
                         }

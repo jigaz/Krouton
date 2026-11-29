@@ -20,12 +20,12 @@ extension FinderDiscStageView {
                         if ann.tagColor != .none {
                             Circle().fill(swiftColor(for: ann.tagColor)).frame(width: 8, height: 8)
                         }
-                        Text(entry.name)
+                        Text(verbatim: entry.name)
                             .font(.system(size: CGFloat(blueprint.textSize), weight: .semibold))
                             .lineLimit(2)
                     }
                     if blueprint.showItemInfo {
-                        Text(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                        Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                             .font(.system(size: 10, design: .monospaced))
                             .foregroundStyle(.secondary)
                     }
@@ -46,7 +46,7 @@ extension FinderDiscStageView {
                     if ann.tagColor != .none {
                         Circle().fill(swiftColor(for: ann.tagColor)).frame(width: 8, height: 8)
                     }
-                    Text(entry.name)
+                    Text(verbatim: entry.name)
                         .font(.system(size: CGFloat(blueprint.textSize), weight: .semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
@@ -58,7 +58,7 @@ extension FinderDiscStageView {
                 }
 
                 if blueprint.showItemInfo {
-                    Text(entry.isDirectory ? "\(entry.itemCount) items" : ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                    Text(verbatim: entry.isDirectory ? String(format: KroutonL10n.tr("%lld items"), entry.itemCount) : ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
@@ -107,7 +107,7 @@ extension FinderDiscStageView {
         HStack(spacing: 10) {
             HStack(spacing: 6) {
                 itemThumbnail(for: entry, size: 16)
-                Text(entry.name)
+                Text(verbatim: entry.name)
                     .font(.system(size: CGFloat(blueprint.textSize), weight: .medium))
                     .lineLimit(1)
                 Spacer(minLength: 4)
@@ -118,7 +118,7 @@ extension FinderDiscStageView {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if blueprint.showSize {
-                Text(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .frame(width: 72, alignment: .trailing)
@@ -131,7 +131,7 @@ extension FinderDiscStageView {
                     .frame(width: 88, alignment: .leading)
             }
             if blueprint.showTags {
-                Text(ann.tagColor == .none ? "—" : ann.tagColor.rawValue)
+                Text(verbatim: ann.tagColor == .none ? "—" : ann.tagColor.title)
                     .font(.system(size: 10.5))
                     .foregroundStyle(ann.tagColor == .none ? .secondary : swiftColor(for: ann.tagColor))
                     .frame(width: 64, alignment: .leading)

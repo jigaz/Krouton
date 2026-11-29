@@ -249,13 +249,13 @@ extension DestinationCardView {
         Menu {
             ForEach(validSpeeds, id: \.self) { spd in
                 Button { store.updateQueueItem(cardID) { $0.speedOrCodec = spd } } label: {
-                    HStack { if activeSpd == spd { Image(systemName: "checkmark") }; Text(spd) }
+                    HStack { if activeSpd == spd { Image(systemName: "checkmark") }; Text(verbatim: spd) }
                 }
             }
         } label: {
             HStack(spacing: 3) {
                 Image(systemName: "gauge.with.dots.needle.67percent").font(.system(size: 9.5)).foregroundStyle(store.uiSecondaryAccent)
-                Text(shortSpd).font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundStyle(.primary).lineLimit(1)
+                Text(verbatim: shortSpd).font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundStyle(.primary).lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 6).padding(.vertical, 3)
@@ -270,7 +270,7 @@ extension DestinationCardView {
     @ViewBuilder
     func simCheckboxToggle(cardID: UUID, label: String) -> some View {
         Toggle(isOn: Binding(get: { item.simulationMode }, set: { val in store.updateQueueItem(cardID) { $0.simulationMode = val } })) {
-            Text(label).font(.system(size: 10.5, weight: .medium)).lineLimit(1)
+            Text(verbatim: label).font(.system(size: 10.5, weight: .medium)).lineLimit(1)
         }
         .toggleStyle(.checkbox).controlSize(.small)
         .accessibilityLabel(KroutonL10n.tr("Simulate Burn"))

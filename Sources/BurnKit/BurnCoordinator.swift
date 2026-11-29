@@ -143,8 +143,14 @@ public final class BurnCoordinator {
         mode: PoolDispatchMode,
         autoLoadNextDisc: Bool
     ) -> AfterBurnStep {
-        guard succeeded else { return .finished }
-        if !pool.waiting.isEmpty || card.assignedPoolTicket != nil {
+        guard succeeded else {
+            // The disc wasn't made: its ticket waits again, offered to the same card.
+            pool.returnClaim(cardID: card.id)
+            return .finished
+        }
+        // The card as the pool has it now: its burn may have claimed a ticket it didn't hold.
+        let current = pool.cards.first { $0.id == card.id } ?? card
+        if !pool.waiting.isEmpty || current.assignedPoolTicket != nil {
             let next = pool.advanceAfterBurn(cardID: card.id, mode: mode)
             if let next, mode == .autoAssign, autoLoadNextDisc {
                 return .waitForNextBlank(completedCopy: max(1, next.sequenceNumber - 1),

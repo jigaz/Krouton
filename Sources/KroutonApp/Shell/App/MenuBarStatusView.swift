@@ -45,7 +45,7 @@ struct MenuBarStatusView: View {
                         ProgressView().progressViewStyle(.linear)
                     }
                     if !item.detail.isEmpty {
-                        Text(item.detail)
+                        Text(verbatim: item.detail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)

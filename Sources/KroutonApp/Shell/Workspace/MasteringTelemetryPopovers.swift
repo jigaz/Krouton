@@ -52,12 +52,12 @@ struct HybridLBAMapPopoverView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("• LBA 000016 : ISO-9660 Primary Volume Descriptor (CD001)")
                 if let bootLBA = plan.elToritoBootRecordLBA {
-                    Text(String(format: "• LBA %06lld : El Torito Boot Record Volume Descriptor", bootLBA))
+                    Text(verbatim: String(format: KroutonL10n.tr("• LBA %06lld : El Torito Boot Record Volume Descriptor"), bootLBA))
                         .foregroundStyle(.orange)
                 }
-                Text(String(format: "• LBA %06lld : Joliet Supplementary Volume Descriptor (UCS-2)", plan.jolietSVDSectorLBA))
-                Text(String(format: "• LBA %06lld : ECMA-167 / UDF Anchor Volume Descriptor (AVDP)", plan.udfAnchorAVDPLBA))
-                Text(String(format: "• LBA %06lld : Shared Hybrid Data Payload Start (%d deduplicated extents)", plan.dataPayloadStartLBA, plan.sharedHybridExtents.count))
+                Text(verbatim: String(format: KroutonL10n.tr("• LBA %06lld : Joliet Supplementary Volume Descriptor (UCS-2)"), plan.jolietSVDSectorLBA))
+                Text(verbatim: String(format: KroutonL10n.tr("• LBA %06lld : ECMA-167 / UDF Anchor Volume Descriptor (AVDP)"), plan.udfAnchorAVDPLBA))
+                Text(verbatim: String(format: KroutonL10n.tr("• LBA %06lld : Shared Hybrid Data Payload Start (%d deduplicated extents)"), plan.dataPayloadStartLBA, plan.sharedHybridExtents.count))
                     .foregroundStyle(store.activeAccent)
             }
             .font(.system(size: 11, design: .monospaced))
@@ -68,9 +68,9 @@ struct HybridLBAMapPopoverView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(plan.sharedHybridExtents) { ext in
                             HStack(spacing: 8) {
-                                Text(String(format: "LBA %06lld..%06lld", ext.startLBA, ext.startLBA + ext.sectorCountLBA - 1))
+                                Text(verbatim: String(format: "LBA %06lld..%06lld", ext.startLBA, ext.startLBA + ext.sectorCountLBA - 1))
                                     .foregroundStyle(store.activeAccent)
-                                Text(ext.iso9660Name)
+                                Text(verbatim: ext.iso9660Name)
                                     .frame(width: 150, alignment: .leading)
                                 Spacer()
                                 Text(ext.visibleInMacTree ? "[Mac]" : "     ")
@@ -177,7 +177,7 @@ struct AudioCuePopoverView: View {
             Divider()
 
             ScrollView {
-                Text(cueText ?? "Cue sheet unavailable until all tracks have finished audio analysis.")
+                Text(verbatim: cueText ?? KroutonL10n.tr("Cue sheet unavailable until all tracks have finished audio analysis."))
                     .font(.system(size: 11, design: .monospaced))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
@@ -255,7 +255,7 @@ struct VideoBitratePopoverView: View {
                 Text("• Video bitrate   : \(budget.targetVideoKbps) kbps (the format allows up to \(budget.maxHardwareCeilingKbps) kbps)")
                     .foregroundStyle(store.activeAccent)
                 Text("• Decoder buffer  : \(budget.vbvBufferKilobits) kilobits • Audio: \(budget.audioBitrateKbps) kbps")
-                Text(String(format: "• Room for video  : %.2f GB (about %.1f%% of the disc)", Double(budget.usableVideoBytes) / 1_000_000_000.0, budget.estimatedDiscFillRatio * 100.0))
+                Text(verbatim: String(format: KroutonL10n.tr("• Room for video  : %.2f GB (about %.1f%% of the disc)"), Double(budget.usableVideoBytes) / 1_000_000_000.0, budget.estimatedDiscFillRatio * 100.0))
                     .foregroundStyle(.green)
             }
             .font(.system(size: 11, design: .monospaced))
@@ -270,11 +270,11 @@ struct VideoBitratePopoverView: View {
                         .font(.system(size: 10, weight: .heavy, design: .monospaced))
                         .foregroundStyle(.orange)
                 }
-                Text(String(format: "• Main feature kept at : %.1f%% of its size (shrink %@)", shrinkPlan.requantizationRatio * 100.0, store.fitToDiscDVD9Shrink ? "on" : "off"))
+                Text(verbatim: String(format: KroutonL10n.tr("• Main feature kept at : %.1f%% of its size (shrink %@)"), shrinkPlan.requantizationRatio * 100.0, store.fitToDiscDVD9Shrink ? KroutonL10n.tr("on") : KroutonL10n.tr("off")))
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                Text(String(format: "• Menus and extras     : %@ (%.2f GB on the source)", shrinkPlan.preserveMenusAndExtras ? "kept" : "removed (the disc plays every title in order)", Double(shrinkPlan.sourceMenusAndExtrasBytes) / 1_000_000_000.0))
+                Text(verbatim: String(format: KroutonL10n.tr("• Menus and extras     : %@ (%.2f GB on the source)"), shrinkPlan.preserveMenusAndExtras ? KroutonL10n.tr("kept") : KroutonL10n.tr("removed (the disc plays every title in order)"), Double(shrinkPlan.sourceMenusAndExtrasBytes) / 1_000_000_000.0))
                     .font(.system(size: 10, design: .monospaced))
-                Text(String(format: "• Shrunk video         : %.3f GB of the %.3f GB a DVD-5 holds", Double(shrinkPlan.estimatedOutputBytes) / 1_000_000_000.0, Double(shrinkPlan.targetUsableDVD5Bytes) / 1_000_000_000.0))
+                Text(verbatim: String(format: KroutonL10n.tr("• Shrunk video         : %.3f GB of the %.3f GB a DVD-5 holds"), Double(shrinkPlan.estimatedOutputBytes) / 1_000_000_000.0, Double(shrinkPlan.targetUsableDVD5Bytes) / 1_000_000_000.0))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.secondary)
             }

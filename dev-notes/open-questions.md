@@ -19,7 +19,7 @@ of work someone can pick up. Gathered 2026-11-26; status checked against `main` 
    files refer to entries by number.
 
 Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.md`, and
-`../PENDING_INTEGRATION.md` (9 unwired library types, decide by 2027-01-31).
+`../PENDING_INTEGRATION.md` (6 unwired library types, decide by 2027-01-31).
 
 ## At a glance
 
@@ -36,8 +36,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 9 | Unused-code report triage | Partly settled | Mac with Xcode 27.2 | Owner for Auto-Label; Contributor for the rest |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
-| 12 | Can we drop `--build-system native`? | Partly settled (PR #16) | Mac with Xcode 27.2 | Contributor |
-| 13 | Text the String Catalog can't see yet | Partly settled (PR #6, agent/ui-tidy) | No hardware | Contributor; Owner for languages |
+| 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, #68); two CI jobs stay on native | CI | Contributor |
+| 13 | Text the String Catalog can't see yet | **Settled** for `Text` (PR #6, agent/ui-tidy, #68); library-module text left | No hardware | Contributor; Owner for languages |
 | 14 | The shared workspace parameters | **Settled** (PR #7) | — | — |
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
@@ -55,6 +55,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 28 | Resource pass: video encode and label rendering | Implemented; hardware encode limited to 720p (decided 2026-11-28, agent/decisions-small); player checks left | A Mac with Apple silicon; a Blu-ray player | Contributor; Owner to allow 1080p after a player check |
 | 29 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); Core Audio resampling kept (decided 2026-11-28); listening check left | A Mac and a person | Contributor |
 | 30 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); display may sleep during burns (decided 2026-11-28, agent/decisions-small); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
+| 31 | Burner cards burn the whole deck for every disc of a span | Implemented (agent/per-disc-burns; owner chose per-disc builds 2026-11-28); burner check left | A burner | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -148,7 +149,7 @@ without that Mac can still open a PR and let CI check it.
   - **Auto-Label** (`LabelKit/AutoLabelComposer.swift`) harvests artwork, frames it around the hole with Vision, extracts a palette, and builds a tracklist and rim banner. `AutoLabelStoreAdapter` applies only the title and subtitle, yet the summary says "embedded/folder artwork + Vision center-hole framing". PR #17 added title tidying with the on-device model, but the rest is still unused. Since PR #32 the summary says only that the title (and subtitle) were set, and the rim no longer gets "MASTERED WITH KROUTON". Whether to wire in the artwork, palette, tracklist and rim, or delete them: **owner decides.**
   - Head and tail loudness (`AudioAnalysisService`, `headLUFS`/`tailLUFS`) are measured for every track and never read.
   - `KroutonDomainIdentity.spoolDefaultPort` exists, while 7420 is still written out in `SpoolRemoteNodeClient+Pairing.swift`, `SpoolServerDirectory.swift` and `SettingsWindow+BurnServersCard.swift`.
-  - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageClassifier.swift`, the LabelKit wrappers around RescueKit (#6), and `BurnPoolSnapshot` (see `PENDING_INTEGRATION.md`).
+  - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageClassifier.swift`, and the LabelKit wrappers around RescueKit (#6).
   - The 120 write-only properties are mostly harmless: fields of hashable cache keys (`LabelGeometry+OpticalPlayground.swift`, 11), file-identity snapshots compared whole (`BurnSetStager`, 6), and result fields. Leave them, or mark them with `// periphery:ignore` once checked.
   - The 56 needlessly public declarations: making them internal also shrinks Suite 28's surface. Do it module by module, with the iOS build of the portable libraries in the loop.
 - **Likely false positives, keep:** `appDelegate` (an adaptor), the App Intents' `description` (read by the system), `burnQueueSubStore` (key paths).
@@ -177,42 +178,44 @@ without that Mac can still open a PR and let CI check it.
 - **What was done:** `BurnCoordinator` (`BurnKit/BurnCoordinator.swift`) now starts every burn on this Mac. Queue burns and multi-disc sets can no longer take the drives from each other. What follows a burn is one decision (`stepAfterBurn`). The queue's burn pool moved out of `StateStore` into `BurnPool`, with unit tests. Suite 40 keeps every burn going through the coordinator. The hardware calls are unchanged.
 - **Still open:** the coordinator chooses between two burn paths; it doesn't merge them.
   - Multi-disc sets go `BurnSetScheduler` → `DiscRecordingOpticalDrive`. The scheduler's `OpticalDrive` protocol only has `write(image:)`, so audio tracks, CD-Extra's two sessions, `.cdi` sector layouts and folder burns can't use it yet.
-  - Queue burns go through the drive bank (`DriveController.beginBurn…`, DriveKit). OpticalCore's `BurnClaimLedger` is still mostly unused.
+  - Queue burns go through the drive bank (`DriveController.beginBurn…`, DriveKit). Since agent/burn-pool-ledger the queue's pool hands out tickets through OpticalCore's `BurnClaimLedger`: a ticket is offered until its card's burn starts with a blank in the drive, then claimed (see #31).
   - `DriveController+BurnSession.swift` is down to 447 lines since its report builders moved to `+BurnReports.swift` (PR #36).
 - **Proposal for the rest:**
   1. Generalize the payload: `enum BurnPayload { image(URL), dataFolder(…), audio(AudioBurnDisc), sectors(SectorLayout) }`, and `OpticalDrive.write(_ payload:)`. The drive bank's sessions become one `OpticalDrive` implementation; `DiscRecordingOpticalDrive` merges into it.
-  2. Run the queue and the pool on top of `BurnClaimLedger`, and publish progress as an `AsyncStream` that a small `@Observable` adaptor in the app mirrors.
+  2. ~~Run the pool on top of `BurnClaimLedger`~~ (done, agent/burn-pool-ledger). Run the queue on it too, and publish progress as an `AsyncStream` that a small `@Observable` adaptor in the app mirrors.
   3. The app keeps only what needs AudioKit, VideoKit or NetworkSpool, behind two protocols: preparing a payload (render audio, master an image), and a remote burner (implemented over `SpoolRemoteNodeClient`).
   4. Order: after the first hardware test burns (#1–#3), so a regression can be told apart from a format problem. Move one destination kind at a time: disc image first, then physical, network, audio and CD-Extra.
 - **Who decides:** Owner.
 
 ### 12. Can we drop `--build-system native`?
-- **Status:** partly settled by PR #16 (commit 0d030a8). The main CI jobs now run on the `xcode-27` runner with Xcode 27.2, Swift 6.4 and the default build system (Swift Build).
-- **Needs:** a Mac with Xcode 27.2, or CI.
-- **Still uses `native`:**
-  - `Scripts/bundle-app.sh`, which builds the release app. Its comment blames an "Unknown error parsing property list" from the new build system. That failure was seen while the Command Line Tools were selected instead of Xcode, so it may no longer happen.
+- **Status:** **settled for the release build** by PR #68 (2026-11-29). PR #16 (commit 0d030a8) moved the main CI jobs to the `xcode-27` runner with Xcode 27.2, Swift 6.4 and the default build system (Swift Build). `Scripts/bundle-app.sh` now builds with the default build system too, and CI's new `bundle-app` job runs it on every push.
+- **Needs:** CI (the `bundle-app` job), or a Mac with Xcode 27.2.
+- **Done:**
+  - `bundle-app.sh` builds with the default build system; `BUILD_SYSTEM=native ./Scripts/bundle-app.sh` still picks SwiftPM's own. A failed build stops with the error and says how to fall back. The old comment's "Unknown error parsing property list" doesn't happen with Xcode 27.2 selected (it was seen with the Command Line Tools).
+  - The script runs its `xcstringstool` step only when the resource bundle has no `.lproj` folders; when the build compiled them, it copies them into the app's own Resources as well (SwiftUI looks literals up there). The `bundle-app` job checks for `zh-Hans.lproj/Localizable.strings` in both places and says in its summary which of the two made them.
+  - CI result (PR #68, 2026-11-29): the default build system built the release app with no warnings, and **it compiled the String Catalog itself**: the resource bundle had `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pt-BR` and `zh-Hans` `.lproj` folders, so the `xcstringstool` step didn't run. It stays for `BUILD_SYSTEM=native`.
+- **Still uses `native`, on purpose:**
   - CI's `string-catalog-format-keys` job: Swift Build doesn't yet write `-emit-localized-strings-path` output.
   - CI's `unused-code` job: Swift Build writes no index store that Periphery finds.
-- **Answer by:**
-  1. Build the release app with the default build system and list `Krouton_KroutonApp.bundle`. Check for `.lproj` folders. Xcode's build engine compiles `.xcstrings` itself, so it probably does; SwiftPM's native build only copies them, which is why `bundle-app.sh` runs `xcstringstool` itself. If they're there, run that step only when they're missing.
-  2. If the release build works, remove `--build-system native` from `bundle-app.sh`.
-  3. Check the two CI jobs with each new Swift release.
+- **Left:** check those two jobs with each new Swift release, and drop `native` from them when Swift Build writes what they need.
 - **Who decides:** Contributor.
 
 ### 13. Text the String Catalog can't see yet
-- **Status:** partly settled. Part 1 below was done by PR #6 (commit b290b06). Measured 2026-11-26 in `Sources/KroutonApp` (668 keys then; translations into de, es, fr, it, ja, ko, nl, pt-BR and zh-Hans, all marked needs review).
+- **Status:** **settled for `Text`** by PR #6 (commit b290b06), `agent/ui-tidy` and PR #68 (2026-11-29). What's left is text built outside the app module, listed under **Left**. Measured 2026-11-26 in `Sources/KroutonApp` (668 keys then, 1,391 on 2026-11-29; 15 keys have translations, the rest are new and untranslated, as the catalog marks them: an empty entry).
 - **Needs:** no hardware. `python3 Scripts/extract-strings.py --check` runs anywhere; the Swift changes need a Mac with Xcode 27.2 or CI.
-- **Known:** four kinds of text stayed English.
-  1. **Settled.** Interpolated SwiftUI literals such as `Text("STEP \(n) OF \(count)")`. `extract-strings.py` now writes the format key SwiftUI looks up (`STEP %lld OF %lld`), and CI's `string-catalog-format-keys` job compares it with what the compiler looks up.
-  2. **133 `Text(someString)` calls.** A `String` variable is shown verbatim, never localized. Among them are tutorial step headlines and bodies, chapter titles and preset names. Fix: make those model fields `LocalizedStringResource` (or pass them through `tr`), and mark data that is really data (drive names, file names) with `Text(verbatim:)` so it is clear.
-  3. **Enum raw values.** 14 `Text(x.rawValue)` calls (still 14 on 2026-11-28), plus 30 `tr(nonLiteral)` calls whose keys the script can't see. On 2026-11-26, `SettingsCategory` had 1 of its 9 raw values in the catalog, `PoolDispatchMode` 0 of 2, and 6 of the 7 destination `title`s were missing. Fix: a `title: LocalizedStringResource` on each enum, and stop showing `rawValue`.
-  4. **`tr()` with interpolation**, 3 calls (still 3 on 2026-11-28), such as `tr("Pair with \(name)")`. They look up the finished sentence, so they can never match. Fix: `String(localized: "Pair with \(name)")`.
-  Also, 37 `Text(String(format:))` labels are mostly numbers and units; they need `.formatted()` or `Measurement` so decimals and units follow the locale.
-- **2026-11-28 (branch `agent/ui-tidy`):**
-  - Part 4 **settled**: the last two interpolated `tr()` calls use `String(format: tr("… %@ …"), x)`, and `extract-strings.py --check` now fails on any `KroutonL10n.tr("…\(x)…")`.
-  - Part 3 mostly done: `AppearanceMode`, `IconStyle`, `TrackIconSizeMode`, `StageFolderColorMode`, `AppLanguage`, `SettingsCategory`, `LiveStatus.MenuBarMode`, `LabelTool`, `PoolDispatchMode`, `WorkflowFilterGroup` and `SpanningDiscMedium` (in the data disc banner only) have a `title` built from literal `tr` keys, and the views show it; raw values (saved) are unchanged. `LabelTemplate` and `SidebarGroup` are never shown, so they need none. `settingsCard` and `pillToggleButton` take a `LocalizedStringKey` (the script collects their first argument); `pillToggleButton(verbatim:)` is for text already localized or data. Format Chooser rows and the guided tours (titles, subtitles, every step's text) pass literal `tr` keys.
-  - Left: 9 `Text(x.rawValue)` (Finder view options, planet projection/seam, print target, kaleidoscope rig, disc image track modes; `SpanningDiscMedium` in `BurnWorkspaceView`, `BurnSetSheetView` and `CapacityBarView`, left alone because the burn path was being edited) and 15 `tr(variable)` (notification rows, destination card kinds, `SharedWorkspaceComponents`, Depot hero text, format catalog status). Burn-format names from `OpticalWorkflowCatalog` are shown untranslated on purpose for now.
-- **Answer by:** 3, then 2. Extend `--check` so a new `Text(variable)` without `verbatim:` fails CI.
+- **Done:**
+  1. Interpolated SwiftUI literals such as `Text("STEP \(n) OF \(count)")` are collected under the format key SwiftUI looks up (`STEP %lld OF %lld`); CI's `string-catalog-format-keys` job compares it with what the compiler looks up.
+  2. `Text(someString)`: every one of them now either shows data with `Text(verbatim:)` (drive, file, server and volume names, paths, sizes, user text, cue sheet keywords, Depot feed text, the format catalog's names) or text that is already localized (`KroutonL10n.tr` at the source, also behind helpers such as `EmptyDropZoneView`, `adjustmentSliderRow`, `specTile`, `PillPicker`, `infoLine`). `extract-strings.py --check` now fails on a new `Text(x)` where `x` is a `String` the catalog never sees, including a ternary that mixes a literal with a `String`. It accepts literals, `KroutonL10n.tr`/`String(localized:)`/`String(format: KroutonL10n.tr(…))`, `Text(value, format:)`, names declared only as `LocalizedStringKey`, `LocalizedStringResource` or `AttributedString`, and lines ending in the escape hatch `// extract-strings: localized` (used twice, in `SettingsWindow+AuxPanes.swift`, where `title` is a `LocalizedStringKey` the script can't tell from a `String` of the same name). The rule is at the top of the script. Model text moved to literal `tr` keys rather than `LocalizedStringResource`, because a `LocalizedStringResource` looks in the main bundle by default while the catalog is in the package's resource bundle.
+  3. Enum raw values: none are shown any more. Finder sort, group, label position and tag colour, planet projection and seam, print target, kaleidoscope rig, `SpliceTransitionMode` and `SpanningDiscMedium` (burn workspace, disc set sheet, capacity bar) have a `title` built from literal `tr` keys; saved raw values are unchanged. Disc image track modes (`MODE1/2352`, `AUDIO`) are cue sheet keywords and stay as they are, on purpose. The `tr(variable)` calls are gone except destination card kinds (`kind.title`, `cardActionTitle`, being reworked on another branch); notification rows are named by `id`, Format Chooser statuses by word (`Current`, `2008 (Legacy)`), Depot hero text and `EmptyDropZoneView` take text already localized.
+  4. `tr()` with interpolation: `--check` fails on `KroutonL10n.tr("…\(x)…")`.
+  5. Numbers: the capacity bar's and the burn progress percentages use `.percent`, the label inspector's millimetres `Measurement` (as given, not converted to inches), the drive speed digits `.number`.
+- **Left:**
+  - Text built in library modules is English and shown verbatim: drive status, job phase and detail (`DriveKit`), the server banner and job messages (`NetworkSpool`), drive badges and burn telemetry (`OpticalCore`), console advice, rescue and AVCHD status. Those modules can't use the app's catalog; they'd need to return values the app names.
+  - Sentences composed in the app and still shown verbatim: the burn servers card's drive and job lines, the phase scope tiles, the mastering report rows, the console disc summary, the console pre-burn warnings, the disc set sheet's active and failed lines, the notification banner log, and the queue summary and primary action title in `StateStore` (left alone while the burn path is edited elsewhere).
+  - `String(format:)` readouts kept as they are: timecodes, frame counts, `%02d` track numbers, LBA lines, `%+d%%` curve tension, `KB/s` (Foundation has no unit for it) and `×` factors. Those with words now go through `tr`, but their decimals still use `.` in every language; moving each to `.formatted()` is the next step.
+  - The manual's chapter titles come from the English Markdown manual and are shown as they are, until the manual itself is translated.
+  - `--check` looks at `Text` only: `Label`, `Button`, `Toggle` and `Picker` with a `String` variable (for example the capacity bar's header) are not checked yet.
+  - Burn-format names from `OpticalWorkflowCatalog` are shown untranslated on purpose for now.
 - **Who decides:** Contributor for the code. Owner for which languages to commission, and who reviews them.
 
 ### 14. The shared workspace parameters
@@ -446,3 +449,16 @@ without that Mac can still open a PR and let CI check it.
   - Pausing while idle: the app could stop the fallback poll while it is in the background with no drive busy (IOKit and DiskArbitration cost nothing idle). That needs a call from KroutonApp's scene phase, outside DriveKit. App Nap already slows the timer when Krouton is hidden.
   - Reading and hashing overlap: copy-and-hash still reads, hashes and writes in turn. Double buffering with `DispatchIO` could overlap them; measure on a staged Blu-ray set before adding it.
 - **Who decides:** Contributor for the drive check; Owner for idle pausing (display sleep settled 2026-11-28).
+
+### 31. Burner cards burn the whole deck for every disc of a span
+- **Status:** implemented on agent/per-disc-burns. The owner chose (2026-11-28) to build each card's disc from the split plan, since Audio CDs matter most and the multi-disc set path only burns images.
+- **Done:** `StateStore.plannedBurnDisc(for:)` turns the card's claimed ticket into that disc's files (from `dataDiscPlan`) or, for an Audio CD, its own project (`AudioProject.project(forDisc:)`: the disc's tracks kept whole, its title, performer, UPC and CD-Text choice). The image, the render, the volume label and the Auto-Load cache key all come from that disc. A split CD-Extra is refused (its data session belongs on one disc), as is a split deck with no ticket, a plan still being measured, or one that changed after the pool was dealt. Tests: `AudioKitTests/AudioDiscProjectTests`.
+- **Left:** burn a two-disc Audio CD project and a two-disc data deck on two burners; check each disc's tracks, CD-Text and volume label. Network burner cards still send the whole deck (they aren't in the pool).
+- **Needs:** a Mac with Xcode 27.2; a burner to check the result.
+- **Known:**
+  - When the deck spans several discs and the queue has burner cards, the pool deals one ticket per disc ("Disc 2 of 3", with that disc's volume label) and the card shows it.
+  - `StateStore.runPhysicalBurn` never reads the ticket: it burns every staged file under `discVolumeTitle`. So each "disc" of the span is the whole deck with the base title, and a deck too big for one disc fails the size check on every card. Copies of one disc are unaffected.
+  - Multi-disc sets (`BurnSetController`, the burn-set sheet) do split the deck, through `BurnSetStager` and frozen images.
+  - Since agent/burn-pool-ledger the ticket is claimed before the image is built, so the claimed ticket is the one to build from.
+- **Answer by:** either build each card's disc from the data-disc plan for `ticket.spannedDiscNumber` (the files `dataDiscPlan` puts on that disc, and `ticket.volumeLabel`), or hand a spanned deck with burner cards to the multi-disc set path and show only copies in the pool.
+- **Who decides:** settled by the owner (per-disc builds).

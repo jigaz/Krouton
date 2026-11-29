@@ -102,7 +102,7 @@ struct DestinationRackColumnView: View {
                     HStack(spacing: 8) {
                         Image(systemName: driveController.isExecutingQueue ? "stop.circle.fill" : store.primaryActionSymbol)
                             .font(.system(size: 14, weight: .bold))
-                        Text(driveController.isExecutingQueue ? "ABORT OPERATION" : store.primaryActionTitle)
+                        Text(verbatim: driveController.isExecutingQueue ? KroutonL10n.tr("ABORT OPERATION") : store.primaryActionTitle)
                             .font(.system(size: 13.5, weight: .heavy, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
@@ -117,7 +117,7 @@ struct DestinationRackColumnView: View {
                 .buttonStyle(.plain)
                 .disabled(burnSet.isBusy) // the drives belong to the running set
 
-                Text(store.queueStatusSummaryText)
+                Text(verbatim: store.queueStatusSummaryText)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -161,17 +161,17 @@ struct KroutonQueueJobProgressView: View {
         if driveController.isExecutingQueue || driveController.activeJobProgress > 0 {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(driveController.activeJobPhase)
+                    Text(verbatim: driveController.activeJobPhase)
                         .font(.system(size: 11, weight: .bold))
                         .lineLimit(1)
                     Spacer()
-                    Text(String(format: "%.0f%%", driveController.activeJobProgress * 100.0))
+                    Text(driveController.activeJobProgress, format: .percent.precision(.fractionLength(0)))
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 }
                 ProgressView(value: driveController.activeJobProgress, total: 1.0)
                     .tint(store.activeAccent)
                 if !driveController.activeJobDetail.isEmpty {
-                    Text(driveController.activeJobDetail)
+                    Text(verbatim: driveController.activeJobDetail)
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -224,7 +224,7 @@ struct ServerDriveSectionView: View {
                         }
                     )) {
                         ForEach(spoolClient.discoveredNodes) { node in
-                            Text(node.name).tag(node.id)
+                            Text(verbatim: node.name).tag(node.id)
                         }
                     }
                     .labelsHidden()
@@ -251,7 +251,7 @@ struct ServerDriveSectionView: View {
                 Circle()
                     .fill(isConnectedToSelection ? store.uiSecondaryAccent : Color.secondary)
                     .frame(width: 7, height: 7)
-                Text(spoolClient.statusBannerText)
+                Text(verbatim: spoolClient.statusBannerText)
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(store.uiSecondaryAccent)
                     .lineLimit(1)

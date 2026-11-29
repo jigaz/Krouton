@@ -87,8 +87,17 @@ struct DestinationCard: Identifiable, Hashable, Codable, Sendable {
     var spannedDiscNumber: Int? = nil
     /// The pool ticket this burner card is working on.
     var assignedPoolTicket: PoolBurnTicket? = nil
+    /// True while the card burns its ticket; until then the ticket is only offered. Not saved:
+    /// no burn outlives the app.
+    var isPoolTicketClaimed: Bool = false
     /// The next ticket, waiting for you to approve it (Ask / Manual mode).
     var pendingApprovalTicket: PoolBurnTicket? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, targetDriveID, hardwareOrPath, speedOrCodec, simulationMode, verifyAfterBurn
+        case compressAfterCreation, copiesToBurn, completedCopies, spannedDiscNumber, assignedPoolTicket
+        case pendingApprovalTicket
+    }
 }
 
 // MARK: - Burn Pool

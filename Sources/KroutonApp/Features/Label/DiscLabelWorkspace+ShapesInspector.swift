@@ -34,12 +34,12 @@ extension DiscLabelWorkspaceView {
                     .foregroundStyle(.secondary)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                    shapeStampButton("Trim Ring", icon: "circle.circle", kind: .concentricRing, cy: 0.0, r: 0.78)
-                    shapeStampButton("5-Pt Star", icon: "star.fill", kind: .star, cy: -0.52, r: 0.14)
-                    shapeStampButton("Capsule Pill", icon: "capsule", kind: .capsule, cy: 0.52, r: 0.22)
-                    shapeStampButton("Diamond", icon: "suit.diamond.fill", kind: .diamond, cy: -0.52, r: 0.14)
-                    shapeStampButton("Pentagon", icon: "pentagon", kind: .pentagon, cy: 0.52, r: 0.15)
-                    shapeStampButton("Divider Line", icon: "line.diagonal", kind: .line, cy: 0.0, r: 0.36)
+                    shapeStampButton(KroutonL10n.tr("Trim Ring"), icon: "circle.circle", kind: .concentricRing, cy: 0.0, r: 0.78)
+                    shapeStampButton(KroutonL10n.tr("5-Pt Star"), icon: "star.fill", kind: .star, cy: -0.52, r: 0.14)
+                    shapeStampButton(KroutonL10n.tr("Capsule Pill"), icon: "capsule", kind: .capsule, cy: 0.52, r: 0.22)
+                    shapeStampButton(KroutonL10n.tr("Diamond"), icon: "suit.diamond.fill", kind: .diamond, cy: -0.52, r: 0.14)
+                    shapeStampButton(KroutonL10n.tr("Pentagon"), icon: "pentagon", kind: .pentagon, cy: 0.52, r: 0.15)
+                    shapeStampButton(KroutonL10n.tr("Divider Line"), icon: "line.diagonal", kind: .line, cy: 0.0, r: 0.36)
                 }
             }
 
@@ -52,10 +52,10 @@ extension DiscLabelWorkspaceView {
                     .foregroundStyle(.secondary)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                    opticalBadgeButton("Audio CD", subtitle: "Red Book 75fps", badgeText: "COMPACT DISC • DIGITAL AUDIO", kind: .roundedRect)
-                    opticalBadgeButton("DVD-ROM", subtitle: "ISO / UDF Master", badgeText: "DVD-ROM • MASTER ARCHIVE", kind: .capsule)
-                    opticalBadgeButton("Blu-ray BDMV", subtitle: "High Def Optical", badgeText: "BLU-RAY DISC • 25GB / 50GB", kind: .pentagon)
-                    opticalBadgeButton("M-DISC Vault", subtitle: "1000-Year Stone", badgeText: "M-DISC ARCHIVAL • SHA-256", kind: .concentricRing)
+                    opticalBadgeButton(KroutonL10n.tr("Audio CD"), subtitle: KroutonL10n.tr("Red Book 75fps"), badgeText: "COMPACT DISC • DIGITAL AUDIO", kind: .roundedRect)
+                    opticalBadgeButton(KroutonL10n.tr("DVD-ROM"), subtitle: KroutonL10n.tr("ISO / UDF Master"), badgeText: "DVD-ROM • MASTER ARCHIVE", kind: .capsule)
+                    opticalBadgeButton(KroutonL10n.tr("Blu-ray BDMV"), subtitle: KroutonL10n.tr("High Def Optical"), badgeText: "BLU-RAY DISC • 25GB / 50GB", kind: .pentagon)
+                    opticalBadgeButton(KroutonL10n.tr("M-DISC Vault"), subtitle: KroutonL10n.tr("1000-Year Stone"), badgeText: "M-DISC ARCHIVAL • SHA-256", kind: .concentricRing)
                 }
             }
 
@@ -144,7 +144,7 @@ extension DiscLabelWorkspaceView {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(store.activeAccent)
-                Text(title)
+                Text(verbatim: title)
                     .font(.caption.bold())
                     .lineLimit(1)
                 Spacer(minLength: 0)
@@ -187,10 +187,10 @@ extension DiscLabelWorkspaceView {
             showTransientBanner("Stamped \(title) Badge")
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(verbatim: title)
                     .font(.caption.bold())
                     .foregroundStyle(.primary)
-                Text(subtitle)
+                Text(verbatim: subtitle)
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
             }
@@ -235,7 +235,7 @@ extension DiscLabelWorkspaceView {
                 ColorPicker("", selection: strokeBinding)
                     .labelsHidden()
                     .frame(width: 24)
-                Text(layer.name)
+                Text(verbatim: layer.name)
                     .font(.caption.bold())
                     .lineLimit(1)
                 Spacer()

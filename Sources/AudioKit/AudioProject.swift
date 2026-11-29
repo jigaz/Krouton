@@ -139,6 +139,28 @@ public struct AudioProject: Equatable, Codable, Sendable {
         self.tracks = []
     }
 
+    // MARK: - One Disc of a Plan
+
+    /// This project holding only `discTracks`, as one disc: the disc's title, performer, UPC and
+    /// CD-Text choice become the album's, and no disc breaks are left. The tracks are kept whole
+    /// (lengths, gains, transitions, ISRCs).
+    func keeping(_ discTracks: [AudioTrack], as metadata: DiscVolumeMetadata) -> AudioProject {
+        var disc = self
+        disc.albumTitle = metadata.title
+        disc.albumPerformer = metadata.performer
+        disc.upc = metadata.upc
+        disc.writeCDText = metadata.writeCDText
+        disc.discMetadata = [:]
+        disc.anchoredDiscMetadata = [:]
+        disc.tracks = discTracks.map { track in
+            var single = track
+            single.startsNewDisc = false
+            single.manualDiscMetadata = nil
+            return single
+        }
+        return disc
+    }
+
     // MARK: - Lookup
 
     /// The position of the track with `id`.
