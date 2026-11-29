@@ -137,7 +137,7 @@ final class BurnPoolClaimTests: XCTestCase {
         XCTAssertTrue(pool.waiting.isEmpty)
     }
 
-    func testAFailedClaimedBurnOffersTheTicketAgain() {
+    @MainActor func testAFailedClaimedBurnOffersTheTicketAgain() {
         var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
         pool.fill(with: tickets(discs: 1, copies: 2))
         _ = pool.claim(cardID: pool.cards[0].id)
