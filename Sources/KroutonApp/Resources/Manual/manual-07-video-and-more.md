@@ -37,7 +37,7 @@ Krouton unmounts the disc while it works so it has the drive to itself. For a sc
 
 Drop video files (MP4, MOV, MKV and most others) on the deck, choose **DVD, 4.7 GB** or **Dual-layer DVD, 8.5 GB**, and click **Make Disc Image**. This needs ffmpeg (for example: brew install ffmpeg). Krouton converts each file to Blu-ray video (1080p, 1080i or 720p H.264, whichever is closest to the first file's frame rate) with Dolby Digital sound, at up to 18 Mbit/s, or lower so everything fits. About 30 minutes fit a single-layer DVD at full quality, and up to about two hours at lower rates; Krouton refuses more than the disc can hold at a watchable rate.
 
-The files play one after another as a single title, with a chapter at the start of each and every five minutes. There's no menu. The finished image is saved in Movies › Krouton and opens in **Burn Disc Image**: put in a blank and burn. Converting takes about as long as the video plays, often longer.
+The files play one after another as a single title, with a chapter at the start of each and every five minutes. There's no menu. The finished image is saved in Movies › Krouton and opens in **Burn Disc Image**: put in a blank and burn. Converting takes about as long as the video plays, often longer. On a Mac that encodes H.264 in hardware (every Mac with Apple silicon, and most Intel Macs), 1080p and 720p video that fits at the full 18 Mbit/s is converted in hardware, which is much quicker; 1080i, and discs filled at lower rates, use the software encoder, which keeps more detail per bit. If the hardware encoder can't be used, Krouton converts in software instead.
 
 Players differ, and this hasn't been tried on many yet: burn one disc and check it before making more.
 

@@ -16,7 +16,7 @@ krsp.workspace = true
 server-core.workspace = true
 ring.workspace = true
 # TLS 1.3 only, ring backend: no C compiler beyond ring's own, no cmake/NASM on any target.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 # Self-signed P-256 certificate for the server's TLS key (generated once by `init`).
 rcgen = { version = "0.13", default-features = false, features = ["ring"] }
 

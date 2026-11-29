@@ -109,7 +109,7 @@ struct DiscLabelArtworkCanvas: View {
 
     var body: some View {
         ZStack {
-            // 1. Printable Disc Surface (Unified CoreImage pipeline when adjustments or procedural styles are active)
+            // 1. Printable disc surface (redrawn only when the background's own settings change)
             discSurfaceBackground
                 .accessibilityHidden(true)
 
@@ -123,24 +123,8 @@ struct DiscLabelArtworkCanvas: View {
                 alignmentGridOverlay.accessibilityHidden(true)
             }
 
-            // 2B. Parametric Vector Shapes & Live Freehand Draft Stroke
-            ForEach(vectorShapes) { shape in
-                renderVectorShapeView(shape)
-            }
-            if freehandDraftPoints.count >= 2 {
-                renderVectorShapeView(VectorShapeLayer(
-                    name: "Draft", kind: .smoothBezier, points: freehandDraftPoints,
-                    strokeWidthPoints: 2.2, isClosed: false,
-                    strokeColor: RGBAColor(r: 0.25, g: 0.92, b: 1.0, a: 0.95)
-                ))
-            }
-
-            // 3. User Text Elements (Curved on Disc Arc or Straight Horizontal)
-            ForEach(textElements) { item in
-                if !item.text.isEmpty {
-                    renderTextElementView(item)
-                }
-            }
+            // 2B and 3. Vector shapes, the live freehand stroke, and text (curved or straight)
+            artworkLayers
 
             // 4. Center Hub Clamping Guide & Spindle Hole Cutout
             spindleHoleCutout
@@ -222,101 +206,74 @@ struct DiscLabelArtworkCanvas: View {
         )
     }
 
-    @ViewBuilder
-    var discSurfaceBackground: some View {
-        let midRatio = max(0.08, min(0.92, gradientMidpoint))
-        let ang = Angle.degrees(gradientAngle)
-
+    /// What the background depends on; the background layer redraws only when it changes.
+    var backgroundRequest: LabelBackgroundRequest {
         let (r1, g1, b1, _) = ColorMath.extractSRGB(bgPrimaryColor)
         let (r2, g2, b2, _) = ColorMath.extractSRGB(bgSecondaryColor)
-        if backgroundStyle == .tinyPlanetGlobe {
-            planetBackground
-        } else if (!bgAdjustments.isIdentity && backgroundStyle != .templateDefault) || backgroundStyle == .gpuKaleidoscope {
-            if let cgImg = LabelGeometry.renderOpticalPlaygroundCGImage(
-                style: backgroundStyle,
-                seedPattern: gpuSeedPattern,
-                mirrorRig: kaleidoscopeRig,
-                chamberTumble: chamberTumble,
-                backdropLightness: gradientMidpoint,
-                primaryColor: RGBAColor(r: Double(r1), g: Double(g1), b: Double(b1)),
-                secondaryColor: RGBAColor(r: Double(r2), g: Double(g2), b: Double(b2)),
-                angleDegrees: gradientAngle,
-                facetCount: kaleidoscopeFacets,
-                bgAdjustments: bgAdjustments,
-                dimensionPixels: Int(max(300, min(1417, diameterPoints * (isExportMode ? 1.0 : 1.4))))
-            ) {
-                Image(decorative: cgImg, scale: 1.0)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Circle().fill(bgPrimaryColor)
-            }
+        return LabelBackgroundRequest(
+            style: backgroundStyle,
+            seedPattern: gpuSeedPattern,
+            mirrorRig: kaleidoscopeRig,
+            chamberTumble: chamberTumble,
+            backdropLightness: gradientMidpoint,
+            primaryColor: RGBAColor(r: Double(r1), g: Double(g1), b: Double(b1)),
+            secondaryColor: RGBAColor(r: Double(r2), g: Double(g2), b: Double(b2)),
+            angleDegrees: gradientAngle,
+            facetCount: kaleidoscopeFacets,
+            adjustments: bgAdjustments,
+            planet: planet,
+            planetSource: planetSource,
+            hubRatio: innerMM / outerMM,
+            diameterPoints: Double(diameterPoints),
+            isExport: isExportMode
+        )
+    }
+
+    /// The printable surface: SwiftUI gradients, or a planet or Core Image bitmap.
+    var discSurfaceBackground: some View {
+        DiscLabelBackgroundLayer(
+            request: backgroundRequest,
+            bgPrimaryColor: bgPrimaryColor,
+            bgSecondaryColor: bgSecondaryColor,
+            gradientMidpoint: gradientMidpoint,
+            gradientAngle: gradientAngle,
+            holeDiameter: holeDiameter,
+            diameterPoints: diameterPoints
+        )
+        .equatable()
+    }
+
+    /// Text and shapes. On screen they are composited on the GPU as one layer
+    /// (`drawingGroup`), instead of a layer (and a shadow) for every glyph; the print render
+    /// draws them as they are.
+    @ViewBuilder
+    var artworkLayers: some View {
+        if isExportMode {
+            artworkLayerStack
         } else {
-            switch backgroundStyle {
-        case .templateDefault:
-            Circle()
-                .fill(Color(red: 0.985, green: 0.985, blue: 0.988))
-        case .solidColor:
-            Circle()
-                .fill(bgPrimaryColor)
-        case .radialGradient:
-            let midColor = Self.blendColors(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
-            Circle()
-                .fill(
-                    RadialGradient(
-                        stops: [
-                            .init(color: bgPrimaryColor, location: 0.0),
-                            .init(color: midColor, location: CGFloat(midRatio)),
-                            .init(color: bgSecondaryColor, location: 1.0)
-                        ],
-                        center: .center,
-                        startRadius: holeDiameter * 0.48,
-                        endRadius: diameterPoints * 0.50
-                    )
-                )
-        case .linearGradient:
-            let midColor = Self.blendColors(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
-            Circle()
-                .fill(
-                    LinearGradient(
-                        stops: [
-                            .init(color: bgPrimaryColor, location: 0.0),
-                            .init(color: midColor, location: CGFloat(midRatio)),
-                            .init(color: bgSecondaryColor, location: 1.0)
-                        ],
-                        startPoint: UnitPoint(x: 0.5 - 0.5 * cos(ang.radians), y: 0.5 - 0.5 * sin(ang.radians)),
-                        endPoint: UnitPoint(x: 0.5 + 0.5 * cos(ang.radians), y: 0.5 + 0.5 * sin(ang.radians))
-                    )
-                )
-        case .angularGradient:
-            Circle()
-                .fill(
-                    AngularGradient(
-                        colors: [bgPrimaryColor, bgSecondaryColor, bgPrimaryColor],
-                        center: .center,
-                        angle: ang
-                    )
-                )
-            case .gpuKaleidoscope, .tinyPlanetGlobe:
-                Circle().fill(bgPrimaryColor)
-            }
+            artworkLayerStack.drawingGroup()
         }
     }
 
-    /// The panorama wrapped into the disc (`PlanetProjection`), at the canvas's pixel
-    /// size for export and about twice it on screen; grey until a photo is chosen.
-    @ViewBuilder
-    var planetBackground: some View {
-        let pixels = Int(isExportMode ? diameterPoints : min(1_400, diameterPoints * 2))
-        if let planetSource, let image = PlanetProjection.render(
-            planetSource, settings: planet, pixels: pixels, hubRatio: innerMM / outerMM) {
-            Image(decorative: LabelGeometry.applyAdjustments(to: image, bgAdjustments), scale: 1.0)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFill()
-        } else {
-            Circle().fill(Color(red: 0.80, green: 0.82, blue: 0.85))
+    var artworkLayerStack: some View {
+        ZStack {
+            ForEach(vectorShapes) { shape in
+                renderVectorShapeView(shape)
+            }
+            if freehandDraftPoints.count >= 2 {
+                renderVectorShapeView(VectorShapeLayer(
+                    name: "Draft", kind: .smoothBezier, points: freehandDraftPoints,
+                    strokeWidthPoints: 2.2, isClosed: false,
+                    strokeColor: RGBAColor(r: 0.25, g: 0.92, b: 1.0, a: 0.95)
+                ))
+            }
+            ForEach(textElements) { item in
+                if !item.text.isEmpty {
+                    renderTextElementView(item)
+                }
+            }
         }
+        .frame(width: diameterPoints, height: diameterPoints)
     }
 
     var alignmentGridOverlay: some View {

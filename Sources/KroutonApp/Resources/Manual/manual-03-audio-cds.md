@@ -38,6 +38,8 @@ The montage header shows the tempo of both tracks and the difference between the
 
 CD-Text holds the disc title and artist and each track's title and artist. The format is old: it only stores Latin-1 characters (ISO-8859-1), at most about 60 characters per field, in no more than 255 small packs for the whole disc. The CD-Text counter warns you before you run out, and characters outside Latin-1 are flagged.
 
+Tracks without tags get their file name as a title. **Tidy Titles** (next to **Write CD-TEXT**) turns those into titles: it drops track numbers ("01 - ", "02. ") and underscores, and when every file name starts with the same artist ("Artist - Song") it moves that into an empty album artist, and a shared album name into an empty album title. Titles you typed and titles from tags are left alone. With Apple Intelligence on (Settings › Labels & Printers), titles written all in lowercase also get capitals, on your Mac; a suggestion that would add, drop or change a word is ignored. **Edit › Undo** puts the old titles back.
+
 **ISRC** codes identify recordings (ISO 3901). **Auto-ISRC…** numbers a run of tracks for you from a prefix. **UPC/EAN** is the disc's barcode number, 12 or 13 digits.
 
 Check the result with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U). It shows the track table with every index position and the CD-Text that will be written.
