@@ -16,7 +16,6 @@ public struct KroutonStatusIntent: AppIntent {
     // periphery:ignore - read by the system (Shortcuts and Spotlight).
     public static let description = IntentDescription("Says what Krouton is burning, copying, rescuing or downloading, and how far along it is.")
 
-    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public init() {}
 
     // periphery:ignore - public for the Xcode project's app target, which registers the intents.
@@ -43,7 +42,6 @@ public struct KroutonEjectIntent: AppIntent {
     // periphery:ignore - read by the system (Shortcuts and Spotlight).
     public static let description = IntentDescription("Ejects the disc from the drive Krouton has selected. It won't eject while a burn or a disc rescue is running.")
 
-    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public init() {}
 
     // periphery:ignore - public for the Xcode project's app target, which registers the intents.
@@ -73,7 +71,6 @@ public struct KroutonOpenIntent: AppIntent {
     // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public static let openAppWhenRun = true
 
-    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public init() {}
 
     // periphery:ignore - public for the Xcode project's app target, which registers the intents.
