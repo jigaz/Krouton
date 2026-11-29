@@ -76,6 +76,25 @@ CONCURRENT = re.compile(r"Task\.detached|@MainActor|nonisolated|\bactor\b|Mutex|
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
+def changed_lines(diff):
+    """The new-file line numbers a diff adds, and those just after each line it removes."""
+    added, near, new_line = set(), set(), None
+    for row in diff.splitlines():
+        header = HUNK.match(row)
+        if header:
+            new_line = int(header.group(1))
+        elif new_line is None or row.startswith(("+++", "---", "\\")):
+            continue
+        elif row.startswith("+"):
+            added.add(new_line)
+            new_line += 1
+        elif row.startswith("-"):
+            near.add(new_line)
+        else:
+            new_line += 1
+    return added | near
+
+
 def marked_file(after, diff):
     """The file after the change, numbered, with each line the change adds marked + and each
     line it removes shown, unnumbered, as -, where it was. One copy of every line: given the
@@ -140,11 +159,12 @@ def reviewable(path, diff):
 def review(path, after, diff):
     """The general review of one file, then the concurrency pass when the file needs one."""
     message = user_message(path, after, diff)
-    general = ask(message)
-    if not CONCURRENT.search(after or diff):
-        return general
-    concurrency = ask(message + "\n" + focus())
-    return merged(general, concurrency)
+    answers = [ask(message)]
+    if CONCURRENT.search(after or diff):
+        answers.append(ask(message + "\n" + focus()))
+    if after is None:
+        return merged(*answers)  # diff only: its line numbers can't be checked against the file
+    return merged(*(near_the_change(answer, diff) for answer in answers))
 
 
 def merged(*answers):
@@ -179,15 +199,39 @@ def ask(message):
     return without_compile_claims(answer)
 
 
-PROBLEM_LINE = re.compile(r"(?im)^\s*[-*]?\s*\**line\s+(\d+)")
+PROBLEM_LINE = re.compile(r"(?im)^\s*[-*]?\s*\**line\s+(\d+)(?:\s*[-\u2010-\u2013]\s*(\d+))?")
+NEAR_A_CHANGE = 3
 COMPILE_CLAIM = re.compile(r"(?i)compil\w*\W{1,3}(time\W)?(\w+\W){0,3}(error|conflict)|duplicate (definition|declaration|symbol)|redeclar|does(n't| not) compile|won't compile|fails? to compile")
 
 
 def problems(answer):
     """The answer's problem lines as [(line number, text)]."""
+    return [(first, text) for first, _, text in problem_spans(answer)]
+
+
+def problem_spans(answer):
+    """The answer's problems as [(first line, last line, text)]; "line 115-119" spans five."""
     marks = list(PROBLEM_LINE.finditer(answer))
-    return [(int(m.group(1)), answer[m.start():marks[i + 1].start() if i + 1 < len(marks) else len(answer)].strip())
-            for i, m in enumerate(marks)]
+    spans = []
+    for i, m in enumerate(marks):
+        first = int(m.group(1))
+        last = max(first, int(m.group(2))) if m.group(2) else first
+        spans.append((first, last, answer[m.start():marks[i + 1].start() if i + 1 < len(marks) else len(answer)].strip()))
+    return spans
+
+
+def near_the_change(answer, diff):
+    """Drops problems more than a few lines from any line the change adds or removes: the model
+    is asked about the change, and its comments on untouched code are almost all mistaken."""
+    changed = changed_lines(diff)
+    spans = problem_spans(answer)
+    if not spans or not changed:
+        return answer
+    kept = [text for first, last, text in spans
+            if any(first - NEAR_A_CHANGE <= n <= last + NEAR_A_CHANGE for n in changed)]
+    if len(kept) == len(spans):
+        return answer
+    return "\n".join(kept) if kept else "No problems found."
 
 
 def without_compile_claims(answer):
