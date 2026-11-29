@@ -145,16 +145,16 @@ extension DiscLabelWorkspaceView {
                 .font(.caption2.bold())
                 .foregroundStyle(.secondary)
             HStack(spacing: 5) {
-                planetPresetButton("Little Planet") {
+                planetPresetButton(KroutonL10n.tr("Little Planet")) {
                     $0.projection = .stereographic; $0.orientation = .planet; $0.horizonRadius = 0.42; $0.twistDegrees = 0
                 }
-                planetPresetButton("Rabbit Hole") {
+                planetPresetButton(KroutonL10n.tr("Rabbit Hole")) {
                     $0.projection = .stereographic; $0.orientation = .tunnel; $0.horizonRadius = 0.5; $0.twistDegrees = 0
                 }
-                planetPresetButton("Polar") {
+                planetPresetButton(KroutonL10n.tr("Polar")) {
                     $0.projection = .polar; $0.orientation = .planet; $0.horizonRadius = 0.5; $0.groundCurve = 1; $0.twistDegrees = 0
                 }
-                planetPresetButton("Swirl") {
+                planetPresetButton(KroutonL10n.tr("Swirl")) {
                     $0.projection = .stereographic; $0.orientation = .planet; $0.horizonRadius = 0.45; $0.twistDegrees = 120
                 }
             }
@@ -162,7 +162,7 @@ extension DiscLabelWorkspaceView {
     }
 
     private func planetPresetButton(_ title: String, _ apply: @escaping (inout PlanetSettings) -> Void) -> some View {
-        Button(title) { apply(&store.labelPlanet) }
+        Button(verbatim: title) { apply(&store.labelPlanet) }
             .font(.system(size: 10, weight: .semibold))
             .buttonStyle(.bordered)
             .controlSize(.mini)

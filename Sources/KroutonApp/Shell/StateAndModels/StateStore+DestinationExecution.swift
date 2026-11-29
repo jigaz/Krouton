@@ -111,15 +111,15 @@ extension StateStore {
         defer { if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) } }
         let drvName = primarySelectedDrive?.displayName ?? "Optical Drive"
         NotificationPoster.shared.dispatchEvent(
-            id: "start", title: "Optical Mastering Started", subtitle: "\(target.kind.title) • \(discVolumeTitle)",
+            id: "start", title: KroutonL10n.tr("Optical Mastering Started"), subtitle: "\(target.kind.title) • \(discVolumeTitle)",
             driveName: drvName, store: self
         )
         defer {
             let rep = driveController.completionReport
             let ok = rep?.isSuccess ?? true
             NotificationPoster.shared.dispatchEvent(
-                id: ok ? "done" : "err", title: rep?.title ?? "Mastering Task Complete",
-                subtitle: rep?.summary ?? "\(target.kind.title) finished for \(discVolumeTitle)",
+                id: ok ? "done" : "err", title: rep?.title ?? KroutonL10n.tr("Mastering Task Complete"),
+                subtitle: rep?.summary ?? String(format: KroutonL10n.tr("%@ finished for %@"), target.kind.title, discVolumeTitle),
                 resultLine: ok ? rep?.resultLine : nil, driveName: drvName, store: self
             )
         }

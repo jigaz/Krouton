@@ -186,6 +186,7 @@ public actor BurnPowerAndBandwidthArbiter {
     }
 
     /// Records a buffer reading.
+    // periphery:ignore - the arbiter's input for drive buffer readings; nothing feeds them yet (krouton-verify drives `BusArbitrationState` directly).
     public func record(_ sample: DriveBufferSample) {
         state.record(sample, at: now)
         grantDue()

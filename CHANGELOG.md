@@ -67,6 +67,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: in a multi-disc set, the "Insert the Next Blank" notification between Auto-Load copies names the disc just burned ("Album (Disc 2)"), not the whole set.
 - Krouton Server: a second connection of the same Mac that resumes an upload another connection still holds (the app reconnected before the server noticed the drop) takes it over: the old connection's files are closed once the extent it is writing is durable, everything it sends afterwards is refused ("This upload continued on a newer connection"), and the new one resumes from the verified extents. Before, both could write the staging files at once, and a different manifest from the new one discarded them under the old one. Another Mac still can't touch the job. (#23)
 - App: a Krouton Server card refuses a deck that needs several discs before it builds or sends anything ("This set needs 3 discs. Krouton Server cards burn one disc each; …"). Before, it sent the whole deck as one disc. (#31)
 - App: an empty deck shows an accent outline while files are dragged over it; it was told, but never showed it.

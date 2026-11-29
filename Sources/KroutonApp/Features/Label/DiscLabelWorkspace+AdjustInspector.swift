@@ -127,7 +127,7 @@ extension DiscLabelWorkspaceView {
                     .font(.caption2.bold())
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(valueText) {
+                Button(verbatim: valueText) {
                     value.wrappedValue = defaultValue
                 }
                 .buttonStyle(.plain)

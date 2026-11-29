@@ -17,12 +17,12 @@ struct NotificationSoundControlView: View {
             Menu {
                 Section(KroutonL10n.tr("Krouton Synth")) {
                     ForEach(NotificationSound.voices) { voice in
-                        Button { choose(voice.id) } label: { Label(voice.name, systemImage: voice.symbol) }
+                        Button { choose(voice.id) } label: { Label(verbatim: voice.name, systemImage: voice.symbol) }
                     }
                 }
                 Section(KroutonL10n.tr("System Sounds")) {
                     ForEach(NotificationSound.systemSounds, id: \.self) { name in
-                        Button(name) { choose("system:" + name) }
+                        Button(verbatim: name) { choose("system:" + name) }
                     }
                 }
             } label: {

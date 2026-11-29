@@ -14,13 +14,18 @@ last. KroutonL10n.tr with interpolation can never match a key and is skipped. CI
 app with `-emit-localized-strings` and passes the result to --compiler-strings, so a wrong
 guess fails the build instead of leaving a label in English.
 
---check also fails on a Text whose first argument is a String the catalog never sees, such as
-Text(drive.name) or Text(cond ? "A" : name): SwiftUI shows a String as it is, so a sentence
-there stays in English. Write Text(verbatim: x) for data (names, paths, numbers, text the user
-typed) and for text already localized; use a literal, KroutonL10n.tr("…") or a
-LocalizedStringResource for interface text. A variable declared as LocalizedStringKey,
-LocalizedStringResource or AttributedString passes. When the script can't see that a value is
-localized, end the line with the comment `// extract-strings: localized` (the escape hatch).
+--check also fails on a Text, Label, Button or Picker whose first argument is a String the
+catalog never sees, such as Text(drive.name), Label(title, systemImage: "disc") or
+Button(cond ? "A" : name) { … }: SwiftUI shows a String as it is, so a sentence there stays in
+English. Write Text(verbatim: x) for data (names, paths, numbers, text the user typed) and for
+text already localized, and for Label and Button the app's Label(verbatim: x, systemImage:)
+and Button(verbatim: x) { … } (Shell/Services/KroutonL10n.swift); a Picker takes
+Text(verbatim: x) as its label (Picker(selection:) { … } label: { Text(verbatim: x) }).
+Use a literal, KroutonL10n.tr("…") or a LocalizedStringResource for interface text. A
+variable declared as LocalizedStringKey, LocalizedStringResource or AttributedString passes,
+and so does a labelled first argument (Button(action:), Picker(selection:), Label(title:)).
+When the script can't see that a value is localized, end the line with the comment
+`// extract-strings: localized` (the escape hatch).
 
   python3 Scripts/extract-strings.py           # add new strings to the catalog
   python3 Scripts/extract-strings.py --check   # fail if the catalog is missing any (CI)
@@ -360,7 +365,7 @@ LOCALIZED_CALLS = re.compile(
     r"^(?:KroutonL10n\.tr|String\(localized:|String\(format:\s*(?:KroutonL10n\.tr|String\(localized:)|"
     r"LocalizedStringKey|LocalizedStringResource|AttributedString\(localized:)")
 ESCAPE_HATCH = "// extract-strings: localized"
-TEXT_CALL = re.compile(r"(?<![\w.])Text\(")
+TEXT_CALL = re.compile(r"(?<![\w.])(Text|Label|Button|Picker)\(")
 
 
 def first_argument_end(text, i):
@@ -442,7 +447,8 @@ def is_localized_value(expr, local, package):
 
 
 def unlocalized_text_calls():
-    """Text(x) where x is a String the catalog never sees. Accepted: Text(verbatim:), a literal
+    """Text(x), Label(x, …), Button(x, …) and Picker(x, …) where x is a String the catalog
+    never sees. Accepted: a labelled first argument (Text(verbatim:), Button(action:)), a literal
     (or a ternary of literals), KroutonL10n.tr and other localized calls (or a ternary of
     them), Text(value, format:) and Text(date, style:), values declared as LocalizedStringKey,
     LocalizedStringResource or AttributedString, and lines ending in the escape hatch."""
@@ -460,7 +466,7 @@ def unlocalized_text_calls():
             if end is None:
                 continue
             argument = " ".join(text[match.end():end].split())
-            if not argument or argument.startswith("verbatim:"):
+            if not argument or re.match(r"\w+\s*:", argument):
                 continue
             if re.match(r",\s*(?:format|style):", text[end:end + 40]):
                 continue
@@ -470,7 +476,7 @@ def unlocalized_text_calls():
             if values and len(values) == 1 and is_localized_value(values[0], per_file.get(path, {}), package):
                 continue
             line = text.count("\n", 0, match.start()) + 1
-            hits.append(f"{path.relative_to(ROOT).as_posix()}:{line}: Text({argument[:70]})")
+            hits.append(f"{path.relative_to(ROOT).as_posix()}:{line}: {match.group(1)}({argument[:70]})")
     return hits
 
 
@@ -534,11 +540,12 @@ def main():
             sys.exit(1)
         unlocalized = unlocalized_text_calls()
         if unlocalized:
-            print(f"{len(unlocalized)} Text calls show a String the catalog never sees:")
+            print(f"{len(unlocalized)} Text, Label, Button or Picker calls show a String the catalog never sees:")
             for where in unlocalized:
                 print(f"  {where}")
-            print("Use Text(verbatim: …) for data and text already localized, and a literal or "
-                  'KroutonL10n.tr("…") for interface text. See the top of Scripts/extract-strings.py.')
+            print("Use Text(verbatim: …), Label(verbatim: …, systemImage:) or Button(verbatim: …) for data and "
+                  'text already localized, and a literal or KroutonL10n.tr("…") for interface text. '
+                  "See the top of Scripts/extract-strings.py.")
             sys.exit(1)
         print(f"Localizable.xcstrings has all {len(found)} interface strings")
         if "--compiler-strings" in sys.argv:

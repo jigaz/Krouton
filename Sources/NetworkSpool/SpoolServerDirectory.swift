@@ -219,8 +219,6 @@ public struct SpoolExportedArtifact: Sendable {
     public let defaultFilename: String
     /// The file's text.
     public let contentText: String
-    /// The text as UTF-8.
-    public var data: Data { Data(contentText.utf8) }
 
     public init(defaultFilename: String, contentText: String) {
         self.defaultFilename = defaultFilename

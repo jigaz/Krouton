@@ -14,13 +14,16 @@ struct MasteringReportSheet: View {
     let onDismiss: () -> Void
 
     var body: some View {
+        // The drive, media and speed texts come from the drive (DriveKit) and RescueKit and stay
+        // as they are (open question #13); the labels and the sentences around them are translated.
         let rows: [(String, String)] = [
-            ("Optical Drive & Firmware", "\(report.driveModel) (FW \(report.firmwareRevision))"),
-            ("Media Format & Volume", "\(report.mediaFormattedName) • \(report.volumeName)"),
-            ("Sectors & Data Written", "\(report.sectorsWrittenLBA) LBA (\(ByteCountFormatter.string(fromByteCount: report.bytesWritten, countStyle: .file)))"),
-            ("Transfer Rate (Avg / Peak)", "\(report.averageSpeedText) • Peak \(report.peakSpeedText)"),
-            ("Time Taken", report.elapsedDurationText),
-            ("Archival Quality Grade", RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA).summaryLine)
+            (KroutonL10n.tr("Optical Drive & Firmware"), String(format: KroutonL10n.tr("%@ (FW %@)"), report.driveModel, report.firmwareRevision)),
+            (KroutonL10n.tr("Media Format & Volume"), "\(report.mediaFormattedName) • \(report.volumeName)"),
+            (KroutonL10n.tr("Sectors & Data Written"), String(format: KroutonL10n.tr("%lld LBA (%@)"), Int64(report.sectorsWrittenLBA),
+                                                              ByteCountFormatter.string(fromByteCount: report.bytesWritten, countStyle: .file))),
+            (KroutonL10n.tr("Transfer Rate (Avg / Peak)"), String(format: KroutonL10n.tr("%@ • Peak %@"), report.averageSpeedText, report.peakSpeedText)),
+            (KroutonL10n.tr("Time Taken"), report.elapsedDurationText),
+            (KroutonL10n.tr("Archival Quality Grade"), RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA).summaryLine)
         ]
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
@@ -41,7 +44,7 @@ struct MasteringReportSheet: View {
                     }
                 }
             }.padding(14).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 10))
-            Label(report.diagnosticAdvice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(.secondary)
+            Label(verbatim: report.diagnosticAdvice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(.secondary)
             Spacer()
             HStack {
                 let cert = RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)

@@ -11,12 +11,14 @@ public struct KroutonAppIntentsPackage: AppIntentsPackage {}
 
 /// "What is Krouton doing?" Answers with each running task and its progress.
 public struct KroutonStatusIntent: AppIntent {
+    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public static let title = LocalizedStringResource("Get Krouton's Status")
     // periphery:ignore - read by the system (Shortcuts and Spotlight).
     public static let description = IntentDescription("Says what Krouton is burning, copying, rescuing or downloading, and how far along it is.")
 
     public init() {}
 
+    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let manager = WindowRouter.shared
@@ -35,12 +37,14 @@ public struct KroutonStatusIntent: AppIntent {
 
 /// Ejects the disc from the selected drive, or the first one. Refused mid-burn and mid-rescue.
 public struct KroutonEjectIntent: AppIntent {
+    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public static let title = LocalizedStringResource("Eject the Disc")
     // periphery:ignore - read by the system (Shortcuts and Spotlight).
     public static let description = IntentDescription("Ejects the disc from the drive Krouton has selected. It won't eject while a burn or a disc rescue is running.")
 
     public init() {}
 
+    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         let drives = WindowRouter.shared.driveController
@@ -60,13 +64,16 @@ public struct KroutonEjectIntent: AppIntent {
 
 /// Brings Krouton forward with its window open, for "show the burn".
 public struct KroutonOpenIntent: AppIntent {
+    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public static let title = LocalizedStringResource("Show Krouton")
     // periphery:ignore - read by the system (Shortcuts and Spotlight).
     public static let description = IntentDescription("Opens Krouton's window.")
+    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public static let openAppWhenRun = true
 
     public init() {}
 
+    // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     @MainActor
     public func perform() async throws -> some IntentResult {
         OSDesktopBridge.bringKroutonForward()

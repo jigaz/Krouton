@@ -88,7 +88,7 @@ struct HybridLBAMapPopoverView: View {
             if !plan.warnings.isEmpty {
                 Divider()
                 ForEach(plan.warnings, id: \.self) { warn in
-                    Label(warn, systemImage: "exclamationmark.triangle.fill")
+                    Label(verbatim: warn, systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.yellow)
                 }
@@ -107,23 +107,23 @@ struct AudioCuePopoverView: View {
     private func describeIssue(_ issue: AudioProjectIssue) -> String {
         switch issue {
         case .noTracks:
-            return "No tracks in project."
+            return KroutonL10n.tr("No tracks in project.")
         case .tooManyTracks(let count):
-            return "Red Book maximum is 99 tracks (found \(count))."
+            return String(format: KroutonL10n.tr("Red Book maximum is 99 tracks (found %lld)."), count)
         case .tooManyTracksOnDisc(let discNumber, let count):
-            return "Disc \(discNumber) exceeds the 99-track Red Book limit (\(count) tracks)."
+            return String(format: KroutonL10n.tr("Disc %lld exceeds the 99-track Red Book limit (%lld tracks)."), discNumber, count)
         case .notAnalyzed:
-            return "Analyzing track durations and peaks…"
+            return KroutonL10n.tr("Analyzing track durations and peaks…")
         case .trackTooShort(_, let frames):
-            return "Track is shorter than the 4-second Red Book minimum (\(frames) frames)."
+            return String(format: KroutonL10n.tr("Track is shorter than the 4-second Red Book minimum (%lld frames)."), frames)
         case .trackExceedsDiscCapacity(_, let frames, let capacity):
-            return "Single track (\(frames) frames) exceeds single disc capacity (\(capacity) frames)."
+            return String(format: KroutonL10n.tr("Single track (%lld frames) exceeds single disc capacity (%lld frames)."), frames, capacity)
         case .overlapTrimmed(_, let requested, let used):
-            return "Crossfade trimmed from \(requested)f to \(used)f (max 50% of track length)."
+            return String(format: KroutonL10n.tr("Crossfade trimmed from %lldf to %lldf (max 50%% of track length)."), requested, used)
         case .automaticBreakSplitsContinuousRun(let discNumber, _):
-            return "Automatic break before Disc \(discNumber) splits a gapless or crossfaded run."
+            return String(format: KroutonL10n.tr("Automatic break before Disc %lld splits a gapless or crossfaded run."), discNumber)
         case .exceedsCapacity(let frames, let capacity):
-            return "Total length (\(frames) frames) exceeds disc capacity (\(capacity) frames)."
+            return String(format: KroutonL10n.tr("Total length (%lld frames) exceeds disc capacity (%lld frames)."), frames, capacity)
         }
     }
 
@@ -167,7 +167,7 @@ struct AudioCuePopoverView: View {
             if !issues.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
-                        Label(describeIssue(issue), systemImage: "exclamationmark.triangle.fill")
+                        Label(verbatim: describeIssue(issue), systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 9.5, design: .monospaced))
                             .foregroundStyle(.orange)
                     }

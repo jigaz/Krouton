@@ -133,6 +133,20 @@ extension DiscLabelWorkspaceView {
 
     // MARK: - Select Tool and Layer List
 
+    /// The background's name on the Background button; the raw values are saved, so they stay English.
+    func backgroundStyleTitle(_ style: VectorBackgroundStyle) -> String {
+        switch style {
+        case .templateDefault: return KroutonL10n.tr("Template Default")
+        case .solidColor: return KroutonL10n.tr("Solid Color")
+        case .linearGradient: return KroutonL10n.tr("Linear Gradient")
+        case .radialGradient: return KroutonL10n.tr("Radial Gradient")
+        case .angularGradient: return KroutonL10n.tr("Angular Sweep")
+        case .gpuKaleidoscope: return KroutonL10n.tr("GPU Kaleidoscope")
+        case .tinyPlanetGlobe: return KroutonL10n.tr("360° Tiny Planet")
+        case .coverArtwork: return KroutonL10n.tr("Cover Artwork")
+        }
+    }
+
     func selectOverviewInspector() -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Canvas Layers Overview", systemImage: "cursorarrow")
@@ -143,7 +157,7 @@ extension DiscLabelWorkspaceView {
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(store.labelBackgroundStyle.rawValue) {
+                Button(verbatim: backgroundStyleTitle(store.labelBackgroundStyle)) {
                     activeTool = .background
                 }
                 .buttonStyle(.bordered)

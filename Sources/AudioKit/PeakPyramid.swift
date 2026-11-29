@@ -71,6 +71,7 @@ public struct PeakPyramid: Sendable {
     }
 
     /// Returns `columns` (min, max) pairs covering `frames` (Red Book frames).
+    // periphery:ignore - the waveform's column query; used by tests.
     public func columns(for frames: Range<Int>, columns: Int) -> [(min: Float, max: Float)] {
         guard columns > 0, !frames.isEmpty, let finest = levels.first, !finest.minima.isEmpty else { return [] }
         let framesPerColumn = max(1, frames.count / columns)

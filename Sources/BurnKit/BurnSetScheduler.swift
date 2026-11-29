@@ -52,6 +52,7 @@ public protocol OpticalDrive: Sendable {
     /// Identifies the drive across reconnections.
     var id: DriveID { get }
     /// The drive's name, for prompts.
+    // periphery:ignore - part of the drive protocol; the scripted drive in krouton-verify implements it.
     var displayName: String { get }
     /// The drive's top write speed; faster drives are asked for discs first.
     var maxWriteSpeedX: Double { get }

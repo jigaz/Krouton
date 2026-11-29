@@ -113,9 +113,6 @@ enum Defaults {
     static func setLocally(_ value: Any?, for key: DefaultsKey) {
         PreferenceStorage.standard.setLocally(value, for: key)
     }
-    static func object(for key: DefaultsKey) -> Any? {
-        PreferenceStorage.standard.object(for: key)
-    }
     static func has(_ key: DefaultsKey) -> Bool {
         PreferenceStorage.standard.has(key)
     }

@@ -124,7 +124,7 @@ struct TutorialOverlayView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: 8) {
-                        Label(step.shortcutHint, systemImage: "command")
+                        Label(verbatim: step.shortcutHint, systemImage: "command")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3.5)
@@ -137,7 +137,7 @@ struct TutorialOverlayView: View {
                             Button {
                                 tutorialController.performLiveStepAction(store: store, driveController: driveController)
                             } label: {
-                                Label(actionTitle, systemImage: "sparkles")
+                                Label(verbatim: actionTitle, systemImage: "sparkles")
                                     .font(.system(size: 10.5, weight: .bold))
                             }
                             .buttonStyle(.borderedProminent)

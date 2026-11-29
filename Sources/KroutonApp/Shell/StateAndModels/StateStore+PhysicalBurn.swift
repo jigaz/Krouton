@@ -115,7 +115,8 @@ extension StateStore {
         guard case .waitForNextBlank(let completedCopy, let totalCopies) = step else { return }
         keepForNextCopy = prepared.temporaryFolder != nil
         let driveKey = target.targetDriveID.isEmpty ? (driveController.selectedDrive?.id ?? "") : target.targetDriveID
-        notifyInsertNextBlank(driveName: driveController.availableDrives.first { $0.id == driveKey }?.displayName ?? "Optical Drive")
+        notifyInsertNextBlank(discTitle: disc.volumeLabel,
+                              driveName: driveController.availableDrives.first { $0.id == driveKey }?.displayName ?? "Optical Drive")
         let cardID = target.id
         driveController.startBatchAutoLoadMonitor(
             for: driveKey,
@@ -252,11 +253,12 @@ extension StateStore {
         return prepared
     }
 
-    /// Auto-Load has ejected a finished copy and waits for the next blank.
-    private func notifyInsertNextBlank(driveName: String) {
+    /// Auto-Load has ejected a finished copy and waits for the next blank. `discTitle` is that
+    /// disc's own label: in a multi-disc set, "Album (Disc 2)" rather than the set's title.
+    private func notifyInsertNextBlank(discTitle: String, driveName: String) {
         NotificationPoster.shared.dispatchEvent(
-            id: "swap", title: "Insert the Next Blank",
-            subtitle: "\(discVolumeTitle) finished; the next copy starts when a blank goes in.",
+            id: "swap", title: KroutonL10n.tr("Insert the Next Blank"),
+            subtitle: String(format: KroutonL10n.tr("%@ finished; the next copy starts when a blank goes in."), discTitle),
             driveName: driveName, store: self)
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Check value: `checksum(of: Array("123456789".utf8)) == 0xCBF43926`.
 enum CRC32 {
     /// The value to start from.
+    // periphery:ignore - used by tests, which feed bytes through `update` themselves.
     static let initialValue: UInt32 = 0xFFFF_FFFF
 
     static let table: [UInt32] = (0..<256).map { index -> UInt32 in
@@ -23,6 +24,7 @@ enum CRC32 {
     }
 
     /// The finished CRC-32 of `bytes`.
+    // periphery:ignore - the check value's reference; used by tests.
     static func checksum<Bytes: Sequence>(of bytes: Bytes) -> UInt32 where Bytes.Element == UInt8 {
         var crc = initialValue
         for byte in bytes { crc = update(crc, byte) }

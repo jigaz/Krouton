@@ -269,7 +269,7 @@ struct SettingsWindowView: View {
                                     .frame(minHeight: 320)
                             } else {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    Label(cat.title, systemImage: cat.sfSymbol)
+                                    Label(verbatim: cat.title, systemImage: cat.sfSymbol)
                                         .font(.title3.bold())
                                         .foregroundStyle(store.activeAccent)
                                     paneView(for: cat)

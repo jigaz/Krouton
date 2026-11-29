@@ -73,6 +73,7 @@ final class DriveHardwareWatcher {
     }
 
     /// Unregisters everything. Pending changes are dropped.
+    // periphery:ignore - the app watches for its whole run; used by tests.
     func stop() {
         if let session = diskSession {
             DASessionSetDispatchQueue(session, nil)

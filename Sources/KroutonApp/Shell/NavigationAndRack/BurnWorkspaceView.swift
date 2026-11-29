@@ -232,20 +232,22 @@ struct BurnWorkspaceView: View {
 
     func currentPreFlightSanityWarning(for spec: OpticalWorkflowSpec) -> String? {
         if (spec.filterGroup == .console || spec.id.hasPrefix("console-")), let drive = primarySelectedDrive, drive.isMediaPresent && drive.isMediaErasable {
-            return "Retro Console Pickup Warning: \(drive.displayName) has rewritable \(drive.mediaType) loaded (~20% reflectivity). Vintage PS1/PS2/GameCube/Dreamcast optical pickups require high-reflectivity write-once CD-R or DVD-R media at 4x–8x."
+            return String(format: KroutonL10n.tr("Retro Console Pickup Warning: %@ has rewritable %@ loaded (~20%% reflectivity). Vintage PS1/PS2/GameCube/Dreamcast optical pickups require high-reflectivity write-once CD-R or DVD-R media at 4x–8x."),
+                          drive.displayName, drive.mediaType)
         }
         if spec.id == "console-ps1" && !store.stagedFiles.isEmpty {
             let hasBin = store.stagedFiles.contains { $0.name.lowercased().hasSuffix(".bin") }
             let hasCue = store.stagedFiles.contains { $0.name.lowercased().hasSuffix(".cue") || $0.name.lowercased().hasSuffix(".ccd") }
             if hasBin && !hasCue {
-                return "Missing .CUE Descriptor: A raw .BIN track is staged without its companion .CUE sheet. Add the .CUE file to preserve Red Book audio tracks and 2-second pre-gap offsets."
+                return KroutonL10n.tr("Missing .CUE Descriptor: A raw .BIN track is staged without its companion .CUE sheet. Add the .CUE file to preserve Red Book audio tracks and 2-second pre-gap offsets.")
             }
         }
         if let hugeFile = store.stagedFiles.first(where: { $0.exceedsISO9660FourGiBLimit }) {
-            return "4 GiB File Limit Notice: '\(hugeFile.name)' is over 4 GiB, which ISO 9660 can't hold: Macs and recent PCs read it from the disc's UDF and HFS+ sides, older systems won't see it."
+            return String(format: KroutonL10n.tr("4 GiB File Limit Notice: '%@' is over 4 GiB, which ISO 9660 can't hold: Macs and recent PCs read it from the disc's UDF and HFS+ sides, older systems won't see it."), hugeFile.name)
         }
         if let longFile = store.stagedFiles.first(where: { $0.exceedsJoliet64CharLimit }) {
-            return "Joliet 64-Char Notice: '\(longFile.name)' is \(longFile.name.count) characters long. Full name is preserved on Mac (HFS+) and UDF, and safely truncated in legacy Windows Joliet tables."
+            return String(format: KroutonL10n.tr("Joliet 64-Char Notice: '%@' is %lld characters long. Full name is preserved on Mac (HFS+) and UDF, and safely truncated in legacy Windows Joliet tables."),
+                          longFile.name, Int64(longFile.name.count))
         }
         return nil
     }
