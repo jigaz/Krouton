@@ -186,6 +186,35 @@ extension StateStore {
         return task
     }
 
+    /// Stages files opened from Finder (a double-click, a drop on the Dock icon), as they are and
+    /// without the task's format check; a disc image opens Burn Disc Image. The files are read
+    /// off the main actor and land after any batch still being read, in the order given.
+    @discardableResult
+    func stageOpenedFiles(_ urls: [URL]) -> Task<Void, Never> {
+        let previous = stagingTask
+        let task = Task { @MainActor [weak self] in
+            if let previous { await previous.value }
+            let entries = await StateStore.inspectedOffMain(existing: urls)
+            guard let self else { return }
+            for entry in entries {
+                if Self.opensAsDiscImage(entry.url) {
+                    self.selectedCategory = .burn
+                    self.selectedTaskID = FormatID.imageBurn.rawValue
+                }
+                if !self.stagedFiles.contains(where: { $0.url.standardizedFileURL == entry.url.standardizedFileURL }) {
+                    self.stagedFiles.append(entry)
+                }
+            }
+        }
+        stagingTask = task
+        return task
+    }
+
+    /// Whether a file opened from Finder is a disc image, which opens Burn Disc Image.
+    nonisolated static func opensAsDiscImage(_ url: URL) -> Bool {
+        ["iso", "dmg", "cdr", "bin", "cue", "mds", "nrg"].contains(url.pathExtension.lowercased())
+    }
+
     private func applyStagedURLScan(_ scan: StagedURLScan, spec: OpticalWorkflowSpec, addedForTaskID taskID: String) {
         if !scan.rejectedNames.isEmpty {
             let joined = scan.rejectedNames.prefix(2).joined(separator: ", ")

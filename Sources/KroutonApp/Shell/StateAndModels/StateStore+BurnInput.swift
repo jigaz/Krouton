@@ -30,15 +30,15 @@ extension StateStore {
         switch format {
         case .mp3CD: input = try await carMP3Files(deck)
         case .mdiscVault where mdiscParityPercent > 0: input = try await filesWithParity(deck)
-        default: input = try asISONamedImage((deck, nil))
+        default: input = try await Self.asISONamedImage((deck, nil))
         }
         if activeBurnSupport == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
-            input = try withFinderLayout(input)
+            input = try await withFinderLayout(input)
         }
         if format == .dataUDFModern { input = try await asUDFImage(input, profile: .bluRay, label: label) }
         if format == .macos9HFS { input = try await asHFSImage(input, label: label) }
         if format == .dvdVideo {
-            guard let items = dvdVideoItems(input.files) else {
+            guard let items = await dvdVideoItems(input.files) else {
                 throw BurnInputError(message: "Add the folder that holds VIDEO_TS (or VIDEO_TS and AUDIO_TS themselves). Nothing was written.")
             }
             input = try await asUDFImage((items, input.folder), profile: .dvdVideo, label: label)
@@ -49,31 +49,39 @@ extension StateStore {
     // MARK: - Finder Layout, UDF 2.50 and Renamed Images
 
     /// A GameCube `.gcm` is a plain ISO image under another name; DiscRecording and Krouton
-    /// Server go by the name, so a clone named `.iso` is burned instead (instant on APFS).
-    private func asISONamedImage(
+    /// Server go by the name, so a clone named `.iso` is burned instead (instant on APFS; a
+    /// full copy elsewhere, so it runs off the main actor).
+    private nonisolated static func asISONamedImage(
         _ input: (files: [StagedFileEntry], folder: URL?)
-    ) throws -> (files: [StagedFileEntry], folder: URL?) {
+    ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         guard input.files.count == 1, let only = input.files.first, only.url.pathExtension.lowercased() == "gcm" else { return input }
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("KroutonGCM_\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let iso = folder.appendingPathComponent(only.url.deletingPathExtension().lastPathComponent).appendingPathExtension("iso")
-        try FileManager.default.copyItem(at: only.url, to: iso)
-        return ([DriveController.inspectFileOrFolder(url: iso)], folder)
+        let source = only.url
+        return try await Task.detached(priority: .userInitiated) { () throws -> (files: [StagedFileEntry], folder: URL?) in
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("KroutonGCM_\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let iso = folder.appendingPathComponent(source.deletingPathExtension().lastPathComponent).appendingPathExtension("iso")
+            try FileManager.default.copyItem(at: source, to: iso)
+            return ([DriveController.inspectFileOrFolder(url: iso)], folder)
+        }.value
     }
 
     /// Adds the `.DS_Store` that gives the disc's root window the Finder View tab's layout.
     private func withFinderLayout(
         _ input: (files: [StagedFileEntry], folder: URL?)
-    ) throws -> (files: [StagedFileEntry], folder: URL?) {
+    ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let folder = input.folder ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonLayout_\(UUID().uuidString)", isDirectory: true)
-        let layout = folder.appendingPathComponent("Layout", isDirectory: true)
-        try FileManager.default.createDirectory(at: layout, withIntermediateDirectories: true)
         let names = input.files.map(\.name).filter { !$0.hasPrefix(".") }.sorted()
-        let store = layout.appendingPathComponent(".DS_Store")
-        try finderLayoutBlueprint.serializeDSStore(itemNames: names).write(to: store, options: .atomic)
-        return (input.files.filter { $0.name != ".DS_Store" } + [DriveController.inspectFileOrFolder(url: store)], folder)
+        let dsStore = finderLayoutBlueprint.serializeDSStore(itemNames: names)
+        let entry = try await Task.detached(priority: .userInitiated) { () throws -> StagedFileEntry in
+            let layout = folder.appendingPathComponent("Layout", isDirectory: true)
+            try FileManager.default.createDirectory(at: layout, withIntermediateDirectories: true)
+            let store = layout.appendingPathComponent(".DS_Store")
+            try dsStore.write(to: store, options: .atomic)
+            return DriveController.inspectFileOrFolder(url: store)
+        }.value
+        return (input.files.filter { $0.name != ".DS_Store" } + [entry], folder)
     }
 
     /// Stages the files and writes them as a classic HFS volume in an Apple Partition Map
@@ -102,20 +110,20 @@ extension StateStore {
             throw error
         }
         try? FileManager.default.removeItem(at: tree)
-        return ([DriveController.inspectFileOrFolder(url: image)], folder)
+        let imageEntry = await Self.inspectedOffMain(image)
+        return ([imageEntry], folder)
     }
 
     /// The deck's items with VIDEO_TS at the top: a lone folder holding VIDEO_TS stands for its
     /// contents. Nil when there is no VIDEO_TS to put at the top.
-    func dvdVideoItems(_ files: [StagedFileEntry]) -> [StagedFileEntry]? {
+    /// The folder's contents are read off the main actor.
+    func dvdVideoItems(_ files: [StagedFileEntry]) async -> [StagedFileEntry]? {
         func hasVideoTS(_ entries: [StagedFileEntry]) -> Bool {
             entries.contains { $0.isDirectory && $0.name.uppercased() == "VIDEO_TS" }
         }
         if hasVideoTS(files) { return files }
         guard files.count == 1, let only = files.first, only.isDirectory else { return nil }
-        let children = ((try? FileManager.default.contentsOfDirectory(at: only.url, includingPropertiesForKeys: nil)) ?? [])
-            .filter { !$0.lastPathComponent.hasPrefix(".") }
-            .map { DriveController.inspectFileOrFolder(url: $0) }
+        let children = await Self.inspectedChildrenOffMain(of: only.url, visibleOnly: true)
         return hasVideoTS(children) ? children : nil
     }
 
@@ -152,7 +160,8 @@ extension StateStore {
             throw error
         }
         try? FileManager.default.removeItem(at: tree)
-        return ([DriveController.inspectFileOrFolder(url: image)], folder)
+        let imageEntry = await Self.inspectedOffMain(image)
+        return ([imageEntry], folder)
     }
 
     private func filesWithParity(_ deck: [StagedFileEntry]) async throws -> (files: [StagedFileEntry], folder: URL?) {
@@ -173,12 +182,8 @@ extension StateStore {
             try? FileManager.default.removeItem(at: folder)
             throw error
         }
-        return (Self.entries(in: tree), folder)
-    }
-
-    private static func entries(in tree: URL) -> [StagedFileEntry] {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: tree.path)) ?? []).sorted()
-        return names.map { DriveController.inspectFileOrFolder(url: tree.appendingPathComponent($0)) }
+        let entries = await Self.inspectedChildrenOffMain(of: tree)
+        return (entries, folder)
     }
 
     private func carMP3Files(_ deck: [StagedFileEntry]) async throws -> (files: [StagedFileEntry], folder: URL?) {
@@ -192,7 +197,8 @@ extension StateStore {
                     sources: sources, options: options, into: folder.appendingPathComponent("Disc", isDirectory: true),
                     ffmpeg: OpticalDiscVolumeScanner.locateFFmpeg())
             }.value
-            return (Self.entries(in: tree), folder)
+            let entries = await Self.inspectedChildrenOffMain(of: tree)
+            return (entries, folder)
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error

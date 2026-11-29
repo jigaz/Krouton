@@ -208,18 +208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        let store = WindowRouter.shared.store
-        for url in urls where FileManager.default.fileExists(atPath: url.path) {
-            let ext = url.pathExtension.lowercased()
-            if ["iso", "dmg", "cdr", "bin", "cue", "mds", "nrg"].contains(ext) {
-                store.selectedCategory = .burn
-                store.selectedTaskID = FormatID.imageBurn.rawValue
-            }
-            if !store.stagedFiles.contains(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
-                let entry = DriveController.inspectFileOrFolder(url: url)
-                store.stagedFiles.append(entry)
-            }
-        }
+        // The files are read off the main actor and land on the deck once read.
+        WindowRouter.shared.store.stageOpenedFiles(urls)
         WindowRouter.shared.openMainWindow()
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
