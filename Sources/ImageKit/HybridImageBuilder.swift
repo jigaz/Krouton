@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 // MARK: - Hybrid Image Builder
@@ -118,17 +117,10 @@ public enum HybridImageBuilder {
         return args
     }
 
-    /// Streams a file through SHA-256 in 1 MiB chunks. Memory use does not grow with file size.
+    /// Streams a file through SHA-256 in 4 MiB chunks through one reused buffer, without
+    /// filling the file cache (`StreamingFileIO`). Memory use does not grow with file size.
     public static func sha256(ofFileAt url: URL) throws -> (hex: String, byteCount: Int64) {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        var total: Int64 = 0
-        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
-            hasher.update(data: chunk)
-            total += Int64(chunk.count)
-        }
-        return (hasher.finalize().map { String(format: "%02x", $0) }.joined(), total)
+        try StreamingFileIO.sha256(ofFileAt: url)
     }
 
     /// Builds the image and blocks until `hdiutil` exits. Call it off the main actor.

@@ -127,7 +127,6 @@ extension DriveController {
         isExecutingQueue = true
         jobStartTime = Date()
         elapsedSeconds = 0
-        speedSamples = []
         peakSpeedX = 0.0
         averageSpeedX = 0.0
         activeJobProgress = 0.01
@@ -265,6 +264,8 @@ extension DriveController {
                 self?.pollActiveBurn()
             }
         }
+        // A quarter of the interval: the progress display can't tell, and macOS can batch wakeups.
+        burnMonitorTimer?.tolerance = 0.1
     }
 
     /// "Max" unless the label carries an explicit "(NNNN KB/s)" figure.
@@ -361,12 +362,6 @@ extension DriveController {
             activeJobPhase = Self.formatHumanBurnState(rawState, isErase: false)
         }
 
-        speedSamples.append(BurnTelemetrySample(
-            progressFraction: clampedPct,
-            speedMultiplierX: speedX,
-            spindleRPM: 0.0,
-            throughputKBs: reportedKBs
-        ))
         if speedX > 0 {
             session.speedSumX += speedX
             session.speedSampleCount += 1

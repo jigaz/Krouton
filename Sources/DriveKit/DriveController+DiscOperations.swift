@@ -154,7 +154,6 @@ extension DriveController {
         let abortToken = addAbortHandler { cancellation.cancel() }
         defer { removeAbortHandler(abortToken) }
         jobStartTime = Date()
-        speedSamples = []
         activeJobPhase = "Staging Hybrid Volume Tree..."
         activeJobProgress = 0.15
         activeJobDetail = "Preparing \(stagedFiles.count) items for \(volumeTitle)"

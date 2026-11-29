@@ -5,6 +5,7 @@ import CryptoKit
 import Foundation
 import IOKit
 import IOKit.storage
+import ImageKit
 import OpticalCore
 import SwiftUI
 
@@ -56,7 +57,7 @@ extension DriveController {
 
         do {
             if isBinToIso {
-                // Locate actual .bin if user clicked on .cue, then stream in bounded 1,024-sector chunks (~2.3 MB)
+                // Locate actual .bin if user clicked on .cue, then stream it in bounded 4 MiB chunks
                 let binURL: URL = lower.hasSuffix(".cue") ? parentDir.appendingPathComponent("\(baseName).bin") : sourceURL
                 let outISO = parentDir.appendingPathComponent("\(baseName)_Converted.iso")
                 let tempISO = parentDir.appendingPathComponent(".\(baseName)_Converted.\(UUID().uuidString.prefix(8)).tmp")
@@ -64,37 +65,21 @@ extension DriveController {
                 let rawByteCount = (attrs[.size] as? NSNumber)?.int64Value ?? 0
                 let rawSectorSize = 2352
 
-                FileManager.default.createFile(atPath: tempISO.path, contents: nil)
-                let inHandle = try FileHandle(forReadingFrom: binURL)
-                defer { try? inHandle.close() }
-                let outHandle = try FileHandle(forWritingTo: tempISO)
-                defer { try? outHandle.close() }
-
-                var writtenBytes: Int64 = 0
+                let writtenBytes: Int64
                 if rawByteCount >= Int64(rawSectorSize) && rawByteCount % Int64(rawSectorSize) == 0 {
-                    let chunkBytes = rawSectorSize * 1024
-                    while let chunk = try inHandle.read(upToCount: chunkBytes), !chunk.isEmpty {
-                        let sectorCount = chunk.count / rawSectorSize
-                        var outChunk = Data(capacity: sectorCount * 2048)
-                        for s in 0..<sectorCount {
-                            let base = s * rawSectorSize
-                            // Mode 1 payload is at +16 (after 12B sync + 4B header); Mode 2 Form 1 payload is at +24 (after +8B XA subheader)
-                            let modeByte = chunk[chunk.startIndex + base + 15]
-                            let payloadOffset = (modeByte == 2) ? 24 : 16
-                            let lowerBound = chunk.startIndex + base + payloadOffset
-                            outChunk.append(chunk[lowerBound..<(lowerBound + 2048)])
-                        }
-                        try outHandle.write(contentsOf: outChunk)
-                        writtenBytes += Int64(outChunk.count)
+                    // One pass through reused 4 MiB buffers, uncached and preallocated (StreamingFileIO).
+                    writtenBytes = try StreamingFileIO.transformSectors(
+                        from: binURL, to: tempISO, inputSectorSize: rawSectorSize, outputSectorSize: 2048
+                    ) { _, raw, user in
+                        // Mode 1 payload is at +16 (after 12B sync + 4B header); Mode 2 Form 1 payload is at +24 (after +8B XA subheader)
+                        let payloadOffset = raw[15] == 2 ? 24 : 16
+                        user.copyMemory(from: UnsafeRawBufferPointer(rebasing: raw[payloadOffset..<(payloadOffset + 2048)]))
                     }
                 } else {
-                    while let chunk = try inHandle.read(upToCount: 1_048_576), !chunk.isEmpty {
-                        try outHandle.write(contentsOf: chunk)
-                        writtenBytes += Int64(chunk.count)
-                    }
+                    // Already 2,048-byte sectors: clone it (instant on APFS), else copy.
+                    try StreamingFileIO.cloneOrCopy(from: binURL, to: tempISO)
+                    writtenBytes = rawByteCount
                 }
-                try outHandle.synchronize()
-                try outHandle.close()
                 if FileManager.default.fileExists(atPath: outISO.path) {
                     try FileManager.default.removeItem(at: outISO)
                 }
@@ -132,42 +117,21 @@ extension DriveController {
                     ])
                 }
 
-                FileManager.default.createFile(atPath: tempBIN.path, contents: nil)
-                let inHandle = try FileHandle(forReadingFrom: sourceURL)
-                defer { try? inHandle.close() }
-                let outHandle = try FileHandle(forWritingTo: tempBIN)
-                defer { try? outHandle.close() }
-
-                let syncPattern: [UInt8] = [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]
                 // EDC (4 bytes), 8 zero bytes and ECC (276 bytes) are left as zeros, not computed.
-                let zeroTrailer = Data(count: 288)
+                let syncPattern: [UInt8] = [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]
                 func toBCD(_ value: Int) -> UInt8 { UInt8(((value / 10) << 4) | (value % 10)) }
-
-                var sectorIndex = 0
-                let chunkBytes = 2048 * 1024
-                while let chunk = try inHandle.read(upToCount: chunkBytes), !chunk.isEmpty {
-                    let sectorsInChunk = (chunk.count + 2047) / 2048
-                    var binChunk = Data(capacity: sectorsInChunk * 2352)
-                    for s in 0..<sectorsInChunk {
-                        binChunk.append(contentsOf: syncPattern)
-                        let absFrames = sectorIndex + 150
-                        let mm = toBCD((absFrames / 75) / 60)
-                        let ss = toBCD((absFrames / 75) % 60)
-                        let ff = toBCD(absFrames % 75)
-                        binChunk.append(contentsOf: [mm, ss, ff, 0x01])
-                        let startByte = chunk.startIndex + s * 2048
-                        let endByte = min(chunk.endIndex, startByte + 2048)
-                        binChunk.append(chunk[startByte..<endByte])
-                        if endByte - startByte < 2048 {
-                            binChunk.append(Data(count: 2048 - (endByte - startByte)))
-                        }
-                        binChunk.append(zeroTrailer)
-                        sectorIndex += 1
-                    }
-                    try outHandle.write(contentsOf: binChunk)
+                _ = try StreamingFileIO.transformSectors(
+                    from: sourceURL, to: tempBIN, inputSectorSize: 2048, outputSectorSize: 2352
+                ) { sectorIndex, user, raw in
+                    let absFrames = sectorIndex + 150
+                    syncPattern.withUnsafeBytes { raw.copyMemory(from: $0) }
+                    raw[12] = toBCD((absFrames / 75) / 60)
+                    raw[13] = toBCD((absFrames / 75) % 60)
+                    raw[14] = toBCD(absFrames % 75)
+                    raw[15] = 0x01
+                    UnsafeMutableRawBufferPointer(rebasing: raw[16..<2064]).copyMemory(from: user)
+                    _ = UnsafeMutableRawBufferPointer(rebasing: raw[2064..<2352]).initializeMemory(as: UInt8.self, repeating: 0)
                 }
-                try outHandle.synchronize()
-                try outHandle.close()
                 if FileManager.default.fileExists(atPath: outBIN.path) {
                     try FileManager.default.removeItem(at: outBIN)
                 }

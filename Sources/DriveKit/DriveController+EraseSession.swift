@@ -109,7 +109,6 @@ extension DriveController {
         isExecutingQueue = true
         jobStartTime = Date()
         elapsedSeconds = 0
-        speedSamples = []
 
         let laserText = mType.contains("BD") ? "405 nm Violet (BD-RE)" : (mType.contains("DVD") ? "650 nm Red (DVD-RW)" : "780 nm IR (CD-RW)")
         let strategyText = fullErase ? "Full Zero CLV" : "Quick PMA/TOC Blank"
@@ -138,6 +137,8 @@ extension DriveController {
                 self?.pollActiveErase()
             }
         }
+        // A quarter of the interval: the progress display can't tell, and macOS can batch wakeups.
+        eraseMonitorTimer?.tolerance = 0.1
     }
 
     private func pollActiveErase() {

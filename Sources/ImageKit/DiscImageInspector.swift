@@ -23,6 +23,8 @@ public struct DiscImageInspectionReport: Sendable, Equatable {
 /// .iso, mount, and verify. The `hdiutil` calls run as a `Process` with an argument array and block
 /// until it exits.
 public enum DiscImageInspector {
+    static let hdiutilURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+
     /// Inspects any `.iso`, `.dmg`, `.cdr`, `.img`, `.bin`, or `.cue` file on disk using `DiscImageClassifier`.
     public static func inspectImageFile(at url: URL) -> DiscImageInspectionReport {
         let fm = FileManager.default
@@ -108,46 +110,29 @@ public enum DiscImageInspector {
         if fm.fileExists(atPath: outputISOURL.path) {
             try fm.removeItem(at: outputISOURL)
         }
-        fm.createFile(atPath: outputISOURL.path, contents: nil)
-
-        let inHandle = try FileHandle(forReadingFrom: binURL)
-        defer { try? inHandle.close() }
-        let outHandle = try FileHandle(forWritingTo: outputISOURL)
-        defer { try? outHandle.close() }
 
         let fileBytes = Int64((try? binURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         // A size that divides by 2352 isn't enough (one ISO in 147 has one): raw sectors start
         // with the CD-ROM sync pattern.
-        let head = try inHandle.read(upToCount: 12) ?? Data()
-        try inHandle.seek(toOffset: 0)
+        let head: Data = try {
+            let handle = try FileHandle(forReadingFrom: binURL)
+            defer { try? handle.close() }
+            return try handle.read(upToCount: 12) ?? Data()
+        }()
         let isRaw2352 = fileBytes > 0 && fileBytes % 2352 == 0 && [UInt8](head) == DiscImageClassifier.cdRomSyncPattern
-        let sectorStride = isRaw2352 ? 2352 : 2048
-        let batchSectors = 512
-        var writtenBytes: Int64 = 0
-
-        while true {
-            guard let chunk = try inHandle.read(upToCount: sectorStride * batchSectors), !chunk.isEmpty else { break }
-            if !isRaw2352 {
-                try outHandle.write(contentsOf: chunk)
-                writtenBytes += Int64(chunk.count)
-            } else {
-                var outBatch = Data()
-                outBatch.reserveCapacity((chunk.count / 2352) * 2048)
-                var offset = 0
-                while offset + 2352 <= chunk.count {
-                    let rawSec = chunk.subdata(in: offset..<(offset + 2352))
-                    if let iso2048 = DiscImageClassifier.extractISO2048SectorFromRaw2352(rawSec) {
-                        outBatch.append(iso2048)
-                    }
-                    offset += 2352
-                }
-                if !outBatch.isEmpty {
-                    try outHandle.write(contentsOf: outBatch)
-                    writtenBytes += Int64(outBatch.count)
-                }
-            }
+        guard isRaw2352 else {
+            // Already 2,048-byte sectors: an APFS clone takes no time and no space.
+            try StreamingFileIO.cloneOrCopy(from: binURL, to: outputISOURL)
+            return Int64((try? outputISOURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
-        return writtenBytes
+        return try StreamingFileIO.transformSectors(
+            from: binURL, to: outputISOURL, inputSectorSize: 2352, outputSectorSize: 2048
+        ) { _, raw, user in
+            // Mode 2 Form 1 keeps its 2,048 bytes after the 8-byte subheader (24); Mode 1 after the header (16).
+            let isMode2 = raw[15] == 0x02 && zip(raw[0..<12], DiscImageClassifier.cdRomSyncPattern).allSatisfy { $0 == $1 }
+            let start = isMode2 ? 24 : 16
+            user.copyMemory(from: UnsafeRawBufferPointer(rebasing: raw[start..<(start + 2048)]))
+        }
     }
 
     /// Converts `.dmg` -> `.iso` (via `hdiutil convert -format UDTO -ov` + `.cdr` rename) or `.iso`/`.cdr` -> `.dmg` (`UDZO`).
@@ -159,14 +144,10 @@ public enum DiscImageInspector {
         let targetExt = outputURL.pathExtension.lowercased()
         let formatArg = (targetExt == "iso" || targetExt == "cdr") ? "UDTO" : "UDZO"
 
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-        proc.arguments = ["convert", sourceURL.path, "-format", formatArg, "-ov", "-o", outputURL.path]
-        let errPipe = Pipe()
-        proc.standardOutput = FileHandle.nullDevice
-        proc.standardError = errPipe
-        try proc.run()
-        proc.waitUntilExit()
+        // stderr is drained while hdiutil runs (`runCapturing`), so a long error log can't stall it.
+        let run = try ImageToolProcess.runCapturing(
+            executableURL: hdiutilURL,
+            arguments: ["convert", sourceURL.path, "-format", formatArg, "-ov", "-o", outputURL.path])
 
         // hdiutil convert -format UDTO appends .cdr when target ends in .iso
         let cdrCandidate = URL(fileURLWithPath: outputURL.path + ".cdr")
@@ -174,11 +155,10 @@ public enum DiscImageInspector {
             try fm.moveItem(at: cdrCandidate, to: outputURL)
         }
 
-        guard proc.terminationStatus == 0, fm.fileExists(atPath: outputURL.path) else {
-            let msg = String(decoding: errPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            throw NSError(domain: "DiscImageInspector", code: Int(proc.terminationStatus), userInfo: [
-                NSLocalizedDescriptionKey: msg.isEmpty ? "hdiutil convert failed (\(proc.terminationStatus))" : msg
+        guard run.status == 0, fm.fileExists(atPath: outputURL.path) else {
+            let msg = run.errorText
+            throw NSError(domain: "DiscImageInspector", code: Int(run.status), userInfo: [
+                NSLocalizedDescriptionKey: msg.isEmpty ? "hdiutil convert failed (\(run.status))" : msg
             ])
         }
         return Int64((try? outputURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
@@ -186,24 +166,17 @@ public enum DiscImageInspector {
 
     /// Mounts an `.iso`, `.dmg`, `.cdr`, or `.img` in macOS Finder via `/usr/bin/hdiutil attach`.
     public static func mountDiskImageInFinder(url: URL) throws -> String {
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-        proc.arguments = ["attach", url.path]
-        let outPipe = Pipe()
-        let errPipe = Pipe()
-        proc.standardOutput = outPipe
-        proc.standardError = errPipe
-        try proc.run()
-        proc.waitUntilExit()
+        // Both pipes are drained while hdiutil runs; reading them after it exits could deadlock.
+        let run = try ImageToolProcess.runCapturing(
+            executableURL: hdiutilURL, arguments: ["attach", url.path], captureStandardOutput: true)
 
-        guard proc.terminationStatus == 0 else {
-            let msg = String(decoding: errPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            throw NSError(domain: "DiscImageInspector", code: Int(proc.terminationStatus), userInfo: [
+        guard run.status == 0 else {
+            let msg = run.errorText
+            throw NSError(domain: "DiscImageInspector", code: Int(run.status), userInfo: [
                 NSLocalizedDescriptionKey: msg.isEmpty ? "Unable to mount \(url.lastPathComponent)" : msg
             ])
         }
-        let outText = String(decoding: outPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let outText = String(decoding: run.standardOutput, as: UTF8.self)
         if let volLine = outText.components(separatedBy: .newlines).first(where: { $0.contains("/Volumes/") }),
            let range = volLine.range(of: "/Volumes/") {
             return String(volLine[range.lowerBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -264,21 +237,13 @@ public enum DiscImageInspector {
 
     /// Verifies image container integrity and checksums via `/usr/bin/hdiutil verify`.
     public static func verifyDiskImageIntegrity(url: URL) -> (isValid: Bool, summary: String) {
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-        proc.arguments = ["verify", url.path]
-        let errPipe = Pipe()
-        proc.standardOutput = FileHandle.nullDevice
-        proc.standardError = errPipe
         do {
-            try proc.run()
-            proc.waitUntilExit()
-            if proc.terminationStatus == 0 {
+            let run = try ImageToolProcess.runCapturing(executableURL: hdiutilURL, arguments: ["verify", url.path])
+            if run.status == 0 {
                 return (true, "Verified OK (hdiutil checksum valid)")
             }
-            let msg = String(decoding: errPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            return (false, msg.isEmpty ? "Verification failed (\(proc.terminationStatus))" : msg)
+            let msg = run.errorText
+            return (false, msg.isEmpty ? "Verification failed (\(run.status))" : msg)
         } catch {
             return (false, error.localizedDescription)
         }
