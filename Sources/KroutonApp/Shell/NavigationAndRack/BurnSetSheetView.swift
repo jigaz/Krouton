@@ -206,6 +206,14 @@ struct BurnSetSheetView: View {
                 .disabled(store.stagedFiles.isEmpty)
             case .preparing:
                 Spacer()
+                if controller.isStopping {
+                    Text("Stopping...")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                // Stops the copying and hdiutil part-way; nothing has been burned yet.
+                Button(KroutonL10n.tr("Stop")) { controller.stopPreparing() }
+                    .disabled(controller.isStopping)
             case .running:
                 Button(KroutonL10n.tr("Abort Now..."), role: .destructive) { confirmAbort = true }
                 Spacer()

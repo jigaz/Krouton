@@ -143,4 +143,21 @@ final class SectorImageConversionTests: XCTestCase {
         XCTAssertFalse(result.report.isSuccess)
         XCTAssertEqual(result.report.bytesWritten, 0)
     }
+
+    // MARK: - Abort
+
+    /// Abort stops the conversion between chunks: no output and no hidden temporary file is left
+    /// beside the source, and the report says it was stopped.
+    func testStoppedConversionLeavesOnlyTheSource() throws {
+        for name in ["stop.iso", "stop.bin"] {
+            let source = folder.appendingPathComponent(name)
+            try pattern(count: 2352 * 4).write(to: source)
+            let result = DriveController.convertSectorImage(sourceURL: source, startTime: Date(), isCancelled: { true })
+            XCTAssertNil(result.outputURL)
+            XCTAssertFalse(result.report.isSuccess)
+            XCTAssertEqual(result.report.title, "Conversion Stopped")
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [name])
+            try FileManager.default.removeItem(at: source)
+        }
+    }
 }

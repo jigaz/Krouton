@@ -140,9 +140,11 @@ public enum BurnSetStager {
     /// Stages a source file using descriptor-pinned APFS copy-on-write (`fclonefileat`) when supported,
     /// falling back to `copyAndHashSinglePass` across volumes, and verifies via `fstat` that the source
     /// did not mutate mid-clone. Always hashes the staged file so the digest matches the frozen bytes.
+    /// `isCancelled` is checked between 4 MiB chunks; once it says so, `CancellationError` is thrown.
     public static func stageAndHash(
         from sourceURL: URL,
-        to destinationURL: URL
+        to destinationURL: URL,
+        isCancelled: () -> Bool = { false }
     ) throws -> (byteCount: Int64, sha256Hex: String, method: StageMethod) {
         let fm = FileManager.default
         try fm.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -156,7 +158,7 @@ public enum BurnSetStager {
             guard let before = SourceFileStamp(fd: fd) else { break }
 
             if fclonefileat(fd, AT_FDCWD, destinationURL.path, 0) == 0 {
-                let (bytes, sha) = try hashStagedFile(at: destinationURL)
+                let (bytes, sha) = try hashStagedFile(at: destinationURL, isCancelled: isCancelled)
                 if SourceFileStamp(fd: fd) == before && bytes == Int64(before.size) {
                     return (bytes, sha, .clonedOnAPFS)
                 }
@@ -167,26 +169,28 @@ public enum BurnSetStager {
                 }
             }
         }
-        let copied = try copyAndHashSinglePass(from: sourceURL, to: destinationURL)
+        let copied = try copyAndHashSinglePass(from: sourceURL, to: destinationURL, isCancelled: isCancelled)
         return (copied.byteCount, copied.sha256Hex, .streamedCopy)
     }
 
     /// Hashes the staged clone: 4 MiB reads into one buffer, uncached (`StreamingFileIO`).
-    static func hashStagedFile(at url: URL) throws -> (byteCount: Int64, sha256Hex: String) {
-        let digest = try StreamingFileIO.sha256(ofFileAt: url)
+    static func hashStagedFile(at url: URL, isCancelled: () -> Bool = { false }) throws -> (byteCount: Int64, sha256Hex: String) {
+        let digest = try StreamingFileIO.sha256(ofFileAt: url, isCancelled: isCancelled)
         return (digest.byteCount, digest.hex)
     }
 
     /// Streams `sourceURL` into `destinationURL` in 4 MiB chunks, hashing the exact bytes
     /// written, so the file is read once and can't change between hashing and staging. The copy
     /// is preallocated and neither file fills the cache (`StreamingFileIO.copy`).
-    static func copyAndHashSinglePass(from sourceURL: URL, to destinationURL: URL) throws -> (byteCount: Int64, sha256Hex: String) {
+    static func copyAndHashSinglePass(
+        from sourceURL: URL, to destinationURL: URL, isCancelled: () -> Bool = { false }
+    ) throws -> (byteCount: Int64, sha256Hex: String) {
         let fm = FileManager.default
         try fm.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if fm.fileExists(atPath: destinationURL.path) {
             try fm.removeItem(at: destinationURL)
         }
-        let copied = try StreamingFileIO.copy(from: sourceURL, to: destinationURL, hashing: true)
+        let copied = try StreamingFileIO.copy(from: sourceURL, to: destinationURL, hashing: true, isCancelled: isCancelled)
         return (copied.byteCount, copied.sha256Hex ?? "")
     }
 
@@ -195,14 +199,20 @@ public enum BurnSetStager {
     /// 2. Writes the cross-disc `SpanManifest` (`krouton-set-index.json` + `manifest-sha256.txt` or `SHA256SUMS`)
     ///    into every disc directory and masters each disc into a mountable hybrid image with its own SHA-256.
     /// This runs `hdiutil` and blocks until it exits, so call it off the main actor.
+    ///
+    /// Cancelling `cancellation` stops it part-way: between files and 4 MiB chunks while
+    /// copying and hashing, and `hdiutil` itself (SIGTERM, then SIGKILL after 3 s) while an
+    /// image is built. It then throws `CancellationError`; the caller removes the set's folder.
     public static func freezeAndStageSet(
         setID: BurnSetID = BurnSetID(),
         title: String,
         discs: [[StagedInputFile]],
         stagingRootDirectory: URL,
         manifestMode: ManifestMode = .bagItRFC8493,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        cancellation: ImageBuildCancellation = ImageBuildCancellation()
     ) throws -> (burnSet: BurnSet, setIndex: SpanSetIndex) {
+        let isCancelled = { cancellation.isCancelled }
         let fm = FileManager.default
         let setDir = stagingRootDirectory.appendingPathComponent(setID.raw.uuidString, isDirectory: true)
         if fm.fileExists(atPath: setDir.path) {
@@ -224,11 +234,12 @@ public enum BurnSetStager {
 
             var payloadRecords: [SpanPayloadFile] = []
             for item in discFiles {
+                if isCancelled() { throw CancellationError() }
                 let relSubpath = manifestMode == .bagItRFC8493
                     ? "data/\(item.relativePathOnDisc)"
                     : item.relativePathOnDisc
                 let dstURL = discDir.appendingPathComponent(relSubpath)
-                let (bytes, sha, _) = try stageAndHash(from: item.sourceURL, to: dstURL)
+                let (bytes, sha, _) = try stageAndHash(from: item.sourceURL, to: dstURL, isCancelled: isCancelled)
                 payloadRecords.append(SpanPayloadFile(path: item.relativePathOnDisc, byteCount: bytes, sha256: sha))
             }
             indexDiscs.append(SpanSetIndex.Disc(index: discIndex, volumeLabel: volLabel, files: payloadRecords))
@@ -244,6 +255,7 @@ public enum BurnSetStager {
         // Pass 2: Write manifest tag files onto every disc and seal each disc's frozen image + SHA-256
         var frozenDiscs: [FrozenDisc] = []
         for discEntry in indexDiscs {
+            if isCancelled() { throw CancellationError() }
             guard let discDir = discStageDirs[discEntry.index] else { continue }
             let manifestFiles: [String: Data] = try {
                 switch manifestMode {
@@ -259,7 +271,8 @@ public enum BurnSetStager {
             }
 
             let imageURL = setDir.appendingPathComponent(String(format: "%@.iso", discEntry.volumeLabel))
-            let (imageBytes, imageSHA256) = try buildFrozenDiscImage(fromDirectory: discDir, volumeLabel: discEntry.volumeLabel, outputURL: imageURL)
+            let (imageBytes, imageSHA256) = try buildFrozenDiscImage(
+                fromDirectory: discDir, volumeLabel: discEntry.volumeLabel, outputURL: imageURL, cancellation: cancellation)
             try? fm.removeItem(at: discDir)
             frozenDiscs.append(FrozenDisc(
                 index: discEntry.index,
@@ -276,12 +289,21 @@ public enum BurnSetStager {
 
     /// Masters `dir` into a mountable ISO-9660 + Joliet + UDF image with `hdiutil makehybrid` and
     /// hashes the finished file. The image is built once and frozen; every attempt burns these bytes.
-    private static func buildFrozenDiscImage(fromDirectory dir: URL, volumeLabel: String, outputURL: URL) throws -> (Int64, String) {
-        let built = try HybridImageBuilder.buildBlocking(
-            sourceDirectory: dir,
-            outputURL: outputURL,
-            options: HybridImageOptions(volumeName: volumeLabel)
-        )
-        return (built.byteCount, built.sha256Hex)
+    /// Abort (`cancellation`) stops `hdiutil` and removes the partial image: `CancellationError`.
+    private static func buildFrozenDiscImage(
+        fromDirectory dir: URL, volumeLabel: String, outputURL: URL, cancellation: ImageBuildCancellation
+    ) throws -> (Int64, String) {
+        do {
+            let built = try HybridImageBuilder.buildBlocking(
+                sourceDirectory: dir,
+                outputURL: outputURL,
+                options: HybridImageOptions(volumeName: volumeLabel),
+                cancellation: cancellation
+            )
+            return (built.byteCount, built.sha256Hex)
+        } catch {
+            if cancellation.isCancelled { throw CancellationError() }
+            throw error
+        }
     }
 }

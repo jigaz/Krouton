@@ -139,21 +139,32 @@ public enum DiscImageInspector {
     }
 
     /// Converts `.dmg` -> `.iso` (via `hdiutil convert -format UDTO -ov` + `.cdr` rename) or `.iso`/`.cdr` -> `.dmg` (`UDZO`).
-    public static func convertDiskImageWithHdiutil(sourceURL: URL, outputURL: URL) throws -> Int64 {
+    /// - Throws: `CancellationError` once `cancellation` stops hdiutil (Abort); what it had
+    ///   written is deleted first.
+    public static func convertDiskImageWithHdiutil(
+        sourceURL: URL, outputURL: URL, cancellation: ImageBuildCancellation? = nil
+    ) throws -> Int64 {
         let fm = FileManager.default
         if fm.fileExists(atPath: outputURL.path) {
             try? fm.removeItem(at: outputURL)
         }
         let targetExt = outputURL.pathExtension.lowercased()
         let formatArg = (targetExt == "iso" || targetExt == "cdr") ? "UDTO" : "UDZO"
-
-        // stderr is drained while hdiutil runs (`runCapturing`), so a long error log can't stall it.
-        let run = try ImageToolProcess.runCapturing(
-            executableURL: hdiutilURL,
-            arguments: ["convert", sourceURL.path, "-format", formatArg, "-ov", "-o", outputURL.path])
-
         // hdiutil convert -format UDTO appends .cdr when target ends in .iso
         let cdrCandidate = URL(fileURLWithPath: outputURL.path + ".cdr")
+
+        // stderr is drained while hdiutil runs (`runCapturing`), so a long error log can't stall it.
+        let run: ImageToolProcess.CapturedRun
+        do {
+            run = try ImageToolProcess.runCapturing(
+                executableURL: hdiutilURL,
+                arguments: ["convert", sourceURL.path, "-format", formatArg, "-ov", "-o", outputURL.path],
+                cancellation: cancellation)
+        } catch is CancellationError {
+            for partial in [outputURL, cdrCandidate] { try? fm.removeItem(at: partial) }
+            throw CancellationError()
+        }
+
         if !fm.fileExists(atPath: outputURL.path), fm.fileExists(atPath: cdrCandidate.path) {
             try fm.moveItem(at: cdrCandidate, to: outputURL)
         }
@@ -168,10 +179,12 @@ public enum DiscImageInspector {
     }
 
     /// Mounts an `.iso`, `.dmg`, `.cdr`, or `.img` in macOS Finder via `/usr/bin/hdiutil attach`.
-    public static func mountDiskImageInFinder(url: URL) throws -> String {
+    /// - Throws: `CancellationError` once `cancellation` stops hdiutil (Abort).
+    public static func mountDiskImageInFinder(url: URL, cancellation: ImageBuildCancellation? = nil) throws -> String {
         // Both pipes are drained while hdiutil runs; reading them after it exits could deadlock.
         let run = try ImageToolProcess.runCapturing(
-            executableURL: hdiutilURL, arguments: ["attach", url.path], captureStandardOutput: true)
+            executableURL: hdiutilURL, arguments: ["attach", url.path], captureStandardOutput: true,
+            cancellation: cancellation)
 
         guard run.status == 0 else {
             let msg = run.errorText

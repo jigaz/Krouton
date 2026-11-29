@@ -79,7 +79,7 @@ let package = Package(
         ),
         .testTarget(name: "OpticalCoreTests", dependencies: ["OpticalCore"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "DriveKitTests", dependencies: ["OpticalCore", "DriveKit"], swiftSettings: strictSwiftSettings),
-        .testTarget(name: "BurnKitTests", dependencies: ["OpticalCore", "DriveKit", "BurnKit"], swiftSettings: strictSwiftSettings),
+        .testTarget(name: "BurnKitTests", dependencies: ["OpticalCore", "DriveKit", "ImageKit", "BurnKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "AudioKitTests", dependencies: ["OpticalCore", "AudioKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "ImageKitTests", dependencies: ["OpticalCore", "ImageKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "RescueKitTests", dependencies: ["OpticalCore", "RescueKit"], swiftSettings: strictSwiftSettings),

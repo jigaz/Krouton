@@ -91,12 +91,10 @@ struct DiscImageInspectorWorkspaceView: View {
                             .buttonStyle(.borderedProminent).tint(store.activeAccent).controlSize(.small)
 
                             Button(KroutonL10n.tr("Mount")) {
-                                do {
-                                    let vol = try DiscImageInspector.mountDiskImageInFinder(url: inspectionReport?.resolvedBinURL ?? entry.url)
-                                    imageActionStatusBanner = "Mounted: \(vol)"
-                                } catch {
-                                    imageActionStatusBanner = error.localizedDescription
-                                }
+                                // hdiutil attach runs off the main actor, as bank work Abort can stop.
+                                let imageURL = inspectionReport?.resolvedBinURL ?? entry.url
+                                imageActionStatusBanner = "Mounting \(entry.name)..."
+                                Task { imageActionStatusBanner = await store.mountImageInFinder(imageURL) }
                             }
                             .buttonStyle(.bordered).controlSize(.small)
 

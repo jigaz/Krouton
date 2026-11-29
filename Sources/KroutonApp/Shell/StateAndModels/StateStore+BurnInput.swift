@@ -92,24 +92,24 @@ extension StateStore {
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonHFS_\(UUID().uuidString)", isDirectory: true)
-        defer { if let old = input.folder { try? FileManager.default.removeItem(at: old) } }
+        defer { Self.removeTemporaryItem(input.folder) }
         let tree = folder.appendingPathComponent("Tree", isDirectory: true)
         let items = input.files.map { BurnStageItem(source: $0.url, name: $0.name) }
         if let stagingError = await BurnFolderStager.stage(items, into: tree) {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw BurnInputError(message: stagingError)
         }
         let image = folder.appendingPathComponent("disc.cdr")
         do {
-            try Self.ensureScratchSpace(for: input.files.reduce(Int64(0)) { $0 + $1.byteSize })
+            try await Self.ensureScratchSpaceOffMain(for: input.files.reduce(Int64(0)) { $0 + $1.byteSize })
             try await Self.cancellableDetached {
                 _ = try HFSImageWriter.build(folder: tree, output: image, label: label)
             }
         } catch {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw error
         }
-        try? FileManager.default.removeItem(at: tree)
+        Self.removeTemporaryItem(tree)
         let imageEntry = await Self.inspectedOffMain(image)
         return ([imageEntry], folder)
     }
@@ -137,18 +137,18 @@ extension StateStore {
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonUDF_\(UUID().uuidString)", isDirectory: true)
-        defer { if let old = input.folder { try? FileManager.default.removeItem(at: old) } }
+        defer { Self.removeTemporaryItem(input.folder) }
         let tree = folder.appendingPathComponent("Tree", isDirectory: true)
         let items = input.files.map { BurnStageItem(source: $0.url, name: $0.name) }
         if let stagingError = await BurnFolderStager.stage(items, into: tree) {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw BurnInputError(message: stagingError)
         }
         let image = folder.appendingPathComponent("disc.iso")
         do {
-            try Self.ensureScratchSpace(for: input.files.reduce(Int64(0)) { $0 + $1.byteSize })
+            try await Self.ensureScratchSpaceOffMain(for: input.files.reduce(Int64(0)) { $0 + $1.byteSize })
         } catch {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw error
         }
         do {
@@ -156,10 +156,10 @@ extension StateStore {
                 _ = try UDFImageWriter.build(folder: tree, output: image, label: label, profile: profile)
             }
         } catch {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw error
         }
-        try? FileManager.default.removeItem(at: tree)
+        Self.removeTemporaryItem(tree)
         let imageEntry = await Self.inspectedOffMain(image)
         return ([imageEntry], folder)
     }
@@ -170,16 +170,19 @@ extension StateStore {
         let tree = folder.appendingPathComponent("Disc", isDirectory: true)
         let items = deck.map { BurnStageItem(source: $0.url, name: $0.name) }
         if let stagingError = await BurnFolderStager.stage(items, into: tree) {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw BurnInputError(message: stagingError)
         }
         let percent = Int(mdiscParityPercent)
+        // Abort cancels this task, which stops par2 part-way (SIGTERM, then SIGKILL).
+        let cancellation = ImageBuildCancellation()
         do {
-            try await Task.detached(priority: .userInitiated) {
-                try ParityRecoveryWriter.addRecovery(to: tree, percent: percent, par2: ParityRecoveryWriter.locatePar2())
-            }.value
+            try await Self.cancellableDetached(stopping: cancellation) {
+                try ParityRecoveryWriter.addRecovery(
+                    to: tree, percent: percent, par2: ParityRecoveryWriter.locatePar2(), cancellation: cancellation)
+            }
         } catch {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw error
         }
         let entries = await Self.inspectedChildrenOffMain(of: tree)
@@ -191,16 +194,20 @@ extension StateStore {
         let options = carAudioOptions
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonCarMP3_\(UUID().uuidString)", isDirectory: true)
+        // Abort cancels this task, which stops ffmpeg part-way and starts no further file.
+        let cancellation = ImageBuildCancellation()
         do {
-            let tree = try await Task.detached(priority: .userInitiated) {
+            let tree = try await Self.cancellableDetached(stopping: cancellation) {
                 try CarAudioDiscPreparer.prepare(
                     sources: sources, options: options, into: folder.appendingPathComponent("Disc", isDirectory: true),
-                    ffmpeg: OpticalDiscVolumeScanner.locateFFmpeg())
-            }.value
+                    ffmpeg: OpticalDiscVolumeScanner.locateFFmpeg(),
+                    runTool: { try ImageToolProcess.run(executableURL: $0, arguments: $1, cancellation: cancellation) },
+                    isCancelled: { cancellation.isCancelled })
+            }
             let entries = await Self.inspectedChildrenOffMain(of: tree)
             return (entries, folder)
         } catch {
-            try? FileManager.default.removeItem(at: folder)
+            Self.removeTemporaryItem(folder)
             throw error
         }
     }
@@ -209,13 +216,18 @@ extension StateStore {
 extension StateStore {
     /// Runs `work` on a background thread. Cancelling the calling task (Abort, through
     /// `DriveController.cancelOnAbort`) cancels the worker too, so Krouton's image writers,
-    /// which check `Task.isCancelled`, stop part-way and remove their partial image.
-    nonisolated static func cancellableDetached(_ work: @escaping @Sendable () throws -> Void) async throws {
+    /// which check `Task.isCancelled`, stop part-way and remove their partial image, and
+    /// cancels `stopping`, which stops a tool run through `ImageToolProcess` (par2, ffmpeg).
+    nonisolated static func cancellableDetached<T: Sendable>(
+        stopping cancellation: ImageBuildCancellation? = nil,
+        _ work: @escaping @Sendable () throws -> T
+    ) async throws -> T {
         let worker = Task.detached(priority: .userInitiated) { try work() }
-        try await withTaskCancellationHandler {
+        return try await withTaskCancellationHandler {
             try await worker.value
         } onCancel: {
             worker.cancel()
+            cancellation?.cancel()
         }
     }
 

@@ -102,11 +102,22 @@ extension StateStore {
         }
     }
 
-    /// CD-Extra: adds files and folders to the data session, once each.
-    func addCDExtraDataFiles(_ urls: [URL]) {
-        for url in urls where !cdExtraDataFiles.contains(where: { $0.url == url }) {
-            cdExtraDataFiles.append(DriveController.inspectFileOrFolder(url: url))
+    /// CD-Extra: adds files and folders to the data session, once each. A folder is walked off
+    /// the main actor; the items land in the order given, after any batch still being read.
+    @discardableResult
+    func addCDExtraDataFiles(_ urls: [URL]) -> Task<Void, Never> {
+        let previous = stagingTask
+        let task = Task { @MainActor [weak self] in
+            if let previous { await previous.value }
+            guard let known = self?.cdExtraDataFiles.map(\.url) else { return }
+            let entries = await StateStore.inspectedOffMain(existing: urls.filter { !known.contains($0) })
+            guard let self else { return }
+            for entry in entries where !self.cdExtraDataFiles.contains(where: { $0.url == entry.url }) {
+                self.cdExtraDataFiles.append(entry)
+            }
         }
+        stagingTask = task
+        return task
     }
 
     /// What the drive bank burns for the rendered tracks, with the album details of `disc` (one

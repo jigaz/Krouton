@@ -287,39 +287,7 @@ extension StateStore {
         return 0
     }
 
-    func convertStagedBinOrIso(id: UUID) {
-        guard let idx = stagedFiles.firstIndex(where: { $0.id == id }) else { return }
-        let entry = stagedFiles[idx]
-        let lower = entry.name.lowercased()
-        Task { @MainActor in
-            if lower.hasSuffix(".dmg") || lower.hasSuffix(".cdr") {
-                let outExt = lower.hasSuffix(".dmg") ? "iso" : "dmg"
-                let outURL = entry.url.deletingPathExtension().appendingPathExtension(outExt)
-                do {
-                    _ = try await Task.detached(priority: .userInitiated) {
-                        try DiscImageInspector.convertDiskImageWithHdiutil(sourceURL: entry.url, outputURL: outURL)
-                    }.value
-                    if let currentIdx = stagedFiles.firstIndex(where: { $0.id == id }) {
-                        stagedFiles[currentIdx] = DriveController.inspectFileOrFolder(url: outURL)
-                        announceForVoiceOver("Converted to \(outURL.lastPathComponent)")
-                    }
-                } catch {
-                    rejectedDropNotice = error.localizedDescription
-                }
-                return
-            }
-            let (outputURL, report) = await WindowRouter.shared.driveController.convertBinAndIsoSectorImage(sourceURL: entry.url)
-            guard report.isSuccess, let outURL = outputURL, FileManager.default.fileExists(atPath: outURL.path) else {
-                rejectedDropNotice = report.summary
-                return
-            }
-            if let currentIdx = stagedFiles.firstIndex(where: { $0.id == id }) {
-                stagedFiles[currentIdx] = DriveController.inspectFileOrFolder(url: outURL)
-                announceForVoiceOver(report.title)
-            }
-        }
-    }
-
+    // Converting and mounting staged images live in StateStore+ImageTools.swift.
     // Depot downloads and staging live in StateStore+DepotFeed.swift.
 }
 

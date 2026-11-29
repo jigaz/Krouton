@@ -41,7 +41,7 @@ extension StateStore {
                                                           server: "", drive: "", bytes: 0, started: started)
             return
         }
-        defer { if let folder = input.folder { try? FileManager.default.removeItem(at: folder) } }
+        defer { Self.removeTemporaryItem(input.folder) }
         let sole = DriveController.soleDiscImage(in: input.files)
         if let sole, !["iso", "cdr"].contains(sole.pathExtension.lowercased()) {
             driveController.completionReport = networkReport(ok: false, title: "Burn This Image on This Mac",
@@ -71,8 +71,8 @@ extension StateStore {
                                                           server: "", drive: "", bytes: 0, started: started)
             return
         }
-        defer { if sole == nil { try? FileManager.default.removeItem(at: image.deletingLastPathComponent()) } }
-        let bytes = (try? FileManager.default.attributesOfItem(atPath: image.path)[.size] as? Int64) ?? 0
+        defer { if sole == nil { Self.removeTemporaryItem(image.deletingLastPathComponent()) } }
+        let bytes = await Self.fileSizeOffMain(image)
         // A Krouton Server card shows no speed, so the server's drive burns at its own maximum.
         let options = SpoolBurnOptions(speed: 0,
                                        verify: target.verifyAfterBurn, simulate: target.simulationMode, eject: true)
@@ -108,7 +108,7 @@ extension StateStore {
     /// Copies the deck into a temporary folder and sends that folder for the server to master.
     private func runNetworkFolderBurn(_ target: DestinationCard, driveController: DriveController, started: Date) async {
         let tree = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonNetworkFolder_\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tree) }
+        defer { Self.removeTemporaryItem(tree) }
         guard let entries = await dvdVideoItems(stagedFiles) else {
             driveController.completionReport = networkReport(ok: false, title: "Could Not Prepare the Disc",
                                                           summary: "Add the folder that holds VIDEO_TS (or VIDEO_TS and AUDIO_TS themselves).",

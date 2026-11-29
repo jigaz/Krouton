@@ -34,6 +34,28 @@ extension StateStore {
         }.value
     }
 
+    /// The size of a file, read off the main actor; 0 when it can't be read.
+    nonisolated static func fileSizeOffMain(_ url: URL) async -> Int64 {
+        await Task.detached(priority: .userInitiated) {
+            (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
+        }.value
+    }
+
+    /// `ensureScratchSpace(for:)` with the volume's free space read off the main actor.
+    nonisolated static func ensureScratchSpaceOffMain(for bytes: Int64) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try StateStore.ensureScratchSpace(for: bytes)
+        }.value
+    }
+
+    /// Deletes a temporary file or folder (a built image, a staged copy) in a detached task, so
+    /// removing many gigabytes never holds up the main actor. Nothing waits for it: every
+    /// temporary folder has a name of its own, so nothing reads or writes it afterwards.
+    nonisolated static func removeTemporaryItem(_ url: URL?) {
+        guard let url else { return }
+        Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: url) }
+    }
+
     /// Moves `source` to `output`, replacing what was there.
     nonisolated static func replaceItem(at output: URL, with source: URL) async throws {
         try await Task.detached(priority: .userInitiated) {
