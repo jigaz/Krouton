@@ -25,6 +25,8 @@ Each connected burner gets a card under **Active Burners**. When you ask for mor
 
 A burner only takes the next disc once a blank is actually in its tray and checked. Until then the disc is only offered to it, and a burner that finishes first takes a disc offered to one that is still empty, so a burner you haven't loaded never holds up the others. The line under the pool's header counts the discs burning, offered, waiting and done.
 
+In a set of several discs, each burner builds only the disc it's given: that disc's files, or for an Audio CD that disc's tracks with its own title, performer and CD-Text, under the disc's volume label. A CD-Extra keeps its data on one disc, so it has to fit one CD.
+
 The pool header switches between:
 
 - **Auto-Assign (Next Free)**: whichever burner is ready first takes the next disc;

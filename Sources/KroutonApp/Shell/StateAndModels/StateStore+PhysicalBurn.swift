@@ -35,11 +35,22 @@ extension StateStore {
             // Stopped before writing: the ticket waits again, offered to this card.
             if holdsClaim && !burnStarted { withBurnPool { $0.returnClaim(cardID: target.id) } }
         }
+        // The disc the card's ticket asks for: one disc of a split deck, or the whole deck.
+        let disc: PlannedBurnDisc
+        switch plannedBurnDisc(for: destinationQueue.first { $0.id == target.id }?.assignedPoolTicket) {
+        case .success(let planned):
+            disc = planned
+        case .failure(let problem):
+            preparedBurnCache.discard(cardID: target.id)
+            if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) }
+            driveController.completionReport = refusalReport(problem.message, title: "Can't Burn This Disc Yet")
+            return
+        }
         // Building an image can take many minutes; the bank shows it as busy, and Abort cancels the
         // build part-way (hdiutil is stopped, Krouton's writers stop between megabytes).
-        let abortCount = driveController.beginPreparingBurn("Preparing \(discVolumeTitle) for the Disc...")
+        let abortCount = driveController.beginPreparingBurn("Preparing \(disc.volumeLabel) for the Disc...")
         let outcome = await driveController.cancelOnAbort { [self] in
-            await self.preparedOrKept(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController)
+            await self.preparedOrKept(for: target, disc: disc, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController)
         }
         driveController.endPreparingBurn(since: abortCount)
         if driveController.abortRequestCount != abortCount {
@@ -81,7 +92,7 @@ extension StateStore {
         let request = LocalBurnRequest(
             driveID: target.targetDriveID.isEmpty ? nil : target.targetDriveID,
             stagedFiles: filesToBurn,
-            volumeTitle: discVolumeTitle,
+            volumeTitle: disc.volumeLabel,
             speedLabel: target.speedOrCodec,
             simulationMode: target.simulationMode,
             verifyDisc: target.verifyAfterBurn,
@@ -160,42 +171,44 @@ extension StateStore {
     /// built from is unchanged; anything else builds it again. With Auto-Load off there's no next
     /// copy, so the sources aren't read for the comparison.
     private func preparedOrKept(
-        for target: DestinationCard, isAutoLoadedCopy: Bool, driveController: DriveController
+        for target: DestinationCard, disc: PlannedBurnDisc, isAutoLoadedCopy: Bool, driveController: DriveController
     ) async -> (prepared: PreparedPhysicalBurn, inputs: PreparedBurnInputs?)? {
         var inputs: PreparedBurnInputs?
-        if autoLoadNextDiscBatchMode { inputs = await preparedBurnInputs() }
+        if autoLoadNextDiscBatchMode { inputs = await preparedBurnInputs(disc) }
         if isAutoLoadedCopy, let inputs, let kept = preparedBurnCache.reusable(for: target.id, inputs: inputs) {
             return (kept, inputs)
         }
         // A burn a person started, or changed inputs: what was kept is out of date.
         preparedBurnCache.discard(cardID: target.id)
-        guard let built = await preparePhysicalBurn(driveController: driveController) else { return nil }
+        guard let built = await preparePhysicalBurn(disc, driveController: driveController) else { return nil }
         return (built, inputs)
     }
 
-    /// What this burn is built from, read now.
-    private func preparedBurnInputs() async -> PreparedBurnInputs {
+    /// What this burn of `disc` is built from, read now. Another disc of the set differs, so a
+    /// card's kept image is only reused for another copy of the same disc.
+    private func preparedBurnInputs(_ disc: PlannedBurnDisc) async -> PreparedBurnInputs {
         let support = activeBurnSupport
         let format = activeFormatSpec().formatID
-        let sources = await PreparedBurnInputs.sources(of: stagedFiles.map { (url: $0.url, name: $0.name) })
+        let sources = await PreparedBurnInputs.sources(of: disc.files.map { (url: $0.url, name: $0.name) })
         var cdExtraSources: [PreparedBurnInputs.Source] = []
         if format == .cdExtra {
             cdExtraSources = await PreparedBurnInputs.sources(of: cdExtraDataFiles.map { (url: $0.url, name: $0.name) })
         }
         return PreparedBurnInputs(
-            support: support, formatID: format, volumeTitle: discVolumeTitle, sources: sources,
-            cdExtraSources: cdExtraSources, audioProject: support == .audioCD ? audioController.project : nil,
+            support: support, formatID: format, volumeTitle: disc.volumeLabel, sources: sources,
+            cdExtraSources: cdExtraSources, audioProject: support == .audioCD ? disc.audioProject : nil,
             carAudioOptions: carAudioOptions, parityPercent: mdiscParityPercent,
             finderLayout: enableCustomFinderLayoutTab ? finderLayoutBlueprint : nil)
     }
 
-    /// What a local burn writes, built from the deck: the files (or one image), or an audio CD's
-    /// rendered tracks. Blu-ray video becomes a UDF 2.50 image first. On failure it says why in
-    /// the bank's report, removes what it made and returns nil.
-    private func preparePhysicalBurn(driveController: DriveController) async -> PreparedPhysicalBurn? {
+    /// What a local burn writes, built from `disc` (the deck, or one disc of a split deck): the
+    /// files (or one image), or an audio CD's rendered tracks. Blu-ray video becomes a UDF 2.50
+    /// image first. On failure it says why in the bank's report, removes what it made and
+    /// returns nil.
+    private func preparePhysicalBurn(_ disc: PlannedBurnDisc, driveController: DriveController) async -> PreparedPhysicalBurn? {
         var prepared: PreparedPhysicalBurn
         do {
-            let input = try await burnInputFiles()
+            let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel)
             prepared = PreparedPhysicalBurn(files: input.files, audioDisc: nil, temporaryFolder: input.folder)
         } catch {
             driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
@@ -204,12 +217,13 @@ extension StateStore {
         let removeInputFolder = { [folder = prepared.temporaryFolder] in
             if let folder { try? FileManager.default.removeItem(at: folder) }
         }
-        // An audio CD is the editor's project rendered to one PCM file per track.
+        // An audio CD is the disc's part of the project rendered to one PCM file per track.
         if activeBurnSupport == .audioCD {
             do {
-                let rendered = try await renderAudioTracks()
+                let rendered = try await renderAudioTracks(disc.audioProject)
                 removeInputFolder()
-                prepared = PreparedPhysicalBurn(files: [], audioDisc: audioBurnDisc(rendered.tracks), temporaryFolder: rendered.folder)
+                let audio = audioBurnDisc(rendered.tracks, disc: disc.audioProject, volumeLabel: disc.volumeLabel)
+                prepared = PreparedPhysicalBurn(files: [], audioDisc: audio, temporaryFolder: rendered.folder)
             } catch {
                 removeInputFolder()
                 driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Audio CD")

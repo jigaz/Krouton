@@ -52,6 +52,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Packaging: one Homebrew cask (`Packaging/Homebrew/Casks/krouton.rb`), per architecture, pointing at this repository; the formula and man page are corrected.
 
 ### Fixed
+- App: in a set of several discs, each burner card burns only its own disc: that disc's files, or for an Audio CD that disc's tracks with its own title, performer and CD-Text, under its volume label. Before, every card burned the whole deck under the set's title, and a split Audio CD project couldn't be burned from the queue at all.
 - App: putting a blank in a drive no longer refills the burn pool, which had reset a running pool's progress and dealt its discs again from the start.
 - App: **View › Inspect Hybrid ISO/UDF LBA Layout** (⌃⌘L) shows the sector map in a sheet; it used to copy a one-line summary to the clipboard without saying so.
 - App: Settings, the sidebar, the guided tours and the waiting pool show names from the String Catalog instead of saved raw values, so they can be translated; the interface text and the manual use US English.

@@ -55,7 +55,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 28 | Resource pass: video encode and label rendering | Implemented; hardware encode limited to 720p (decided 2026-11-28, agent/decisions-small); player checks left | A Mac with Apple silicon; a Blu-ray player | Contributor; Owner to allow 1080p after a player check |
 | 29 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); Core Audio resampling kept (decided 2026-11-28); listening check left | A Mac and a person | Contributor |
 | 30 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); display may sleep during burns (decided 2026-11-28, agent/decisions-small); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
-| 31 | Burner cards burn the whole deck for every disc of a span | Open | Mac with Xcode 27.2; a burner to check | Owner |
+| 31 | Burner cards burn the whole deck for every disc of a span | Implemented (agent/per-disc-burns; owner chose per-disc builds 2026-11-28); burner check left | A burner | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -449,7 +449,9 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Contributor for the drive check; Owner for idle pausing (display sleep settled 2026-11-28).
 
 ### 31. Burner cards burn the whole deck for every disc of a span
-- **Status:** open (found 2026-11-28 while wiring the pool into `BurnClaimLedger`, agent/burn-pool-ledger).
+- **Status:** implemented on agent/per-disc-burns. The owner chose (2026-11-28) to build each card's disc from the split plan, since Audio CDs matter most and the multi-disc set path only burns images.
+- **Done:** `StateStore.plannedBurnDisc(for:)` turns the card's claimed ticket into that disc's files (from `dataDiscPlan`) or, for an Audio CD, its own project (`AudioProject.project(forDisc:)`: the disc's tracks kept whole, its title, performer, UPC and CD-Text choice). The image, the render, the volume label and the Auto-Load cache key all come from that disc. A split CD-Extra is refused (its data session belongs on one disc), as is a split deck with no ticket, a plan still being measured, or one that changed after the pool was dealt. Tests: `AudioKitTests/AudioDiscProjectTests`.
+- **Left:** burn a two-disc Audio CD project and a two-disc data deck on two burners; check each disc's tracks, CD-Text and volume label. Network burner cards still send the whole deck (they aren't in the pool).
 - **Needs:** a Mac with Xcode 27.2; a burner to check the result.
 - **Known:**
   - When the deck spans several discs and the queue has burner cards, the pool deals one ticket per disc ("Disc 2 of 3", with that disc's volume label) and the card shows it.
@@ -457,4 +459,4 @@ without that Mac can still open a PR and let CI check it.
   - Multi-disc sets (`BurnSetController`, the burn-set sheet) do split the deck, through `BurnSetStager` and frozen images.
   - Since agent/burn-pool-ledger the ticket is claimed before the image is built, so the claimed ticket is the one to build from.
 - **Answer by:** either build each card's disc from the data-disc plan for `ticket.spannedDiscNumber` (the files `dataDiscPlan` puts on that disc, and `ticket.volumeLabel`), or hand a spanned deck with burner cards to the multi-disc set path and show only copies in the pool.
-- **Who decides:** Owner (which of the two).
+- **Who decides:** settled by the owner (per-disc builds).

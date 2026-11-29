@@ -15,25 +15,33 @@ extension StateStore {
     /// that switch is on, and for the large-file UDF format the whole set as one UDF 2.50 image
     /// (`UDFImageWriter`), which the drive bank burns as an image. `folder` is temporary
     /// and the caller removes it.
-    func burnInputFiles() async throws -> (files: [StagedFileEntry], folder: URL?) {
-        guard activeBurnSupport != nil else { return (stagedFiles, nil) }
+    ///
+    /// - Parameters:
+    ///   - files: the files of one disc of a split deck; the whole deck when nil.
+    ///   - volumeLabel: that disc's volume label; the deck's title when nil.
+    func burnInputFiles(
+        files: [StagedFileEntry]? = nil, volumeLabel: String? = nil
+    ) async throws -> (files: [StagedFileEntry], folder: URL?) {
+        let deck = files ?? stagedFiles
+        let label = volumeLabel ?? discVolumeTitle
+        guard activeBurnSupport != nil else { return (deck, nil) }
         let format = activeFormatSpec().formatID
         var input: (files: [StagedFileEntry], folder: URL?)
         switch format {
-        case .mp3CD: input = try await carMP3Files()
-        case .mdiscVault where mdiscParityPercent > 0: input = try await filesWithParity()
-        default: input = try asISONamedImage((stagedFiles, nil))
+        case .mp3CD: input = try await carMP3Files(deck)
+        case .mdiscVault where mdiscParityPercent > 0: input = try await filesWithParity(deck)
+        default: input = try asISONamedImage((deck, nil))
         }
         if activeBurnSupport == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
             input = try withFinderLayout(input)
         }
-        if format == .dataUDFModern { input = try await asUDFImage(input, profile: .bluRay) }
-        if format == .macos9HFS { input = try await asHFSImage(input) }
+        if format == .dataUDFModern { input = try await asUDFImage(input, profile: .bluRay, label: label) }
+        if format == .macos9HFS { input = try await asHFSImage(input, label: label) }
         if format == .dvdVideo {
             guard let items = dvdVideoItems(input.files) else {
                 throw BurnInputError(message: "Add the folder that holds VIDEO_TS (or VIDEO_TS and AUDIO_TS themselves). Nothing was written.")
             }
-            input = try await asUDFImage((items, input.folder), profile: .dvdVideo)
+            input = try await asUDFImage((items, input.folder), profile: .dvdVideo, label: label)
         }
         return input
     }
@@ -72,7 +80,7 @@ extension StateStore {
     /// (`HFSImageWriter`), resource forks and Finder info included, for Mac OS 9 and
     /// earlier. The image is a `.cdr`, which the drive bank burns as it is.
     private func asHFSImage(
-        _ input: (files: [StagedFileEntry], folder: URL?)
+        _ input: (files: [StagedFileEntry], folder: URL?), label: String
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonHFS_\(UUID().uuidString)", isDirectory: true)
@@ -84,7 +92,6 @@ extension StateStore {
             throw BurnInputError(message: stagingError)
         }
         let image = folder.appendingPathComponent("disc.cdr")
-        let label = discVolumeTitle
         do {
             try Self.ensureScratchSpace(for: input.files.reduce(Int64(0)) { $0 + $1.byteSize })
             try await Self.cancellableDetached {
@@ -117,7 +124,8 @@ extension StateStore {
     /// 1.02 with VIDEO_TS in player order for DVD-Video.
     private func asUDFImage(
         _ input: (files: [StagedFileEntry], folder: URL?),
-        profile: UDFImageWriter.Profile
+        profile: UDFImageWriter.Profile,
+        label: String
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonUDF_\(UUID().uuidString)", isDirectory: true)
@@ -135,7 +143,6 @@ extension StateStore {
             try? FileManager.default.removeItem(at: folder)
             throw error
         }
-        let label = discVolumeTitle
         do {
             try await Self.cancellableDetached {
                 _ = try UDFImageWriter.build(folder: tree, output: image, label: label, profile: profile)
@@ -148,11 +155,11 @@ extension StateStore {
         return ([DriveController.inspectFileOrFolder(url: image)], folder)
     }
 
-    private func filesWithParity() async throws -> (files: [StagedFileEntry], folder: URL?) {
+    private func filesWithParity(_ deck: [StagedFileEntry]) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonParity_\(UUID().uuidString)", isDirectory: true)
         let tree = folder.appendingPathComponent("Disc", isDirectory: true)
-        let items = stagedFiles.map { BurnStageItem(source: $0.url, name: $0.name) }
+        let items = deck.map { BurnStageItem(source: $0.url, name: $0.name) }
         if let stagingError = await BurnFolderStager.stage(items, into: tree) {
             try? FileManager.default.removeItem(at: folder)
             throw BurnInputError(message: stagingError)
@@ -174,8 +181,8 @@ extension StateStore {
         return names.map { DriveController.inspectFileOrFolder(url: tree.appendingPathComponent($0)) }
     }
 
-    private func carMP3Files() async throws -> (files: [StagedFileEntry], folder: URL?) {
-        let sources = stagedFiles.map(\.url)
+    private func carMP3Files(_ deck: [StagedFileEntry]) async throws -> (files: [StagedFileEntry], folder: URL?) {
+        let sources = deck.map(\.url)
         let options = carAudioOptions
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonCarMP3_\(UUID().uuidString)", isDirectory: true)
