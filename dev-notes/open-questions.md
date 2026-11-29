@@ -33,7 +33,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 6 | The archival quality grade can never be shown | Open | Research; drives for the scanning option | Owner |
 | 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (PR #53) | — | Owner, at the first release |
 | 8 | Destination cards that say one thing and do another | Mostly settled (PR #5, agent/cards-state); item 1 left (audio CD .bin/.cue) | CD drive for item 1 | Contributor |
-| 9 | Unused-code report triage | **Settled** (PR #75): the 34 findings on `main` deleted or marked, 0 left; half-built features decided by the owner 2026-11-29 (1–5 finished, 6–9 deleted) | Mac with Xcode 27.2 | Contributor |
+| 9 | Unused-code report triage | **Settled** (PR #75): the 34 findings on `main` deleted or marked; 3 left, a Periphery quirk on the App Intents; half-built features decided by the owner 2026-11-29 (1–5 finished, 6–9 deleted) | Mac with Xcode 27.2 | Contributor |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
 | 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, #68); two CI jobs stay on native | CI | Contributor |
@@ -182,7 +182,7 @@ without that Mac can still open a PR and let CI check it.
   - `CDTextField` is internal.
   - Deleted: AudioKit's `ISRC` (nothing made one; `AudioTrack.setISRC` checks the shape) with `TrackMetadata.isrc`, which nothing set; `TrackAutoIdentifier.identifyTrack`'s unused `byteSize:`; `Defaults.object(for:)`; `SpoolExportedArtifact.data`; the unread `isShrinkTask:` of `promptForCopySourceOrFolder`; `UserManualWindowView`'s `import DriveKit`; and OpticalCore's `conversionTargetLabel`, replaced by a translated title in the console workspace (#13).
   - Marked `// periphery:ignore - <reason>`: the test-only helpers listed below (`CRC32.checksum(of:)`/`initialValue`, `PeakPyramid.columns(for:columns:)`, `DriveHardwareWatcher.stop()`, `DVDVideoVOBSet.init(files:)`, `RecognizedTextLine`'s line initializer, `LabelRenderCache.usage`); `BurnPowerAndBandwidthArbiter.record(_:)` (nothing feeds buffer readings yet; krouton-verify drives `BusArbitrationState` directly); `OpticalDrive.displayName` (part of the protocol); `SpoolBonjour.TXTKey.version`; the Splice clip check's `PeakInputs` key, compared whole; the App Intents' `title`, `perform()` and `openAppWhenRun`, public for the Xcode app target (their `init()`s need no mark); and `MMCDirectAccess.describe(_:)`, which nothing calls but which Suite 28 counts as the production caller of OpticalCore's `MMCInquiry`, `MMCProfile`, `MMCConfiguration`, `MMCDiscInformation` and `MMCDriveReport`. Deleting it fails Suite 28; showing its lines (in Help › Report a Drive or a burn log) is the open part.
-  - After (CI on PR #75): 0 findings.
+  - After (CI on PR #75): 3 findings, all the App Intents' `public init()` as needlessly public. Periphery 3.8.0 contradicts itself here: with a `// periphery:ignore` above them it reports the ignore as superfluous, without one it reports the `init()`s. They stay public (the `AppIntent` requirement and the Xcode target need them); a fix belongs with the tool choice in #10.
 - **Who decides:** Owner for the half-built features (Auto-Label was decided 2026-11-29: wired in). Contributor for the rest.
 
 ### 10. Periphery is archived: what should CI run?
