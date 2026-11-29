@@ -94,7 +94,8 @@ final class AcceleratedDSPTests: XCTestCase {
         buffers.addScaled(at: 0, frames: frames)
         let mixed = Array(buffers.quantized(frames: frames).bindMemory(to: Int16.self))
         XCTAssertEqual(mixed.count, expected.count)
-        XCTAssertTrue(zip(mixed, expected).allSatisfy { abs(Int($0) - Int($1)) <= 1 })
+        // Within one step of the scalar mix, plus the TPDF dither (under one step) on the faded frames.
+        XCTAssertTrue(zip(mixed, expected).allSatisfy { abs(Int($0) - Int($1)) <= 2 })
         XCTAssertTrue(mixed.contains(32_767) && mixed.contains(-32_768))   // clipped, not wrapped
 
         // One source at unity gain comes out bit for bit (what DTS-CD relies on).

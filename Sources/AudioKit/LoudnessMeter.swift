@@ -6,8 +6,8 @@ import Foundation
 // Measured, never made up: loudness is measured to ITU-R BS.1770 (`LoudnessMeter`),
 // and clipping is reported (`predictedOverlapPeak`), not clamped.
 //
-// Not wired up yet: neither has a caller in the app. The analysis measured head and
-// tail loudness until nothing read it; gain matching would measure it again here.
+// Crossfade loudness matching (`CrossfadeLoudnessMatch`) uses both: it measures the
+// outgoing tail and the incoming head, and predicts the summed overlap's peak.
 
 /// Integrated loudness to ITU-R BS.1770 (K-weighting, 400 ms blocks, absolute and relative gates).
 enum LoudnessMeter {
@@ -86,10 +86,6 @@ enum LoudnessMeter {
     }
 }
 
-// Proposal for gain matching: replace `TrackTransitionSpec.gainMatchLUFS` (a
-// flag nothing reads) with a measured `gainMatchOffsetDB: Double?` added to the
-// incoming trim, and show the figure in the UI so it can be checked.
-
 // MARK: - Clipping instead of a silent clamp
 
 /// Worst-case sample peak of the summed overlap, as a linear value (1.0 = full
@@ -116,7 +112,7 @@ func predictedOverlapPeak(
                          vDSP.multiply(vDSP.floatToDouble(incoming[0..<n]), gIn))
     return vDSP.maximumMagnitude(mixed)
 }
-// Proposal: above about 0.98, show "Overlap clips by +x.x dB" and offer a one-click
-// trim of both sides. Whatever gain is applied, re-dither to 16 bit
-// (TPDF) when rendering the final 44.1 kHz stream; undithered gain changes on
-// 16-bit audio add distortion at low levels.
+// The Splice editor shows "Overlap clips by +x.x dB" above `CrossfadeLoudnessMatch.clipCeiling`
+// and offers a one-click trim of both sides. The burn's render adds TPDF dither wherever a gain
+// other than unity is applied (`MixBuffers`), since undithered gain changes on 16-bit audio
+// add distortion at low levels.

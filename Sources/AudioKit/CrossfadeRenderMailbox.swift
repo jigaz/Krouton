@@ -39,7 +39,7 @@ public struct CrossfadeRenderParams: Sendable, Equatable {
         fadeInQuarterTrim = spec.fadeInQuarterTrim ?? 0.0
         fadeInMidTrim = spec.fadeInMidTrim ?? 0.0
         outgoingTrimLinear = pow(10.0, spec.outgoingTrimDB / 20.0)
-        incomingTrimLinear = pow(10.0, spec.incomingTrimDB / 20.0)
+        incomingTrimLinear = pow(10.0, spec.effectiveIncomingTrimDB / 20.0)
     }
 
     /// The outgoing and incoming linear gains at progress `t` (0…1) through the overlap, the same

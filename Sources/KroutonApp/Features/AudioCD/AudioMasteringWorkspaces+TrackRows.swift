@@ -250,6 +250,8 @@ extension RedBookAudioWorkspaceView {
             spec: controller.transition(after: trackID),
             outgoing: controller.readyAnalysis(trackID),
             incoming: nextTrack.flatMap { controller.readyAnalysis($0.id) },
+            outgoingURL: track.source,
+            incomingURL: nextTrack?.source,
             primaryColor: store.activeAccent,
             harmonyColor: store.uiSecondaryAccent,
             isFloatingWindow: false,

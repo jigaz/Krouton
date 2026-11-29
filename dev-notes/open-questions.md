@@ -167,7 +167,7 @@ without that Mac can still open a PR and let CI check it.
     2. `SoundCue.hapticRole`: a trackpad haptic with each sound (SwiftUI's `.sensoryFeedback` could play it); nothing plays it.
     3. `TutorialController`'s tour `subtitle`: translated text the tour list never shows.
     4. `BurnTelemetry`: `currentCopyIndex`/`totalCopies` and `isWaitingForBlankDisc` (could show "Copy 2 of 5 · waiting for a blank" on the drive's card), `targetSpeedX`, `throughputKBs`, `bitsetDVDROMActive`.
-    5. `LoudnessMeter` and `predictedOverlapPeak`: crossfade gain matching (`gainMatchLUFS` is a flag nothing reads).
+    5. ~~`LoudnessMeter` and `predictedOverlapPeak`: crossfade gain matching.~~ **Done** (owner decided 2026-11-29, agent/gain-match): `CrossfadeLoudnessMatch` measures the outgoing tail and incoming head (BS.1770 over overlap + 5 s) into `TrackTransitionSpec.gainMatchOffsetDB`, added to the incoming trim in the render and the audition; Splice shows Match Loudness and the clip warning with a trim of both sides; faded frames are TPDF-dithered. Needs a listening check: the match, like the trim, applies only during the overlap.
     6. `AudioProject.compileCueSheet(forDisc:)`: a cue sheet per disc of a split project; krouton-verify checks it, the app never saves one.
     7. `SpoolServerDirectory.save(_:vault:)`: saving the server list; only krouton-verify calls it.
     8. `FormatBurnSupport.isBurnable` / `refusal`: krouton-verify checks them; the burn path refuses through `burnRefusal(for:)`.
