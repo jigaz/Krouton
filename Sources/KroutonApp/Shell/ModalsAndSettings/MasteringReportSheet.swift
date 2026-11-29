@@ -37,15 +37,18 @@ struct MasteringReportSheet: View {
             }
             VStack(spacing: 6) {
                 ForEach(rows, id: \.0) { label, val in
-                    HStack {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(verbatim: label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                        Spacer()
+                            .fixedSize()
+                        Spacer(minLength: 12)
                         Text(verbatim: val).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .multilineTextAlignment(.trailing)
                     }
                 }
             }.padding(14).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 10))
             Label(verbatim: report.diagnosticAdvice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(.secondary)
-            Spacer()
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             HStack {
                 let cert = RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)
                 Button(KroutonL10n.tr("Copy Archival Certificate")) {
@@ -58,6 +61,9 @@ struct MasteringReportSheet: View {
                 Spacer()
                 Button(KroutonL10n.tr("Done")) { onDismiss() }.buttonStyle(.borderedProminent).tint(accent).keyboardShortcut(.defaultAction)
             }
-        }.padding(24).frame(width: 580, height: 400).background(Color.kroutonWindowSurface)
+        }
+        // At least 400 pt tall, and taller when a long summary or advice needs it, rather than
+        // squeezing the rows.
+        .padding(24).frame(width: 580).frame(minHeight: 400).background(Color.kroutonWindowSurface)
     }
 }

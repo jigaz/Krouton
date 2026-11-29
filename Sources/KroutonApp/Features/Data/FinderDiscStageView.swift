@@ -86,7 +86,8 @@ struct FinderDiscStageView: View {
 
     @ViewBuilder
     var finderToolbar: some View {
-        HStack(spacing: 8) {
+        // Wraps onto a second line in a narrow workspace rather than running past its edge.
+        FlowRow(spacing: 8, lineSpacing: 6) {
             Picker("", selection: $blueprint.displayMode) {
                 ForEach(FinderDisplayMode.allCases, id: \.self) { mode in
                     Image(systemName: mode.sfSymbol)
@@ -126,8 +127,6 @@ struct FinderDiscStageView: View {
             if let current = selectedEntry {
                 tagSwatchStrip(for: current.name)
             }
-
-            Spacer(minLength: 4)
 
             HStack(spacing: 4) {
                 Image(systemName: "magnifyingglass")

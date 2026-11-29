@@ -76,14 +76,18 @@ struct DiscImageInspectorWorkspaceView: View {
                             }
                         }
 
-                        HStack(spacing: 10) {
-                            Image(systemName: "opticaldisc.fill").font(.title2).foregroundStyle(store.activeAccent)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: entry.name).font(.headline)
-                                Text("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)))")
-                                    .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+                        // The image's name, then its buttons, which wrap below it when the
+                        // workspace is narrow.
+                        FlowRow(spacing: 10, lineSpacing: 8) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "opticaldisc.fill").font(.title2).foregroundStyle(store.activeAccent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: entry.name).font(.headline).lineLimit(1).truncationMode(.middle)
+                                    Text("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)))")
+                                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                }
                             }
-                            Spacer()
+                            .frame(minWidth: 0, idealWidth: 260, alignment: .leading)
                             Button(verbatim: conversionButtonLabel(for: entry)) {
                                 store.convertStagedBinOrIso(id: entry.id)
                                 imageActionStatusBanner = String(format: KroutonL10n.tr("Converting %@…"), entry.name)
@@ -119,13 +123,12 @@ struct DiscImageInspectorWorkspaceView: View {
                         }
 
                         if let report = inspectionReport {
-                            HStack(spacing: 8) {
+                            FlowRow(spacing: 8, lineSpacing: 6) {
                                 depotBadge(report.classification.detectedFilesystems.joined(separator: " + "), color: store.activeAccent)
                                 depotBadge(report.classification.isBootable ? String(format: KroutonL10n.tr("BOOTABLE: %@"), report.classification.bootStandard) : report.classification.bootStandard,
                                            color: report.classification.isBootable ? .green : .secondary)
                                 depotBadge(String(format: KroutonL10n.tr("Target: %@"), report.classification.recommendedMediaBadge), color: .blue)
                                 depotBadge(String(format: KroutonL10n.tr("%lld Sectors (2048B)"), report.classification.totalSectors2048), color: .secondary)
-                                Spacer()
                             }
 
                             if !report.cueTracks.isEmpty {
@@ -158,7 +161,7 @@ struct DiscImageInspectorWorkspaceView: View {
 
                         Divider()
 
-                        HStack(spacing: 8) {
+                        FlowRow(spacing: 8, lineSpacing: 6) {
                             Text("Sector Hex Inspector:").font(.caption.bold())
                             ForEach([(0, KroutonL10n.tr("LBA 0 (System)")), (16, KroutonL10n.tr("LBA 16 (PVD)")), (17, KroutonL10n.tr("LBA 17 (El Torito)")), (256, KroutonL10n.tr("LBA 256 (UDF)"))], id: \.0) { lba, title in
                                 Button(verbatim: title) {
@@ -177,7 +180,6 @@ struct DiscImageInspectorWorkspaceView: View {
                                         inspectedImageLBA = val
                                     }
                                 }
-                            Spacer()
                         }
 
                         ScrollView {

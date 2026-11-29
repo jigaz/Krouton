@@ -71,6 +71,8 @@ struct HybridLBAMapPopoverView: View {
                                 Text(verbatim: String(format: "LBA %06lld..%06lld", ext.startLBA, ext.startLBA + ext.sectorCountLBA - 1))
                                     .foregroundStyle(store.activeAccent)
                                 Text(verbatim: ext.iso9660Name)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
                                     .frame(width: 150, alignment: .leading)
                                 Spacer()
                                 Text(ext.visibleInMacTree ? "[Mac]" : "     ")

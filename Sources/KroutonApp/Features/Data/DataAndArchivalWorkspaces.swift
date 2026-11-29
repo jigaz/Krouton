@@ -21,12 +21,9 @@ struct DataAndArchivalWorkspaceView: View {
     var body: some View {
         return VStack(alignment: .leading, spacing: 10) {
             MasteringDeckCard(store: store) {
-                VStack(alignment: .leading, spacing: 8) {
-                    ViewThatFits(in: .horizontal) {
-                        dataDeckTopControlsSection
-                        dataDeckBottomOptionsSection
-                    }
-                }
+                // The M-DISC parity row stays at every width; the bar below it picks its wide
+                // or narrow form itself (the narrow form used to replace the parity row).
+                dataDeckTopControlsSection
             }
             dataStagingAndLayoutSection
         }
@@ -89,7 +86,7 @@ struct DataAndArchivalWorkspaceView: View {
                                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                                     .foregroundStyle(.secondary)
                                     .frame(width: 72, alignment: .trailing)
-                                Spacer().frame(width: 22)
+                                Color.clear.frame(width: 22, height: 1)
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 6)
@@ -141,10 +138,13 @@ struct DataAndArchivalWorkspaceView: View {
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(verbatim: isRetro83 ? entry.iso9660Level1Name : entry.name)
                                                     .font(.system(size: 12, weight: .semibold, design: isRetro83 ? .monospaced : .default))
+                                                    .lineLimit(1)
+                                                    .truncationMode(.middle)
                                                 Text("\(entry.url.path) • Perms: \(entry.posixPermissions) • \(entry.isDirectory ? "\(entry.itemCount) items inside" : "Single file")")
                                                     .font(.system(size: 10))
                                                     .foregroundStyle(.secondary)
                                                     .lineLimit(1)
+                                                    .truncationMode(.middle)
                                             }
 
                                             Spacer()

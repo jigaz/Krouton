@@ -38,4 +38,53 @@ final class WindowLayoutTests: XCTestCase {
             XCTAssertTrue(b.startsNarrowBelow >= b.narrowBelow && b.startsNarrowBelow <= b.regularAbove)
         }
     }
+
+    // MARK: - Column Widths
+
+    func testTheWorkspaceNeverGetsLessThanItsMinimum() {
+        for width in stride(from: MainWindowColumns.minimumWindowWidth, through: 2400, by: 7) {
+            for keeps in [MainWindowColumns.Side.sidebar, .queue] {
+                let c = MainWindowColumns.fit(width: width, wantsSidebar: true, wantsQueue: true,
+                                              preferredSidebar: 340, preferredQueue: 440, keeps: keeps)
+                XCTAssertGreaterThanOrEqual(c.workspace, MainWindowColumns.minimumWorkspace, "width \(width)")
+                let splitters = (c.showsSidebar ? 11.0 : 0) + (c.showsQueue ? 11.0 : 0)
+                XCTAssertEqual(c.drawnSidebar + c.workspace + c.drawnQueue + splitters, width, accuracy: 0.001)
+                if c.showsSidebar { XCTAssertTrue(MainWindowColumns.sidebarRange.contains(c.sidebar)) }
+                if c.showsQueue { XCTAssertTrue(MainWindowColumns.queueRange.contains(c.queue)) }
+            }
+        }
+    }
+
+    func testSideColumnsShrinkBeforeOneStepsAside() {
+        // 182 + 11 + 600 + 11 + 262 = 1066: all three fit at their minimums.
+        let tight = MainWindowColumns.fit(width: 1066, wantsSidebar: true, wantsQueue: true,
+                                          preferredSidebar: 300, preferredQueue: 400, keeps: .queue)
+        XCTAssertTrue(tight.showsSidebar && tight.showsQueue)
+        XCTAssertEqual(tight.sidebar, 182)
+        XCTAssertEqual(tight.queue, 262)
+        let crowded = MainWindowColumns.fit(width: 1065, wantsSidebar: true, wantsQueue: true,
+                                            preferredSidebar: 300, preferredQueue: 400, keeps: .queue)
+        XCTAssertFalse(crowded.showsSidebar)
+        XCTAssertTrue(crowded.showsQueue)
+        let keepsSidebar = MainWindowColumns.fit(width: 1065, wantsSidebar: true, wantsQueue: true,
+                                                 preferredSidebar: 300, preferredQueue: 400, keeps: .sidebar)
+        XCTAssertTrue(keepsSidebar.showsSidebar)
+        XCTAssertFalse(keepsSidebar.showsQueue)
+    }
+
+    func testAWideWindowKeepsTheDraggedWidths() {
+        let c = MainWindowColumns.fit(width: 1440, wantsSidebar: true, wantsQueue: true,
+                                      preferredSidebar: 196, preferredQueue: 315, keeps: .queue)
+        XCTAssertEqual(c.sidebar, 196)
+        XCTAssertEqual(c.queue, 315)
+        XCTAssertEqual(c.workspace, 1440 - 196 - 315 - 22)
+    }
+
+    func testTheSmallestWindowFitsTheWorkspaceAndTheQueue() {
+        let c = MainWindowColumns.fit(width: MainWindowColumns.minimumWindowWidth, wantsSidebar: true, wantsQueue: true,
+                                      preferredSidebar: 196, preferredQueue: 315, keeps: .queue)
+        XCTAssertTrue(c.showsQueue)
+        XCTAssertFalse(c.showsSidebar)
+        XCTAssertEqual(c.workspace, MainWindowColumns.minimumWorkspace)
+    }
 }
