@@ -46,9 +46,11 @@ public enum AudioRenderError: Error, LocalizedError, Sendable, Equatable {
 /// pregap, which the drive writes as digital silence, and a crossfade's mixed audio up to the
 /// splice point stays at the end of the earlier track.
 ///
-/// Programmer's notes: memory stays bounded by decoding a track only while the window touches
-/// it (at most three are ever held, for back-to-back crossfades). Positions are in samples
-/// (588 per frame); every cut is frame-aligned because the layout is.
+/// Programmer's notes: the render walks the program a second at a time. Each track is streamed
+/// from its file only while that second touches it (`TrackFeed`, at most three open at once for
+/// back-to-back crossfades), so memory stays at a few buffers whatever the disc's length; mixing,
+/// gain and the 16-bit rounding are vectorised with Accelerate (`MixBuffers`). Positions are in
+/// samples (588 per frame); every cut is frame-aligned because the layout is.
 public enum AudioDiscRenderer {
     static let samplesPerFrame: Int64 = 588
     static let firstTrackPregap: Int64 = 150
@@ -79,27 +81,21 @@ public enum AudioDiscRenderer {
             CrossfadeRenderParams(spec: $0.transitionToNext, sampleRate: 44_100, suppressedAtDiscBoundary: false)
         }
         let end = start[n - 1] + length[n - 1]
-        var cache: [Int: [Int16]] = [:]
+        let buffers = MixBuffers(frames: Int(spf * 75)) // one second
+        var feeds: [Int: TrackFeed] = [:]
 
-        func samples(_ j: Int) throws -> [Int16] {
-            if let hit = cache[j] { return hit }
-            let data: Data
-            do {
-                // A WAV already in CD format is read as raw bytes, so its samples are exact.
-                data = try rawRedBookWAVSamples(tracks[j].source)
-                    ?? RedBookAudio.decodeAudioFileToRedBookPCM(url: tracks[j].source)
-            } catch {
-                throw AudioRenderError.decodeFailed(tracks[j].source.lastPathComponent)
+        /// Track `j`'s samples from `offset` on, from the feed already open when it has not passed
+        /// `offset`, else from a new one.
+        func feed(_ j: Int, at offset: Int64) throws -> TrackFeed {
+            let current: TrackFeed
+            if let open = feeds[j], open.position <= offset {
+                current = open
+            } else {
+                current = try TrackFeed(url: tracks[j].source, length: length[j])
+                feeds[j] = current
             }
-            var pcm = [Int16](repeating: 0, count: Int(length[j]) * 2)
-            data.withUnsafeBytes { raw in
-                let available = min(pcm.count, raw.count / 2)
-                for k in 0..<available {
-                    pcm[k] = Int16(littleEndian: raw.loadUnaligned(fromByteOffset: k * 2, as: Int16.self))
-                }
-            }
-            cache[j] = pcm
-            return pcm
+            try current.skip(to: offset, using: buffers.scratch, capacity: buffers.frames)
+            return current
         }
 
         func gain(_ j: Int, at s: Int64) -> Double {
@@ -114,7 +110,7 @@ public enum AudioDiscRenderer {
         }
 
         var rendered: [RenderedAudioTrack] = []
-        let chunk = spf * 75 // one second
+        let chunk = Int64(buffers.frames)
         for i in 0..<n {
             let from = i == 0 ? 0 : layout[i].index01 * spf
             let to = i < n - 1 ? (layout[i + 1].index00 ?? layout[i + 1].index01) * spf : end
@@ -126,28 +122,28 @@ public enum AudioDiscRenderer {
             while s < to {
                 if isCancelled() { throw AudioRenderError.cancelled }
                 let count = min(chunk, to - s)
-                var mix = [Double](repeating: 0, count: Int(count) * 2)
+                buffers.clear(frames: Int(count))
                 for j in 0..<n where start[j] < s + count && start[j] + length[j] > s {
-                    let pcm = try samples(j)
                     let lo = max(s, start[j]), hi = min(s + count, start[j] + length[j])
-                    for t in lo..<hi {
-                        let g = gain(j, at: t)
-                        let src = Int(t - start[j]) * 2, dst = Int(t - s) * 2
-                        mix[dst] += Double(pcm[src]) * g
-                        mix[dst + 1] += Double(pcm[src + 1]) * g
+                    let frames = Int(hi - lo)
+                    do {
+                        try feed(j, at: lo - start[j]).read(into: buffers.scratch, frames: frames)
+                    } catch {
+                        throw AudioRenderError.decodeFailed(tracks[j].source.lastPathComponent)
+                    }
+                    let fades = (j > 0 && overlap[j] > 0 && lo < start[j] + overlap[j])
+                        || (j < n - 1 && overlap[j + 1] > 0 && hi > start[j + 1])
+                    if fades {
+                        for k in 0..<frames { buffers.gains[k] = Float(gain(j, at: lo + Int64(k))) }
+                        buffers.addScaled(at: Int(lo - s), frames: frames)
+                    } else {
+                        buffers.add(at: Int(lo - s), frames: frames)
                     }
                 }
-                var bytes = Data(count: mix.count * 2)
-                bytes.withUnsafeMutableBytes { raw in
-                    for (k, value) in mix.enumerated() {
-                        let clipped = Int16(max(-32_768, min(32_767, value.rounded())))
-                        raw.storeBytes(of: clipped.littleEndian, toByteOffset: k * 2, as: Int16.self)
-                    }
-                }
-                try out.write(contentsOf: bytes)
+                try out.write(contentsOf: buffers.quantized(frames: Int(count)))
                 s += count
-                // Drop decoded tracks the window has passed.
-                for key in cache.keys where start[key] + length[key] <= s { cache[key] = nil }
+                // Close the files the window has passed.
+                for key in feeds.keys where start[key] + length[key] <= s { feeds[key] = nil }
                 progress(Double(s) / Double(max(1, end)))
             }
             let pregap: Int64 = i == 0 ? firstTrackPregap
@@ -184,24 +180,6 @@ public enum AudioDiscRenderer {
             at += 8 + size + (size & 1)
         }
         return false
-    }
-
-    /// The sample bytes of a CD-format WAV file, or nil for any other file.
-    static func rawRedBookWAVSamples(_ url: URL) throws -> Data? {
-        guard isRedBookWAV(url) else { return nil }
-        let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
-        func le32(_ at: Int) -> Int {
-            Int(bytes[at]) | Int(bytes[at + 1]) << 8 | Int(bytes[at + 2]) << 16 | Int(bytes[at + 3]) << 24
-        }
-        var at = 12
-        while at + 8 <= bytes.count {
-            let size = le32(at + 4)
-            if bytes[at..<(at + 4)].elementsEqual("data".utf8) {
-                return bytes.subdata(in: (at + 8)..<min(bytes.count, at + 8 + size))
-            }
-            at += 8 + size + (size & 1)
-        }
-        return nil
     }
 
     /// The 13-digit Media Catalog Number for a UPC-A (12 digits, given a leading 0) or an EAN-13,

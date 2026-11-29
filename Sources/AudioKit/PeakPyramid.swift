@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 // MARK: - Waveform Data
@@ -23,34 +24,55 @@ public struct PeakPyramid: Sendable {
 
     /// `mono` is the channel-averaged signal resampled to 44.1 kHz. Build this once
     /// when a file is staged, off the main actor, and cache it next to the session.
+    ///
+    /// Accelerate does the scanning: `vDSP_minv`/`vDSP_maxv` per 588-sample bucket, then
+    /// `vDSP_vmin`/`vDSP_vmax` over neighbouring pairs for each coarser level.
     public init(mono: [Float]) {
         let size = Self.samplesPerRedBookFrame
-        var minima: [Float] = [], maxima: [Float] = []
-        var start = 0
-        while start < mono.count {
-            let slice = mono[start..<min(start + size, mono.count)]
-            minima.append(slice.min() ?? 0)
-            maxima.append(slice.max() ?? 0)
-            start += size
+        let bucketCount = (mono.count + size - 1) / size
+        var minima = [Float](repeating: 0, count: bucketCount)
+        var maxima = [Float](repeating: 0, count: bucketCount)
+        mono.withUnsafeBufferPointer { samples in
+            guard let base = samples.baseAddress else { return }
+            for bucket in 0..<bucketCount {
+                let start = bucket * size
+                let n = vDSP_Length(min(size, mono.count - start))
+                vDSP_minv(base + start, 1, &minima[bucket], n)
+                vDSP_maxv(base + start, 1, &maxima[bucket], n)
+            }
         }
         var built = [Level(framesPerBucket: 1, minima: minima, maxima: maxima)]
         while let last = built.last, last.minima.count > 64 {
-            var lo: [Float] = [], hi: [Float] = []
-            var i = 0
-            while i < last.minima.count {
-                let j = min(i + 1, last.minima.count - 1)
-                lo.append(min(last.minima[i], last.minima[j]))
-                hi.append(max(last.maxima[i], last.maxima[j]))
-                i += 2
-            }
-            built.append(Level(framesPerBucket: last.framesPerBucket * 2, minima: lo, maxima: hi))
+            built.append(Self.halved(last))
         }
         levels = built
     }
 
+    /// The next coarser level: each bucket covers two of `level`'s; an odd last bucket stands alone.
+    static func halved(_ level: Level) -> Level {
+        let count = level.minima.count
+        let pairs = count / 2
+        let outCount = (count + 1) / 2
+        var lo = [Float](repeating: 0, count: outCount)
+        var hi = [Float](repeating: 0, count: outCount)
+        level.minima.withUnsafeBufferPointer { m in
+            guard let base = m.baseAddress, pairs > 0 else { return }
+            vDSP_vmin(base, 2, base + 1, 2, &lo, 1, vDSP_Length(pairs))
+        }
+        level.maxima.withUnsafeBufferPointer { m in
+            guard let base = m.baseAddress, pairs > 0 else { return }
+            vDSP_vmax(base, 2, base + 1, 2, &hi, 1, vDSP_Length(pairs))
+        }
+        if count % 2 == 1 {
+            lo[outCount - 1] = level.minima[count - 1]
+            hi[outCount - 1] = level.maxima[count - 1]
+        }
+        return Level(framesPerBucket: level.framesPerBucket * 2, minima: lo, maxima: hi)
+    }
+
     /// Returns `columns` (min, max) pairs covering `frames` (Red Book frames).
     public func columns(for frames: Range<Int>, columns: Int) -> [(min: Float, max: Float)] {
-        guard columns > 0, !frames.isEmpty, let finest = levels.first else { return [] }
+        guard columns > 0, !frames.isEmpty, let finest = levels.first, !finest.minima.isEmpty else { return [] }
         let framesPerColumn = max(1, frames.count / columns)
         // Coarsest level that still has at least one bucket per column.
         let level = levels.last { $0.framesPerBucket <= framesPerColumn } ?? finest
@@ -61,11 +83,10 @@ public struct PeakPyramid: Sendable {
             let lastFrame = frames.lowerBound + (column + 1) * frames.count / columns
             let a = min(level.minima.count - 1, max(0, firstFrame / level.framesPerBucket))
             let b = min(level.minima.count - 1, max(a, (lastFrame - 1) / level.framesPerBucket))
-            var lo = Float.greatestFiniteMagnitude, hi = -Float.greatestFiniteMagnitude
-            for bucket in a...b {
-                lo = min(lo, level.minima[bucket])
-                hi = max(hi, level.maxima[bucket])
-            }
+            var lo: Float = 0, hi: Float = 0
+            let n = vDSP_Length(b - a + 1)
+            level.minima.withUnsafeBufferPointer { vDSP_minv($0.baseAddress! + a, 1, &lo, n) }
+            level.maxima.withUnsafeBufferPointer { vDSP_maxv($0.baseAddress! + a, 1, &hi, n) }
             result.append((lo, hi))
         }
         return result

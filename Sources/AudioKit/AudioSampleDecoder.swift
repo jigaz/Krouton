@@ -1,189 +1,184 @@
-import AVFoundation
+import Accelerate
 import AudioToolbox
 import Foundation
-import os
 
-/// Result of decoding and mastering one or more audio files into a Red Book Audio CD `.bin` + `.cue` pair.
-public struct AudioMasteredDiscResult: Sendable, Equatable {
-    /// The `.bin` written.
-    public let binURL: URL
-    /// The `.cue` written.
-    public let cueURL: URL
-    /// The `.bin`'s length in CD frames.
-    public let totalSectors2352: Int
-    /// The `.bin`'s size in bytes.
-    public let totalBytes: Int64
-    /// The cue sheet's text.
-    public let cueSheetText: String
+// MARK: - Streaming Decode to CD Audio
+
+/// Why a file couldn't be streamed. `AudioDiscRenderer` turns it into `AudioRenderError.decodeFailed`.
+struct RedBookStreamError: Error, Equatable {
+    let status: OSStatus
 }
 
-// MARK: - Decoding and Mastering
+/// Reads an audio file as CD audio, a chunk at a time, through a buffer it reuses: 44.1 kHz,
+/// stereo, `Float` samples interleaved left/right in 16-bit units (-32,768 to 32,767). Nothing
+/// holds the whole track, so rendering a disc needs a few hundred kilobytes per sounding track
+/// instead of the whole decoded file.
+///
+/// ExtAudioFile (Core Audio's file reader and converter) does the decoding and the sample-rate
+/// conversion, at its best quality when `mastering` is set. A WAV already in CD format is read
+/// as its own 16-bit samples with no converter in between, so its bits come through unchanged
+/// (DTS-CD hides its stream in them).
+final class RedBookSampleStream {
+    static let sampleRate = 44_100.0
+
+    private let file: ExtAudioFileRef
+    /// 1 for a mono file (spread to both channels here), else 2.
+    private let channels: Int
+    private let scratchFrames: Int
+    private let intScratch: UnsafeMutablePointer<Int16>?
+    private let floatScratch: UnsafeMutablePointer<Float>?
+    /// The file's length in its own frames, and its own sample rate.
+    let fileFrames: Int64
+    let fileSampleRate: Double
+
+    /// Opens `url`. `mastering` asks the converter for its slowest, cleanest sample-rate conversion
+    /// (for the burn); leave it off for previews.
+    init(url: URL, mastering: Bool, chunkFrames: Int = 16_384) throws {
+        var ref: ExtAudioFileRef?
+        let openStatus = ExtAudioFileOpenURL(url as CFURL, &ref)
+        guard openStatus == noErr, let opened = ref else { throw RedBookStreamError(status: openStatus) }
+        file = opened
+
+        var fileFormat = AudioStreamBasicDescription()
+        var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        var lengthFrames: Int64 = 0
+        var lengthSize = UInt32(MemoryLayout<Int64>.size)
+        let formatStatus = ExtAudioFileGetProperty(opened, kExtAudioFileProperty_FileDataFormat, &size, &fileFormat)
+        let lengthStatus = ExtAudioFileGetProperty(opened, kExtAudioFileProperty_FileLengthFrames, &lengthSize, &lengthFrames)
+        fileFrames = lengthStatus == noErr ? max(0, lengthFrames) : 0
+        fileSampleRate = fileFormat.mSampleRate
+
+        let integer = formatStatus == noErr && AudioDiscRenderer.isRedBookWAV(url)
+        let channelCount = integer || fileFormat.mChannelsPerFrame != 1 ? 2 : 1
+        channels = channelCount
+        let bytesPerSample: UInt32 = integer ? 2 : 4
+        var client = AudioStreamBasicDescription(
+            mSampleRate: Self.sampleRate, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: (integer ? kAudioFormatFlagIsSignedInteger : kAudioFormatFlagIsFloat) | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: bytesPerSample * UInt32(channelCount), mFramesPerPacket: 1,
+            mBytesPerFrame: bytesPerSample * UInt32(channelCount), mChannelsPerFrame: UInt32(channelCount),
+            mBitsPerChannel: bytesPerSample * 8, mReserved: 0)
+        let clientStatus = ExtAudioFileSetProperty(
+            opened, kExtAudioFileProperty_ClientDataFormat, UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &client)
+        guard formatStatus == noErr, clientStatus == noErr else {
+            ExtAudioFileDispose(opened)
+            throw RedBookStreamError(status: clientStatus != noErr ? clientStatus : formatStatus)
+        }
+        if mastering, !integer { Self.useMasteringConversion(opened) }
+
+        let frames = max(1, chunkFrames)
+        scratchFrames = frames
+        if integer {
+            let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: frames * 2)
+            buffer.initialize(repeating: 0, count: frames * 2)
+            intScratch = buffer
+            floatScratch = nil
+        } else {
+            let buffer = UnsafeMutablePointer<Float>.allocate(capacity: frames * channelCount)
+            buffer.initialize(repeating: 0, count: frames * channelCount)
+            floatScratch = buffer
+            intScratch = nil
+        }
+    }
+
+    deinit {
+        ExtAudioFileDispose(file)
+        intScratch?.deallocate()
+        floatScratch?.deallocate()
+    }
+
+    /// Moves the read position to `frame`, counted in the file's own frames (ExtAudioFileSeek's unit).
+    func seek(toFileFrame frame: Int64) throws {
+        let status = ExtAudioFileSeek(file, max(0, frame))
+        guard status == noErr else { throw RedBookStreamError(status: status) }
+    }
+
+    /// Fills `out` (room for `2 * frames` floats) with the next `frames` stereo frames and returns
+    /// how many it read: fewer only at the end of the file.
+    func read(into out: UnsafeMutablePointer<Float>, frames: Int) throws -> Int {
+        var done = 0
+        while done < frames {
+            let want = min(frames - done, scratchFrames)
+            var got = UInt32(want)
+            let raw: UnsafeMutableRawPointer? = intScratch.map { UnsafeMutableRawPointer($0) }
+                ?? floatScratch.map { UnsafeMutableRawPointer($0) }
+            let bytes = want * channels * (intScratch != nil ? 2 : 4)
+            var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(
+                mNumberChannels: UInt32(channels), mDataByteSize: UInt32(bytes), mData: raw))
+            let status = ExtAudioFileRead(file, &got, &list)
+            guard status == noErr else { throw RedBookStreamError(status: status) }
+            let n = Int(got)
+            if n == 0 { break }
+            let dst = out + done * 2
+            if let ints = intScratch {
+                vDSP_vflt16(ints, 1, dst, 1, vDSP_Length(n * 2))
+            } else if let floats = floatScratch {
+                var scale: Float = 32_768
+                if channels == 2 {
+                    vDSP_vsmul(floats, 1, &scale, dst, 1, vDSP_Length(n * 2))
+                } else {
+                    vDSP_vsmul(floats, 1, &scale, dst, 2, vDSP_Length(n))
+                    vDSP_vsmul(floats, 1, &scale, dst + 1, 2, vDSP_Length(n))
+                }
+            }
+            done += n
+        }
+        return done
+    }
+
+    /// Asks the file's converter for mastering-quality sample-rate conversion. Without a converter
+    /// (the file is already 44.1 kHz float) there is nothing to set.
+    private static func useMasteringConversion(_ file: ExtAudioFileRef) {
+        var converter: AudioConverterRef?
+        var size = UInt32(MemoryLayout<AudioConverterRef?>.size)
+        guard ExtAudioFileGetProperty(file, kExtAudioFileProperty_AudioConverter, &size, &converter) == noErr,
+              let converter else { return }
+        var quality = UInt32(kAudioConverterQuality_Max)
+        var complexity = UInt32(kAudioConverterSampleRateConverterComplexity_Mastering)
+        let u32 = UInt32(MemoryLayout<UInt32>.size)
+        _ = AudioConverterSetProperty(converter, kAudioConverterSampleRateConverterComplexity, u32, &complexity)
+        _ = AudioConverterSetProperty(converter, kAudioConverterSampleRateConverterQuality, u32, &quality)
+        // Setting the configuration to nil makes ExtAudioFile pick up the converter's new settings.
+        // A null CFPropertyListRef, spelled as a plain pointer so no object reference is formed.
+        var config: OpaquePointer?
+        _ = ExtAudioFileSetProperty(file, kExtAudioFileProperty_ConverterConfig,
+                                    UInt32(MemoryLayout<OpaquePointer?>.size), &config)
+    }
+}
+
+// MARK: - Preview Windows
+
+extension StereoPCM {
+    /// The first (or, with `fromEnd`, the last) `seconds` of `url` as 44.1 kHz stereo in -1...1,
+    /// converted by Core Audio whatever the file's own rate, so a preview plays at the right pitch.
+    public static func window(of url: URL, seconds: Double, fromEnd: Bool) throws -> StereoPCM {
+        let stream = try RedBookSampleStream(url: url, mastering: false)
+        let rate = stream.fileSampleRate > 0 ? stream.fileSampleRate : RedBookSampleStream.sampleRate
+        let wantedFileFrames = min(stream.fileFrames, Int64((max(0, seconds) * rate).rounded()))
+        if fromEnd { try stream.seek(toFileFrame: stream.fileFrames - wantedFileFrames) }
+        // A little room for the converter's rounding; `read` stops at the end of the file.
+        let capacity = Int((Double(wantedFileFrames) * RedBookSampleStream.sampleRate / rate).rounded(.up)) + 64
+        guard capacity > 64 else { return StereoPCM(left: [], right: []) }
+        let interleaved = UnsafeMutablePointer<Float>.allocate(capacity: capacity * 2)
+        defer { interleaved.deallocate() }
+        let frames = try stream.read(into: interleaved, frames: fromEnd ? capacity : capacity - 64)
+        var scale: Float = 1 / 32_768
+        var left = [Float](repeating: 0, count: frames)
+        var right = [Float](repeating: 0, count: frames)
+        left.withUnsafeMutableBufferPointer { l in
+            right.withUnsafeMutableBufferPointer { r in
+                guard let lBase = l.baseAddress, let rBase = r.baseAddress, frames > 0 else { return }
+                vDSP_vsmul(interleaved, 2, &scale, lBase, 1, vDSP_Length(frames))
+                vDSP_vsmul(interleaved + 1, 2, &scale, rBase, 1, vDSP_Length(frames))
+            }
+        }
+        return StereoPCM(left: left, right: right)
+    }
+}
+
+// MARK: - Test Signals
 
 extension RedBookAudio {
-    /// The file's first audio track, loaded synchronously (it blocks the calling thread).
-    @available(macOS, deprecated: 15.0)
-    private static func loadFirstAudioTrackSync(from asset: AVURLAsset) -> AVAssetTrack? {
-        let trackLock = OSAllocatedUnfairLock<AVAssetTrack?>(uncheckedState: nil)
-        let sem = DispatchSemaphore(value: 0)
-        Task.detached {
-            let loaded = try? await asset.loadTracks(withMediaType: .audio).first
-            trackLock.withLockUnchecked { $0 = loaded }
-            sem.signal()
-        }
-        sem.wait()
-        return trackLock.withLockUnchecked { $0 }
-    }
-
-    /// Decodes any audio file AVFoundation reads (.wav, .aiff, .m4a, .mp3, .flac) into CD PCM:
-    /// 44.1 kHz, 16-bit, stereo, little-endian, padded to whole 2,352-byte frames. `maxSeconds`
-    /// above 0 stops early.
-    public static func decodeAudioFileToRedBookPCM(url: URL, maxSeconds: Double = 0.0) throws -> Data {
-        let asset = AVURLAsset(url: url)
-        let reader = try AVAssetReader(asset: asset)
-        guard let track = loadFirstAudioTrackSync(from: asset) else {
-            throw NSError(domain: "AudioSampleDecoder", code: -1, userInfo: [NSLocalizedDescriptionKey: "No audio track found in \(url.lastPathComponent)"])
-        }
-
-        let outputSettings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM,
-            AVSampleRateKey: 44_100.0,
-            AVNumberOfChannelsKey: 2,
-            AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false,
-            AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false
-        ]
-
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: outputSettings)
-        output.alwaysCopiesSampleData = false
-        reader.add(output)
-        guard reader.startReading() else {
-            throw NSError(domain: "AudioSampleDecoder", code: -2, userInfo: [NSLocalizedDescriptionKey: "AVAssetReader failed to start on \(url.lastPathComponent)"])
-        }
-
-        let maxBytes: Int? = maxSeconds > 0 ? Int(maxSeconds * 44_100.0 * 4.0) : nil
-        var pcmData = Data()
-        pcmData.reserveCapacity(min(maxBytes ?? 1_764_000, 1_764_000))
-
-        while reader.status == .reading, let sampleBuffer = output.copyNextSampleBuffer() {
-            if let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) {
-                let length = CMBlockBufferGetDataLength(blockBuffer)
-                if length > 0 {
-                    var chunk = Data(count: length)
-                    chunk.withUnsafeMutableBytes { rawPtr in
-                        if let base = rawPtr.baseAddress {
-                            _ = CMBlockBufferCopyDataBytes(blockBuffer, atOffset: 0, dataLength: length, destination: base)
-                        }
-                    }
-                    pcmData.append(chunk)
-                    if let limit = maxBytes, pcmData.count >= limit {
-                        pcmData.removeSubrange(limit..<pcmData.count)
-                        reader.cancelReading()
-                        break
-                    }
-                }
-            }
-        }
-
-        guard !pcmData.isEmpty else {
-            throw NSError(domain: "AudioSampleDecoder", code: -3, userInfo: [NSLocalizedDescriptionKey: "Decoded 0 PCM samples from \(url.lastPathComponent)"])
-        }
-
-        let remainder = pcmData.count % 2352
-        if remainder != 0 {
-            pcmData.append(Data(repeating: 0, count: 2352 - remainder))
-        }
-        return pcmData
-    }
-
-    /// Decodes `sourceURLs` one after another into one CD-frame-aligned `.bin` and writes a `.cue`
-    /// for it in `outputDirectory`.
-    public static func masterRedBookAudioTracksToDisk(
-        sourceURLs: [URL],
-        albumTitle: String,
-        performer: String,
-        outputDirectory: URL,
-        crossfadeSeconds: Double = 0.0
-    ) throws -> AudioMasteredDiscResult {
-        try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-        let safeBase = albumTitle.replacingOccurrences(of: " ", with: "_").uppercased()
-        let binURL = outputDirectory.appendingPathComponent("\(safeBase).bin")
-        let cueURL = outputDirectory.appendingPathComponent("\(safeBase).cue")
-
-        var combinedPCM = Data()
-        var cueLines: [String] = [
-            "REM GENERATED BY KROUTON RED BOOK AUDIO ENGINE",
-            "PERFORMER \"\(performer)\"",
-            "TITLE \"\(albumTitle)\"",
-            "FILE \"\(binURL.lastPathComponent)\" BINARY"
-        ]
-
-        var boundaryByteOffsets: [Int] = []
-        var currentSectorOffset = 0
-        for (idx, url) in sourceURLs.enumerated() {
-            let trackNum = idx + 1
-            let trackPCM = try decodeAudioFileToRedBookPCM(url: url, maxSeconds: 0.0)
-            let trackSectors = max(1, trackPCM.count / 2352)
-
-            let mm = (currentSectorOffset / 75) / 60
-            let ss = (currentSectorOffset / 75) % 60
-            let ff = currentSectorOffset % 75
-            let trackTitle = url.deletingPathExtension().lastPathComponent
-
-            cueLines.append(String(format: "  TRACK %02d AUDIO", trackNum))
-            cueLines.append("    TITLE \"\(trackTitle)\"")
-            cueLines.append("    PERFORMER \"\(performer)\"")
-            cueLines.append(String(format: "    INDEX 01 %02d:%02d:%02d", mm, ss, ff))
-
-            if idx > 0 {
-                boundaryByteOffsets.append(combinedPCM.count)
-            }
-            combinedPCM.append(trackPCM)
-            currentSectorOffset += trackSectors
-        }
-
-        // Apply real 16-bit stereo equal-power crossfade ramps centered across each track boundary
-        if crossfadeSeconds > 0, !boundaryByteOffsets.isEmpty {
-            let requestedFrames = max(1, Int(crossfadeSeconds * 44_100.0))
-            combinedPCM.withUnsafeMutableBytes { rawBuf in
-                guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: Int16.self) else { return }
-                let totalInt16Count = rawBuf.count / 2
-                for boundaryByte in boundaryByteOffsets {
-                    let centerSampleIdx = boundaryByte / 2 // stereo interleaved Int16 index
-                    let halfSamples = min(requestedFrames * 2, centerSampleIdx, totalInt16Count - centerSampleIdx) & ~1
-                    guard halfSamples >= 4 else { continue }
-                    let totalFrames = halfSamples / 2
-                    for frame in 0..<totalFrames {
-                        let t = Double(frame) / Double(max(1, totalFrames - 1))
-                        let (gainOut, gainIn) = equalPowerCrossfadeGains(progress: t)
-                        let outIdx = (centerSampleIdx - halfSamples) + (frame * 2)
-                        let inIdx = centerSampleIdx + (frame * 2)
-                        for ch in 0..<2 {
-                            let sOut = Double(Int16(littleEndian: base[outIdx + ch]))
-                            let sIn = Double(Int16(littleEndian: base[inIdx + ch]))
-                            let mixedOut = Int16(clamping: Int((sOut * gainOut + sIn * (1.0 - gainOut)).rounded()))
-                            let mixedIn = Int16(clamping: Int((sIn * gainIn + sOut * (1.0 - gainIn)).rounded()))
-                            base[outIdx + ch] = mixedOut.littleEndian
-                            base[inIdx + ch] = mixedIn.littleEndian
-                        }
-                    }
-                }
-            }
-        }
-
-        try combinedPCM.write(to: binURL, options: .atomic)
-        let cueText = cueLines.joined(separator: "\n") + "\n"
-        try Data(cueText.utf8).write(to: cueURL, options: .atomic)
-
-        return AudioMasteredDiscResult(
-            binURL: binURL,
-            cueURL: cueURL,
-            totalSectors2352: combinedPCM.count / 2352,
-            totalBytes: Int64(combinedPCM.count),
-            cueSheetText: cueText
-        )
-    }
-
     /// Writes a WAV file of a 440 Hz stereo sine tone, for tests of the decoder.
     public static func synthesizeTestToneWAV(at url: URL, durationSeconds: Double = 0.20) throws {
         let sampleRate: Int = 44_100

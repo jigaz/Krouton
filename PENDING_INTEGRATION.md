@@ -81,7 +81,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `AudioAnalysisError` — `AudioAnalysisService` · thrown
 - `AudioDiscPlan` — `AudioProject` · returned by `discPlan()`, which the audio workspace and spanning use
 - `AudioDiscWarning` — `AudioDiscPlan` · its warnings, shown in the audio workspace
-- `AudioMasteredDiscResult` — `RedBookAudio` · returned
 - `AutoLabelComposition` — `AutoLabelComposer` · returned
 - `BurnJournaling` — `BurnSetScheduler` · the journal it writes to
 - `BurnTransitionError` — `DiscJob` · thrown
@@ -92,7 +91,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `AccurateRipReport` — `AccurateRipVerifier` · returned
 - `AccurateRipTrackResult` — `AccurateRipReport` · its tracks
 - `AfterBurnStep` — `BurnCoordinator` · what `stepAfterBurn` returns
-- `AudioRenderError` — `AudioDiscRenderer` · thrown
 - `AudioTagError` — `AudioTagWriter` · thrown
 - `BlankDiscInfo` — `DiscImageBurner` · returned
 - `BuiltDiscImage` — `HybridImageBuilder` · returned

@@ -110,23 +110,17 @@ extension VerifyHarness {
     let scaledRotatedArrow = LabelGeometry.transformVectorShape(arrowShape, scaleFactor: 1.25, rotateDegrees: 45.0, flipHorizontal: true)
     h.check(scaledRotatedArrow.points.count == arrowShape.points.count && scaledRotatedArrow.points != arrowShape.points, "Pages Arrange transform must scale, rotate & flip vector shape")
 
-        // Phase A Verification: Real AVFoundation 44.1kHz PCM Audio Decoder & Multi-Extent ISO-9660 Writer
+        // Streaming decode to CD audio (RedBookSampleStream, through StereoPCM.window)
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonPhaseAVerify", isDirectory: true)
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         let toneURL = tempDir.appendingPathComponent("Test440Hz.wav")
         try RedBookAudio.synthesizeTestToneWAV(at: toneURL, durationSeconds: 0.15)
-        let decodedPCM = try RedBookAudio.decodeAudioFileToRedBookPCM(url: toneURL, maxSeconds: 1.0)
-        h.check(!decodedPCM.isEmpty && decodedPCM.count % 2352 == 0, "AVAssetReader decoded PCM must be non-empty and sector-aligned to 2,352 bytes")
-
-        let masteredAudio = try RedBookAudio.masterRedBookAudioTracksToDisk(
-            sourceURLs: [toneURL],
-            albumTitle: "KROUTON_PHASE_A",
-            performer: "KROUTON_DSP",
-            outputDirectory: tempDir,
-            crossfadeSeconds: 1.0
-        )
-        h.check(FileManager.default.fileExists(atPath: masteredAudio.binURL.path) && masteredAudio.totalSectors2352 >= 1, "AudioKit .BIN/.CUE master must write sector-aligned PCM to disk")
-        h.check(masteredAudio.cueSheetText.contains("TRACK 01 AUDIO") && masteredAudio.cueSheetText.contains("INDEX 01 00:00:00"), "AudioKit .CUE sheet must contain Red Book track & index descriptors")
+        let head = try StereoPCM.window(of: toneURL, seconds: 1.0, fromEnd: false)
+        let tail = try StereoPCM.window(of: toneURL, seconds: 0.05, fromEnd: true)
+        h.check(head.frameCount == 6_615 && head.left.contains { abs($0) > 0.3 },
+                "Core Audio streams the whole 0.15 s tone as 44.1 kHz stereo, not silence")
+        h.check(tail.frameCount == 2_205 && tail.right == Array(head.right.suffix(2_205)),
+                "A window from the end of a file reads the same samples as the head read")
 
         // Phase B Verification: 32-Step Value-Type Undo/Redo Engine & Galette Sub-Store
         var snapA = EmbeddedLabelSpec()
