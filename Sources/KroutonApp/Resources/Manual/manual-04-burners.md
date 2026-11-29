@@ -23,7 +23,7 @@ Cards that don't burn:
 
 Each connected burner gets a card under **Active Burners**. When you ask for more copies than there are burners, or burn a set of several discs, the rest wait in the **Waiting Burn Pool** below.
 
-A burner only takes the next disc once a blank is actually in its tray and checked. A burner you haven't loaded never holds up the others.
+A burner only takes the next disc once a blank is actually in its tray and checked. Until then the disc is only offered to it, and a burner that finishes first takes a disc offered to one that is still empty, so a burner you haven't loaded never holds up the others. The line under the pool's header counts the discs burning, offered, waiting and done.
 
 The pool header switches between:
 

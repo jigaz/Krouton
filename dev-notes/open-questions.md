@@ -19,7 +19,7 @@ of work someone can pick up. Gathered 2026-11-26; status checked against `main` 
    files refer to entries by number.
 
 Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.md`, and
-`../PENDING_INTEGRATION.md` (9 unwired library types, decide by 2027-01-31).
+`../PENDING_INTEGRATION.md` (6 unwired library types, decide by 2027-01-31).
 
 ## At a glance
 
@@ -55,6 +55,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 28 | Resource pass: video encode and label rendering | Implemented; hardware encode limited to 720p (decided 2026-11-28, agent/decisions-small); player checks left | A Mac with Apple silicon; a Blu-ray player | Contributor; Owner to allow 1080p after a player check |
 | 29 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); Core Audio resampling kept (decided 2026-11-28); listening check left | A Mac and a person | Contributor |
 | 30 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); display may sleep during burns (decided 2026-11-28, agent/decisions-small); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
+| 31 | Burner cards burn the whole deck for every disc of a span | Open | Mac with Xcode 27.2; a burner to check | Owner |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -148,7 +149,7 @@ without that Mac can still open a PR and let CI check it.
   - **Auto-Label** (`LabelKit/AutoLabelComposer.swift`) harvests artwork, frames it around the hole with Vision, extracts a palette, and builds a tracklist and rim banner. `AutoLabelStoreAdapter` applies only the title and subtitle, yet the summary says "embedded/folder artwork + Vision center-hole framing". PR #17 added title tidying with the on-device model, but the rest is still unused. Since PR #32 the summary says only that the title (and subtitle) were set, and the rim no longer gets "MASTERED WITH KROUTON". Whether to wire in the artwork, palette, tracklist and rim, or delete them: **owner decides.**
   - Head and tail loudness (`AudioAnalysisService`, `headLUFS`/`tailLUFS`) are measured for every track and never read.
   - `KroutonDomainIdentity.spoolDefaultPort` exists, while 7420 is still written out in `SpoolRemoteNodeClient+Pairing.swift`, `SpoolServerDirectory.swift` and `SettingsWindow+BurnServersCard.swift`.
-  - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageClassifier.swift`, the LabelKit wrappers around RescueKit (#6), and `BurnPoolSnapshot` (see `PENDING_INTEGRATION.md`).
+  - Duplicates to fold: two `parseCueSheet` functions in `ImageKit/DiscImageClassifier.swift`, and the LabelKit wrappers around RescueKit (#6).
   - The 120 write-only properties are mostly harmless: fields of hashable cache keys (`LabelGeometry+OpticalPlayground.swift`, 11), file-identity snapshots compared whole (`BurnSetStager`, 6), and result fields. Leave them, or mark them with `// periphery:ignore` once checked.
   - The 56 needlessly public declarations: making them internal also shrinks Suite 28's surface. Do it module by module, with the iOS build of the portable libraries in the loop.
 - **Likely false positives, keep:** `appDelegate` (an adaptor), the App Intents' `description` (read by the system), `burnQueueSubStore` (key paths).
@@ -177,11 +178,11 @@ without that Mac can still open a PR and let CI check it.
 - **What was done:** `BurnCoordinator` (`BurnKit/BurnCoordinator.swift`) now starts every burn on this Mac. Queue burns and multi-disc sets can no longer take the drives from each other. What follows a burn is one decision (`stepAfterBurn`). The queue's burn pool moved out of `StateStore` into `BurnPool`, with unit tests. Suite 40 keeps every burn going through the coordinator. The hardware calls are unchanged.
 - **Still open:** the coordinator chooses between two burn paths; it doesn't merge them.
   - Multi-disc sets go `BurnSetScheduler` → `DiscRecordingOpticalDrive`. The scheduler's `OpticalDrive` protocol only has `write(image:)`, so audio tracks, CD-Extra's two sessions, `.cdi` sector layouts and folder burns can't use it yet.
-  - Queue burns go through the drive bank (`DriveController.beginBurn…`, DriveKit). OpticalCore's `BurnClaimLedger` is still mostly unused.
+  - Queue burns go through the drive bank (`DriveController.beginBurn…`, DriveKit). Since agent/burn-pool-ledger the queue's pool hands out tickets through OpticalCore's `BurnClaimLedger`: a ticket is offered until its card's burn starts with a blank in the drive, then claimed (see #31).
   - `DriveController+BurnSession.swift` is down to 447 lines since its report builders moved to `+BurnReports.swift` (PR #36).
 - **Proposal for the rest:**
   1. Generalize the payload: `enum BurnPayload { image(URL), dataFolder(…), audio(AudioBurnDisc), sectors(SectorLayout) }`, and `OpticalDrive.write(_ payload:)`. The drive bank's sessions become one `OpticalDrive` implementation; `DiscRecordingOpticalDrive` merges into it.
-  2. Run the queue and the pool on top of `BurnClaimLedger`, and publish progress as an `AsyncStream` that a small `@Observable` adaptor in the app mirrors.
+  2. ~~Run the pool on top of `BurnClaimLedger`~~ (done, agent/burn-pool-ledger). Run the queue on it too, and publish progress as an `AsyncStream` that a small `@Observable` adaptor in the app mirrors.
   3. The app keeps only what needs AudioKit, VideoKit or NetworkSpool, behind two protocols: preparing a payload (render audio, master an image), and a remote burner (implemented over `SpoolRemoteNodeClient`).
   4. Order: after the first hardware test burns (#1–#3), so a regression can be told apart from a format problem. Move one destination kind at a time: disc image first, then physical, network, audio and CD-Extra.
 - **Who decides:** Owner.
@@ -446,3 +447,14 @@ without that Mac can still open a PR and let CI check it.
   - Pausing while idle: the app could stop the fallback poll while it is in the background with no drive busy (IOKit and DiskArbitration cost nothing idle). That needs a call from KroutonApp's scene phase, outside DriveKit. App Nap already slows the timer when Krouton is hidden.
   - Reading and hashing overlap: copy-and-hash still reads, hashes and writes in turn. Double buffering with `DispatchIO` could overlap them; measure on a staged Blu-ray set before adding it.
 - **Who decides:** Contributor for the drive check; Owner for idle pausing (display sleep settled 2026-11-28).
+
+### 31. Burner cards burn the whole deck for every disc of a span
+- **Status:** open (found 2026-11-28 while wiring the pool into `BurnClaimLedger`, agent/burn-pool-ledger).
+- **Needs:** a Mac with Xcode 27.2; a burner to check the result.
+- **Known:**
+  - When the deck spans several discs and the queue has burner cards, the pool deals one ticket per disc ("Disc 2 of 3", with that disc's volume label) and the card shows it.
+  - `StateStore.runPhysicalBurn` never reads the ticket: it burns every staged file under `discVolumeTitle`. So each "disc" of the span is the whole deck with the base title, and a deck too big for one disc fails the size check on every card. Copies of one disc are unaffected.
+  - Multi-disc sets (`BurnSetController`, the burn-set sheet) do split the deck, through `BurnSetStager` and frozen images.
+  - Since agent/burn-pool-ledger the ticket is claimed before the image is built, so the claimed ticket is the one to build from.
+- **Answer by:** either build each card's disc from the data-disc plan for `ticket.spannedDiscNumber` (the files `dataDiscPlan` puts on that disc, and `ticket.volumeLabel`), or hand a spanned deck with burner cards to the multi-disc set path and show only copies in the pool.
+- **Who decides:** Owner (which of the two).

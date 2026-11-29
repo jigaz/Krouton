@@ -116,6 +116,9 @@ final class StateStore {
     var poolTotalCopies: Int = 1
     var waitingBurnPool: [PoolBurnTicket] = []
     var completedPoolTicketCount: Int = 0
+    /// What the burn pool was last filled from (disc labels and sizes, copies, burner cards), so
+    /// a drive's disc changing doesn't refill it mid-run.
+    var burnPoolPlanKey: [String] = []
 
     var destinationQueue: [DestinationCard] = StateStore.defaultDestinationQueue {
         didSet { if destinationQueue != oldValue { scheduleSessionSave() } }

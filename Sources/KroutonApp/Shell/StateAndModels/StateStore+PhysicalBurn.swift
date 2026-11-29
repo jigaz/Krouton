@@ -25,6 +25,16 @@ extension StateStore {
                 title: "Burners in Use")
             return
         }
+        // The card's pool ticket was only offered until now; with a blank in the drive it becomes
+        // the card's. Claimed before the image is built, so the image is for the ticket it holds.
+        guard let holdsClaim = claimPoolTicket(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController) else {
+            return
+        }
+        var burnStarted = false
+        defer {
+            // Stopped before writing: the ticket waits again, offered to this card.
+            if holdsClaim && !burnStarted { withBurnPool { $0.returnClaim(cardID: target.id) } }
+        }
         // Building an image can take many minutes; the bank shows it as busy, and Abort cancels the
         // build part-way (hdiutil is stopped, Krouton's writers stop between megabytes).
         let abortCount = driveController.beginPreparingBurn("Preparing \(discVolumeTitle) for the Disc...")
@@ -79,6 +89,7 @@ extension StateStore {
             leaveDiscOpen: self.leaveDiscOpenForMoreSessions,
             audioDisc: audioDisc,
             isoLevel1: activeBurnSupport != nil && activeFormatSpec().formatID == .dataRetroISO)
+        burnStarted = true
         let report = await BurnCoordinator.shared.burnOnThisMac(request, bank: driveController)
         let step = withBurnPool { pool in
             BurnCoordinator.stepAfterBurn(
@@ -115,6 +126,32 @@ extension StateStore {
                 self?.preparedBurnCache.discard(cardID: cardID)
             }
         )
+    }
+
+    // MARK: - Claiming the Card's Pool Ticket
+
+    /// Claims the card's pool ticket when its drive holds a disc it can write (a blank, or, for a
+    /// burn a person started, a rewritable disc it may erase). Returns whether the card holds a
+    /// claim, or nil, having said why, when the other burners took the tickets that were left.
+    /// With no usable disc nothing is claimed, and the bank says what's wrong as before.
+    private func claimPoolTicket(
+        for target: DestinationCard, isAutoLoadedCopy: Bool, driveController: DriveController
+    ) -> Bool? {
+        let drive = driveController.availableDrives.first { $0.id == target.targetDriveID } ?? driveController.selectedDrive
+        let usable = drive.map { $0.isMediaPresent && ($0.isMediaBlank || ($0.isMediaErasable && !isAutoLoadedCopy)) } ?? true
+        guard usable else { return false }
+        let claim: PoolClaim = withBurnPool { $0.claim(cardID: target.id, continuingRun: isAutoLoadedCopy) }
+        switch claim {
+        case .notPooled: return false
+        case .claimed: return true
+        case .nothingLeft:
+            preparedBurnCache.discard(cardID: target.id)
+            if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) }
+            driveController.completionReport = refusalReport(
+                "The other burners took the discs that were left in the pool, so this burner has nothing to burn. Nothing was written.",
+                title: "Nothing Left to Burn")
+            return nil
+        }
     }
 
     // MARK: - Reusing a Card's Prepared Disc
