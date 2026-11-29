@@ -27,6 +27,16 @@ enum DefaultsKey: String, CaseIterable, Sendable {
     case menuBarStatus = "krouton.pref.menuBarStatus"
     case labelSuggestions = "krouton.pref.labelSuggestions"
     case labelPresets = "krouton.pref.labelPresets"
+    /// Settings › Format Chooser: the formats shown or hidden in the Format Chooser column,
+    /// as the differences from the catalog's defaults (`PreferenceStorage+FormatChooser.swift`).
+    case formatChooserVisibility = "krouton.pref.formatChooserVisibility"
+    /// The pane's filter, its sort (column and direction) and its selected rows. This Mac's own.
+    case formatChooserFilter = "krouton.pref.formatChooserFilter"
+    case formatChooserSort = "krouton.pref.formatChooserSort"
+    case formatChooserSelection = "krouton.pref.formatChooserSelection"
+    /// The pane's column order and widths, saved by the table itself (`@AppStorage`). The raw
+    /// value is the key earlier versions used, so a saved layout carries over. This Mac's own.
+    case formatChooserColumns = "KroutonFormatTableColumnCustomization"
     /// Open and save projects in Krouton's iCloud Drive folder by default.
     case projectsInICloudDrive = "krouton.pref.projectsInICloudDrive"
     /// Whether this Mac keeps its settings in iCloud. Never synced itself.

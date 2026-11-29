@@ -77,21 +77,25 @@ extension SettingsWindowView {
         ForEach(spoolClient.pairedServers) { server in
             let connected = spoolClient.connectedServerID == server.nodeID
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    Image(systemName: "server.rack")
-                        .foregroundStyle(connected ? store.activeAccent : .secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: server.name).font(.system(size: 12, weight: .bold))
-                        Text(verbatim: Self.describe(server, welcome: connected ? spoolClient.serverWelcome : nil))
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                SettingsRow {
+                    HStack(spacing: 10) {
+                        Image(systemName: "server.rack")
+                            .foregroundStyle(connected ? store.activeAccent : .secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: server.name).font(.system(size: 12, weight: .bold))
+                            Text(verbatim: Self.describe(server, welcome: connected ? spoolClient.serverWelcome : nil))
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    Spacer()
-                    pillToggleButton(title: connected ? "Refresh" : "Connect", sfSymbol: "arrow.clockwise", isSelected: connected) {
-                        Task { await spoolClient.refreshRemoteDrives(serverID: server.nodeID) }
-                    }
-                    pillToggleButton(title: "Forget", sfSymbol: "minus.circle", isSelected: false) {
-                        Task { await spoolClient.forgetServer(server.nodeID) }
+                } control: {
+                    HStack(spacing: 8) {
+                        pillToggleButton(title: connected ? "Refresh" : "Connect", sfSymbol: "arrow.clockwise", isSelected: connected) {
+                            Task { await spoolClient.refreshRemoteDrives(serverID: server.nodeID) }
+                        }
+                        pillToggleButton(title: "Forget", sfSymbol: "minus.circle", isSelected: false) {
+                            Task { await spoolClient.forgetServer(server.nodeID) }
+                        }
                     }
                 }
                 if connected {

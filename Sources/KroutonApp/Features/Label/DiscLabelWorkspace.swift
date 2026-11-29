@@ -190,8 +190,8 @@ struct DiscLabelWorkspaceView: View {
                                 } : nil
                             )
                             .contextMenu {
-                                Button(KroutonL10n.tr("Add Curved Text Layer")) { addDefaultCurvedTextLayer() }.keyboardShortcut("t", modifiers: .command)
-                                Button(store.labelShowAlignmentGrid ? "Hide 10mm Alignment Grid" : "Show 10mm Alignment Grid") { store.labelShowAlignmentGrid.toggle() }.keyboardShortcut("g", modifiers: .command)
+                                Button(KroutonL10n.tr("Add Curved Text Layer")) { addDefaultCurvedTextLayer() }.keyboardShortcut("l", modifiers: [.command, .shift])
+                                Button(store.labelShowAlignmentGrid ? "Hide 10mm Alignment Grid" : "Show 10mm Alignment Grid") { store.labelShowAlignmentGrid.toggle() }.keyboardShortcut("'", modifiers: .command)
                                 Button(KroutonL10n.tr("Actual Size (100%)")) { store.labelCanvasZoom = 1.0 }.keyboardShortcut("0", modifiers: [.command, .option])
                                 Divider()
                                 Button(KroutonL10n.tr("Delete Selected Text Layer"), role: .destructive) { deleteSelectedLabelTextLayer() }.keyboardShortcut(.delete, modifiers: .command).disabled(store.labelSelectedTextID == nil)

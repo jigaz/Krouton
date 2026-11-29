@@ -55,7 +55,7 @@ extension SettingsWindowView {
                     Spacer()
                     TextField("https://...", text: Bindable(store).customDepotFeedURL)
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 320)
+                        .frame(minWidth: 140, maxWidth: 320)
                     Button(KroutonL10n.tr("Refresh")) {
                         Task { await store.refreshDepotFeed() }
                     }
@@ -92,13 +92,12 @@ extension SettingsWindowView {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                HStack(spacing: 8) {
+                WrappingLayout {
                     ForEach(["[Track 01]", "[Artist]", "[Album]", "[Title]", "[Year]", " - ", "/"], id: \.self) { token in
                         pillToggleButton(verbatim: token, sfSymbol: "plus.circle", isSelected: false) {
                             store.namingTokens.append(token)
                         }
                     }
-                    Spacer()
                     Button(KroutonL10n.tr("Reset Default")) {
                         store.namingTokens = ["[Track 01]", " - ", "[Artist]", " - ", "[Title]"]
                     }

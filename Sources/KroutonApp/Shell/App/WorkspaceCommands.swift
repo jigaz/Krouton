@@ -159,17 +159,17 @@ struct WorkspaceCommands: Commands {
                 Button(KroutonL10n.tr("Duplicate Disc or Shrink a DVD-9")) {
                     selectCopyTask(.duplicateDisc)
                 }
-                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .keyboardShortcut("7", modifiers: [.command, .control])
 
                 Button(KroutonL10n.tr("Extract Video Disc")) {
                     selectCopyTask(.extractVideoDisc)
                 }
-                .keyboardShortcut("v", modifiers: [.command, .shift])
+                .keyboardShortcut("8", modifiers: [.command, .control])
 
                 Button(KroutonL10n.tr("Rescue a Damaged Disc")) {
                     selectCopyTask(.rescueDisc)
                 }
-                .keyboardShortcut("d", modifiers: [.command, .option])
+                .keyboardShortcut("9", modifiers: [.command, .control])
             }
         }
     }
@@ -228,7 +228,6 @@ struct WorkspaceCommands: Commands {
                     wm.driveController.runPhaseScopeTestSweep(for: firstID, keepPinnedAfterSweep: true)
                 }
             }
-            .keyboardShortcut("p", modifiers: [.command, .shift])
             .disabled(wm.driveController.availableDrives.isEmpty)
 
             Toggle(KroutonL10n.tr("Leave Disc Open for More Sessions"), isOn: Bindable(wm.store).leaveDiscOpenForMoreSessions)
@@ -236,7 +235,7 @@ struct WorkspaceCommands: Commands {
             Button(KroutonL10n.tr("Copy Archival Quality Certificate")) {
                 OSDesktopBridge.copyTextToClipboard(archivalCertificate.certificateText)
             }
-            .keyboardShortcut("c", modifiers: [.command, .option])
+            // No shortcut: ⌥⌘C is Copy Style in macOS apps and Alfred's Clipboard History.
             // No C1/C2/jitter scan exists yet, so there is no grade to copy (open question 6).
             .disabled(archivalCertificate.gradeBadge == "NOT MEASURED")
 

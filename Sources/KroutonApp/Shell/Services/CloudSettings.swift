@@ -4,9 +4,10 @@ import Security
 // MARK: - Settings in iCloud
 
 /// Keeps Krouton's settings the same on each of your Macs through iCloud's key-value store, when
-/// you turn it on in Settings › General. Only appearance, units, notifications and the menu bar
-/// choice travel; this Mac's language, session, drives, servers and keys stay here. The label
-/// template stays too: it belongs to the project open on each Mac.
+/// you turn it on in Settings › General. Only appearance, units, notifications, which formats the
+/// Format Chooser lists and the menu bar choice travel; this Mac's language, session, drives,
+/// servers and keys stay here. The label template stays too: it belongs to the project open on
+/// each Mac, and so do the Format Chooser pane's filter, sort and selected rows.
 ///
 /// The copy in iCloud mirrors this Mac's saved settings: a setting left at its default isn't
 /// saved, so it is missing from iCloud too, and a Mac that finds it missing goes back to the default.
@@ -20,6 +21,7 @@ enum CloudSettings {
     nonisolated static let syncedKeys: [DefaultsKey] = [
         .selectedAccentIndex, .harmonyEnabled, .appearanceMode, .iconWidgetStyle, .folderColorMode,
         .sidebarIconSize, .useBase10Units, .notificationEvents, .distinctDriveVoices, .trackpadHaptics, .menuBarStatus, .labelSuggestions, .labelPresets,
+        .formatChooserVisibility,
     ]
     /// When the values in iCloud were last written, so a Mac turning sync on can tell if any are there.
     nonisolated static let stampKey = "krouton.cloud.savedAt"

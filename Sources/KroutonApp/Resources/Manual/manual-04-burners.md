@@ -50,11 +50,11 @@ Some old DVD players and early game consoles only accept discs that say they are
 
 When a burn ends, the burn report shows the drive, the disc, the speed it reached, how long it took and whether verification passed.
 
-A quality grade needs a C1/C2 error scan of the disc, which few drives can do and Krouton can't run yet. So the burn report says the disc was **not measured**, rather than guessing, and **Disc › Copy Archival Quality Certificate** (⌥⌘C) stays unavailable.
+A quality grade needs a C1/C2 error scan of the disc, which few drives can do and Krouton can't run yet. So the burn report says the disc was **not measured**, rather than guessing, and **Disc › Copy Archival Quality Certificate** stays unavailable.
 
 ## Watching a burn
 
-**Window › Phase Scope Window** (⌥⌘P) shows a live view of the drive: write speed, the speed the burn asked for ("Target 24x", or "Target Max" for the drive's fastest), buffer fill and progress. **Disc › Reset Phase Scope** (⇧⌘P) clears the first drive's graph and keeps its scope on show; it doesn't test the drive.
+**Window › Phase Scope Window** (⌥⌘P) shows a live view of the drive: write speed, the speed the burn asked for ("Target 24x", or "Target Max" for the drive's fastest), buffer fill and progress. **Disc › Reset Phase Scope** clears the first drive's graph and keeps its scope on show; it doesn't test the drive.
 
 While the destination queue or a multi-disc set is burning, Krouton keeps the Mac from going to sleep when it's left alone, so a long Blu-ray burn isn't cut short. The display still turns off after the time set in System Settings › Lock Screen; that doesn't slow the burn, and moving the mouse or pressing a key brings it back. Closing a laptop's lid or choosing Apple menu › Sleep still puts the Mac to sleep, which ruins the disc. Normal sleep comes back as soon as the burn ends, whether it finished, failed or was stopped.
 

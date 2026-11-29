@@ -33,7 +33,8 @@ extension SettingsWindowView {
                 } else {
                     ForEach(Array(driveController.availableDrives.enumerated()), id: \.element.id) { idx, drive in
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack {
+                            SettingsRow {
+                              HStack {
                                 Image(systemName: drive.isNetworkNode ? "server.rack" : "opticaldiscdrive.fill")
                                     .font(.system(size: 16, weight: .semibold))
                                     .foregroundStyle(store.activeAccent)
@@ -49,7 +50,9 @@ extension SettingsWindowView {
                                         .font(.system(size: 11))
                                         .foregroundStyle(.secondary)
                                 }
-                                Spacer()
+                              }
+                            } control: {
+                              HStack(spacing: 8) {
                                 HStack(spacing: 5) {
                                     Circle()
                                         .fill(drive.isMediaPresent ? Color.green : Color.secondary)
@@ -68,6 +71,7 @@ extension SettingsWindowView {
                                 pillToggleButton(title: "Eject", sfSymbol: "eject.fill", isSelected: false) {
                                     driveController.ejectDrive(id: drive.id)
                                 }
+                              }
                             }
                             if idx < driveController.availableDrives.count - 1 {
                                 Divider()

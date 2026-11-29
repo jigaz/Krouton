@@ -10,7 +10,7 @@ extension SettingsWindowView {
         let q = trimmedSearchQuery.lowercased()
         let filtered = store.discFormats.filter { fmt in
             let groupMatch: Bool = {
-                switch formatFilter {
+                switch store.formatChooser.filter {
                 case .all: return true
                 case .enabled: return fmt.showInTaskChooser
                 default: return fmt.filterGroup == formatFilter
@@ -21,26 +21,41 @@ extension SettingsWindowView {
             let hay = "\(fmt.technicalName) \(fmt.colloquialName) \(fmt.platform) \(fmt.bookOrFileSystem) \(fmt.laserType)".lowercased()
             return q.split(separator: " ").allSatisfy { hay.contains($0) }
         }
-        return filtered.sorted(using: formatSortOrder)
+        return filtered.sorted(using: store.formatChooser.sortComparators)
+    }
+
+    /// The table's selected rows, saved as they change.
+    private var formatSelection: Binding<Set<OpticalWorkflowSpec.ID>> {
+        Bindable(store.formatChooser).selectedIDs
+    }
+
+    /// The table's sort, saved as it changes.
+    private var formatSortOrder: Binding<[KeyPathComparator<OpticalWorkflowSpec>]> {
+        Binding(
+            get: { store.formatChooser.sortComparators },
+            set: { store.formatChooser.setSort(from: $0) }
+        )
     }
 
     var formatChooserPane: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            SettingsRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(KroutonL10n.tr("Format Chooser"))
                         .font(.title2.bold())
                     Text(KroutonL10n.tr("Click any column header to sort, drag column dividers to resize width, or drag headers to rearrange columns (just like Finder List View)."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .frame(maxWidth: 420, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
+            } control: {
                 HStack(spacing: 8) {
                     pillToggleButton(title: "Enable Current", sfSymbol: "checkmark.circle.badge.plus", isSelected: false) {
                         store.enableCurrentTaskChooserFormat()
                     }
                     pillToggleButton(title: "Enable All", sfSymbol: "checkmark.circle", isSelected: false) {
-                        for i in store.discFormats.indices { store.discFormats[i].showInTaskChooser = true }
+                        store.enableAllChooserFormats()
                     }
                 }
             }
@@ -51,15 +66,15 @@ extension SettingsWindowView {
                         pillToggleButton(
                             verbatim: group.title,
                             sfSymbol: "line.3.horizontal.decrease.circle",
-                            isSelected: formatFilter == group
+                            isSelected: store.formatChooser.filter == group
                         ) {
-                            formatFilter = group
+                            store.formatChooser.filter = group
                         }
                     }
                 }
             }
 
-            Table(of: OpticalWorkflowSpec.self, selection: $selectedFormatIDs, sortOrder: $formatSortOrder, columnCustomization: $columnCustomization) {
+            Table(of: OpticalWorkflowSpec.self, selection: formatSelection, sortOrder: formatSortOrder, columnCustomization: $columnCustomization) {
                 TableColumn(KroutonL10n.tr("Show"), value: \.visibilitySortKey) { fmt in
                     Toggle("", isOn: Binding(
                         get: { fmt.showInTaskChooser },
