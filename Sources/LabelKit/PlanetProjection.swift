@@ -131,14 +131,20 @@ public enum PlanetProjection {
     // MARK: - Rendering
 
     struct CacheKey: Hashable, Sendable {
+        // periphery:ignore - part of the planet render cache key, compared whole.
         let source: UUID
+        // periphery:ignore - part of the planet render cache key, compared whole.
         let settings: PlanetSettings
+        // periphery:ignore - part of the planet render cache key, compared whole.
         let pixels: Int
+        // periphery:ignore - part of the planet render cache key, compared whole.
         let hubRatio: Double
     }
 
     struct AdjustedKey: Hashable, Sendable {
+        // periphery:ignore - part of the planet render cache key, compared whole.
         let planet: CacheKey
+        // periphery:ignore - part of the planet render cache key, compared whole.
         let adjustments: BackgroundAdjustments
     }
 

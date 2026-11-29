@@ -155,7 +155,9 @@ public struct OpticalWorkflowSpec: Identifiable, Hashable, Sendable {
     public var sfSymbol: String
     /// The filter group the format belongs to.
     public var filterGroup: WorkflowFilterGroup
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     var isMediaPlaylist: Bool
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     var isDataDisc: Bool
 
     public init(

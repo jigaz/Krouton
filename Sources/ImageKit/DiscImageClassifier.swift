@@ -186,8 +186,11 @@ public struct DiscImageClassifier {
 
 /// What `classifyBootableImage` found.
 public struct DiscImageBootClassification: Sendable, Equatable {
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let formatName: String
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let isBootable: Bool
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let architectureDescription: String
 }
 

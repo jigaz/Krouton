@@ -134,7 +134,7 @@ extension DestinationCardView {
                     if let firstWaiting = store.waitingBurnPool.first {
                         Button {
                             withAnimation(kroutonMotion(.spring(response: 0.26, dampingFraction: 0.82))) {
-                                store.promoteWaitingTicket(firstWaiting.id, toCardID: cardID, driveController: driveController)
+                                store.promoteWaitingTicket(firstWaiting.id, toCardID: cardID)
                             }
                         } label: {
                             Label("Pull Next ↑", systemImage: "arrow.up.circle.fill")
@@ -334,7 +334,7 @@ extension DestinationRackColumnView {
             if activeBurners.count <= 1 {
                 Button {
                     withAnimation(kroutonMotion(.spring(response: 0.26, dampingFraction: 0.82))) {
-                        store.promoteWaitingTicket(ticket.id, toCardID: activeBurners.first?.id, driveController: driveController)
+                        store.promoteWaitingTicket(ticket.id, toCardID: activeBurners.first?.id)
                     }
                 } label: {
                     HStack(spacing: 3) {
@@ -354,7 +354,7 @@ extension DestinationRackColumnView {
                 Menu {
                     Button {
                         withAnimation(kroutonMotion(.spring(response: 0.26, dampingFraction: 0.82))) {
-                            store.promoteWaitingTicket(ticket.id, toCardID: nil, driveController: driveController)
+                            store.promoteWaitingTicket(ticket.id, toCardID: nil)
                         }
                     } label: {
                         Label("Promote to Fastest Free Burner", systemImage: "bolt.fill")
@@ -363,7 +363,7 @@ extension DestinationRackColumnView {
                     ForEach(activeBurners) { burnerCard in
                         Button {
                             withAnimation(kroutonMotion(.spring(response: 0.26, dampingFraction: 0.82))) {
-                                store.promoteWaitingTicket(ticket.id, toCardID: burnerCard.id, driveController: driveController)
+                                store.promoteWaitingTicket(ticket.id, toCardID: burnerCard.id)
                             }
                         } label: {
                             Label("Assign to \(burnerCard.hardwareOrPath.isEmpty ? "Burner" : burnerCard.hardwareOrPath)", systemImage: "opticaldiscdrive.fill")

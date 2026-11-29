@@ -40,6 +40,7 @@ public actor SpoolServerConnection {
     /// The key pin the server presented (checked by `acceptPin` during the handshake).
     public nonisolated let serverPin: Data
 
+    // periphery:ignore - holds the connection so it stays open.
     private let connection: NWConnection
     private let channel: any SpoolTransportChannel
     private let continuation: AsyncThrowingStream<Event, Error>.Continuation

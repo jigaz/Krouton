@@ -30,6 +30,7 @@ final class PowerAndBurnAssertion: Sendable {
 
     // MARK: - Acquire and Release
 
+    // periphery:ignore - read by PowerGuardTests.
     /// True between `acquire` and `releaseAssertion`.
     var isHeld: Bool {
         stateLock.withLockUnchecked { $0.processActivityToken != nil }

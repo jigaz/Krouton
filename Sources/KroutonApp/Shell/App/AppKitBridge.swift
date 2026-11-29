@@ -2,7 +2,6 @@ import AppKit
 import BurnKit
 import DriveKit
 import Observation
-import OpticalCore
 import SwiftUI
 
 // MARK: - The one AppKit file

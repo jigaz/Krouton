@@ -7,15 +7,18 @@ import OpticalCore
 /// One entry's place in a planned hybrid layout.
 public struct HybridExtent: Sendable, Equatable, Identifiable {
     public let id: UUID
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let originalName: String
     /// The entry's ISO 9660 name.
     public let iso9660Name: String
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let jolietName: String
     /// The first sector of its data in the plan.
     public let startLBA: Int64
     /// Its data's length in sectors.
     public let sectorCountLBA: Int64
     /// Its size in bytes.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let byteSize: Int64
     /// Shown in the Mac (HFS+) tree.
     public let visibleInMacTree: Bool

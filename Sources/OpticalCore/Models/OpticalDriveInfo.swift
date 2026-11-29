@@ -19,8 +19,10 @@ public struct MountedDiscVolume: Identifiable, Hashable, Sendable {
     /// Bytes in use on the volume.
     public let usedBytes: Int64
     /// The volume's size in bytes.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let totalBytes: Int64
     /// The volume's creation date, formatted for display.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let creationDateText: String
 
     public init(
@@ -82,12 +84,16 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
     /// True for rewritable media.
     public let isMediaErasable: Bool
     /// True when the disc can be overwritten in place.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let isMediaOverwritable: Bool
     /// True when another session can be added.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let isMediaAppendable: Bool
     /// Sessions on the disc.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let sessionCount: Int
     /// Tracks on the disc.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let trackCount: Int
     /// Free 2,048-byte blocks.
     public let freeSectorsLBA: Int64
@@ -102,6 +108,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
     public let dyeChemistry: String
     public let laserWavelengthNA: String
     public let sectorBlockSize: String
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let copyProtectionStatus: String
     /// The file systems macOS mounted from the disc.
     public let mountedVolumes: [MountedDiscVolume]

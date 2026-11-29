@@ -292,7 +292,7 @@ extension DestinationCardView {
     }
 
     @ViewBuilder
-    func copiesStepperView(cardID: UUID) -> some View {
+    func copiesStepperView() -> some View {
         Stepper(value: Binding(
             get: { max(item.copiesToBurn, store.poolTotalCopies) },
             set: { n in store.setPoolTotalCopies(n, driveController: driveController) }

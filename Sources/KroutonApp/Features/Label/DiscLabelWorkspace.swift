@@ -65,7 +65,6 @@ struct DiscLabelWorkspaceView: View {
     var store: StateStore
     @State var activeTool: LabelTool = .background
     @State var newPresetName: String = ""
-    @State var workingGeometryOverride: DiscLabelGeometry? = nil
 
     init(store: StateStore) {
         self.store = store

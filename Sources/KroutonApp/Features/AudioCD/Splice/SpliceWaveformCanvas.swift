@@ -22,18 +22,15 @@ struct SpliceCanvasSnapshot: Equatable, Sendable {
 struct SplicePalette: Equatable, Sendable {
     var outgoing: Color
     var incoming: Color
-    var highlight: Color
     var outgoingHighlight: Color
     var incomingHighlight: Color
 
     init(
         outgoing: Color = Color(red: 0.95, green: 0.38, blue: 0.28),
-        incoming: Color = Color(red: 0.36, green: 0.68, blue: 0.98),
-        highlight: Color = .yellow
+        incoming: Color = Color(red: 0.36, green: 0.68, blue: 0.98)
     ) {
         self.outgoing = outgoing
         self.incoming = incoming
-        self.highlight = highlight
         self.outgoingHighlight = Self.themePeakOffshoot(from: outgoing, hueShift: -0.095)
         self.incomingHighlight = Self.themePeakOffshoot(from: incoming, hueShift: 0.095)
     }

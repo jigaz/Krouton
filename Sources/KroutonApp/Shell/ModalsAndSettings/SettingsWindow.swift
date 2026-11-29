@@ -103,6 +103,7 @@ struct SettingsWindowView: View {
     @State var formatSortOrder: [KeyPathComparator<OpticalWorkflowSpec>] = [
         .init(\.technicalName, order: .forward)
     ]
+    // periphery:ignore - the Format Chooser table's selection binding.
     @State var selectedFormatIDs: Set<OpticalWorkflowSpec.ID> = []
     @AppStorage("KroutonFormatTableColumnCustomization") var columnCustomization: TableColumnCustomization<OpticalWorkflowSpec>
 

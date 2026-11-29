@@ -17,6 +17,7 @@ import Foundation
 /// What one audio file holds: its length, the peaks at its start and end, tags and tempo.
 public struct TrackAnalysis: Sendable {
     /// The file's sample rate.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let sampleRate: Double
     /// Length rounded UP to whole Red Book frames (the stream is zero-padded to match).
     public let redBookFrames: Int64
@@ -63,8 +64,11 @@ public actor AudioAnalysisService {
 
     /// A changed file (same path, new size or date) is analysed again.
     private struct Key: Hashable {
+        // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
         let path: String
+        // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
         let modified: Date?
+        // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
         let size: Int64
     }
 

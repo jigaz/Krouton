@@ -14,6 +14,7 @@ public struct AutoLabelInputItem: Sendable {
     /// The item's title, for the track list.
     public let title: String
     /// The item's performer.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let performer: String
     /// Its length in seconds; 0 when unknown.
     public let durationSeconds: Double

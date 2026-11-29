@@ -8,7 +8,7 @@ import VideoKit
 // MARK: - Reading, Looking Up and Ripping an Audio CD
 
 extension CopyAndRipWorkspaceView {
-    func rescanOpticalDiscForCopyTask(isAudioRipTask: Bool, isShrinkTask: Bool, fetchMetadata: Bool = false) {
+    func rescanOpticalDiscForCopyTask(isAudioRipTask: Bool, fetchMetadata: Bool = false) {
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         isScanningTOC = true
         store.refreshOpticalDrives()
@@ -163,9 +163,7 @@ extension CopyAndRipWorkspaceView {
             id: "start",
             title: "Audio CD Extraction Started",
             subtitle: "Ripping \(selected.count) track(s) from \(cd.albumTitle) to \(chosenCodec.title)",
-            progress: 0.02,
             driveName: primarySelectedDrive?.displayName ?? "Optical Drive",
-            speedLabel: chosenCodec.title,
             store: store
         )
 
@@ -291,9 +289,7 @@ extension CopyAndRipWorkspaceView {
                     id: errCount == 0 ? "done" : "err",
                     title: errCount == 0 ? "Audio CD Extraction Complete" : "Audio CD Extraction Notice",
                     subtitle: copyStatusBanner,
-                    progress: okCount > 0 ? 1.0 : 0.0,
                     driveName: primarySelectedDrive?.displayName ?? "Optical Drive",
-                    speedLabel: chosenCodec.title,
                     store: store
                 )
                 if okCount > 0 {

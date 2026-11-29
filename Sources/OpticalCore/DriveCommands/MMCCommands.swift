@@ -199,10 +199,12 @@ public struct MMCDiscInformation: Sendable, Equatable {
     /// True for rewritable media.
     public let erasable: Bool
     /// The number of the first track on the disc.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let firstTrack: Int
     /// How many sessions the disc has.
     public let sessions: Int
     /// The number of the last track in the last session.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let lastTrackInLastSession: Int
 
     /// Parses a READ DISC INFORMATION reply; nil when it is shorter than 12 bytes.

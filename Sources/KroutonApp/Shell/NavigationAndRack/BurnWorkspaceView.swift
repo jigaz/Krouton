@@ -179,7 +179,6 @@ struct BurnWorkspaceView: View {
             case .discImageInspector:
                 DiscImageInspectorWorkspaceView(
                     store: store,
-                    spec: activeSpec,
                     isDropTargeted: $isDropTargeted,
                     onPromptToAddFiles: onPromptToAddFiles,
                     onHandleFinderDrop: onHandleFinderDrop

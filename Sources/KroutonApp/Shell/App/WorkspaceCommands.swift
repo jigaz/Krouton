@@ -52,7 +52,7 @@ struct WorkspaceCommands: Commands {
     var appSettingsCommands: some Commands {
         CommandGroup(replacing: .appSettings) {
             Button(KroutonL10n.tr("Settings…")) {
-                WindowRouter.shared.openSettingsWindow(store: wm.store, driveController: wm.driveController)
+                WindowRouter.shared.openSettingsWindow(store: wm.store)
             }
             .keyboardShortcut(",", modifiers: .command)
         }

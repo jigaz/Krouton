@@ -47,7 +47,7 @@ final class SoundCuePlayer: Sendable {
             let buffer: AVAudioPCMBuffer
             if let cached = st.cache[cue] {
                 buffer = cached
-            } else if let built = buildBuffer(for: cue, format: st.format) {
+            } else if let built = buildBuffer(for: cue) {
                 st.cache[cue] = built
                 buffer = built
             } else {
@@ -87,7 +87,7 @@ final class SoundCuePlayer: Sendable {
 
     // MARK: - Loading and Shaping Samples
 
-    private func buildBuffer(for cue: SoundCue, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+    private func buildBuffer(for cue: SoundCue) -> AVAudioPCMBuffer? {
         let rawSamples: [Float]
         switch cue.source {
         case .systemAlert:

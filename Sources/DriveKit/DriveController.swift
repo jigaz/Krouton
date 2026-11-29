@@ -19,10 +19,7 @@ import os
 /// and telemetry for the UI. Only `BurnCoordinator` (BurnKit) starts a burn.
 @Observable
 @MainActor
-public final class DriveController: OpticalDriveControlling, DriveTelemetryStore {
-    public var mediaKind: OpticalMediaKind {
-        OpticalMediaKind(mediaDescription: availableDrives.first?.mediaType ?? "DVD-R")
-    }
+public final class DriveController: DriveTelemetryStore {
     /// The drives found by the last refresh.
     public var availableDrives: [OpticalDriveInfo] = []
     /// The drive the user picked, if any.

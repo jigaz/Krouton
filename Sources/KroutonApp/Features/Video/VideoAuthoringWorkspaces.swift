@@ -46,7 +46,7 @@ struct VideoAuthoringWorkspaceView: View {
                         }
                         .buttonStyle(.bordered).controlSize(.small)
                         .popover(isPresented: $showVideoBitratePopover, arrowEdge: .bottom) {
-                            VideoBitratePopoverView(store: store, spec: spec, isBluRay: isBluRay, isDualLayer: isDualLayer)
+                            VideoBitratePopoverView(store: store, isBluRay: isBluRay, isDualLayer: isDualLayer)
                         }
                         .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectVideoBitrate)) { _ in showVideoBitratePopover = true }
                     }
@@ -65,14 +65,14 @@ struct VideoAuthoringWorkspaceView: View {
             if spec.id == "bd-on-dvd" {
                 AVCHDPanelView(store: store)
             }
-            videoStagingDropZoneSection(isBluRay: isBluRay)
+            videoStagingDropZoneSection()
         }
     }
 
     // MARK: - Drop Zone
 
     @ViewBuilder
-    private func videoStagingDropZoneSection(isBluRay: Bool) -> some View {
+    private func videoStagingDropZoneSection() -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.kroutonControlSurface)

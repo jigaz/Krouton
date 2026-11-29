@@ -22,6 +22,7 @@ enum MMCDirectAccess {
         /// The product name the kernel read.
         let product: String
         /// The firmware revision the kernel read.
+        // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
         let revision: String
     }
 

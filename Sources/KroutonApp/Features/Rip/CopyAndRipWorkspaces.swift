@@ -139,13 +139,13 @@ struct CopyAndRipWorkspaceView: View {
         }
         .onAppear {
             if isAudioRipTask && audioRipTracks.isEmpty {
-                rescanOpticalDiscForCopyTask(isAudioRipTask: true, isShrinkTask: false, fetchMetadata: false)
+                rescanOpticalDiscForCopyTask(isAudioRipTask: true, fetchMetadata: false)
             } else if !isAudioRipTask && !isRescueTask && scannedVideoDisc == nil {
-                rescanOpticalDiscForCopyTask(isAudioRipTask: false, isShrinkTask: isShrinkTask, fetchMetadata: false)
+                rescanOpticalDiscForCopyTask(isAudioRipTask: false, fetchMetadata: false)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuScanTOC)) { _ in
-            rescanOpticalDiscForCopyTask(isAudioRipTask: true, isShrinkTask: false, fetchMetadata: true)
+            rescanOpticalDiscForCopyTask(isAudioRipTask: true, fetchMetadata: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuRipSelected)) { _ in
             startHardwareAudioCDExtraction(onlyTrackNumber: nil)
@@ -175,7 +175,7 @@ struct CopyAndRipWorkspaceView: View {
     func headerActionButtons(isAudioRipTask: Bool, isShrinkTask: Bool, compact: Bool) -> some View {
         HStack(spacing: 6) {
             Button {
-                rescanOpticalDiscForCopyTask(isAudioRipTask: isAudioRipTask, isShrinkTask: isShrinkTask, fetchMetadata: true)
+                rescanOpticalDiscForCopyTask(isAudioRipTask: isAudioRipTask, fetchMetadata: true)
             } label: {
                 Label(isScanningTOC ? "Scanning..." : (compact ? "Scan TOC" : (isAudioRipTask ? "Scan TOC" : "Scan Disc")), systemImage: "arrow.clockwise.circle.fill")
                     .font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 6)

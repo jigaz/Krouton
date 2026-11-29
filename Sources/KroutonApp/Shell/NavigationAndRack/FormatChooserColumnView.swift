@@ -23,7 +23,7 @@ struct FormatChooserColumnView: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Button {
-                    WindowRouter.shared.openSettingsWindow(store: store, driveController: driveController, pane: .formatChooser)
+                    WindowRouter.shared.openSettingsWindow(store: store, pane: .formatChooser)
                 } label: {
                     Image(systemName: "slider.horizontal.3").foregroundStyle(store.uiSecondaryAccent)
                         .font(.system(size: 11))

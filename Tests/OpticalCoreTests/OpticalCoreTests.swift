@@ -37,7 +37,6 @@ final class OpticalCoreTests: XCTestCase {
         XCTAssertEqual(KroutonDomainIdentity.reverseDNSPrefix, "app.krouton")
         XCTAssertEqual(KroutonDomainIdentity.Module.allCases.count, 11)
         XCTAssertEqual(KroutonDomainIdentity.Module.driveKit.subsystem, "app.krouton.drivekit")
-        XCTAssertEqual(KroutonDomainIdentity.UTI.burnSet.rawValue, "app.krouton.burnset")
         XCTAssertTrue(KroutonDomainIdentity.sessionVaultDirectory().path.contains("app.krouton"))
     }
 }

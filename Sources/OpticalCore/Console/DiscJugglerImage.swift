@@ -52,6 +52,7 @@ public struct DiscJugglerImage: Sendable, Equatable {
     public static let version35: UInt32 = 0x8000_0006
 
     /// One of `version2`, `version3` or `version35`.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let version: UInt32
     /// Every track, in disc order.
     public let tracks: [Track]

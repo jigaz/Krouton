@@ -15,6 +15,7 @@ extension SpoolBundleWriter {
         /// Folders written.
         public let folders: Int
         /// File bytes written.
+        // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
         public let bytes: UInt64
     }
 

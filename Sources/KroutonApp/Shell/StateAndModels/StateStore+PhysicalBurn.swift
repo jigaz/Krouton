@@ -48,7 +48,9 @@ extension StateStore {
         }
         // Building an image can take many minutes; the bank shows it as busy, and Abort cancels the
         // build part-way (hdiutil is stopped, Krouton's writers stop between megabytes).
-        let abortCount = driveController.beginPreparingBurn("Preparing \(disc.volumeLabel) for the Disc...")
+        let abortCount = driveController.beginPreparingBurn(disc.total > 1
+            ? "Preparing \(disc.volumeLabel) (Disc \(disc.number) of \(disc.total))..."
+            : "Preparing \(disc.volumeLabel) for the Disc...")
         let outcome = await driveController.cancelOnAbort { [self] in
             await self.preparedOrKept(for: target, disc: disc, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController)
         }

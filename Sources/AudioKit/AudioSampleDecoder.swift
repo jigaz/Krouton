@@ -6,6 +6,7 @@ import Foundation
 
 /// Why a file couldn't be streamed. `AudioDiscRenderer` turns it into `AudioRenderError.decodeFailed`.
 struct RedBookStreamError: Error, Equatable {
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     let status: OSStatus
 }
 

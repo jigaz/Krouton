@@ -37,6 +37,7 @@ public enum ByteOrder {
 
     /// Reads a big-endian `T` at `offset`, such as `readBE(bytes, at: 8, as: UInt64.self)`; the
     /// caller checks there are `MemoryLayout<T>.size` bytes. Signed values are read in two's complement.
+    // periphery:ignore:parameters type - only picks `T` at the call site.
     @inlinable public static func readBE<T: FixedWidthInteger>(_ bytes: [UInt8], at offset: Int, as type: T.Type = T.self) -> T {
         var value: T = 0
         for i in 0..<MemoryLayout<T>.size {

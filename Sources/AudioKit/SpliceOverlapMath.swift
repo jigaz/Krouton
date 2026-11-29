@@ -69,6 +69,7 @@ public struct SpliceSubIndexDescriptor: Identifiable, Equatable, Sendable {
     /// X position on the canvas.
     public let x: CGFloat
     /// Position as a fraction of the canvas (0.05 to 0.95).
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let ratio: Double
     /// True when the mark is right of INDEX 01, so it belongs to the next track.
     public let isIncomingTrack: Bool
@@ -88,6 +89,7 @@ public struct SpliceCanvasGeometry: Equatable, Sendable {
     /// The canvas size.
     public let size: CGSize
     /// The zoom factor.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let horizontalZoom: Double
     /// Seconds shown across the canvas at this zoom.
     public let effectiveSpanSeconds: Double

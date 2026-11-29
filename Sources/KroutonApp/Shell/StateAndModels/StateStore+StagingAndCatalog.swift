@@ -239,10 +239,6 @@ extension StateStore {
         }
     }
 
-    var totalRedBookFramesLBA: Int64 {
-        audioController.project.totalFrames ?? redBookTracks.reduce(Int64(0)) { $0 + $1.totalRedBookFrames }
-    }
-
     func removeStagedFile(id: UUID) {
         stagedFiles.removeAll { $0.id == id }
         audioController.remove(id)

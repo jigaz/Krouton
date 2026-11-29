@@ -44,7 +44,7 @@ final class WindowRouter {
         AppKitBridge.activate()
     }
 
-    func openSettingsWindow(store: StateStore, driveController: DriveController, pane: SettingsCategory? = nil) {
+    func openSettingsWindow(store: StateStore, pane: SettingsCategory? = nil) {
         if let p = pane { store.selectedSettingsPane = p }
         openWindowAction?(id: "settings")
     }

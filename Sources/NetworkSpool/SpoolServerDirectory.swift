@@ -183,14 +183,18 @@ public struct SpoolDiscoveredNode: Identifiable, Hashable, Sendable {
     /// The server's name.
     public let name: String
     /// "host:port", or the Bonjour name.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let hostPort: String
     /// The Bonjour instance name, when known.
     public let bonjourName: String?
     /// The node ID, when known (always for paired servers).
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let nodeID: String?
     /// True for paired servers, which can burn.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let isPaired: Bool
     /// The Bonjour `caps` hint, unauthenticated.
+    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let capabilities: SpoolNodeCapabilities
 
     public init(id: String, name: String, hostPort: String, bonjourName: String? = nil, nodeID: String? = nil,

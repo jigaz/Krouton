@@ -171,6 +171,7 @@ private func driveDriversMatched(_ context: UnsafeMutableRawPointer?, _ iterator
     }
 }
 
+// periphery:ignore:parameters service,argument - IOKit's callback signature.
 private func driveDriverMessage(
     _ refcon: UnsafeMutableRawPointer?, _ service: io_service_t, _ messageType: natural_t, _ argument: UnsafeMutableRawPointer?
 ) {
@@ -186,11 +187,13 @@ private func driveDriverMessage(
     }
 }
 
+// periphery:ignore:parameters disk - DiskArbitration's callback signature.
 private func opticalDiskAppearedOrDisappeared(_ disk: DADisk, _ context: UnsafeMutableRawPointer?) {
     let address = UInt(bitPattern: context)
     MainActor.assumeIsolated { DriveHardwareWatcher.watcher(at: address)?.signal() }
 }
 
+// periphery:ignore:parameters disk,keys - DiskArbitration's callback signature.
 private func opticalDiskDescriptionChanged(_ disk: DADisk, _ keys: CFArray, _ context: UnsafeMutableRawPointer?) {
     let address = UInt(bitPattern: context)
     MainActor.assumeIsolated { DriveHardwareWatcher.watcher(at: address)?.signal() }

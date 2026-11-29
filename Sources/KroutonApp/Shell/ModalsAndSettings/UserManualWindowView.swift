@@ -8,7 +8,6 @@ import SwiftUI
 /// a search field, and the guided tours.
 struct UserManualWindowView: View {
     var store: StateStore
-    var driveController: DriveController
     var tutorialController = TutorialController.shared
 
     @State private var selectedChapter: ManualChapter = .gettingStarted

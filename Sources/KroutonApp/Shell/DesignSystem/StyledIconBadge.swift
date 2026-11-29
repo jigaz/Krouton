@@ -69,7 +69,7 @@ struct StyledIconBadge: View {
 
             Image(systemName: sfSymbol)
                 .font(.system(size: symbolSize, weight: .semibold))
-                .foregroundStyle(symbolForeground(isLight: isLight))
+                .foregroundStyle(symbolForeground)
         }
     }
 
@@ -120,7 +120,7 @@ struct StyledIconBadge: View {
         }
     }
 
-    private func symbolForeground(isLight: Bool) -> Color {
+    private var symbolForeground: Color {
         switch style {
         case .defaultStyle:
             return onAccentText

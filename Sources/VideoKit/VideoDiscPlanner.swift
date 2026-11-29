@@ -45,7 +45,9 @@ public enum VideoTargetMedium: String, Codable, Sendable, CaseIterable {
 /// The result of `computeBitrateBudget`.
 public struct VideoBitrateBudget: Sendable, Equatable {
     /// The disc it is for.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let medium: VideoTargetMedium
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let totalDurationSeconds: Double
     /// The audio bitrate assumed.
     public let audioBitrateKbps: Int
@@ -65,6 +67,7 @@ public struct VideoBitrateBudget: Sendable, Equatable {
 
 /// The result of `planDVD9ToDVD5Shrink`.
 public struct DVD9ShrinkPlan: Sendable, Equatable {
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let sourceMainFeatureBytes: Int64
     /// The menus and extras' size.
     public let sourceMenusAndExtrasBytes: Int64
@@ -173,6 +176,7 @@ public struct DVD9CellDescriptor: Sendable, Equatable, Identifiable {
     /// The cell's number.
     public let cellID: Int
     /// Its first sector on the DVD-9.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let originalStartSectorLBA: Int64
     /// Its length in sectors.
     public let originalSectorCountLBA: Int64
@@ -196,6 +200,7 @@ public struct ShrunkDVD5CellEntry: Sendable, Equatable, Identifiable {
     public let relinkedStartSectorLBA: Int64
     /// Its last sector after the shrink.
     public let relinkedEndSectorLBA: Int64
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let shrunkSectorCountLBA: Int64
     /// Always true in the estimate: a single-layer disc has no layer break.
     public let seamlessPlaybackFlagSet: Bool
@@ -213,10 +218,12 @@ public struct DVD9MenuShrinkBlueprint: Sendable, Equatable {
     /// without menus.
     public let menuVobRetentionRatio: Double
     /// The main feature's requantization ratio, from `planDVD9ToDVD5Shrink`.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let mainFeatureDCTRatio: Double
     /// Always true in the estimate; nothing here checks the navigation packs.
     public let navPacksAndButtonHighlightsIntact: Bool
     /// Padding sectors so the IFO and BUP are at least one 32 KiB ECC block apart.
+    // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     let ifoToBackupPaddingSectors: Int64
     /// True when a source cell had the layer break.
     public let layerBreakPauseRemoved: Bool

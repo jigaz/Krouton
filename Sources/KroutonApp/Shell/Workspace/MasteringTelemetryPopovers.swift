@@ -194,7 +194,6 @@ struct AudioCuePopoverView: View {
 
 struct VideoBitratePopoverView: View {
     var store: StateStore
-    let spec: OpticalWorkflowSpec
     let isBluRay: Bool
     let isDualLayer: Bool
 
