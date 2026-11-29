@@ -36,8 +36,8 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 9 | Unused-code report triage | Partly settled | Mac with Xcode 27.2 | Owner for Auto-Label; Contributor for the rest |
 | 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
-| 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, agent/strings-build); two CI jobs stay on native | CI | Contributor |
-| 13 | Text the String Catalog can't see yet | **Settled** for `Text` (PR #6, agent/ui-tidy, agent/strings-build); library-module text left | No hardware | Contributor; Owner for languages |
+| 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, #68); two CI jobs stay on native | CI | Contributor |
+| 13 | Text the String Catalog can't see yet | **Settled** for `Text` (PR #6, agent/ui-tidy, #68); library-module text left | No hardware | Contributor; Owner for languages |
 | 14 | The shared workspace parameters | **Settled** (PR #7) | — | — |
 | 15 | VoiceOver and performance checks | Open | A Mac and a person | Contributor |
 | 16 | Live updates: Mac Live Activities, iPhone, Apple Watch | Partly settled (PR #17) | macOS 27.3 SDK; developer account | Owner |
@@ -188,12 +188,12 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner.
 
 ### 12. Can we drop `--build-system native`?
-- **Status:** **settled for the release build** by `agent/strings-build` (2026-11-29). PR #16 (commit 0d030a8) moved the main CI jobs to the `xcode-27` runner with Xcode 27.2, Swift 6.4 and the default build system (Swift Build). `Scripts/bundle-app.sh` now builds with the default build system too, and CI's new `bundle-app` job runs it on every push.
+- **Status:** **settled for the release build** by PR #68 (2026-11-29). PR #16 (commit 0d030a8) moved the main CI jobs to the `xcode-27` runner with Xcode 27.2, Swift 6.4 and the default build system (Swift Build). `Scripts/bundle-app.sh` now builds with the default build system too, and CI's new `bundle-app` job runs it on every push.
 - **Needs:** CI (the `bundle-app` job), or a Mac with Xcode 27.2.
 - **Done:**
   - `bundle-app.sh` builds with the default build system; `BUILD_SYSTEM=native ./Scripts/bundle-app.sh` still picks SwiftPM's own. A failed build stops with the error and says how to fall back. The old comment's "Unknown error parsing property list" doesn't happen with Xcode 27.2 selected (it was seen with the Command Line Tools).
   - The script runs its `xcstringstool` step only when the resource bundle has no `.lproj` folders; when the build compiled them, it copies them into the app's own Resources as well (SwiftUI looks literals up there). The `bundle-app` job checks for `zh-Hans.lproj/Localizable.strings` in both places and says in its summary which of the two made them.
-  - CI result: BUNDLE_RESULT
+  - CI result (PR #68, 2026-11-29): the default build system built the release app with no warnings, and **it compiled the String Catalog itself**: the resource bundle had `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pt-BR` and `zh-Hans` `.lproj` folders, so the `xcstringstool` step didn't run. It stays for `BUILD_SYSTEM=native`.
 - **Still uses `native`, on purpose:**
   - CI's `string-catalog-format-keys` job: Swift Build doesn't yet write `-emit-localized-strings-path` output.
   - CI's `unused-code` job: Swift Build writes no index store that Periphery finds.
@@ -201,7 +201,7 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Contributor.
 
 ### 13. Text the String Catalog can't see yet
-- **Status:** **settled for `Text`** by PR #6 (commit b290b06), `agent/ui-tidy` and `agent/strings-build` (2026-11-29). What's left is text built outside the app module, listed under **Left**. Measured 2026-11-26 in `Sources/KroutonApp` (668 keys then, 1,391 on 2026-11-29; 15 keys have translations, the rest are new and untranslated, as the catalog marks them: an empty entry).
+- **Status:** **settled for `Text`** by PR #6 (commit b290b06), `agent/ui-tidy` and PR #68 (2026-11-29). What's left is text built outside the app module, listed under **Left**. Measured 2026-11-26 in `Sources/KroutonApp` (668 keys then, 1,391 on 2026-11-29; 15 keys have translations, the rest are new and untranslated, as the catalog marks them: an empty entry).
 - **Needs:** no hardware. `python3 Scripts/extract-strings.py --check` runs anywhere; the Swift changes need a Mac with Xcode 27.2 or CI.
 - **Done:**
   1. Interpolated SwiftUI literals such as `Text("STEP \(n) OF \(count)")` are collected under the format key SwiftUI looks up (`STEP %lld OF %lld`); CI's `string-catalog-format-keys` job compares it with what the compiler looks up.
