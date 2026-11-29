@@ -33,30 +33,88 @@ enum LiveStatus {
         let symbol: String
     }
 
+    /// What `items` reads, as plain values, so the list can be worked out (and tested) without a
+    /// `StateStore` or a `DriveController`.
+    struct Inputs: Equatable, Sendable {
+        struct Burn: Equatable, Sendable {
+            var phase: String
+            var detail: String
+            var progress: Double
+        }
+        struct Rescue: Equatable, Sendable {
+            var status: String
+            var position: Int64
+            var totalBytes: Int64
+        }
+        struct Build: Equatable, Sendable {
+            var status: String
+            var fraction: Double
+        }
+        var burn: Burn?
+        var rescue: Rescue?
+        var avchd: Build?
+        /// Depot downloads in progress, by item id.
+        var downloads: [String: Double] = [:]
+        /// The titles of the Depot items being downloaded, by item id.
+        var downloadTitles: [String: String] = [:]
+
+        init(burn: Burn? = nil, rescue: Rescue? = nil, avchd: Build? = nil,
+             downloads: [String: Double] = [:], downloadTitles: [String: String] = [:]) {
+            self.burn = burn
+            self.rescue = rescue
+            self.avchd = avchd
+            self.downloads = downloads
+            self.downloadTitles = downloadTitles
+        }
+
+        /// Reads the stores. Called from views and the widget, so the reads are tracked.
+        @MainActor
+        init(store: StateStore, driveController: DriveController) {
+            if driveController.isExecutingQueue {
+                burn = Burn(phase: driveController.activeJobPhase, detail: driveController.activeJobDetail,
+                            progress: driveController.activeJobProgress)
+            }
+            if store.rescue.isRunning {
+                let map = store.rescue.map
+                rescue = Rescue(status: store.rescue.status, position: map?.currentPosition ?? 0, totalBytes: map?.totalBytes ?? 0)
+            }
+            if store.avchd.isRunning {
+                avchd = Build(status: store.avchd.status, fraction: store.avchd.fraction)
+            }
+            downloads = store.depotDownloadProgress
+            for item in store.depotItems where downloads[item.id] != nil && downloadTitles[item.id] == nil {
+                downloadTitles[item.id] = item.title
+            }
+        }
+    }
+
     /// Whether anything `items` would list is running, reading only the running flags.
     static func isAnythingRunning(store: StateStore, driveController: DriveController) -> Bool {
         driveController.isExecutingQueue || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
     }
 
     static func items(store: StateStore, driveController: DriveController) -> [Item] {
+        items(Inputs(store: store, driveController: driveController))
+    }
+
+    static func items(_ inputs: Inputs) -> [Item] {
         var items: [Item] = []
-        if driveController.isExecutingQueue {
-            let progress = min(1, max(0, driveController.activeJobProgress))
-            items.append(Item(id: "burn", title: driveController.activeJobPhase.isEmpty ? KroutonL10n.tr("Burning") : driveController.activeJobPhase,
-                              detail: driveController.activeJobDetail, fraction: progress > 0 ? progress : nil, symbol: "opticaldisc"))
+        if let burn = inputs.burn {
+            let progress = min(1, max(0, burn.progress))
+            items.append(Item(id: "burn", title: burn.phase.isEmpty ? KroutonL10n.tr("Burning") : burn.phase,
+                              detail: burn.detail, fraction: progress > 0 ? progress : nil, symbol: "opticaldisc"))
         }
-        if store.rescue.isRunning {
-            let map = store.rescue.map
-            let total = Double(map?.totalBytes ?? 0)
-            items.append(Item(id: "rescue", title: KroutonL10n.tr("Rescuing a disc"), detail: store.rescue.status,
-                              fraction: total > 0 ? Double(map?.currentPosition ?? 0) / total : nil, symbol: "bandage"))
+        if let rescue = inputs.rescue {
+            let total = Double(rescue.totalBytes)
+            items.append(Item(id: "rescue", title: KroutonL10n.tr("Rescuing a disc"), detail: rescue.status,
+                              fraction: total > 0 ? Double(rescue.position) / total : nil, symbol: "bandage"))
         }
-        if store.avchd.isRunning {
-            items.append(Item(id: "avchd", title: KroutonL10n.tr("Making an AVCHD disc image"), detail: store.avchd.status,
-                              fraction: store.avchd.fraction > 0 ? store.avchd.fraction : nil, symbol: "film"))
+        if let avchd = inputs.avchd {
+            items.append(Item(id: "avchd", title: KroutonL10n.tr("Making an AVCHD disc image"), detail: avchd.status,
+                              fraction: avchd.fraction > 0 ? avchd.fraction : nil, symbol: "film"))
         }
-        for (itemID, fraction) in store.depotDownloadProgress.sorted(by: { $0.key < $1.key }) {
-            let name = store.depotItems.first { $0.id == itemID }?.title ?? itemID
+        for (itemID, fraction) in inputs.downloads.sorted(by: { $0.key < $1.key }) {
+            let name = inputs.downloadTitles[itemID] ?? itemID
             items.append(Item(id: "depot-" + itemID, title: String(format: KroutonL10n.tr("Downloading %@"), name),
                               detail: KroutonL10n.tr("Disc Image Depot"), fraction: fraction, symbol: "arrow.down.circle"))
         }

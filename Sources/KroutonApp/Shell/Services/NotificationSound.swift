@@ -90,9 +90,19 @@ struct NotificationSound: Hashable, Codable, Sendable {
 // MARK: - Saved Notifications
 
 extension Defaults {
+    static func notificationEvents(defaults: [NotificationEventSetting]) -> [NotificationEventSetting] {
+        PreferenceStorage.standard.notificationEvents(defaults: defaults)
+    }
+
+    static func saveNotificationEvents(_ rows: [NotificationEventSetting]) {
+        PreferenceStorage.standard.saveNotificationEvents(rows)
+    }
+}
+
+extension PreferenceStorage {
     /// Settings › Notifications as saved: each event's banner, sound and voice. An event with no
     /// saved row keeps its defaults; a saved row for an event Krouton doesn't have is ignored.
-    static func notificationEvents(defaults: [NotificationEventSetting]) -> [NotificationEventSetting] {
+    func notificationEvents(defaults: [NotificationEventSetting]) -> [NotificationEventSetting] {
         guard let text = string(for: .notificationEvents), let data = text.data(using: .utf8),
               let saved = try? JSONDecoder().decode([NotificationEventSetting.Saved].self, from: data) else { return defaults }
         let byID = Dictionary(saved.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -106,7 +116,7 @@ extension Defaults {
         }
     }
 
-    static func saveNotificationEvents(_ rows: [NotificationEventSetting]) {
+    func saveNotificationEvents(_ rows: [NotificationEventSetting]) {
         let saved = rows.map { NotificationEventSetting.Saved(id: $0.id, bannerEnabled: $0.bannerEnabled, soundEnabled: $0.soundEnabled, sound: $0.sound) }
         if let data = try? JSONEncoder().encode(saved) { set(String(decoding: data, as: UTF8.self), for: .notificationEvents) }
     }

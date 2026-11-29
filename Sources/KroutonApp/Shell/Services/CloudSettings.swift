@@ -43,7 +43,7 @@ enum CloudSettings {
 
     /// When the settings in iCloud were saved, if a Mac ever saved them.
     static var cloudSavedAt: Date? {
-        let seconds = NSUbiquitousKeyValueStore.default.double(forKey: stampKey)
+        let seconds = savedAtSeconds(in: PreferenceStorage.standard.cloud())
         return seconds > 0 ? Date(timeIntervalSince1970: seconds) : nil
     }
 
@@ -77,18 +77,18 @@ enum CloudSettings {
     // MARK: - Moving Values
 
     /// Called by `Defaults.set` for every change made on this Mac.
-    nonisolated static func didChange(_ key: DefaultsKey, to value: Any?) {
-        guard syncedKeys.contains(key), Defaults.bool(for: .syncSettingsWithICloud) else { return }
-        let cloud = NSUbiquitousKeyValueStore.default
+    nonisolated static func didChange(_ key: DefaultsKey, to value: Any?, in storage: PreferenceStorage) {
+        guard syncedKeys.contains(key), storage.bool(for: .syncSettingsWithICloud) else { return }
+        let cloud = storage.cloud()
         cloud.set(value, forKey: key.rawValue)
         cloud.set(Date().timeIntervalSince1970, forKey: stampKey)
     }
 
     /// Makes the copy in iCloud match this Mac, defaults included (a default is a missing key).
-    static func pushAll() {
-        let cloud = NSUbiquitousKeyValueStore.default
+    static func pushAll(in storage: PreferenceStorage = .standard) {
+        let cloud = storage.cloud()
         for key in syncedKeys {
-            if let value = Defaults.object(for: key) {
+            if let value = storage.object(for: key) {
                 cloud.set(value, forKey: key.rawValue)
             } else {
                 cloud.removeObject(forKey: key.rawValue)
@@ -99,17 +99,7 @@ enum CloudSettings {
 
     /// Copies iCloud's values into this Mac's settings and shows them.
     static func pull(into store: StateStore, keys: [String]? = nil) {
-        let cloud = NSUbiquitousKeyValueStore.default
-        let wanted = keys.map { Set($0) }
-        // Before any Mac has saved there, a missing key says nothing; after, it means the default.
-        let cloudIsWritten = cloud.double(forKey: stampKey) > 0
-        for key in syncedKeys where wanted?.contains(key.rawValue) ?? true {
-            if let value = cloud.object(forKey: key.rawValue) {
-                Defaults.setLocally(value, for: key)
-            } else if cloudIsWritten {
-                Defaults.setLocally(nil, for: key)
-            }
-        }
+        pullValues(keys: keys)
         // Loading only fills in saved values, so start from the defaults. The settings that don't
         // travel and aren't saved (VoiceOver read-outs, contrast, an unsaved language) stay as
         // they are: another Mac changing its accent mustn't switch them back here.
@@ -122,11 +112,31 @@ enum CloudSettings {
         if !Defaults.has(.appLanguage) { appearance.appLanguage = kept.2 }
     }
 
+    /// Copies iCloud's values (all synced keys, or just `keys`) into this Mac's settings.
+    static func pullValues(keys: [String]? = nil, in storage: PreferenceStorage = .standard) {
+        let cloud = storage.cloud()
+        let wanted = keys.map { Set($0) }
+        // Before any Mac has saved there, a missing key says nothing; after, it means the default.
+        let cloudIsWritten = savedAtSeconds(in: cloud) > 0
+        for key in syncedKeys where wanted?.contains(key.rawValue) ?? true {
+            if let value = cloud.object(forKey: key.rawValue) {
+                storage.setLocally(value, for: key)
+            } else if cloudIsWritten {
+                storage.setLocally(nil, for: key)
+            }
+        }
+    }
+
     /// Puts the copy in iCloud back to the defaults (Reset Settings, with sync on, resets every Mac).
-    static func resetCloudCopy() {
-        let cloud = NSUbiquitousKeyValueStore.default
+    static func resetCloudCopy(in storage: PreferenceStorage = .standard) {
+        let cloud = storage.cloud()
         for key in syncedKeys { cloud.removeObject(forKey: key.rawValue) }
         cloud.set(Date().timeIntervalSince1970, forKey: stampKey)
+    }
+
+    /// The save stamp, in seconds since 1970; 0 when no Mac has saved there.
+    nonisolated static func savedAtSeconds(in cloud: any PreferenceStore) -> Double {
+        (cloud.object(forKey: stampKey) as? NSNumber)?.doubleValue ?? 0
     }
 
     private static func startObserving(store: StateStore) {
