@@ -39,6 +39,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Verification: `Scripts/build-manual.py --check` in CI keeps the website's manual in step with the app's and fails if a menu shortcut is missing from the shortcuts chapter.
 
 ### Changed
+- Krouton Server: CI packages each build as `krouton-server-<system>.tar.gz` inside the workflow artifact, so the binary keeps its executable bit (the artifact's zip dropped it). CI unpacks the tarball, checks `SHA256SUMS` and the executable bits, and runs the installer's dry run. The README, krouton.app/server and the manual say how to unpack it. (#23)
 - Audio CD: where a fade or gain other than unity is applied, the render adds TPDF dither before rounding to 16 bits (deterministic, so a project renders to the same bytes each time); audio at unity gain is still written bit for bit. (#9)
 - App: a finished burn's notification adds what the drive measured, such as "24.0x average · 04:12". Banners no longer carry a progress value they couldn't update. Preparing a disc of a set says which one ("Disc 2 of 3").
 - App: rip and label destination cards have **Choose…** to pick the folder they save into; destination card kinds and action buttons are in the String Catalog. (#8)
@@ -67,6 +68,8 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 
 ### Fixed
 - App: in a multi-disc set, the "Insert the Next Blank" notification between Auto-Load copies names the disc just burned ("Album (Disc 2)"), not the whole set.
+- Krouton Server: a second connection of the same Mac that resumes an upload another connection still holds (the app reconnected before the server noticed the drop) takes it over: the old connection's files are closed once the extent it is writing is durable, everything it sends afterwards is refused ("This upload continued on a newer connection"), and the new one resumes from the verified extents. Before, both could write the staging files at once, and a different manifest from the new one discarded them under the old one. Another Mac still can't touch the job. (#23)
+- App: a Krouton Server card refuses a deck that needs several discs before it builds or sends anything ("This set needs 3 discs. Krouton Server cards burn one disc each; …"). Before, it sent the whole deck as one disc. (#31)
 - App: an empty deck shows an accent outline while files are dragged over it; it was told, but never showed it.
 - App: destination cards keep typed settings instead of one free-text field: a burner's speed (`BurnSpeed`) and a rip's format. A card that became another kind no longer carries a rip format or a stale speed into a burn; a speed the drive doesn't offer for the disc in it shows as **Max** and burns at the maximum; a Krouton Server card, which shows no speed, burns at the server drive's maximum. `.krut` saves `burnSpeed` and `ripCodec` in place of `speedOrCodec` (one format until the first release). (#8)
 - App: in a set of several discs, each burner card burns only its own disc: that disc's files, or for an Audio CD that disc's tracks with its own title, performer and CD-Text, under its volume label. Before, every card burned the whole deck under the set's title, and a split Audio CD project couldn't be burned from the queue at all.

@@ -607,6 +607,54 @@ fn resubmitting_after_the_last_ack_was_lost_follows_the_same_job() {
     ));
 }
 
+/// The app reconnects while the server still has the old connection open (it has not noticed the
+/// drop yet) and resumes the job there: the newer connection takes the upload over and finishes it,
+/// and the old connection is told so when it sends anything more.
+#[test]
+fn a_newer_connection_takes_over_a_half_finished_upload() {
+    let h = start_server();
+    let mac = [0x91; 32];
+    let pin = [0x92; 32];
+    assert!(matches!(pair(&h, mac, pin, true), Control::PairResult { accepted: true, .. }));
+    let image = test_image();
+    let manifest = TransferManifest::from_image(&image, 2048, 16).unwrap();
+    let submit = Control::Submit {
+        job: "takeover".into(),
+        drive: "sim-1".into(),
+        label: "Takeover".into(),
+        content: Content::Image,
+        options: BurnOptions { speed: 0, verify: false, simulate: false, eject: false },
+    };
+    let mut old = authenticate(&h, mac, pin, [7; 32]);
+    old.expect_control("welcome", |m| matches!(m, Control::Welcome { .. }));
+    old.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
+    old.expect_control("accepted", |m| matches!(m, Control::Accepted { .. }));
+    upload(&mut old, &image, &manifest, Some(10));
+
+    let mut new = authenticate(&h, mac, pin, [8; 32]);
+    new.expect_control("welcome", |m| matches!(m, Control::Welcome { .. }));
+    new.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
+    new.expect_control("accepted", |m| matches!(m, Control::Accepted { .. }));
+
+    // The old connection's next frame is refused (or one it still had in flight, if that arrived
+    // after the takeover), and nothing it sends is written.
+    old.send(&UploadSender::new(manifest.clone(), 4).connect());
+    match old.expect_control("taken over", |m| matches!(m, Control::Error { .. })) {
+        Control::Error { code, message, job } => {
+            assert_eq!(code, ErrorCode::BadRequest);
+            assert!(message.contains("newer connection"), "{message}");
+            assert_eq!(job.as_deref(), Some("takeover"));
+        }
+        _ => unreachable!(),
+    }
+
+    let sender = upload(&mut new, &image, &manifest, None);
+    assert!(sender.acknowledged().is_complete());
+    new.expect_control("done", |m| matches!(m, Control::Job(j) if j.job == "takeover" && j.state == JobState::Done));
+    let jobs = h.ctx.jobs.jobs_of(&krsp::hex(&mac));
+    assert_eq!(jobs.iter().filter(|j| j.job == "takeover").count(), 1);
+}
+
 /// A folder (`files` job): uploaded as a bundle, unpacked and mastered on the server, then burned.
 /// A bundle whose names collide fails in the mastering step with a message naming the file.
 #[test]
