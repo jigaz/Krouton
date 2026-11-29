@@ -225,7 +225,6 @@ public struct EmbeddedLabelSpec: Codable, Hashable, Sendable {
     public var innerDiameterMM: Double
     public var offsetXMM: Double
     public var offsetYMM: Double
-    public var showTracklistOnDisc: Bool
     public var stampedTracklistLines: [String]
     public var accentPresetIndex: Int
     public var useHarmonySplitComplement: Bool
@@ -266,7 +265,6 @@ public struct EmbeddedLabelSpec: Codable, Hashable, Sendable {
         innerDiameterMM: Double = 18.0,
         offsetXMM: Double = 0.0,
         offsetYMM: Double = 0.0,
-        showTracklistOnDisc: Bool = true,
         stampedTracklistLines: [String] = [],
         accentPresetIndex: Int = 8,
         useHarmonySplitComplement: Bool = true,
@@ -284,7 +282,6 @@ public struct EmbeddedLabelSpec: Codable, Hashable, Sendable {
         self.innerDiameterMM = innerDiameterMM
         self.offsetXMM = offsetXMM
         self.offsetYMM = offsetYMM
-        self.showTracklistOnDisc = showTracklistOnDisc
         self.stampedTracklistLines = stampedTracklistLines
         self.accentPresetIndex = accentPresetIndex
         self.useHarmonySplitComplement = useHarmonySplitComplement

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 @testable import KroutonApp
 
@@ -93,5 +94,35 @@ final class NotificationSoundTests: XCTestCase {
         // The spindle trill is already 2.2x; an octave up and an octave for Drive C is past the 8x limit.
         let cue = NotificationSound(source: "spindle", pitch: 12).cue(forDrive: "Drive C")
         XCTAssertEqual(cue.dsp.rate, 8, accuracy: 1e-9)
+    }
+}
+
+// MARK: - Trackpad Haptics
+
+@MainActor
+final class HapticPulseTests: XCTestCase {
+    func testEachSoundAsksForItsHapticAgainEvenWhenTheSame() {
+        let pulse = HapticPulse.shared
+        pulse.isEnabled = true
+        let before = pulse.event.count
+        pulse.fire(.impact)
+        pulse.fire(.impact)
+        XCTAssertEqual(pulse.event.count, before + 2)
+        XCTAssertEqual(pulse.event.role, .impact)
+    }
+
+    func testOffMeansNoHaptic() {
+        let pulse = HapticPulse.shared
+        pulse.isEnabled = false
+        defer { pulse.isEnabled = true }
+        let before = pulse.event
+        pulse.fire(.success)
+        XCTAssertEqual(pulse.event, before)
+    }
+
+    func testFinishedAndFailedBurnsTapFirmerThanNotices() {
+        XCTAssertEqual(HapticPulse.feedback(for: .impact), .alignment)
+        XCTAssertEqual(HapticPulse.feedback(for: .success), .levelChange)
+        XCTAssertEqual(HapticPulse.feedback(for: .warning), .levelChange)
     }
 }

@@ -201,7 +201,9 @@ struct MiniPhaseScopeView: View {
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(primaryColor).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 4)
-                Text(telemetry.currentSpindleRPM > 0 ? "\(telemetry.currentSpindleRPM) RPM" : "RPM n/a")
+                // DiscRecording never reports spindle speed, so the burn's target speed goes here.
+                Text(verbatim: telemetry.currentSpindleRPM > 0 ? "\(telemetry.currentSpindleRPM) RPM"
+                     : telemetry.targetSpeedLabel.map { String(format: KroutonL10n.tr("Target %@"), $0) } ?? KroutonL10n.tr("RPM n/a"))
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(rpmColor).lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
@@ -341,7 +343,9 @@ extension FloatingPhaseScopeView {
     func floatingTelemetryChannelGrid(primaryColor: Color, harmonyColor: Color, rpmColor: Color, useHarmony: Bool) -> some View {
         let tiles: [(String, String, String, Color)] = [
             ("THROUGHPUT", telemetry.currentSpeedKBs > 0 ? String(format: "Live %.1fx (%.0f KB/s)", telemetry.currentSpeedX, telemetry.currentSpeedKBs) : "—", telemetry.peakSpeedX > 0 ? String(format: "Avg %.1fx • Peak %.1fx", telemetry.averageSpeedX, telemetry.peakSpeedX) : "Reported by DiscRecording", primaryColor),
-            ("SPINDLE MOTOR", telemetry.currentSpindleRPM > 0 ? "\(telemetry.currentSpindleRPM) RPM" : "Not reported", telemetry.writeStrategyText, rpmColor),
+            telemetry.currentSpindleRPM > 0
+                ? ("SPINDLE MOTOR", "\(telemetry.currentSpindleRPM) RPM", telemetry.writeStrategyText, rpmColor)
+                : ("TARGET SPEED", telemetry.targetSpeedLabel ?? "—", telemetry.writeStrategyText, rpmColor),
             ("LASER", telemetry.laserWavelengthText, "Write power is not reported by the drive", primaryColor),
             ("RADIAL TRACKING", "LBA \(telemetry.currentSectorLBA) / \(telemetry.totalSectorsLBA)", String(format: "Radius r = %.2f / 58.00 mm (%.1f%%)", telemetry.radialMillimeters, telemetry.progressFraction * 100.0), useHarmony ? harmonyColor : primaryColor),
             ("BUFFER", telemetry.bufferFillPercent > 0 ? String(format: "%.0f%% Full", telemetry.bufferFillPercent) : "Not reported", "Underrun protection is handled inside the drive", primaryColor),
@@ -360,5 +364,15 @@ extension FloatingPhaseScopeView {
                 .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.harmonizedCardBorder, lineWidth: 1))
             }
         }
+    }
+}
+
+// MARK: - Target Speed
+
+extension DrivePhaseScopeTelemetry {
+    /// The speed the burn asked for, "24x" or "Max"; nil when the job has none.
+    var targetSpeedLabel: String? {
+        guard let target = targetSpeedX else { return nil }
+        return target > 0 ? String(format: "%.0fx", target) : KroutonL10n.tr("Max")
     }
 }

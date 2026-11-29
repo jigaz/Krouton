@@ -73,7 +73,6 @@ extension VerifyHarness {
         innerDiameterMM: 18.0,
         offsetXMM: -0.4,
         offsetYMM: 0.2,
-        showTracklistOnDisc: true,
         stampedTracklistLines: ["01. Speak to Me", "02. Breathe (In the Air)", "03. Time"]
     )
     let roughCirclePts = (0..<24).map { i -> LabelPoint in

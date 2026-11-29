@@ -28,18 +28,6 @@ public enum BurnSupport: Sendable, Equatable {
     case audioCD
     /// Burning the staged files would give the wrong kind of disc; the reason says what to do.
     case notYet(String)
-
-    /// False only for `.notYet`.
-    public var isBurnable: Bool {
-        if case .notYet = self { return false }
-        return true
-    }
-
-    /// The message to show instead of burning, for `.notYet`; nil otherwise.
-    public var refusal: String? {
-        if case .notYet(let reason) = self { return reason }
-        return nil
-    }
 }
 
 extension FormatID {

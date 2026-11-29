@@ -348,7 +348,7 @@ public final class DriveController: DriveTelemetryStore {
             currentSpeedKBs: 0.0,
             peakSpeedX: 0.0,
             averageSpeedX: 0.0,
-            targetSpeedX: 0.0,
+            targetSpeedX: nil,
             currentSpindleRPM: 0,
             currentSectorLBA: 0,
             totalSectorsLBA: max(0, totalSectorsLBA),

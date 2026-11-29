@@ -50,6 +50,8 @@ struct MainWorkspaceView: View {
             .background(store.enableSecondaryAccentUITints ? store.activeAccent.opacity(0.11) : Color.clear)
             .background(Color.kroutonWindowSurface)
             .preferredColorScheme(store.resolvedColorScheme)
+            // Each sound Krouton plays comes with a trackpad haptic (HapticPulse).
+            .sensoryFeedback(trigger: HapticPulse.shared.event) { _, event in HapticPulse.feedback(for: event.role) }
             .environment(\.locale, store.activeLocale)
             .tint(store.activeAccent)
             .onAppear {

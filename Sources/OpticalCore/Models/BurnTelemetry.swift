@@ -11,6 +11,7 @@ public struct BurnTelemetrySample: Identifiable, Hashable, Sendable {
     public let speedMultiplierX: Double
     /// Always 0 today: DiscRecording doesn't report spindle speed.
     public let spindleRPM: Double
+    // periphery:ignore - kept with each graph point, next to the multiple it was measured as.
     /// Write speed in KB/s, as DiscRecording reports it.
     public let throughputKBs: Double
 
@@ -47,8 +48,6 @@ public struct BatchBurnState: Identifiable, Hashable, Sendable {
     public var countdownSecondsRemaining: Int?
     /// One line of status, for display.
     public var statusMessage: String
-    /// Always false: Krouton sends no book-type (bitsetting) command.
-    public var bitsetDVDROMActive: Bool
 
     public init(
         id: String,
@@ -57,8 +56,7 @@ public struct BatchBurnState: Identifiable, Hashable, Sendable {
         totalCopies: Int = 1,
         isWaitingForBlankDisc: Bool = false,
         countdownSecondsRemaining: Int? = nil,
-        statusMessage: String = "Ready",
-        bitsetDVDROMActive: Bool = false
+        statusMessage: String = "Ready"
     ) {
         self.id = id
         self.driveName = driveName
@@ -67,7 +65,6 @@ public struct BatchBurnState: Identifiable, Hashable, Sendable {
         self.isWaitingForBlankDisc = isWaitingForBlankDisc
         self.countdownSecondsRemaining = countdownSecondsRemaining
         self.statusMessage = statusMessage
-        self.bitsetDVDROMActive = bitsetDVDROMActive
     }
 }
 
@@ -96,8 +93,9 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
     public var peakSpeedX: Double
     /// The average of the samples so far.
     public var averageSpeedX: Double
-    /// The speed the burn asked for.
-    public var targetSpeedX: Double
+    /// The speed the burn asked for, as a multiple of 1x: 0 for the drive's maximum, nil for a
+    /// job with no target speed (an erase, a read).
+    public var targetSpeedX: Double?
     /// Always 0 today: DiscRecording doesn't report spindle speed.
     public var currentSpindleRPM: Int
     /// The sector being written, when known.
@@ -127,7 +125,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
         currentSpeedKBs: Double = 0.0,
         peakSpeedX: Double = 0.0,
         averageSpeedX: Double = 0.0,
-        targetSpeedX: Double = 16.0,
+        targetSpeedX: Double? = nil,
         currentSpindleRPM: Int = 0,
         currentSectorLBA: Int64 = 0,
         totalSectorsLBA: Int64 = 359_847,

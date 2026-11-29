@@ -99,9 +99,12 @@ struct UserManualWindowView: View {
                                             .font(.system(size: 11, weight: .semibold))
                                             .foregroundStyle(.primary)
                                             .lineLimit(1)
-                                        Text("Highlights the controls on screen")
+                                        // What the tour covers, already localized.
+                                        Text(verbatim: tour.subtitle)
                                             .font(.system(size: 9.5))
                                             .foregroundStyle(.secondary)
+                                            .lineLimit(2)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
                                     Spacer(minLength: 0)
                                     Image(systemName: "play.circle.fill")

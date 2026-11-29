@@ -28,6 +28,22 @@ struct AudioBatchSelectionActionBarView: View {
 
             Divider().frame(height: 14)
 
+            // ⌥⌘↑ / ⌥⌘↓ work while the bar shows, wherever the focus is in the window.
+            Button { controller.move(selectedTrackIDs, by: -1) } label: { Image(systemName: "arrow.up") }
+                .buttonStyle(PillButtonStyle(isOn: false))
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                .disabled(!controller.canMove(selectedTrackIDs, by: -1))
+                .help(KroutonL10n.tr("Move the selected tracks up (Option-Command-Up Arrow)"))
+                .accessibilityLabel(Text("Move Up"))
+            Button { controller.move(selectedTrackIDs, by: 1) } label: { Image(systemName: "arrow.down") }
+                .buttonStyle(PillButtonStyle(isOn: false))
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                .disabled(!controller.canMove(selectedTrackIDs, by: 1))
+                .help(KroutonL10n.tr("Move the selected tracks down (Option-Command-Down Arrow)"))
+                .accessibilityLabel(Text("Move Down"))
+
+            Divider().frame(height: 14)
+
             Text("Transitions:")
                 .kroutonReadout()
 
