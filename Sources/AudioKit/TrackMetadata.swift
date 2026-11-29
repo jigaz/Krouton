@@ -3,9 +3,9 @@ import Foundation
 
 // MARK: - Honest Track Data
 //
-// Track metadata that comes from the file or the user, never made up: ISRCs are
-// checked, never invented; every field says where it came from (`MetadataSource`);
-// an unknown performer stays nil, so no CD-Text field is written; file names give
+// Track metadata that comes from the file or the user, never made up: ISRCs are never
+// invented (`AudioTrack.setISRC` checks their shape); every field says where it came from
+// (`MetadataSource`); an unknown performer stays nil, so no CD-Text field is written; file names give
 // only a conservative suggestion (`FilenameTitleGuess`). Loudness and clipping are
 // in LoudnessMeter.swift, waveform data in its own file next to it.
 
@@ -44,35 +44,9 @@ struct TrackMetadata: Codable, Sendable, Equatable {
     var title: Sourced<String>?
     /// The performer, if known.
     var performer: Sourced<String>?
-    /// The ISRC, if known.
-    var isrc: Sourced<ISRC>?
-    init(title: Sourced<String>? = nil, performer: Sourced<String>? = nil, isrc: Sourced<ISRC>? = nil) {
+    init(title: Sourced<String>? = nil, performer: Sourced<String>? = nil) {
         self.title = title
         self.performer = performer
-        self.isrc = isrc
-    }
-}
-
-// MARK: - ISRC
-
-/// ISO 3901: 2 letters (country) + 3 alphanumerics (registrant) + 2 digits (year)
-/// + 5 digits (designation). Krouton can check the shape. It cannot issue one:
-/// codes come from the rights holder's registrant allocation.
-public struct ISRC: Codable, Sendable, Equatable, CustomStringConvertible {
-    /// 12 characters, no hyphens.
-    public let code: String
-
-    /// Accepts the code with or without spaces and hyphens; nil when its shape is wrong.
-    public init?(_ raw: String) {
-        let compact = raw.uppercased().filter { !$0.isWhitespace && $0 != "-" }
-        guard compact.range(of: #"^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$"#, options: .regularExpression) != nil else { return nil }
-        code = compact
-    }
-
-    /// The code with hyphens, as US-KRO-26-00001.
-    public var description: String {
-        let c = Array(code)
-        return "\(String(c[0..<2]))-\(String(c[2..<5]))-\(String(c[5..<7]))-\(String(c[7..<12]))"
     }
 }
 
@@ -115,8 +89,7 @@ enum FilenameTitleGuess {
 
         return TrackMetadata(
             title: title.isEmpty ? nil : Sourced(title, .filenameGuess),
-            performer: performer.map { Sourced($0, .filenameGuess) },
-            isrc: nil // never guessed
+            performer: performer.map { Sourced($0, .filenameGuess) }
         )
     }
 }

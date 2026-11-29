@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // MARK: - Localization
 
@@ -16,5 +17,24 @@ enum KroutonL10n {
     /// launch. `nil` follows the system languages again.
     static func applyLanguagePreference(isoCode: String?) {
         Defaults.set(isoCode.map { [$0] }, for: .appleLanguages)
+    }
+}
+
+// MARK: - Data as a control's title
+
+/// `Text(verbatim:)` for a control that has no `verbatim:` initialiser of its own: shows a name,
+/// a path or text already localized as it is, without a catalog lookup. `extract-strings.py
+/// --check` fails on `Button(someString)` and `Label(someString, …)`; write these instead.
+extension Button where Label == Text {
+    @MainActor
+    init(verbatim title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { Text(verbatim: title) }
+    }
+}
+
+extension SwiftUI.Label where Title == Text, Icon == Image {
+    @MainActor
+    init(verbatim title: String, systemImage: String) {
+        self.init { Text(verbatim: title) } icon: { Image(systemName: systemImage) }
     }
 }

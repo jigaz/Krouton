@@ -82,8 +82,7 @@ extension SettingsWindowView {
                         .foregroundStyle(connected ? store.activeAccent : .secondary)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: server.name).font(.system(size: 12, weight: .bold))
-                        Text(verbatim: "\(server.bonjourName != nil ? "Bonjour" : server.hostPort) • node \(server.nodeID.prefix(8))"
-                             + (connected ? spoolClient.serverWelcome.map { " • Krouton Server \($0.version)" } ?? "" : ""))
+                        Text(verbatim: Self.describe(server, welcome: connected ? spoolClient.serverWelcome : nil))
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(.secondary)
                     }
@@ -157,12 +156,29 @@ extension SettingsWindowView {
         }
     }
 
+    /// The server's line under its name: how it is reached, its node and, once connected, its version.
+    static func describe(_ server: SpoolPairedServer, welcome: SpoolServerWelcome?) -> String {
+        let node = String(server.nodeID.prefix(8))
+        if server.bonjourName != nil {
+            return welcome.map { String(format: KroutonL10n.tr("Bonjour • node %@ • Krouton Server %@"), node, $0.version) }
+                ?? String(format: KroutonL10n.tr("Bonjour • node %@"), node)
+        }
+        return welcome.map { String(format: KroutonL10n.tr("%@ • node %@ • Krouton Server %@"), server.hostPort, node, $0.version) }
+            ?? String(format: KroutonL10n.tr("%@ • node %@"), server.hostPort, node)
+    }
+
+    /// A job's line: where it is in the queue, or the server's message and how far along it is.
+    /// The message comes from the server and is shown as it is.
     static func describe(_ job: SpoolJobInfo) -> String {
-        let percent = job.fraction.map { String(format: " %.0f%%", $0 * 100) } ?? ""
         switch job.state {
-        case .queued: return job.queueAhead == 0 ? "next" : "\(job.queueAhead) ahead"
+        case .queued:
+            return job.queueAhead == 0
+                ? KroutonL10n.tr("Next")
+                : String(format: KroutonL10n.tr("%lld ahead"), Int64(job.queueAhead))
         case .failed: return job.message
-        default: return job.message + percent
+        default:
+            guard let fraction = job.fraction else { return job.message }
+            return job.message + " " + fraction.formatted(.percent.precision(.fractionLength(0)))
         }
     }
 
@@ -191,14 +207,15 @@ extension SettingsWindowView {
     static func describe(_ drive: SpoolDriveInfo) -> String {
         let state: SpoolMediaState = drive.media
         let media: String = switch state {
-        case .blank: "blank disc"
-        case .appendable: "appendable disc"
-        case .complete: "written disc"
-        case .noDisc: "no disc"
-        case .unknown: "disc unknown"
+        case .blank: KroutonL10n.tr("Blank disc")
+        case .appendable: KroutonL10n.tr("Appendable disc")
+        case .complete: KroutonL10n.tr("Written disc")
+        case .noDisc: KroutonL10n.tr("No disc")
+        case .unknown: KroutonL10n.tr("Disc unknown")
         }
+        // The capability summary is built in NetworkSpool and stays English (see open question #13).
         let described = [media, drive.capabilitySummary].compactMap { $0 }.joined(separator: " • ")
-        return drive.queue > 0 ? "\(described) • \(drive.queue) in queue" : described
+        return drive.queue > 0 ? String(format: KroutonL10n.tr("%@ • %lld in queue"), described, Int64(drive.queue)) : described
     }
 
     static func splitHostPort(_ text: String) -> (String, UInt16) {

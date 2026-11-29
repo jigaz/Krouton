@@ -6,7 +6,7 @@ import VideoKit
 // MARK: - CopyAndRipWorkspaces — VideoUX
 
 extension CopyAndRipWorkspaceView {
-    func promptForCopySourceOrFolder(isAudioRipTask: Bool, isShrinkTask: Bool) {
+    func promptForCopySourceOrFolder(isAudioRipTask: Bool) {
         StageImporterBridge.shared.presentImporter(allowedTypes: [.folder], allowsMultiple: false) { urls in
             guard let url = urls.first else { return }
             let fm = FileManager.default

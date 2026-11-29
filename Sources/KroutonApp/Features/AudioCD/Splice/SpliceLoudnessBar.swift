@@ -14,10 +14,14 @@ struct SpliceLoudnessBar: View {
 
     @State private var model = SpliceLoudnessModel()
 
-    /// What the clip check depends on; a new value starts a new prediction.
+    /// What the clip check depends on; a new value starts a new prediction. Compared whole, so
+    /// its fields are never read one by one (hence the Periphery ignores).
     private struct PeakInputs: Hashable {
+        // periphery:ignore - part of a key compared whole.
         let spec: TrackTransitionSpec
+        // periphery:ignore - part of a key compared whole.
         let outgoing: URL?
+        // periphery:ignore - part of a key compared whole.
         let incoming: URL?
     }
 

@@ -17,6 +17,7 @@ struct RecognizedTextLine: Equatable, Sendable {
 
     /// A line whose top-left corner is `x` from the photo's left edge and `top` from its top
     /// edge; how tests lay out a back cover, since a track list reads top down.
+    // periphery:ignore - used by tests.
     init(_ text: String, x: Double, top: Double, width: Double, height: Double = 0.03) {
         self.init(text, box: CGRect(x: x, y: 1 - top - height, width: width, height: height))
     }

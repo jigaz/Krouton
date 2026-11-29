@@ -13,7 +13,7 @@ import SwiftUI
 final class NotificationPoster {
     static let shared = NotificationPoster()
 
-    var lastDispatchedBannerText: String = "No notifications dispatched in this session."
+    var lastDispatchedBannerText: String = KroutonL10n.tr("No notifications dispatched in this session.")
 
     private init() {}
 
@@ -34,6 +34,7 @@ final class NotificationPoster {
 
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         if bannerOn {
+            // Title and body are already localized by the caller; only punctuation joins them.
             lastDispatchedBannerText = "[\(stamp)] \(title) — \(body.replacingOccurrences(of: "\n", with: " · "))"
             postSystemNotificationIfBundled(id: eventID, title: title, body: body)
         }

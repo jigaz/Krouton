@@ -117,7 +117,7 @@ struct FinderDiscStageView: View {
                     }
                 }
             } label: {
-                Label(blueprint.sortBy.rawValue, systemImage: "arrow.up.arrow.down")
+                Label(verbatim: blueprint.sortBy.title, systemImage: "arrow.up.arrow.down")
                     .font(.system(size: 10.5, weight: .semibold))
             }
             .menuStyle(.borderlessButton)

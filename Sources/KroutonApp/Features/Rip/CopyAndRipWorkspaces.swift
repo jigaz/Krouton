@@ -227,7 +227,7 @@ struct CopyAndRipWorkspaceView: View {
             }
 
             Button {
-                promptForCopySourceOrFolder(isAudioRipTask: isAudioRipTask, isShrinkTask: isShrinkTask)
+                promptForCopySourceOrFolder(isAudioRipTask: isAudioRipTask)
             } label: {
                 Label(KroutonL10n.tr("Folder..."), systemImage: "folder.fill.badge.gearshape")
                     .font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 6)

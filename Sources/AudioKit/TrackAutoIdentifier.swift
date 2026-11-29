@@ -22,8 +22,7 @@ public enum TrackAutoIdentifier {
     public static func identifyTrack(
         url: URL,
         trackNumber: Int,
-        fallbackPerformer: String,
-        byteSize: Int64 = 0
+        fallbackPerformer: String
     ) -> IdentifiedTrackMetadata {
         let guessed = FilenameTitleGuess.guess(from: url)
         let title = guessed.title?.value ?? "Track \(String(format: "%02d", trackNumber))"

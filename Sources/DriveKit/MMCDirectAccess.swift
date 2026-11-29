@@ -47,6 +47,7 @@ enum MMCDirectAccess {
 
     /// Lines for a drive report (Report a drive, burn logs): identity, MMCProfile support and the
     /// MMCDiscInformation of the loaded disc, from an MMCInquiry and an MMCConfiguration.
+    // periphery:ignore - the drive report's lines; nothing shows them yet, and Suite 28 counts this as the MMC report types' production caller.
     static func describe(_ report: MMCDriveReport) -> [String] {
         let who: MMCInquiry = report.inquiry
         var lines = ["\(who.vendor) \(who.product) (firmware \(who.revision))"]

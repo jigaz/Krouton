@@ -35,7 +35,7 @@ struct MenuBarStatusView: View {
             }
             ForEach(items) { item in
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(item.title, systemImage: item.symbol)
+                    Label(verbatim: item.title, systemImage: item.symbol)
                         .font(.headline)
                         .lineLimit(1)
                     if let fraction = item.fraction {

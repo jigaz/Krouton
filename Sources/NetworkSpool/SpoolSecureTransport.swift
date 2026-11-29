@@ -29,6 +29,7 @@ public struct SpoolNodeCapabilities: OptionSet, Sendable, Hashable {
 enum SpoolBonjour {
     /// The TXT record's keys.
     enum TXTKey {
+        // periphery:ignore - the TXT record's own version key, kept beside the keys the server advertises.
         static let version = "txtvers"
         static let protocolVersion = "pv"
         static let nodeID = "id"

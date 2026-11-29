@@ -23,7 +23,7 @@ import Foundation
 // packs to a drive yourself or to export a `.cdt` file.
 
 /// The CD-Text pack types Krouton writes.
-public enum CDTextField: UInt8, CaseIterable, Sendable, Codable {
+enum CDTextField: UInt8, CaseIterable, Sendable, Codable {
     case title = 0x80
     case performer = 0x81
     case songwriter = 0x82
