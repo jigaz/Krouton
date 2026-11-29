@@ -42,6 +42,7 @@ struct EmptyDropZoneView: View {
     let isDropTargeted: Bool
     let sfSymbol: String
     let symbolSize: CGFloat
+    /// Already localized, as the subtitle and action title are: pass `KroutonL10n.tr("…")`.
     let headline: String
     let subtitle: String
     let actionTitle: String?
@@ -75,11 +76,11 @@ struct EmptyDropZoneView: View {
             Image(systemName: sfSymbol)
                 .font(.system(size: symbolSize))
                 .foregroundStyle(store.uiSecondaryAccent.opacity(0.85))
-            Text(KroutonL10n.tr(headline))
+            Text(verbatim: headline)
                 .font(.headline)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-            Text(KroutonL10n.tr(subtitle))
+            Text(verbatim: subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -89,7 +90,7 @@ struct EmptyDropZoneView: View {
                 Button(action: onAction) {
                     HStack(spacing: 6) {
                         Image(systemName: actionSymbol)
-                        Text(KroutonL10n.tr(actionTitle))
+                        Text(verbatim: actionTitle)
                     }
                     .font(.system(size: 12, weight: .bold))
                     .padding(.horizontal, 16)

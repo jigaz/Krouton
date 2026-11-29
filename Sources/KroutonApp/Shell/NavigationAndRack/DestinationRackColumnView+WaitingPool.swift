@@ -78,7 +78,7 @@ extension DestinationCardView {
                             Text("ACTIVE SLOT • \(assigned.badgeTitle.uppercased())")
                                 .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                                 .foregroundStyle(store.activeAccent)
-                            Text(assigned.volumeLabel)
+                            Text(verbatim: assigned.volumeLabel)
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
@@ -315,10 +315,10 @@ extension DestinationRackColumnView {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(ticket.badgeTitle)
+                    Text(verbatim: ticket.badgeTitle)
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.primary)
-                    Text(ticket.volumeLabel)
+                    Text(verbatim: ticket.volumeLabel)
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(secondaryTint)
                         .lineLimit(1)

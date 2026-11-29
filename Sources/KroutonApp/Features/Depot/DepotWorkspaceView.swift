@@ -47,6 +47,8 @@ struct DepotWorkspaceView: View {
         return items.first ?? store.depotItems.first ?? DepotCatalogItem.placeholder(status: store.depotFeedStatus)
     }
 
+    /// The hero banner's badge, title and subtitle, already localized; a channel's own name and
+    /// description come from the depot feed and are shown as they are.
     var depotChannelHeadline: (badge: String, title: String, subtitle: String) {
         let channelID: String? = switch store.selectedTaskID {
         case "depot-shelf": "shelf"
@@ -60,16 +62,16 @@ struct DepotWorkspaceView: View {
         }
         if store.selectedTaskID == "depot-ia-live" {
             return (
-                "INTERNET ARCHIVE SEARCH",
-                "Internet Archive search",
-                "Results from archive.org. These have no depot checksum, so check them yourself before burning."
+                KroutonL10n.tr("INTERNET ARCHIVE SEARCH"),
+                KroutonL10n.tr("Internet Archive search"),
+                KroutonL10n.tr("Results from archive.org. These have no depot checksum, so check them yourself before burning.")
             )
         }
-        let checked = store.depotFeedGenerated.map { "Checked \($0)" } ?? "Not loaded yet"
+        let checked = store.depotFeedGenerated.map { String(format: KroutonL10n.tr("Checked %@"), "\($0)") } ?? KroutonL10n.tr("Not loaded yet")
         return (
             "DEPOT.KROUTON.APP",
-            "Disc images worth burning",
-            store.depotFeedStatus ?? "Every image is downloaded from its own project and checked against the depot's SHA-256. \(checked)."
+            KroutonL10n.tr("Disc images worth burning"),
+            store.depotFeedStatus ?? String(format: KroutonL10n.tr("Every image is downloaded from its own project and checked against the depot's SHA-256. %@."), checked)
         )
     }
 
@@ -92,7 +94,7 @@ struct DepotWorkspaceView: View {
                                 size: 28,
                                 symbolSize: 14
                             )
-                            Text(KroutonL10n.tr(heroMeta.title))
+                            Text(verbatim: heroMeta.title)
                                 .font(.title3.bold())
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.80)
@@ -114,11 +116,11 @@ struct DepotWorkspaceView: View {
                             symbolSize: 14
                         )
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(KroutonL10n.tr(heroMeta.title))
+                            Text(verbatim: heroMeta.title)
                                 .font(.title3.bold())
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.80)
-                            Text(KroutonL10n.tr(heroMeta.subtitle))
+                            Text(verbatim: heroMeta.subtitle)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -131,7 +133,7 @@ struct DepotWorkspaceView: View {
                 if let notice = store.rejectedDropNotice, !notice.isEmpty {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        Text(notice).font(.caption).lineLimit(2)
+                        Text(verbatim: notice).font(.caption).lineLimit(2)
                         Spacer()
                         Button(KroutonL10n.tr("Dismiss")) { store.rejectedDropNotice = nil }
                             .buttonStyle(.bordered).controlSize(.mini)
@@ -157,7 +159,7 @@ struct DepotWorkspaceView: View {
                                     .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                                     .foregroundStyle(.green)
                                     .lineLimit(1)
-                                Text(stagedEntry.name)
+                                Text(verbatim: stagedEntry.name)
                                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                                     .lineLimit(1)
                             }

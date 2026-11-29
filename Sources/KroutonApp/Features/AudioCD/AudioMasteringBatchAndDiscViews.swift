@@ -150,7 +150,7 @@ struct AudioAdditionalDiscHeaderView: View {
             HStack(spacing: 8) {
                 Image(systemName: "opticaldisc.fill")
                     .foregroundStyle(store.uiSecondaryAccent)
-                Text(String(format: "DISC %d OF %d (%d Tracks • %@ / %@)", dNum, totalDiscs, disc.tracks.count, usedStr, capStr))
+                Text(verbatim: String(format: KroutonL10n.tr("DISC %d OF %d (%d Tracks • %@ / %@)"), dNum, totalDiscs, disc.tracks.count, usedStr, capStr))
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .foregroundStyle(store.uiSecondaryAccent)
                 Spacer()

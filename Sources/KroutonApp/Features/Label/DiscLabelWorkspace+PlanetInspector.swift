@@ -81,7 +81,7 @@ extension DiscLabelWorkspaceView {
                 }
                 .help("Drag up or down on the photo to set where its horizon is")
                 HStack {
-                    Text(store.labelPlanetPhotoURL?.lastPathComponent ?? "")
+                    Text(verbatim: store.labelPlanetPhotoURL?.lastPathComponent ?? "")
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer()
@@ -89,7 +89,7 @@ extension DiscLabelWorkspaceView {
                         .controlSize(.mini)
                 }
                 .font(.caption2)
-                Text(aspectAdvice(width: source.width, height: source.height))
+                Text(verbatim: aspectAdvice(width: source.width, height: source.height))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -132,9 +132,9 @@ extension DiscLabelWorkspaceView {
     private func aspectAdvice(width: Int, height: Int) -> String {
         let ratio = Double(width) / Double(max(1, height))
         let shape = String(format: "%.2f:1", ratio)
-        if abs(ratio - 2) < 0.08 { return "\(shape), a full 360° panorama: Wrap joins its ends." }
-        if ratio > 2 { return "\(shape), wider than 360°: crop the sky or ground to fill more of the disc, or Blend the ends." }
-        return "\(shape), less than 360° round: Blend or Mirror the ends so the join doesn't show."
+        if abs(ratio - 2) < 0.08 { return String(format: KroutonL10n.tr("%@, a full 360° panorama: Wrap joins its ends."), shape) }
+        if ratio > 2 { return String(format: KroutonL10n.tr("%@, wider than 360°: crop the sky or ground to fill more of the disc, or Blend the ends."), shape) }
+        return String(format: KroutonL10n.tr("%@, less than 360° round: Blend or Mirror the ends so the join doesn't show."), shape)
     }
 
     // MARK: - Presets
@@ -174,7 +174,7 @@ extension DiscLabelWorkspaceView {
         let planet = Bindable(store).labelPlanet
         return VStack(alignment: .leading, spacing: 8) {
             Picker(KroutonL10n.tr("Projection"), selection: planet.projection) {
-                ForEach(PlanetSettings.Projection.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(PlanetSettings.Projection.allCases) { Text(verbatim: $0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -226,7 +226,7 @@ extension DiscLabelWorkspaceView {
             adjustmentSliderRow(title: "Crop Ground (Bottom)", valueText: "\(Int((store.labelPlanet.cropBottom * 100).rounded()))%",
                                 value: planet.cropBottom, range: 0...0.6, defaultValue: 0)
             Picker(KroutonL10n.tr("Seam"), selection: planet.seam) {
-                ForEach(PlanetSettings.Seam.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(PlanetSettings.Seam.allCases) { Text(verbatim: $0.title).tag($0) }
             }
             .font(.caption)
             if store.labelPlanet.seam == .blend {
@@ -266,6 +266,29 @@ extension DiscLabelWorkspaceView {
             Text("Color, contrast and blur are in Adjust; they apply to the planet too.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Projection and Seam Names
+
+// The raw values are saved in label designs; these are the names shown.
+
+extension PlanetSettings.Projection {
+    var title: String {
+        switch self {
+        case .polar: return KroutonL10n.tr("Polar Coordinates")
+        case .stereographic: return KroutonL10n.tr("Little Planet")
+        }
+    }
+}
+
+extension PlanetSettings.Seam {
+    var title: String {
+        switch self {
+        case .wrap: return KroutonL10n.tr("Wrap (360° panorama)")
+        case .blend: return KroutonL10n.tr("Blend the ends")
+        case .mirror: return KroutonL10n.tr("Mirror (no seam)")
         }
     }
 }

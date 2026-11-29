@@ -119,7 +119,7 @@ struct DestinationCardView: View {
                             Image(systemName: store.cardActionSymbol(for: item.kind))
                                 .font(.system(size: 10, weight: .bold))
                             if !isRightQueueCompact {
-                                Text(store.cardActionTitle(for: item.kind))
+                                Text(verbatim: store.cardActionTitle(for: item.kind))
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .lineLimit(1)
                             }
@@ -275,7 +275,7 @@ extension DestinationCardView {
     @ViewBuilder
     func simCheckboxToggle(cardID: UUID, label: String) -> some View {
         Toggle(isOn: Binding(get: { item.simulationMode }, set: { val in store.updateQueueItem(cardID) { $0.simulationMode = val } })) {
-            Text(label).font(.system(size: 10.5, weight: .medium)).lineLimit(1)
+            Text(verbatim: label).font(.system(size: 10.5, weight: .medium)).lineLimit(1)
         }
         .toggleStyle(.checkbox).controlSize(.small)
         .accessibilityLabel(KroutonL10n.tr("Simulate Burn"))

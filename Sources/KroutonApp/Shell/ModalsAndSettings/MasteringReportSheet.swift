@@ -28,17 +28,17 @@ struct MasteringReportSheet: View {
                 Image(systemName: report.isSuccess ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                     .font(.system(size: 34)).foregroundStyle(report.isSuccess ? .green : .orange)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(report.title).font(.title2.bold())
-                    Text(report.summary).font(.body).foregroundStyle(.secondary)
+                    Text(verbatim: report.title).font(.title2.bold())
+                    Text(verbatim: report.summary).font(.body).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
             VStack(spacing: 6) {
                 ForEach(rows, id: \.0) { label, val in
                     HStack {
-                        Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        Text(verbatim: label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                         Spacer()
-                        Text(val).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        Text(verbatim: val).font(.system(size: 12, weight: .semibold, design: .monospaced))
                     }
                 }
             }.padding(14).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 10))

@@ -14,6 +14,14 @@ last. KroutonL10n.tr with interpolation can never match a key and is skipped. CI
 app with `-emit-localized-strings` and passes the result to --compiler-strings, so a wrong
 guess fails the build instead of leaving a label in English.
 
+--check also fails on a Text whose first argument is a String the catalog never sees, such as
+Text(drive.name) or Text(cond ? "A" : name): SwiftUI shows a String as it is, so a sentence
+there stays in English. Write Text(verbatim: x) for data (names, paths, numbers, text the user
+typed) and for text already localized; use a literal, KroutonL10n.tr("…") or a
+LocalizedStringResource for interface text. A variable declared as LocalizedStringKey,
+LocalizedStringResource or AttributedString passes. When the script can't see that a value is
+localized, end the line with the comment `// extract-strings: localized` (the escape hatch).
+
   python3 Scripts/extract-strings.py           # add new strings to the catalog
   python3 Scripts/extract-strings.py --check   # fail if the catalog is missing any (CI)
   python3 Scripts/extract-strings.py --check --compiler-strings DIR
@@ -113,16 +121,19 @@ STRING_TAILS = re.compile(
     r"lastPathComponent|name|title|displayName|trimmingCharacters|replacingOccurrences)\b[^.]*$")
 
 
+DECL = re.compile(r"\b(?:let|var)\s+(\w+)\s*:\s*([A-Z]\w*)\??(?![\w.<\[!])")
+FUNC = re.compile(r"\bfunc\s+(\w+)\s*\([^)]*\)\s*(?:throws\s*)?->\s*([A-Z]\w*)\b(?![\w.<\[?!])")
+# A parameter such as `index: Int,` in a function or initializer signature.
+PARAMETER = re.compile(r"(?:^|[(,])\s*(?:\w+\s+)?(\w+)\s*:\s*([A-Z]\w*)\??\s*(?=[,)=]|$)", re.M)
+
+
 def declared_types():
     """Names mapped to the types they most likely have, per file and for the whole package:
     from a type annotation, a function's return type, a loop or closure over integers, or the
     expression a `let` or `var` is initialised with. A name is looked up in its own file first,
     since the same name can mean different things in different files."""
-    decl = re.compile(r"\b(?:let|var)\s+(\w+)\s*:\s*([A-Z]\w*)\??(?![\w.<\[!])")
-    func = re.compile(r"\bfunc\s+(\w+)\s*\([^)]*\)\s*(?:throws\s*)?->\s*([A-Z]\w*)\b(?![\w.<\[?!])")
+    decl, func, parameter = DECL, FUNC, PARAMETER
     init = re.compile(r"\b(?:let|var)\s+(\w+)\s*=\s*([^\n]+?)\s*(?:\{|else\s*\{)?\s*$", re.M)
-    # A parameter such as `index: Int,` in a function or initializer signature.
-    parameter = re.compile(r"(?:^|[(,])\s*(?:\w+\s+)?(\w+)\s*:\s*([A-Z]\w*)\??\s*(?=[,)=]|$)", re.M)
     integer_loops = [
         re.compile(r"\bfor\s+(\w+)\s+in\s+\(?[\w.]*\d*\s*(?:\.\.\.|\.\.<)"),
         re.compile(r"\bfor\s+\((\w+),\s*\w+\)\s+in\s+[^\n{]*\.enumerated\(\)"),
@@ -342,6 +353,127 @@ def strings_in_code():
     return found
 
 
+# MARK: - Text that is never looked up
+
+LOCALIZED_TYPES = {"LocalizedStringKey", "LocalizedStringResource", "AttributedString"}
+LOCALIZED_CALLS = re.compile(
+    r"^(?:KroutonL10n\.tr|String\(localized:|String\(format:\s*(?:KroutonL10n\.tr|String\(localized:)|"
+    r"LocalizedStringKey|LocalizedStringResource|AttributedString\(localized:)")
+ESCAPE_HATCH = "// extract-strings: localized"
+TEXT_CALL = re.compile(r"(?<![\w.])Text\(")
+
+
+def first_argument_end(text, i):
+    """The index of the `,` or `)` that ends the argument starting at text[i], or None."""
+    depth = 0
+    while i < len(text):
+        c = text[i]
+        if c == '"':
+            scanned = None if text.startswith('"""', i) else scan_literal(text, i)
+            if scanned is None:
+                return None
+            i = scanned[1]
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                return i
+            depth -= 1
+        elif c == "," and depth == 0:
+            return i
+        i += 1
+    return None
+
+
+def branches(expr):
+    """The values an expression can take: both sides of a ternary, and grouping parentheses
+    removed. None for `??`, whose sides can differ in type."""
+    expr = expr.strip()
+    while expr.startswith("(") and first_argument_end(expr, 1) == len(expr) - 1:
+        expr = expr[1:-1].strip()
+    ternary = top_level_split(expr, " ? ")
+    if ternary:
+        sides = top_level_split(ternary[1], " : ")
+        if sides is None:
+            return None
+        left, right = branches(sides[0]), branches(sides[1])
+        return None if left is None or right is None else left + right
+    if top_level_split(expr, " ?? "):
+        return None
+    return [expr]
+
+
+def is_literal(expr):
+    scanned = scan_literal(expr, 0) if expr.startswith('"') and not expr.startswith('"""') else None
+    return scanned is not None and scanned[1] == len(expr)
+
+
+def is_localized_call(expr):
+    """KroutonL10n.tr(…), String(localized: …) and the like, as the whole expression."""
+    match = LOCALIZED_CALLS.match(expr)
+    if not match:
+        return False
+    open_paren = expr.find("(", match.start())
+    return open_paren >= 0 and first_argument_end(expr, open_paren + 1) is not None and \
+        skip_interpolation(expr, open_paren + 1) == len(expr)
+
+
+def localized_kinds():
+    """Per file and for the package, the types each name is declared with."""
+    package, per_file = {}, {}
+    for path in SOURCES.rglob("*.swift"):
+        text = path.read_text(encoding="utf-8")
+        local = per_file.setdefault(path, {})
+        for name, kind in DECL.findall(text) + FUNC.findall(text) + PARAMETER.findall(text):
+            local.setdefault(name, Counter())[kind] += 1
+            package.setdefault(name, Counter())[kind] += 1
+    return per_file, package
+
+
+def is_localized_value(expr, local, package):
+    """A name, property or call declared only as LocalizedStringKey, LocalizedStringResource
+    or AttributedString, in its own file if it is declared there."""
+    name = re.fullmatch(r"(?:[\w$]+(?:\(\))?[?!]?\.)*(\w+)(?:\([^()]*\))?", expr)
+    if not name:
+        return False
+    kinds = local.get(name.group(1)) or package.get(name.group(1))
+    return bool(kinds) and set(kinds) <= LOCALIZED_TYPES
+
+
+def unlocalized_text_calls():
+    """Text(x) where x is a String the catalog never sees. Accepted: Text(verbatim:), a literal
+    (or a ternary of literals), KroutonL10n.tr and other localized calls (or a ternary of
+    them), Text(value, format:) and Text(date, style:), values declared as LocalizedStringKey,
+    LocalizedStringResource or AttributedString, and lines ending in the escape hatch."""
+    per_file, package = localized_kinds()
+    hits = []
+    for path in sorted(SOURCES.rglob("*.swift")):
+        text = path.read_text(encoding="utf-8")
+        for match in TEXT_CALL.finditer(text):
+            line_start = text.rfind("\n", 0, match.start()) + 1
+            line_end = text.find("\n", match.start())
+            if text[line_start:match.start()].lstrip().startswith("//") or \
+                    ESCAPE_HATCH in text[line_start:line_end if line_end >= 0 else None]:
+                continue
+            end = first_argument_end(text, match.end())
+            if end is None:
+                continue
+            argument = " ".join(text[match.end():end].split())
+            if not argument or argument.startswith("verbatim:"):
+                continue
+            if re.match(r",\s*(?:format|style):", text[end:end + 40]):
+                continue
+            values = branches(argument)
+            if values and (all(is_literal(v) for v in values) or all(is_localized_call(v) for v in values)):
+                continue
+            if values and len(values) == 1 and is_localized_value(values[0], per_file.get(path, {}), package):
+                continue
+            line = text.count("\n", 0, match.start()) + 1
+            hits.append(f"{path.relative_to(ROOT).as_posix()}:{line}: Text({argument[:70]})")
+    return hits
+
+
 def compiler_format_keys(folder):
     """Format keys swiftc's -emit-localized-strings wrote for the app's sources."""
     keys = {}
@@ -399,6 +531,14 @@ def main():
             for where in interpolated:
                 print(f"  {where}")
             print('Use String(format: KroutonL10n.tr("… %@ …"), value) instead.')
+            sys.exit(1)
+        unlocalized = unlocalized_text_calls()
+        if unlocalized:
+            print(f"{len(unlocalized)} Text calls show a String the catalog never sees:")
+            for where in unlocalized:
+                print(f"  {where}")
+            print("Use Text(verbatim: …) for data and text already localized, and a literal or "
+                  'KroutonL10n.tr("…") for interface text. See the top of Scripts/extract-strings.py.')
             sys.exit(1)
         print(f"Localizable.xcstrings has all {len(found)} interface strings")
         if "--compiler-strings" in sys.argv:

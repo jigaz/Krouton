@@ -22,7 +22,7 @@ struct CrashRecoveryBannerView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(KroutonL10n.tr("Krouton Didn't Quit Normally"))
                             .font(.system(size: 12, weight: .bold))
-                        Text(recovery.crashReasonText.isEmpty
+                        Text(verbatim: recovery.crashReasonText.isEmpty
                              ? KroutonL10n.tr("Restore what was open last time, or start with an empty workspace?")
                              : recovery.crashReasonText)
                             .font(.system(size: 11))

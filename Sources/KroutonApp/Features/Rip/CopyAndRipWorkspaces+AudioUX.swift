@@ -15,7 +15,7 @@ extension CopyAndRipWorkspaceView {
                     .foregroundStyle(store.activeAccent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(KroutonL10n.tr("CD Info & Metadata Tags")).font(.headline)
-                    Text(mountedCDSnapshot?.musicBrainzDiscID ?? "No Disc Mounted")
+                    Text(verbatim: mountedCDSnapshot?.musicBrainzDiscID ?? KroutonL10n.tr("No Disc Mounted"))
                         .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -132,7 +132,7 @@ extension CopyAndRipWorkspaceView {
                 set: { if $0 { audioRipSelectedTracks.insert(item.num) } else { audioRipSelectedTracks.remove(item.num) } }
             )).labelsHidden().toggleStyle(.checkbox)
 
-            Text(String(format: "%02d", item.num))
+            Text(verbatim: String(format: "%02d", item.num))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(store.activeAccent).frame(width: 24)
 
@@ -144,7 +144,7 @@ extension CopyAndRipWorkspaceView {
                     HStack(spacing: 8) {
                         ProgressView(value: frac)
                             .frame(maxWidth: 220)
-                        Text(String(format: "Converting (%.0f %%)...", frac * 100.0))
+                        Text(verbatim: String(format: KroutonL10n.tr("Converting (%.0f %%)..."), frac * 100.0))
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundStyle(store.activeAccent)
                     }
@@ -159,13 +159,13 @@ extension CopyAndRipWorkspaceView {
                 let badgeColor: Color = item.arStatus.contains("Canceled") || item.arStatus.contains("Error") || item.arStatus.contains("✗")
                     ? .red
                     : (item.arStatus.contains("CRC") ? .cyan : .green)
-                Text(item.arStatus)
+                Text(verbatim: item.arStatus)
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(badgeColor)
                     .lineLimit(1).fixedSize()
             }
 
-            Text(item.duration)
+            Text(verbatim: item.duration)
                 .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).fixedSize()
 
             if isActiveTrack {

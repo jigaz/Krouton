@@ -83,8 +83,8 @@ struct CarSafeAudioWorkspaceView: View {
                         store: store,
                         isDropTargeted: isDropTargeted,
                         sfSymbol: "music.note.list",
-                        headline: "Drop MP3, FLAC, M4A, or Album Folders to Build a Car-Safe Audio Disc",
-                        subtitle: "Automatically numbers files in raw FAT/ISO directory order and strips hidden macOS resource forks so car stereos never freeze."
+                        headline: KroutonL10n.tr("Drop MP3, FLAC, M4A, or Album Folders to Build a Car-Safe Audio Disc"),
+                        subtitle: KroutonL10n.tr("Automatically numbers files in raw FAT/ISO directory order and strips hidden macOS resource forks so car stereos never freeze.")
                     )
                 } else {
                     let plan = store.dataDiscPlan(forFormatID: spec.id)
@@ -108,14 +108,14 @@ struct CarSafeAudioWorkspaceView: View {
                                 ForEach(Array(disc.items.enumerated()), id: \.element.id) { idx, entry in
                                 let displayFile = CarAudioDiscPreparer.discName(for: entry.url, index: idx, options: store.carAudioOptions)
                                 HStack(spacing: 10) {
-                                    Text(String(format: "#%03d", idx + 1)).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent).frame(width: 44, alignment: .leading)
+                                    Text(verbatim: String(format: "#%03d", idx + 1)).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent).frame(width: 44, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(displayFile).font(.system(size: 12, weight: .semibold, design: .monospaced)).lineLimit(1)
+                                        Text(verbatim: displayFile).font(.system(size: 12, weight: .semibold, design: .monospaced)).lineLimit(1)
                                         Text("Source: \(entry.name) • \(profileLabel)").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                     Spacer()
                                     Text("\(entry.sectorsLBA) LBA").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent)
-                                    Text(ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+                                    Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                                     Button { store.removeStagedFile(id: entry.id) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel(KroutonL10n.tr("Remove Item")).help(KroutonL10n.tr("Remove Item"))
                                 }
                                 .padding(.horizontal, 14).padding(.vertical, 8)

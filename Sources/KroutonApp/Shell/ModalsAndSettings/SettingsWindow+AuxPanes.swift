@@ -25,10 +25,10 @@ extension SettingsWindowView {
                     HStack {
                         Image(systemName: "circle.circle")
                             .foregroundStyle(store.activeAccent)
-                        Text(preset.name)
+                        Text(verbatim: preset.name)
                             .fontWeight(.semibold)
                         Spacer()
-                        Text(String(format: "Outer: %.1fmm | Hole: %.1fmm | Offset X:%.1f Y:%.1fmm", preset.outerDiameterMM, preset.innerDiameterMM, preset.offsetXMM, preset.offsetYMM))
+                        Text(verbatim: String(format: KroutonL10n.tr("Outer: %.1fmm | Hole: %.1fmm | Offset X:%.1f Y:%.1fmm"), preset.outerDiameterMM, preset.innerDiameterMM, preset.offsetXMM, preset.offsetYMM))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(.secondary)
                         if store.labelPresets.count > 1 {
@@ -93,9 +93,9 @@ extension SettingsWindowView {
                     VStack(spacing: 8) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(KroutonL10n.tr(row.eventTitle))
+                                Text(verbatim: row.title)
                                     .font(.system(size: 13, weight: .medium))
-                                Text(KroutonL10n.tr(row.eventSubtitle))
+                                Text(verbatim: row.subtitle)
                                     .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                             }
@@ -113,7 +113,7 @@ extension SettingsWindowView {
                                 )
                                 NotificationSoundControlView(
                                     sound: Bindable(store).notificationMatrix[idx].sound,
-                                    eventTitle: KroutonL10n.tr(row.eventTitle),
+                                    eventTitle: row.title,
                                     isEnabled: row.soundEnabled,
                                     accent: store.activeAccent
                                 )
@@ -136,7 +136,7 @@ extension SettingsWindowView {
                 .fixedSize()
                 Divider()
                 HStack {
-                    Text(NotificationPoster.shared.lastDispatchedBannerText)
+                    Text(verbatim: NotificationPoster.shared.lastDispatchedBannerText)
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -206,7 +206,7 @@ extension SettingsWindowView {
     /// collects the first argument of `settingsCard` and `pillToggleButton`).
     func settingsCard<Content: View>(title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
+            Text(title) // extract-strings: localized (a LocalizedStringKey; the file also has a String `title`)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 12) {
@@ -221,7 +221,7 @@ extension SettingsWindowView {
 
     /// A capsule button; `title` is a String Catalog key, as for `settingsCard`.
     func pillToggleButton(title: LocalizedStringKey, sfSymbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        pillToggleButton(label: Text(title), sfSymbol: sfSymbol, isSelected: isSelected, action: action)
+        pillToggleButton(label: Text(title), sfSymbol: sfSymbol, isSelected: isSelected, action: action) // extract-strings: localized (a LocalizedStringKey)
     }
 
     /// A capsule button showing `title` as given: text that is already localized, or data
@@ -264,5 +264,34 @@ extension SettingsWindowView {
         .help(helpText)
         .accessibilityLabel(helpText)
         .accessibilityValue(isOn.wrappedValue ? KroutonL10n.tr("Enabled") : KroutonL10n.tr("Disabled"))
+    }
+}
+
+// MARK: - Notification Event Names
+
+extension NotificationEventSetting {
+    /// The event's name as shown, looked up by `id` so the String Catalog sees each key;
+    /// `eventTitle` (English, from the defaults) is the fallback.
+    var title: String {
+        switch id {
+        case "start": return KroutonL10n.tr("Burn or rip started")
+        case "done": return KroutonL10n.tr("Burn or rip finished")
+        case "err": return KroutonL10n.tr("Burn or rip failed")
+        case "swap": return KroutonL10n.tr("Insert the next blank")
+        case "depot": return KroutonL10n.tr("Depot download checked")
+        default: return eventTitle
+        }
+    }
+
+    /// When the event fires, as shown under its name.
+    var subtitle: String {
+        switch id {
+        case "start": return KroutonL10n.tr("When a destination card starts or a rip begins")
+        case "done": return KroutonL10n.tr("When a destination card or a rip finishes without error")
+        case "err": return KroutonL10n.tr("When a destination card or a rip stops with an error")
+        case "swap": return KroutonL10n.tr("Auto-Load is waiting for a blank disc")
+        case "depot": return KroutonL10n.tr("An image was downloaded and matched its SHA-256")
+        default: return eventSubtitle
+        }
     }
 }

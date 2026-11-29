@@ -12,7 +12,7 @@ extension DiscLabelWorkspaceView {
                 .font(.subheadline.bold())
 
             Picker(KroutonL10n.tr("Print On"), selection: Bindable(store).labelPrint.target) {
-                ForEach(LabelPrintSettings.Target.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(LabelPrintSettings.Target.allCases) { Text(verbatim: $0.title).tag($0) }
             }
             .font(.caption)
             Text(store.labelPrint.target == .discTray
@@ -53,9 +53,9 @@ extension DiscLabelWorkspaceView {
             Text("\(pixels) × \(pixels) pixels at \(settings.dotsPerInch) dpi")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
-            adjustmentSliderRow(title: "Bleed Past the Rim", valueText: String(format: "%.1f mm", settings.bleedOuterMM),
+            adjustmentSliderRow(title: KroutonL10n.tr("Bleed Past the Rim"), valueText: String(format: "%.1f mm", settings.bleedOuterMM),
                                 value: Bindable(store).labelPrint.bleedOuterMM, range: 0...3, defaultValue: 1)
-            adjustmentSliderRow(title: "Bleed Into the Hub", valueText: String(format: "%.1f mm", settings.bleedInnerMM),
+            adjustmentSliderRow(title: KroutonL10n.tr("Bleed Into the Hub"), valueText: String(format: "%.1f mm", settings.bleedInnerMM),
                                 value: Bindable(store).labelPrint.bleedInnerMM, range: 0...2, defaultValue: 0.5)
             Text("Bleed carries the artwork a little past the printable area, so a print slightly off center leaves no white edge. Keep text a few millimeters inside the rim.")
                 .font(.caption2)
@@ -73,9 +73,9 @@ extension DiscLabelWorkspaceView {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            adjustmentSliderRow(title: "Offset X", valueText: String(format: "%+.1f mm", activePreset.offsetXMM),
+            adjustmentSliderRow(title: KroutonL10n.tr("Offset X"), valueText: String(format: "%+.1f mm", activePreset.offsetXMM),
                                 value: activeGeometryBinding.offsetXMM, range: -3...3, defaultValue: 0)
-            adjustmentSliderRow(title: "Offset Y", valueText: String(format: "%+.1f mm", activePreset.offsetYMM),
+            adjustmentSliderRow(title: KroutonL10n.tr("Offset Y"), valueText: String(format: "%+.1f mm", activePreset.offsetYMM),
                                 value: activeGeometryBinding.offsetYMM, range: -3...3, defaultValue: 0)
             Button {
                 showTransientBanner(store.exportAlignmentTest())
@@ -92,9 +92,9 @@ extension DiscLabelWorkspaceView {
         let settings = store.labelPrint
         return VStack(alignment: .leading, spacing: 8) {
             Text("Ink").font(.caption2.bold()).foregroundStyle(.secondary)
-            adjustmentSliderRow(title: "Ink Density", valueText: "\(Int((settings.inkDensity * 100).rounded()))%",
+            adjustmentSliderRow(title: KroutonL10n.tr("Ink Density"), valueText: "\(Int((settings.inkDensity * 100).rounded()))%",
                                 value: Bindable(store).labelPrint.inkDensity, range: 0.5...1, defaultValue: 1)
-            adjustmentSliderRow(title: "Lift Shadows", valueText: "\(Int((settings.blackLift * 100).rounded()))%",
+            adjustmentSliderRow(title: KroutonL10n.tr("Lift Shadows"), valueText: "\(Int((settings.blackLift * 100).rounded()))%",
                                 value: Bindable(store).labelPrint.blackLift, range: 0...0.3, defaultValue: 0)
             Text("Glossy and water-resistant discs take less ink than matte ones: if prints smear or stay wet, lower the density or lift the shadows. Both are applied when you export.")
                 .font(.caption2)
@@ -128,5 +128,17 @@ extension DiscLabelWorkspaceView {
             .buttonStyle(.bordered)
         }
         .controlSize(.small)
+    }
+}
+
+// MARK: - Print Target Names
+
+extension LabelPrintSettings.Target {
+    /// Where the label is printed, as shown; the raw values are saved in label designs.
+    var title: String {
+        switch self {
+        case .discTray: return KroutonL10n.tr("Printable disc (inkjet tray)")
+        case .letterSheet: return KroutonL10n.tr("US Letter sheet")
+        }
     }
 }

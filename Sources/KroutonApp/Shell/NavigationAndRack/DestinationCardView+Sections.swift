@@ -77,7 +77,7 @@ extension DestinationCardView {
                             HStack {
                                 if item.kind == kind { Image(systemName: "checkmark") }
                                 Text(
-                                    kind == .physicalBurner
+                                    verbatim: kind == .physicalBurner
                                         ? (isUSBAlreadyExhausted ? KroutonL10n.tr("USB Burner — In Use") : KroutonL10n.tr("USB Burner"))
                                         : kind.title
                                 )
@@ -90,7 +90,7 @@ extension DestinationCardView {
                         Image(systemName: item.kind.sfSymbol)
                             .foregroundStyle(store.uiSecondaryAccent)
                         Text(
-                            isRightQueueCompact ? item.kind.compactBadgeTitle : (item.kind == .physicalBurner ? KroutonL10n.tr("USB Burner") : item.kind.title)
+                            verbatim: isRightQueueCompact ? item.kind.compactBadgeTitle : (item.kind == .physicalBurner ? KroutonL10n.tr("USB Burner") : item.kind.title)
                         )
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.primary)

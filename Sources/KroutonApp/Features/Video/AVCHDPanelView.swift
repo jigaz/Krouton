@@ -38,7 +38,7 @@ struct AVCHDPanelView: View {
                 if avchd.isRunning {
                     ProgressView(value: avchd.fraction)
                 }
-                Text(avchd.ffmpegInstalled ? avchd.status : "Needs ffmpeg: install it (for example: brew install ffmpeg), then come back to this workspace.")
+                Text(verbatim: avchd.ffmpegInstalled ? avchd.status : KroutonL10n.tr("Needs ffmpeg: install it (for example: brew install ffmpeg), then come back to this workspace."))
                     .font(.caption).foregroundStyle(avchd.ffmpegInstalled ? Color.primary : Color.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }

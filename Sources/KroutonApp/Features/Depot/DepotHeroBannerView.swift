@@ -78,7 +78,7 @@ struct DepotHeroBannerView: View {
                                 .foregroundStyle((store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : store.activeAccent))
                                 .lineLimit(1)
                             Spacer(minLength: 4)
-                            Text(item.sizeDisplay)
+                            Text(verbatim: item.sizeDisplay)
                                 .font(DesignTokens.Typography.microMono)
                                 .foregroundStyle(.white.opacity(0.75))
                                 .lineLimit(1)
@@ -89,7 +89,7 @@ struct DepotHeroBannerView: View {
                             HStack(spacing: 4) {
                                 Text("├─")
                                     .foregroundStyle(.cyan.opacity(0.75))
-                                Text(pathLine)
+                                Text(verbatim: pathLine)
                                     .foregroundStyle(.white.opacity(0.92))
                                     .lineLimit(1)
                             }
@@ -138,7 +138,7 @@ struct DepotHeroBannerView: View {
 
                     // Selected Title + Version (Traced dark outline halo on white title + frosted version badge)
                     HStack(alignment: .center, spacing: 8) {
-                        Text(item.title)
+                        Text(verbatim: item.title)
                             .font(.system(size: isNarrow ? 15 : 19, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
@@ -156,7 +156,7 @@ struct DepotHeroBannerView: View {
                             .fixedSize(horizontal: true, vertical: false)
                     }
 
-                    Text(item.subtitle)
+                    Text(verbatim: item.subtitle)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.92))
                         .lineLimit(2)
@@ -172,11 +172,11 @@ struct DepotHeroBannerView: View {
                                 HStack(spacing: 2) {
                                     ForEach(Array(segments.enumerated()), id: \.offset) { idx, seg in
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(seg.label)
+                                            Text(verbatim: seg.label)
                                                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                                                 .foregroundStyle(.white)
                                                 .lineLimit(1)
-                                            Text(seg.lbaRange)
+                                            Text(verbatim: seg.lbaRange)
                                                 .font(.system(size: 9, design: .monospaced))
                                                 .foregroundStyle(.cyan.opacity(0.9))
                                                 .lineLimit(1)

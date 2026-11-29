@@ -197,7 +197,7 @@ struct MiniPhaseScopeView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
                 Circle().fill(telemetry.isActive ? primaryColor : harmonyColor).frame(width: 6, height: 6)
-                Text(String(format: "%.0f KB/s", telemetry.currentSpeedKBs))
+                Text(verbatim: String(format: "%.0f KB/s", telemetry.currentSpeedKBs))
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(primaryColor).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 4)
@@ -207,7 +207,7 @@ struct MiniPhaseScopeView: View {
             }
             HStack(spacing: 4) {
                 Circle().fill(telemetry.isActive ? primaryColor : harmonyColor).frame(width: 5, height: 5)
-                Text(String(format: "%.0f", telemetry.currentSpeedKBs))
+                Text(telemetry.currentSpeedKBs, format: .number.precision(.fractionLength(0)))
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(primaryColor).lineLimit(1)
                 Spacer(minLength: 2)
@@ -350,9 +350,9 @@ extension FloatingPhaseScopeView {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ForEach(tiles, id: \.0) { title, pri, sec, col in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 9.5, weight: .heavy, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
-                    Text(pri).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(col).lineLimit(1)
-                    Text(sec).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(verbatim: title).font(.system(size: 9.5, weight: .heavy, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(verbatim: pri).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(col).lineLimit(1)
+                    Text(verbatim: sec).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 .background(store.harmonizedCardFill).background(Color.kroutonControlSurface)
