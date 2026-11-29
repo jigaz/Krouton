@@ -10,7 +10,7 @@
 use krsp::bundle::{BundleReader, EntryKind, collision_key};
 use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
@@ -57,7 +57,9 @@ pub fn extract_bundle(
     fs::create_dir_all(tree).map_err(|e| format!("Could not create the work folder: {e}"))?;
     let total = fs::metadata(archive).map_err(|e| format!("The upload is missing: {e}"))?.len().max(1);
     let file = File::open(archive).map_err(|e| format!("Could not open the upload: {e}"))?;
-    let mut reader = BundleReader::new(Counting { inner: BufReader::with_capacity(1 << 20, file), count: 0 });
+    // A small buffer for the 512-byte headers: file data is read in `copy_data`'s 256 KiB chunks,
+    // which bypass it, and written straight to the file (no write buffer, no second copy).
+    let mut reader = BundleReader::new(Counting { inner: BufReader::with_capacity(64 * 1024, file), count: 0 });
     let mut seen = HashSet::new();
     let mut folders: Vec<(PathBuf, u64)> = Vec::new();
     let mut summary = Extracted::default();
@@ -88,13 +90,11 @@ pub fn extract_bundle(
                     fs::create_dir_all(parent)
                         .map_err(|e| format!("Could not create a folder for “{}”: {e}", entry.path))?;
                 }
-                let out = File::create_new(&target).map_err(|e| format!("Could not create “{}”: {e}", entry.path))?;
-                let mut writer = BufWriter::with_capacity(1 << 20, out);
-                if !reader.copy_data(&mut writer, &keep_going).map_err(|e| e.to_string())? {
+                let mut out =
+                    File::create_new(&target).map_err(|e| format!("Could not create “{}”: {e}", entry.path))?;
+                if !reader.copy_data(&mut out, &keep_going).map_err(|e| e.to_string())? {
                     return Err("Cancelled".into());
                 }
-                writer.flush().map_err(|e| format!("Could not write “{}”: {e}", entry.path))?;
-                let out = writer.into_inner().map_err(|e| format!("Could not write “{}”: {e}", entry.path))?;
                 let _ = out.set_modified(time_from(entry.mtime));
                 summary.files += 1;
                 summary.bytes += entry.size;

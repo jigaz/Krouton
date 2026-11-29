@@ -220,61 +220,238 @@ impl Frame {
     }
 }
 
+/// Payloads up to this size get their exact buffer up front; larger ones grow as bytes arrive, so
+/// a header that announces 8 MiB and then stalls costs 64 KiB, not 8 MiB.
+const EAGER_PAYLOAD: usize = 64 * 1024;
+
 /// Reassembles frames from arbitrary fragments (one byte at a time is fine).
 ///
-/// Memory is bounded: the buffer never holds more than one frame (64 B + `MAX_PAYLOAD`) plus the
-/// unconsumed tail of the last `push`, because a complete frame is always drained before returning.
+/// Bytes are copied once, straight into the payload buffer of the frame they belong to, and that
+/// buffer is handed out as `Frame::payload` (no staging buffer, no second copy, no `drain`
+/// shuffling the tail of the stream). Memory is bounded: at most one header (64 B), one payload
+/// being filled (never more capacity than its `payload_length`) and one spare buffer kept by
+/// [`FrameDecoder::recycle`].
 #[derive(Debug, Default)]
 pub struct FrameDecoder {
-    buffer: Vec<u8>,
+    /// Bytes of the next header, while fewer than `HEADER_LEN` have arrived.
+    header: Vec<u8>,
+    /// The frame whose payload is being filled.
+    partial: Option<(FrameHeader, Vec<u8>)>,
+    /// A large payload buffer given back by the caller, reused for the next large frame.
+    spare: Option<Vec<u8>>,
 }
 
 impl FrameDecoder {
-    #[must_use]
-    pub fn buffered_capacity(&self) -> usize {
-        self.buffer.capacity()
-    }
-
-    /// Immediately returns unused decoder heap capacity to the OS allocator when idle.
-    pub fn reclaim_unused_resources(&mut self) {
-        if self.buffer.is_empty() {
-            self.buffer.shrink_to(0);
-        } else {
-            self.buffer.shrink_to_fit();
-        }
-    }
-
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Heap bytes the decoder holds: the header bytes, the payload being filled and the spare.
+    #[must_use]
+    pub fn buffered_capacity(&self) -> usize {
+        self.header.capacity()
+            + self.partial.as_ref().map_or(0, |(_, p)| p.capacity())
+            + self.spare.as_ref().map_or(0, Vec::capacity)
+    }
+
+    /// Bytes received that are not yet part of a returned frame.
     #[must_use]
     pub fn buffered_len(&self) -> usize {
-        self.buffer.len()
+        self.header.len() + self.partial.as_ref().map_or(0, |(_, p)| p.len())
+    }
+
+    /// Gives a returned frame's payload back for reuse by the next large frame (an extent), so a
+    /// steady upload allocates no new payload buffers. Small buffers are simply dropped.
+    pub fn recycle(&mut self, mut payload: Vec<u8>) {
+        let capacity = payload.capacity();
+        if capacity <= EAGER_PAYLOAD || capacity > MAX_PAYLOAD as usize {
+            return;
+        }
+        if self.spare.as_ref().is_none_or(|s| s.capacity() < capacity) {
+            payload.clear();
+            self.spare = Some(payload);
+        }
+    }
+
+    /// Returns the spare buffer (and an idle header buffer) to the allocator. Call when the
+    /// connection goes quiet; a payload half-received is kept.
+    pub fn reclaim_unused_resources(&mut self) {
+        self.spare = None;
+        if self.header.is_empty() {
+            self.header = Vec::new();
+        }
     }
 
     /// Returns every complete frame. An error means the stream can no longer be re-synchronised:
     /// drop the connection and resume from the node's bitmap.
-    pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Frame>, WireError> {
-        self.buffer.extend_from_slice(bytes);
+    pub fn push(&mut self, mut bytes: &[u8]) -> Result<Vec<Frame>, WireError> {
         let mut frames = Vec::new();
-        let mut cursor = 0usize;
-        while let Some(rest) = self.buffer.get(cursor..) {
-            if rest.len() < HEADER_LEN {
+        loop {
+            if let Some((header, payload)) = self.partial.as_mut() {
+                let total = header.payload_length as usize;
+                let (take, rest) = bytes.split_at(total.saturating_sub(payload.len()).min(bytes.len()));
+                reserve_within(payload, take.len(), total);
+                payload.extend_from_slice(take);
+                bytes = rest;
+                if payload.len() < total {
+                    break;
+                }
+                if let Some((header, payload)) = self.partial.take() {
+                    frames.push(Frame { header, payload });
+                }
+                continue;
+            }
+            if bytes.is_empty() {
                 break;
             }
-            let header = FrameHeader::decode(rest)?;
-            let total = HEADER_LEN + header.payload_length as usize;
-            let Some(payload) = rest.get(HEADER_LEN..total) else { break };
-            frames.push(Frame { payload: payload.to_vec(), header });
-            cursor += total;
+            let header = if self.header.is_empty() && bytes.len() >= HEADER_LEN {
+                // The common case: the whole header is in this read, decode it in place.
+                let header = FrameHeader::decode(bytes)?;
+                bytes = bytes.get(HEADER_LEN..).unwrap_or_default();
+                header
+            } else {
+                let (take, rest) = bytes.split_at((HEADER_LEN - self.header.len()).min(bytes.len()));
+                self.header.extend_from_slice(take);
+                bytes = rest;
+                if self.header.len() < HEADER_LEN {
+                    break;
+                }
+                let header = FrameHeader::decode(&self.header)?;
+                self.header.clear();
+                header
+            };
+            let payload = self.payload_buffer(header.payload_length as usize);
+            self.partial = Some((header, payload));
         }
-        self.buffer.drain(..cursor);
         Ok(frames)
     }
 
     pub fn reset(&mut self) {
-        self.buffer.clear();
+        self.header.clear();
+        if let Some((_, payload)) = self.partial.take() {
+            self.recycle(payload);
+        }
+    }
+
+    fn payload_buffer(&mut self, len: usize) -> Vec<u8> {
+        if len <= EAGER_PAYLOAD {
+            return Vec::with_capacity(len);
+        }
+        match self.spare.take() {
+            Some(spare) if spare.capacity() >= len => spare,
+            other => {
+                self.spare = other;
+                Vec::with_capacity(EAGER_PAYLOAD)
+            }
+        }
+    }
+}
+
+/// Makes room for `incoming` more bytes, doubling as a `Vec` would but never past `total`, so a
+/// finished payload has exactly the capacity its frame announced.
+fn reserve_within(payload: &mut Vec<u8>, incoming: usize, total: usize) {
+    if payload.capacity() - payload.len() >= incoming {
+        return;
+    }
+    let target = total.min(payload.capacity().saturating_mul(2).max(payload.len() + incoming));
+    payload.reserve_exact(target - payload.len());
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::cast_possible_truncation)]
+mod tests {
+    use super::*;
+
+    fn frame(kind: FrameKind, len: usize, seed: u8) -> Frame {
+        let mut header = FrameHeader::new(kind);
+        if kind == FrameKind::ExtentData {
+            header.sector_size = 2048;
+        }
+        Frame::new(header, (0..len).map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed)).collect())
+    }
+
+    fn stream(frames: &[Frame]) -> Vec<u8> {
+        frames.iter().flat_map(Frame::encode).collect()
+    }
+
+    #[test]
+    fn any_fragmentation_yields_the_same_frames() {
+        let frames = vec![
+            frame(FrameKind::Control, 0, 1),
+            frame(FrameKind::Control, 300, 2),
+            frame(FrameKind::ExtentData, 40 * 2048, 3),
+            frame(FrameKind::ExtentAck, 0, 4),
+            frame(FrameKind::ExtentData, 2048, 5),
+        ];
+        let bytes = stream(&frames);
+        for piece in [1, 7, 63, 64, 65, 1000, 4096, 65_536, bytes.len()] {
+            let mut decoder = FrameDecoder::new();
+            let mut out = Vec::new();
+            for chunk in bytes.chunks(piece) {
+                out.extend(decoder.push(chunk).unwrap());
+            }
+            assert_eq!(out, frames, "pieces of {piece} bytes");
+            assert_eq!(decoder.buffered_len(), 0);
+        }
+    }
+
+    #[test]
+    fn a_payload_is_filled_in_place_with_no_slack() {
+        // A 4 MiB extent arriving in 64 KiB reads, as the reader thread delivers it.
+        let extent = frame(FrameKind::ExtentData, 2048 * 2048, 9);
+        let bytes = extent.encode();
+        let mut decoder = FrameDecoder::new();
+        let mut peak = 0;
+        let mut out = Vec::new();
+        for chunk in bytes.chunks(64 * 1024) {
+            out.extend(decoder.push(chunk).unwrap());
+            peak = peak.max(decoder.buffered_capacity());
+        }
+        assert_eq!(out.len(), 1);
+        // The payload never holds more than the frame announced (the old staging buffer grew to
+        // 8 MiB by doubling and then copied the payload out, 12 MiB at the peak).
+        assert_eq!(out[0].payload.capacity(), 2048 * 2048);
+        assert!(peak <= HEADER_LEN + 2048 * 2048, "peak {peak}");
+        assert_eq!(out[0], extent);
+    }
+
+    #[test]
+    fn a_stalled_header_does_not_reserve_its_announced_length() {
+        let mut header = FrameHeader::new(FrameKind::Control);
+        header.payload_length = MAX_PAYLOAD;
+        let mut decoder = FrameDecoder::new();
+        assert!(decoder.push(&header.encode()).unwrap().is_empty());
+        assert!(decoder.buffered_capacity() <= HEADER_LEN + EAGER_PAYLOAD);
+        assert!(decoder.push(&[0; 100]).unwrap().is_empty());
+        assert!(decoder.buffered_capacity() <= HEADER_LEN + EAGER_PAYLOAD);
+    }
+
+    #[test]
+    fn a_recycled_payload_carries_the_next_extent() {
+        let first = frame(FrameKind::ExtentData, 1024 * 2048, 1);
+        let second = frame(FrameKind::ExtentData, 1024 * 2048, 2);
+        let mut decoder = FrameDecoder::new();
+        let got = decoder.push(&first.encode()).unwrap().pop().unwrap();
+        let address = got.payload.as_ptr();
+        decoder.recycle(got.payload);
+        let again = decoder.push(&second.encode()).unwrap().pop().unwrap();
+        assert_eq!(again.payload.as_ptr(), address, "the spare buffer was reused");
+        assert_eq!(again, second);
+        decoder.reclaim_unused_resources();
+        assert_eq!(decoder.buffered_capacity(), 0);
+    }
+
+    #[test]
+    fn errors_still_stop_the_stream() {
+        let mut decoder = FrameDecoder::new();
+        assert_eq!(decoder.push(&[0u8; HEADER_LEN]), Err(WireError::BadMagic));
+        let mut decoder = FrameDecoder::new();
+        let mut bad = FrameHeader::new(FrameKind::Control).encode();
+        bad[24..28].copy_from_slice(&(MAX_PAYLOAD + 1).to_be_bytes());
+        for b in &bad[..HEADER_LEN - 1] {
+            assert!(decoder.push(&[*b]).unwrap().is_empty());
+        }
+        assert_eq!(decoder.push(&bad[HEADER_LEN - 1..]), Err(WireError::PayloadTooLarge(MAX_PAYLOAD + 1)));
     }
 }

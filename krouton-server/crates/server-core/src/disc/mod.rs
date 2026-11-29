@@ -429,7 +429,7 @@ fn copy_contents(
 ) -> Result<(), String> {
     let total = tree.total_bytes().max(1);
     let mut done = 0u64;
-    let mut buffer = vec![0u8; 1 << 20];
+    let mut buffer = copy_buffer();
     for i in tree.file_order(profile) {
         let node = &tree.nodes[i];
         if node.size() == 0 {
@@ -443,19 +443,48 @@ fn copy_contents(
             if cancel.load(Ordering::SeqCst) {
                 return Err("Cancelled".into());
             }
-            let want = usize::try_from(left.min(buffer.len() as u64)).unwrap_or(buffer.len());
-            let got =
-                source.read(&mut buffer[..want]).map_err(|e| format!("Could not read {}: {e}", tree.path_of(i)))?;
+            let got = copy_some(&mut source, &mut image.file, left.min(COPY_CHUNK), &mut buffer)
+                .map_err(|e| format!("Could not copy {} into the image: {e}", tree.path_of(i)))?;
             if got == 0 {
                 return Err(format!("{} changed while the disc was being built", tree.path_of(i)));
             }
-            image.file.write_all(&buffer[..got]).map_err(|e| format!("Could not write the image: {e}"))?;
-            left -= got as u64;
-            done += got as u64;
+            left = left.saturating_sub(got);
+            done += got;
             progress(Some(done as f64 / total as f64));
         }
     }
     Ok(())
+}
+
+/// Bytes copied between progress reports and cancel checks.
+const COPY_CHUNK: u64 = 8 << 20;
+
+/// Linux: `io::copy` between two files is `copy_file_range`, so file contents move inside the
+/// kernel (page cache to page cache, or a reflink on Btrfs and XFS) without passing through a
+/// user-space buffer.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn copy_buffer() -> Vec<u8> {
+    Vec::new()
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn copy_some(source: &mut File, out: &mut File, want: u64, _buffer: &mut [u8]) -> std::io::Result<u64> {
+    std::io::copy(&mut Read::by_ref(source).take(want), out)
+}
+
+/// Elsewhere: 1 MiB reads and writes (std's generic copy would use 8 KiB).
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn copy_buffer() -> Vec<u8> {
+    vec![0u8; 1 << 20]
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn copy_some(source: &mut File, out: &mut File, want: u64, buffer: &mut [u8]) -> std::io::Result<u64> {
+    let want = usize::try_from(want.min(buffer.len() as u64)).unwrap_or(buffer.len());
+    let chunk = buffer.get_mut(..want).unwrap_or_default();
+    let got = source.read(chunk)?;
+    out.write_all(chunk.get(..got).unwrap_or_default())?;
+    Ok(got as u64)
 }
 
 fn fnv(bytes: &[u8]) -> u64 {

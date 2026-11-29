@@ -38,6 +38,8 @@ use std::time::Duration;
 const CONFIG_FILE: &str = "server.conf";
 
 fn main() -> ExitCode {
+    // Every extent's leaf digest, the Merkle root and journal checksums go through this.
+    krsp::sha256::install_accelerated(crypto::ring_sha256);
     match dispatch(std::env::args().skip(1).collect()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
