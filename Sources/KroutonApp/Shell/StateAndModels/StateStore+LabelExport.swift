@@ -98,6 +98,7 @@ extension StateStore {
             chamberTumble: self.labelChamberTumble,
             planet: self.labelPlanet,
             planetSource: planetSource,
+            artwork: self.labelArtwork,
             bgAdjustments: self.labelBgAdjustments,
             vectorShapes: self.labelVectorShapes,
             textElements: self.labelTextElements

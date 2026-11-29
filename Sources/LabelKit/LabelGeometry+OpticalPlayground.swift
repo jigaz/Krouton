@@ -84,7 +84,7 @@ extension LabelGeometry {
 
         let baseCI: CIImage
         switch style {
-        case .templateDefault, .solidColor, .radialGradient, .linearGradient, .angularGradient, .tinyPlanetGlobe:
+        case .templateDefault, .solidColor, .radialGradient, .linearGradient, .angularGradient, .tinyPlanetGlobe, .coverArtwork:
             baseCI = makeSimpleVectorGradientCIImage(
                 style: style,
                 primaryColor: primaryColor,

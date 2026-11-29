@@ -4,9 +4,17 @@ The Label workspace (⌘4) designs printable disc faces at true size: 120 mm for
 
 ## Starting from your music or files
 
-Click **Auto Label** to fill in the label's title and subtitle from the disc's title and artist (for an audio CD, its CD-Text). With Apple Intelligence on, a title that looks like a volume or file name, such as SUMMER_2026_FINAL, is turned into a readable one first. Auto Label doesn't place artwork or choose colors yet; add those with the Background and Shapes tools.
+Click **Auto Label** to lay out a label from what's on the disc, in one step that **Edit › Undo** takes back:
 
-Everything Auto Label places can be changed afterwards.
+- **Title**: the disc's title (for an audio CD, its CD-Text) on the top arc. With Apple Intelligence on, a title that looks like a volume or file name, such as SUMMER_2026_FINAL, is turned into a readable one first.
+- **Artwork**: the first picture it finds: a staged picture, the artwork embedded in a track, or a cover.jpg, cover.png, folder.jpg, front.jpg or artwork.jpg next to a staged file. It fills the disc as the **Cover Artwork** background, moved off-centre when the picture's subject would sit in the hole.
+- **Colors**: the label's two colors, taken from the artwork's top and bottom halves. They're what the gradient backgrounds use if you switch to one.
+- **Track list**: up to 16 tracks, numbered, with their lengths when Krouton knows them, to the right of the hole.
+- **Rim**: the album and artist, upright along the bottom edge.
+
+Over artwork the text is white with a shadow. Without artwork, Auto Label leaves the background and colors as they were. Running it again replaces the title, track list and rim it placed before and leaves your own text layers alone. Afterwards Krouton says what it set.
+
+Everything Auto Label places can be changed afterwards. The artwork is saved in the project.
 
 ## Text that follows the disc
 

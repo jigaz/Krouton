@@ -32,6 +32,8 @@ final class LabelDocument {
     /// The photo decoded for the canvas, about 2,400 pixels wide; export reads the file again at
     /// full size.
     var labelPlanetPreviewSource: PlanetSource? = nil
+    /// The cover artwork Auto-Label found, decoded; a `.coverArtwork` background shows it.
+    var labelArtwork: LabelArtwork? = nil
     var labelPrint = LabelPrintSettings()
     /// Shows the print's ink density on the canvas (a soft proof).
     var labelPreviewInkDensity: Bool = false

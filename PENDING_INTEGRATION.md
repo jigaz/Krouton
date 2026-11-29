@@ -77,7 +77,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 
 - `AudioDiscPlan` — `AudioProject` · returned by `discPlan()`, which the audio workspace and spanning use
 - `AudioDiscWarning` — `AudioDiscPlan` · its warnings, shown in the audio workspace
-- `AutoLabelComposition` — `AutoLabelComposer` · returned
 - `BurnJournaling` — `BurnSetScheduler` · the journal it writes to
 - `BurnTransitionError` — `DiscJob` · thrown
 - `DiscJobState` — `DiscJob` · its state

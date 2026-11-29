@@ -48,6 +48,9 @@ extension DiscLabelWorkspaceView {
                 backgroundModeButton(title: "Solid Disc Color", subtitle: "Uniform edge-to-edge fill", style: .solidColor, icon: "circle.fill")
                 backgroundModeButton(title: "GPU Silk Kaleidoscope", subtitle: "Radial symmetric prism reflections", style: .gpuKaleidoscope, icon: "sparkles")
                 backgroundModeButton(title: "Panorama Planet", subtitle: "Wrap a panorama photo into the disc", style: .tinyPlanetGlobe, icon: "globe.americas.fill")
+                if store.labelArtwork != nil {
+                    backgroundModeButton(title: "Cover Artwork", subtitle: "The artwork Auto-Label found", style: .coverArtwork, icon: "photo.circle.fill")
+                }
             }
 
             if store.labelBackgroundStyle == .tinyPlanetGlobe {

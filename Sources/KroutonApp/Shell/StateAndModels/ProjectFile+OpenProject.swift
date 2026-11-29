@@ -114,6 +114,14 @@ extension StateStore {
         self.labelKaleidoscopeRig = lbl.kaleidoscopeMirrorRig
         self.labelChamberTumble = lbl.kaleidoscopeChamberTumble
         self.labelPlanet = lbl.planet
+        self.labelArtwork = nil
+        if let placement = lbl.artwork {
+            // Decoded off the main actor; the disc shows its colour until it arrives.
+            Task { @MainActor in
+                let artwork = await LabelArtwork.decode(placement)
+                if self.labelArtwork == nil { self.labelArtwork = artwork }
+            }
+        }
         self.labelPrint = lbl.printSettings
         self.labelUseVisionForeground = lbl.useVisionForegroundCutout
         if let breakLBA = manifest.coreSpec.dualLayerBreakSectorLBA {

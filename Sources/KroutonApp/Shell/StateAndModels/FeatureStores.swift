@@ -1,4 +1,5 @@
 import Foundation
+import LabelKit
 import Observation
 import OpticalCore
 import SwiftUI
@@ -23,6 +24,13 @@ struct LabelCanvasSnapshot: Equatable, Sendable {
     var textElements: [LabelTextElement]
     var selectedTextID: UUID?
     var workingGeometryOverride: DiscLabelGeometry?
+    var artwork: ArtworkReference?
+
+    /// The cover artwork, compared by decode rather than by its pixels.
+    struct ArtworkReference: Equatable, Sendable {
+        let artwork: LabelArtwork
+        static func == (a: Self, b: Self) -> Bool { a.artwork.identity == b.artwork.identity }
+    }
 
     @MainActor
     init(from store: StateStore, overrideGeometry: DiscLabelGeometry?) {
@@ -44,6 +52,7 @@ struct LabelCanvasSnapshot: Equatable, Sendable {
         self.textElements = store.labelTextElements
         self.selectedTextID = store.labelSelectedTextID
         self.workingGeometryOverride = overrideGeometry
+        self.artwork = store.labelArtwork.map { ArtworkReference(artwork: $0) }
     }
 
     /// Epsilon-tolerant comparison so ColorPicker / Slider float rounding never triggers a false edit after Undo/Redo.
@@ -60,6 +69,7 @@ struct LabelCanvasSnapshot: Equatable, Sendable {
         if abs(gradientAngle - other.gradientAngle) > 0.05 { return true }
         if abs(chamberTumble - other.chamberTumble) > 0.002 { return true }
         if planet != other.planet { return true }
+        if artwork != other.artwork { return true }
         if !Self.rgbaNearEqual(primaryRGBA, other.primaryRGBA) { return true }
         if !Self.rgbaNearEqual(secondaryRGBA, other.secondaryRGBA) { return true }
         if textElements.count != other.textElements.count { return true }
@@ -95,6 +105,7 @@ struct LabelCanvasSnapshot: Equatable, Sendable {
         store.labelChamberTumble = chamberTumble
         store.labelPlanet = planet
         store.labelBgAdjustments = bgAdjustments
+        store.labelArtwork = artwork?.artwork
         store.labelTextElements = textElements
         if let sel = selectedTextID, textElements.contains(where: { $0.id == sel }) {
             store.labelSelectedTextID = sel

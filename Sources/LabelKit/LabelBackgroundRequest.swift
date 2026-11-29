@@ -13,6 +13,8 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
         case planet
         /// A Core Image bitmap: the kaleidoscope, or a gradient with adjustments.
         case optical
+        /// Cover artwork filling the disc (`LabelArtwork`).
+        case artwork
         /// SwiftUI fills and gradients, drawn by the view itself.
         case vector
     }
@@ -22,6 +24,13 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
         let source: PlanetSource
         static func == (a: Self, b: Self) -> Bool { a.source.identity == b.source.identity }
         func hash(into hasher: inout Hasher) { hasher.combine(source.identity) }
+    }
+
+    /// Compares artwork by decode, not by its pixels.
+    private struct ArtworkReference: Hashable, Sendable {
+        let artwork: LabelArtwork
+        static func == (a: Self, b: Self) -> Bool { a.artwork.identity == b.artwork.identity }
+        func hash(into hasher: inout Hasher) { hasher.combine(artwork.identity) }
     }
 
     public var style: VectorBackgroundStyle
@@ -42,11 +51,12 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
     /// A print render: one pixel a point, rendered synchronously, no on-screen oversampling.
     public var isExport: Bool
     private var source: SourceReference?
+    private var artworkReference: ArtworkReference?
 
     public init(style: VectorBackgroundStyle, seedPattern: GPUSeedPattern, mirrorRig: KaleidoscopeMirrorRig, chamberTumble: Double,
                 backdropLightness: Double, primaryColor: RGBAColor, secondaryColor: RGBAColor, angleDegrees: Double,
                 facetCount: Int, adjustments: BackgroundAdjustments, planet: PlanetSettings, planetSource: PlanetSource?,
-                hubRatio: Double, diameterPoints: Double, isExport: Bool) {
+                hubRatio: Double, diameterPoints: Double, isExport: Bool, artwork: LabelArtwork? = nil) {
         self.style = style
         self.seedPattern = seedPattern
         self.mirrorRig = mirrorRig
@@ -62,18 +72,24 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
         self.hubRatio = hubRatio
         self.diameterPoints = diameterPoints
         self.isExport = isExport
+        self.artworkReference = artwork.map { ArtworkReference(artwork: $0) }
     }
 
     /// The panorama a planet background wraps, once one is chosen.
     public var planetSource: PlanetSource? { source?.source }
 
+    /// The artwork a cover-artwork background shows, once Auto-Label has found some.
+    public var artwork: LabelArtwork? { artworkReference?.artwork }
+
     public var kind: Kind {
         if style == .tinyPlanetGlobe { return .planet }
+        if style == .coverArtwork { return .artwork }
         if (!adjustments.isIdentity && style != .templateDefault) || style == .gpuKaleidoscope { return .optical }
         return .vector
     }
 
-    /// The planet's square size: the canvas's size for print, about twice it on screen.
+    /// The planet's (and the artwork's) square size: the canvas's size for print, about twice it
+    /// on screen.
     var planetPixels: Int { Int(isExport ? diameterPoints : min(1_400, diameterPoints * 2)) }
 
     /// The Core Image render's square size: the canvas's for print, 1.4 times it on screen.
@@ -91,6 +107,8 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
             guard let planetSource else { return nil }
             return PlanetProjection.render(planetSource, settings: planet, pixels: planetPixels, hubRatio: hubRatio,
                                            adjustments: adjustments)
+        case .artwork:
+            return artwork?.render(pixels: planetPixels, adjustments: adjustments)
         case .optical:
             return LabelGeometry.renderOpticalPlaygroundCGImage(
                 style: style, seedPattern: seedPattern, mirrorRig: mirrorRig, chamberTumble: chamberTumble,
@@ -108,6 +126,8 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
             guard let planetSource else { return nil }
             return PlanetProjection.cachedRender(planetSource, settings: planet, pixels: planetPixels, hubRatio: hubRatio,
                                                  adjustments: adjustments)
+        case .artwork:
+            return artwork?.cachedRender(pixels: planetPixels, adjustments: adjustments)
         case .optical:
             let key = LabelGeometry.opticalRenderKey(
                 style: style, seedPattern: seedPattern, mirrorRig: mirrorRig, chamberTumble: chamberTumble,
