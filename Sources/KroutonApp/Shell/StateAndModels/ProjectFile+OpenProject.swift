@@ -97,7 +97,6 @@ extension StateStore {
             self.selectedLabelTemplate = tpl
         }
         self.selectedLabelPresetIndex = min(max(0, manifest.labelPresetIndex), max(0, self.labelPresets.count - 1))
-        self.labelShowTracklistOnDisc = lbl.showTracklistOnDisc
         self.labelBackgroundStyle = lbl.backgroundStyle
         self.labelBgPrimaryColor = Color(red: lbl.backgroundPrimaryColor.r, green: lbl.backgroundPrimaryColor.g, blue: lbl.backgroundPrimaryColor.b, opacity: lbl.backgroundPrimaryColor.a)
         self.labelBgSecondaryColor = Color(red: lbl.backgroundSecondaryColor.r, green: lbl.backgroundSecondaryColor.g, blue: lbl.backgroundSecondaryColor.b, opacity: lbl.backgroundSecondaryColor.a)

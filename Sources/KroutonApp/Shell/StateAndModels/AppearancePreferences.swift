@@ -23,6 +23,7 @@ enum DefaultsKey: String, CaseIterable, Sendable {
     case burnSetMedium = "krouton.pref.burnSetMedium"
     case notificationEvents = "krouton.pref.notificationEvents"
     case distinctDriveVoices = "krouton.pref.distinctDriveVoices"
+    case trackpadHaptics = "krouton.pref.trackpadHaptics"
     case menuBarStatus = "krouton.pref.menuBarStatus"
     case labelSuggestions = "krouton.pref.labelSuggestions"
     case labelPresets = "krouton.pref.labelPresets"

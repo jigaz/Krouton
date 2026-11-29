@@ -128,6 +128,8 @@ extension SettingsWindowView {
                 Divider()
                 Toggle(KroutonL10n.tr("Give each drive its own pitch, so you can tell by ear which burner finished or wants a disc"),
                        isOn: Bindable(store).distinctDriveVoices)
+                Toggle(KroutonL10n.tr("Tap the trackpad with each sound (Force Touch trackpads, while a finger rests on it)"),
+                       isOn: Bindable(store).trackpadHaptics)
                 Picker(KroutonL10n.tr("Show progress in the menu bar"), selection: Bindable(store).menuBarStatusMode) {
                     ForEach(LiveStatus.MenuBarMode.allCases) { mode in
                         Text(verbatim: mode.title).tag(mode)

@@ -13,6 +13,8 @@ enum OSDesktopBridge {
 
     static func playAcousticCue(_ cue: SoundCue = .warning) {
         SoundCuePlayer.shared.play(cue)
+        let role = cue.hapticRole
+        Task { @MainActor in HapticPulse.shared.fire(role) }
     }
 
     @MainActor

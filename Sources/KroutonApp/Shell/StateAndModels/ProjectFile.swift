@@ -152,7 +152,6 @@ struct ProjectManifest: Codable, Hashable, Sendable {
     var labelSubtitle: String
     var labelTemplateRaw: String
     var labelPresetIndex: Int
-    var labelShowTracklistOnDisc: Bool
     var stagedSources: [ProjectSourceRecord]
     var activeQueue: [SavedDestinationRecord]
     var savedQueuesByDomain: [String: [SavedDestinationRecord]]
@@ -250,7 +249,6 @@ extension StateStore {
             innerDiameterMM: activePreset.innerDiameterMM,
             offsetXMM: activePreset.offsetXMM,
             offsetYMM: activePreset.offsetYMM,
-            showTracklistOnDisc: self.labelShowTracklistOnDisc,
             stampedTracklistLines: resolvedLines,
             accentPresetIndex: self.selectedAccentIndex,
             useHarmonySplitComplement: self.enableSecondaryAccentUITints,
@@ -291,7 +289,6 @@ extension StateStore {
             labelSubtitle: self.labelSubtitle,
             labelTemplateRaw: self.selectedLabelTemplate.rawValue,
             labelPresetIndex: self.selectedLabelPresetIndex,
-            labelShowTracklistOnDisc: self.labelShowTracklistOnDisc,
             stagedSources: stagedFiles.map { ProjectSourceRecord(from: $0, relativeTo: projectURL) },
             activeQueue: destinationQueue.map { SavedDestinationRecord(from: $0) },
             savedQueuesByDomain: domainMap

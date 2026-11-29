@@ -32,7 +32,7 @@ The pool header switches between:
 - **Auto-Assign (Next Free)**: whichever burner is ready first takes the next disc;
 - **Ask / Manual**: you choose. Click **Promote** (↑) on a waiting disc to move it to the front, or **Assign ↑** to give it to a particular burner.
 
-Turn on **Auto-Load Next Disc** in Settings › Burners & Network to make a hands-free duplicator: Krouton ejects each finished disc and starts the next as soon as you put a fresh blank in.
+Turn on **Auto-Load Next Disc** in Settings › Burners & Network to make a hands-free duplicator: Krouton ejects each finished disc and starts the next as soon as you put a fresh blank in. Between copies the burner's card shows which copy is next ("Copy 3 of 5"), a bar of the copies done, and **Waiting for a blank** until a blank is in.
 
 If another job has the drives when the countdown ends, the copy waits for it and starts when it finishes; the card says so. **Abort** while it waits, or **Cancel Batch**, ends the run. With **Run All**, a later card doesn't take a drive whose copies are still running, so it never burns on the blank meant for the next copy: it waits until the last copy is done (or the run is cancelled). A card set to any drive uses another drive instead, a blank one first. Krouton builds a disc image (UDF, HFS or Blu-ray), an audio CD's tracks or an MP3 CD's folder once for all of a card's copies, and builds it again only if the files or the settings it was made from change. It is deleted when the last copy is done or the run is cancelled.
 
@@ -54,7 +54,7 @@ A quality grade needs a C1/C2 error scan of the disc, which few drives can do an
 
 ## Watching a burn
 
-**Window › Phase Scope Window** (⌥⌘P) shows a live view of the drive: write speed, buffer fill and progress. **Disc › Reset Phase Scope** (⇧⌘P) clears the first drive's graph and keeps its scope on show; it doesn't test the drive.
+**Window › Phase Scope Window** (⌥⌘P) shows a live view of the drive: write speed, the speed the burn asked for ("Target 24x", or "Target Max" for the drive's fastest), buffer fill and progress. **Disc › Reset Phase Scope** (⇧⌘P) clears the first drive's graph and keeps its scope on show; it doesn't test the drive.
 
 While the destination queue or a multi-disc set is burning, Krouton keeps the Mac from going to sleep when it's left alone, so a long Blu-ray burn isn't cut short. The display still turns off after the time set in System Settings › Lock Screen; that doesn't slow the burn, and moving the mouse or pressing a key brings it back. Closing a laptop's lid or choosing Apple menu › Sleep still puts the Mac to sleep, which ruins the disc. Normal sleep comes back as soon as the burn ends, whether it finished, failed or was stopped.
 

@@ -44,7 +44,7 @@ enum GuidedTutorialID: String, CaseIterable, Identifiable, Sendable {
         case .redBookCrossfade: return KroutonL10n.tr("Add CD-Text, shape the fade between two tracks while you listen, and burn.")
         case .multiBurnerPool: return KroutonL10n.tr("Burn copies on several burners at once, and choose how the waiting discs are handed out.")
         case .multiDiscSpanning: return KroutonL10n.tr("Split a large folder across discs, each with a checksum manifest, and resume a set after a quit.")
-        case .polarLabelStudio: return KroutonL10n.tr("Let Auto Label fill in the title, add curved text and shapes, and export at true size for your printer.")
+        case .polarLabelStudio: return KroutonL10n.tr("Let Auto Label lay out the label from the disc, add curved text and shapes, and export at true size for your printer.")
         }
     }
 
@@ -285,7 +285,7 @@ final class TutorialController {
                     id: 1,
                     zone: .centerMasteringDeck,
                     headline: KroutonL10n.tr("2. Let Auto Label Start It"),
-                    body: KroutonL10n.tr("Auto Label fills in the label's title and subtitle from the disc's title and artist. With Apple Intelligence, a raw name such as SUMMER_2026_FINAL becomes a readable title first. The grid helps you keep things clear of the center hole."),
+                    body: KroutonL10n.tr("Auto Label lays out the whole label from the disc: the title, the cover artwork framed around the hole, colors from that artwork, the track list, and the album and artist around the rim. With Apple Intelligence, a raw name such as SUMMER_2026_FINAL becomes a readable title first. The grid helps you keep things clear of the center hole."),
                     shortcutHint: KroutonL10n.tr("⌘G • 10 mm Alignment Grid"),
                     actionButtonTitle: KroutonL10n.tr("Show or Hide the Grid")
                 ),

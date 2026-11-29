@@ -189,6 +189,20 @@ extension DestinationCardView {
                 // Live Hands-Free Auto-Load Next Disc Banner (Appears between copies in a batch)
                 if let batchSt = driveController.batchStates[activeCardDriveID] {
                     VStack(alignment: .leading, spacing: 6) {
+                        // Where the run is: the copy coming next, and whether it waits for a blank.
+                        HStack(spacing: 6) {
+                            Text("Copy \(batchSt.currentCopyIndex) of \(batchSt.totalCopies)")
+                                .font(.system(size: 10.5, weight: .heavy, design: .monospaced))
+                            if batchSt.isWaitingForBlankDisc {
+                                Text("Waiting for a blank")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(.orange)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        ProgressView(value: Double(max(0, batchSt.currentCopyIndex - 1)), total: Double(max(1, batchSt.totalCopies)))
+                            .tint(store.uiSecondaryAccent)
+                            .accessibilityLabel(Text("Copies finished"))
                         HStack(spacing: 6) {
                             Image(systemName: batchSt.countdownSecondsRemaining != nil ? "timer" : "opticaldisc.fill")
                                 .foregroundStyle(batchSt.countdownSecondsRemaining != nil ? .orange : store.uiSecondaryAccent)

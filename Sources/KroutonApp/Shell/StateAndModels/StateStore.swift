@@ -103,6 +103,13 @@ final class StateStore {
     var distinctDriveVoices: Bool = true {
         didSet { if !isHydratingPreferences { Defaults.set(distinctDriveVoices, for: .distinctDriveVoices) } }
     }
+    /// Settings › Notifications › Tap the trackpad with each sound.
+    var trackpadHaptics: Bool = true {
+        didSet {
+            HapticPulse.shared.isEnabled = trackpadHaptics
+            if !isHydratingPreferences { Defaults.set(trackpadHaptics, for: .trackpadHaptics) }
+        }
+    }
     /// Auto-Label tidies raw titles with the on-device model (Settings › Labels & Printers).
     var labelSuggestionsEnabled: Bool = true {
         didSet { if !isHydratingPreferences { Defaults.set(labelSuggestionsEnabled, for: .labelSuggestions) } }
@@ -224,6 +231,7 @@ final class StateStore {
         appearance.load()
         notificationMatrix = Defaults.notificationEvents(defaults: Self.defaultNotificationMatrix)
         distinctDriveVoices = Defaults.bool(for: .distinctDriveVoices, default: true)
+        trackpadHaptics = Defaults.bool(for: .trackpadHaptics, default: true)
         labelSuggestionsEnabled = Defaults.bool(for: .labelSuggestions, default: true)
         label.labelPresets = LabelDocument.savedLabelPresets()
         label.selectedLabelPresetIndex = min(label.selectedLabelPresetIndex, max(0, label.labelPresets.count - 1))
