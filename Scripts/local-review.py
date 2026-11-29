@@ -234,11 +234,15 @@ def near_the_change(answer, diff):
     return "\n".join(kept) if kept else "No problems found."
 
 
+NOT_A_PROBLEM = re.compile(r"(?i)\bno (issue|problem|change needed)\b|\bis (fine|correct|acceptable)\b[^.]*\.?\s*$")
+
+
 def without_compile_claims(answer):
-    """Drops problems that are only a claimed compile error: CI compiles every change, and a
-    small model's compile claims (a missing or extra await, a "duplicate") are mostly wrong."""
+    """Drops problems that are only a claimed compile error (CI compiles every change, and a
+    small model's compile claims, a missing await or a "duplicate", are mostly wrong) and lines
+    that say there is no problem after all."""
     found = problems(answer)
-    kept = [text for _, text in found if not COMPILE_CLAIM.search(text)]
+    kept = [text for _, text in found if not COMPILE_CLAIM.search(text) and not NOT_A_PROBLEM.search(text)]
     if not found or len(kept) == len(found):
         return answer
     return "\n".join(kept) if kept else "No problems found."
