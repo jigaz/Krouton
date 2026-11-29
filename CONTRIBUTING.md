@@ -122,6 +122,7 @@ Then run `swift run krouton-verify` to confirm the Swift side agrees.
 - Branch from `main` and open a pull request. Keep commits focused, with a subject that says what changed.
 - Fill in the pull request template: what changed, how you tested it, which gates you ran.
 - Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for anything a user or a server operator would notice.
+- For a second opinion before asking for review, `python3 Scripts/local-review.py` sends your branch's diff, a file or two at a time, to a model on your own Mac through [Ollama](https://ollama.com) (`ollama pull gpt-oss:20b` first; `--self-test` scores the model on planted bugs before you trust it). Treat what it says as notes to check against the code, not changes to make.
 - Keep to the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## AI agents in this project
