@@ -106,7 +106,8 @@ enum CaseTrackListParser {
     static func read(_ text: String, bareNumbers: Bool) -> Reading {
         var body = text
         var seconds: Int?
-        let lengths = matches(#"(?<![\d:])[(\[]?(\d{1,2})[:'’′](\d{2})(?:[:'’′](\d{2}))?["”″]?[)\]]?(?![\d:])"#, in: body)
+        // ICU reads "[:" in a set as the start of a [:property:], so the colon goes last.
+        let lengths = matches(#"(?<![\d:])[(\[]?(\d{1,2})['’′:](\d{2})(?:['’′:](\d{2}))?["”″]?[)\]]?(?![\d:])"#, in: body)
         if let length = lengths.last, let value = lengthSeconds(length, in: body), let range = Range(length.range, in: body) {
             seconds = value
             body.replaceSubrange(range, with: " ")
