@@ -18,9 +18,9 @@ struct CapacityBarView: View {
                 let cd = store.mountedAudioCD
                 let pcmBytes = cd?.totalPCMBytes ?? 0
                 let trkCount = cd?.tracks.count ?? 0
-                return (KroutonL10n.tr("EXTRACTION TARGET (LOCAL SSD)"), "SSD Target", pcmBytes, max(1, ssdFree), "\(trkCount) PCM Tracks")
+                return (extractionTargetLabel, "SSD Target", pcmBytes, max(1, ssdFree), "\(trkCount) PCM Tracks")
             } else if store.selectedCopyTaskID == .extractVideoDisc {
-                return (KroutonL10n.tr("EXTRACTION TARGET (LOCAL SSD)"), "SSD Target", store.totalStagedBytes, max(1, ssdFree), "\(store.stagedFiles.count) Items")
+                return (extractionTargetLabel, "SSD Target", store.totalStagedBytes, max(1, ssdFree), "\(store.stagedFiles.count) Items")
             } else {
                 let used = store.totalStagedBytes
                 let total: Int64 = 4_700_372_992
@@ -82,6 +82,17 @@ struct CapacityBarView: View {
         return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), targetMedium.full), targetMedium.short, usedB, totalB, "\(store.totalStagedSectorsLBA) LBA")
     }
 
+    /// Where a rip goes; Expert Mode names the drive kind.
+    private var extractionTargetLabel: String {
+        KroutonL10n.tr(store.showsExpertDetail ? "EXTRACTION TARGET (LOCAL SSD)" : "SPACE ON THIS MAC")
+    }
+
+    /// "Used: 29.9 MB", with the sector or frame count after it in Expert Mode.
+    private func usedReadout(usedB: Int64, sectorsText: String) -> Text {
+        let used = ByteCountFormatter.string(fromByteCount: usedB, countStyle: .file)
+        return store.showsExpertDetail ? Text("Used: \(used) (\(sectorsText))") : Text("Used: \(used)")
+    }
+
     var body: some View {
         let info = capacityTelemetry
         let usedB = info.usedBytes
@@ -99,7 +110,7 @@ struct CapacityBarView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    Text("Used: \(ByteCountFormatter.string(fromByteCount: usedB, countStyle: .file)) (\(info.sectorsText))")
+                    usedReadout(usedB: usedB, sectorsText: info.sectorsText)
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(isOverburn ? .red : .primary)
                         .lineLimit(1)

@@ -22,64 +22,72 @@ extension SettingsWindowView {
 
             settingsCard(title: "Disc Sizes and Tray Offsets") {
                 ForEach(Array(store.labelPresets.enumerated()), id: \.element.id) { idx, preset in
-                    HStack {
-                        Image(systemName: "circle.circle")
-                            .foregroundStyle(store.activeAccent)
-                        Text(verbatim: preset.name)
-                            .fontWeight(.semibold)
-                        Spacer()
-                        Text(verbatim: String(format: KroutonL10n.tr("Outer: %.1fmm | Hole: %.1fmm | Offset X:%.1f Y:%.1fmm"), preset.outerDiameterMM, preset.innerDiameterMM, preset.offsetXMM, preset.offsetYMM))
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        if store.labelPresets.count > 1 {
-                            Button {
-                                store.labelPresets.remove(at: idx)
-                            } label: {
-                                Image(systemName: "trash")
+                    SettingsRow {
+                        HStack {
+                            Image(systemName: "circle.circle")
+                                .foregroundStyle(store.activeAccent)
+                            Text(verbatim: preset.name)
+                                .fontWeight(.semibold)
+                        }
+                    } control: {
+                        HStack(spacing: 8) {
+                            Text(verbatim: String(format: KroutonL10n.tr("Outer: %.1fmm | Hole: %.1fmm | Offset X:%.1f Y:%.1fmm"), preset.outerDiameterMM, preset.innerDiameterMM, preset.offsetXMM, preset.offsetYMM))
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                            if store.labelPresets.count > 1 {
+                                Button {
+                                    store.labelPresets.remove(at: idx)
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(KroutonL10n.tr("Delete Label Preset"))
+                                .help(KroutonL10n.tr("Delete Label Preset"))
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(KroutonL10n.tr("Delete Label Preset"))
-                            .help(KroutonL10n.tr("Delete Label Preset"))
                         }
                     }
                     Divider()
                 }
 
-                HStack(spacing: 10) {
-                    TextField("Preset Name", text: $newPresetName)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 210)
-                    Text(KroutonL10n.tr("Outer:"))
-                        .font(.caption)
-                    TextField("120", value: $newOuterMM, format: .number)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 55)
-                    Text(KroutonL10n.tr("Inner:"))
-                        .font(.caption)
-                    TextField("18", value: $newInnerMM, format: .number)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 50)
-                    Text(KroutonL10n.tr("X/Y Offset:"))
-                        .font(.caption)
-                    TextField("0.0", value: $newOffsetX, format: .number)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 45)
-                    TextField("0.0", value: $newOffsetY, format: .number)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 45)
-                    Spacer()
-                    Button {
-                        store.labelPresets.append(
-                            DiscLabelGeometry(
-                                name: newPresetName,
-                                outerDiameterMM: newOuterMM,
-                                innerDiameterMM: newInnerMM,
-                                offsetXMM: newOffsetX,
-                                offsetYMM: newOffsetY
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        TextField("Preset Name", text: $newPresetName)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(minWidth: 120, maxWidth: 260)
+                        Spacer(minLength: 0)
+                        Button {
+                            store.labelPresets.append(
+                                DiscLabelGeometry(
+                                    name: newPresetName,
+                                    outerDiameterMM: newOuterMM,
+                                    innerDiameterMM: newInnerMM,
+                                    offsetXMM: newOffsetX,
+                                    offsetYMM: newOffsetY
+                                )
                             )
-                        )
-                    } label: {
-                        Label(KroutonL10n.tr("Save Preset"), systemImage: "plus.circle.fill")
+                        } label: {
+                            Label(KroutonL10n.tr("Save Preset"), systemImage: "plus.circle.fill")
+                        }
+                    }
+                    WrappingLayout(spacing: 10, lineSpacing: 6) {
+                        Text(KroutonL10n.tr("Outer:"))
+                            .font(.caption)
+                        TextField("120", value: $newOuterMM, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 55)
+                        Text(KroutonL10n.tr("Inner:"))
+                            .font(.caption)
+                        TextField("18", value: $newInnerMM, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 50)
+                        Text(KroutonL10n.tr("X/Y Offset:"))
+                            .font(.caption)
+                        TextField("0.0", value: $newOffsetX, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 45)
+                        TextField("0.0", value: $newOffsetY, format: .number)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 45)
                     }
                 }
             }
@@ -91,7 +99,7 @@ extension SettingsWindowView {
             settingsCard(title: "Notifications") {
                 ForEach(Array(store.notificationMatrix.enumerated()), id: \.element.id) { idx, row in
                     VStack(spacing: 8) {
-                        HStack {
+                        SettingsRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: row.title)
                                     .font(.system(size: 13, weight: .medium))
@@ -99,7 +107,7 @@ extension SettingsWindowView {
                                     .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                             }
-                            Spacer()
+                        } control: {
                             HStack(spacing: 8) {
                                 iconCircleToggle(
                                     sfSymbol: "bell.fill",

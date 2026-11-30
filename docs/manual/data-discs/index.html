@@ -70,7 +70,7 @@
     <p>The Depot (⌘2) lists discs you can download and burn, grouped as <strong>The Shelf</strong> (operating systems and live CDs from the years when a CD-ROM was the exciting way to try something), <strong>Strange and Wonderful</strong> (odd and tiny systems, including live CDs that write back to their own disc), <strong>Fix-It Discs</strong> (repair, backup, partitioning and memory-testing tools) and <strong>Console Homebrew</strong> (open-source tools such as CleanRip and USB Loader GX for the Wii, Swiss for the GameCube and Open PS2 Loader).</p>
     <p>The list comes from depot.krouton.app and is refreshed when Krouton starts; the last copy is kept so the Depot works offline. Each entry is checked every month: the download is fetched, its SHA-256 recorded, and the image inside checked for a valid header. Entries whose source stopped working are dropped until they're fixed. When you choose one, Krouton downloads it, checks it against that SHA-256, unpacks the image if it came in a .zip or .7z, and puts it on the deck ready to burn, with the blank it needs. Entries the Depot can't fetch for you open their own download page instead. You can point Krouton at another feed in Settings.</p>
     <p>The Depot holds free software only: no commercial games or operating systems.</p>
-    <p>You can also open any disc image you already have. Select an image to see:</p>
+    <p>You can also open any disc image you already have. Select an image to see the disc it needs and, in Expert Mode:</p>
     <ul>
       <li>whether it can boot (El Torito for PCs, Apple Partition Map for Macs) and which file systems it holds;</li>
       <li>the <strong>LBA Sector Map</strong>: where each structure sits on the disc, in 2048-byte sectors;</li>
@@ -78,7 +78,7 @@
       <li>its SHA-256 checksum, to compare with the one a download page publishes.</li>
     </ul>
     <p>The search field can also search the Internet Archive for CD and DVD images and add the results to the Depot.</p>
-    <p><strong>View › Inspect Hybrid ISO/UDF LBA Layout</strong> (⌃⌘L) shows the same map in a sheet, for the disc you are building now, before you burn it. To keep a copy, click <strong>Copy Map</strong> in it.</p>
+    <p>On a data disc, the <strong>LBA Sector Map</strong> button (Expert Mode) shows this map for the disc you are building. <strong>View › Inspect Hybrid ISO/UDF LBA Layout</strong> (⌃⌘L) shows the same map in a sheet, for the disc you are building now, before you burn it. To keep a copy, click <strong>Copy Map</strong> in it.</p>
     <h2>Making an image instead of a disc</h2>
     <p>Add a <strong>Disc Image File</strong> destination (⇧⌘D, then choose the kind) to save the disc as an .iso instead of burning it. You can burn the image later, here or on another machine, or keep it as an archive copy.</p>
     <nav class="pager" aria-label="Chapters"><a href="/manual/getting-started/" rel="prev">Previous: Getting started</a><a href="/manual/audio-cds/" rel="next">Next: Audio CDs</a></nav>

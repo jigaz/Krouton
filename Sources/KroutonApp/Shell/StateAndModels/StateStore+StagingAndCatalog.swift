@@ -260,6 +260,15 @@ extension StateStore {
         }
     }
 
+    /// Shows every format in the Format Chooser (one change, so one save).
+    func enableAllChooserFormats() {
+        discFormats = discFormats.map { format in
+            var shown = format
+            shown.showInTaskChooser = true
+            return shown
+        }
+    }
+
     func enableCurrentTaskChooserFormat() {
         if let idx = discFormats.firstIndex(where: { $0.id == selectedTaskID }) {
             discFormats[idx].showInTaskChooser = true

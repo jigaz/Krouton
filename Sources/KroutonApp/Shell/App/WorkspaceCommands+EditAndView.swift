@@ -27,7 +27,6 @@ extension WorkspaceCommands {
                 let summary = "Volume: \(wm.store.discVolumeTitle) • Task: \(wm.store.selectedTaskID) • Staged: \(wm.store.stagedFiles.count) items (\(wm.store.totalStagedBytes) bytes)"
                 OSDesktopBridge.copyTextToClipboard(summary)
             }
-            .keyboardShortcut("c", modifiers: [.command, .option, .shift])
 
             Divider()
 
@@ -44,7 +43,7 @@ extension WorkspaceCommands {
                 wm.store.labelTextElements.append(newItem)
                 wm.store.labelSelectedTextID = newItem.id
             }
-            .keyboardShortcut("t", modifiers: .command)
+            .keyboardShortcut("l", modifiers: [.command, .shift])
 
             Button(KroutonL10n.tr("Duplicate Selected Text Layer")) {
                 guard let selID = wm.store.labelSelectedTextID,
@@ -58,7 +57,7 @@ extension WorkspaceCommands {
                 wm.store.labelSelectedTextID = copy.id
             }
             .keyboardShortcut("d", modifiers: .command)
-            .disabled(wm.store.labelSelectedTextID == nil)
+            .disabled(wm.store.labelSelectedTextID == nil || wm.store.selectedCategory != .label)
 
             Button(KroutonL10n.tr("Delete Selected Text Layer")) {
                 guard let selID = wm.store.labelSelectedTextID,
@@ -68,7 +67,7 @@ extension WorkspaceCommands {
                 wm.store.labelSelectedTextID = wm.store.labelTextElements.last?.id
             }
             .keyboardShortcut(.delete, modifiers: .command)
-            .disabled(wm.store.labelSelectedTextID == nil)
+            .disabled(wm.store.labelSelectedTextID == nil || wm.store.selectedCategory != .label)
         }
     }
 
@@ -136,6 +135,7 @@ extension WorkspaceCommands {
                 }
             }
             .keyboardShortcut("u", modifiers: [.command, .control])
+            .disabled(!wm.store.showsExpertDetail) // its popover hangs off an Expert Mode button
 
             Button(KroutonL10n.tr("Inspect Video Bitrate Budget")) {
                 if wm.store.selectedCategory != .burn || wm.store.activeFormatSpec().workspaceKind != .videoAuthoring {
@@ -146,13 +146,14 @@ extension WorkspaceCommands {
                 }
             }
             .keyboardShortcut("b", modifiers: [.command, .control])
+            .disabled(!wm.store.showsExpertDetail) // its popover hangs off an Expert Mode button
 
             Divider()
 
             Button(wm.store.labelShowAlignmentGrid ? KroutonL10n.tr("Hide 10 mm Alignment Grid") : KroutonL10n.tr("Show 10 mm Alignment Grid")) {
                 wm.store.labelShowAlignmentGrid.toggle()
             }
-            .keyboardShortcut("g", modifiers: .command)
+            .keyboardShortcut("'", modifiers: .command)
 
             Button(KroutonL10n.tr("Zoom In Label Canvas")) {
                 wm.store.labelCanvasZoom = min(2.0, wm.store.labelCanvasZoom + 0.15)
@@ -184,7 +185,7 @@ extension WorkspaceCommands {
             Button(KroutonL10n.tr("Track Montage Editor")) {
                 WindowRouter.shared.openTrackMontageWindow()
             }
-            .keyboardShortcut("m", modifiers: [.command, .option])
+            .keyboardShortcut("m", modifiers: [.command, .shift])
 
             Button(KroutonL10n.tr("Phase Scope Window")) {
                 let firstID = wm.driveController.availableDrives.first?.id ?? "network-spool-drive"

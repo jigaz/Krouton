@@ -18,7 +18,7 @@ Everything Auto Label places can be changed afterwards. The artwork is saved in 
 
 ## Text that follows the disc
 
-- **Edit › Add Curved Text Layer** (⌘T) adds text that runs along an arc of the disc.
+- **Edit › Add Curved Text Layer** (⇧⌘L) adds text that runs along an arc of the disc.
 - **Edit › Duplicate Selected Text Layer** (⌘D) copies it to the opposite side, turned so it reads upright at the bottom too.
 - **Edit › Delete Selected Text Layer** (⌘⌫) removes it.
 
@@ -38,7 +38,7 @@ Krouton keeps a link to the photo, not a copy: if you move it, choose it again.
 
 ## Lining things up
 
-**View › Show 10mm Alignment Grid** (⌘G) overlays a millimeter grid. Zoom with ⌘+ and ⌘−; ⌥⌘0 returns to actual size.
+**View › Show 10mm Alignment Grid** (⌘') overlays a millimeter grid. Zoom with ⌘+ and ⌘−; ⌥⌘0 returns to actual size.
 
 ## Printing
 

@@ -189,7 +189,7 @@ final class TutorialController {
                     zone: .centerWorkspaceBody,
                     headline: KroutonL10n.tr("3. Shape a Crossfade"),
                     body: KroutonL10n.tr("Choose Crossfade on a transition to open the Track Montage Editor. It shows the end of one track and the start of the next over 5 seconds. Click near a curve to add a handle, and drag it while you listen."),
-                    shortcutHint: KroutonL10n.tr("⌥⌘M • Track Montage Editor"),
+                    shortcutHint: KroutonL10n.tr("⇧⌘M • Track Montage Editor"),
                     actionButtonTitle: KroutonL10n.tr("Open the Track Montage Editor")
                 ),
                 GuidedTutorialStep(
@@ -286,7 +286,7 @@ final class TutorialController {
                     zone: .centerMasteringDeck,
                     headline: KroutonL10n.tr("2. Let Auto Label Start It"),
                     body: KroutonL10n.tr("Auto Label lays out the whole label from the disc: the title, the cover artwork framed around the hole, colors from that artwork, the track list, and the album and artist around the rim. With Apple Intelligence, a raw name such as SUMMER_2026_FINAL becomes a readable title first. The grid helps you keep things clear of the center hole."),
-                    shortcutHint: KroutonL10n.tr("⌘G • 10 mm Alignment Grid"),
+                    shortcutHint: KroutonL10n.tr("⌘' • 10 mm Alignment Grid"),
                     actionButtonTitle: KroutonL10n.tr("Show or Hide the Grid")
                 ),
                 GuidedTutorialStep(
@@ -294,7 +294,7 @@ final class TutorialController {
                     zone: .centerWorkspaceBody,
                     headline: KroutonL10n.tr("3. Add Text and Shapes"),
                     body: KroutonL10n.tr("Use the tool rail on the left to add text that follows the curve of the disc, a gradient background, or shapes. Freehand strokes can snap to clean circles and polygons."),
-                    shortcutHint: KroutonL10n.tr("⌘T • Add Curved Text Layer"),
+                    shortcutHint: KroutonL10n.tr("⇧⌘L • Add Curved Text Layer"),
                     actionButtonTitle: nil
                 ),
                 GuidedTutorialStep(

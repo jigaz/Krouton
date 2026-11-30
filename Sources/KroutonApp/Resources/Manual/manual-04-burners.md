@@ -8,7 +8,7 @@ A burner card has:
 
 - **Speed**, from the speeds the drive offers for the disc in it. The fastest speed isn't always best. On cheap media, or for discs meant for old players, half the rated speed often gives fewer errors. When the drive doesn't offer the chosen speed for the disc in it (a different kind of blank, say), the card shows **Max** and burns at the drive's safe maximum. A **Krouton Server** card has no speed setting: the server's drive burns at its own maximum.
 - **Verify**, which reads the disc back after burning and compares it with what was written. Leave it on unless you are short of time.
-- **Simulate Burn**, which runs the whole burn with the laser at reading power. Use it to test a new drive or a new kind of blank without wasting one. Not every drive supports it.
+- **Simulate Burn** (Expert Mode), which runs the whole burn with the laser at reading power. Use it to test a new drive or a new kind of blank without wasting one. Not every drive supports it.
 - **Copies**, from 1 to 99.
 - **Eject**, and for rewritable discs **Quick Erase** or **Full Erase**. A full erase takes as long as a burn but clears every sector.
 
@@ -50,11 +50,11 @@ Some old DVD players and early game consoles only accept discs that say they are
 
 When a burn ends, the burn report shows the drive, the disc, the speed it reached, how long it took and whether verification passed.
 
-A quality grade needs a C1/C2 error scan of the disc, which few drives can do and Krouton can't run yet. So the burn report says the disc was **not measured**, rather than guessing, and **Disc › Copy Archival Quality Certificate** (⌥⌘C) stays unavailable.
+A quality grade needs a C1/C2 error scan of the disc, which few drives can do and Krouton can't run yet. So the burn report says the disc was **not measured**, rather than guessing, and **Disc › Copy Archival Quality Certificate** stays unavailable.
 
 ## Watching a burn
 
-**Window › Phase Scope Window** (⌥⌘P) shows a live view of the drive: write speed, the speed the burn asked for ("Target 24x", or "Target Max" for the drive's fastest), buffer fill and progress. **Disc › Reset Phase Scope** (⇧⌘P) clears the first drive's graph and keeps its scope on show; it doesn't test the drive.
+The bar under the destination queue shows how far the burn has got. **Window › Phase Scope Window** (⌥⌘P), and in Expert Mode the **Scope** button on a burner card, shows a live view of the drive: write speed, the speed the burn asked for ("Target 24x", or "Target Max" for the drive's fastest), buffer fill and progress. **Disc › Reset Phase Scope** clears the first drive's graph and keeps its scope on show; it doesn't test the drive.
 
 While the destination queue or a multi-disc set is burning, Krouton keeps the Mac from going to sleep when it's left alone, so a long Blu-ray burn isn't cut short. The display still turns off after the time set in System Settings › Lock Screen; that doesn't slow the burn, and moving the mouse or pressing a key brings it back. Closing a laptop's lid or choosing Apple menu › Sleep still puts the Mac to sleep, which ruins the disc. Normal sleep comes back as soon as the burn ends, whether it finished, failed or was stopped.
 

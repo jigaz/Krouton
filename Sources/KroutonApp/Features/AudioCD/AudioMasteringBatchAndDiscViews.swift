@@ -18,7 +18,8 @@ struct AudioBatchSelectionActionBarView: View {
     private var project: AudioProject { controller.project }
 
     var body: some View {
-        HStack(spacing: 8) {
+        // Wraps onto a second line rather than running past the workspace's edge.
+        FlowRow(spacing: 8, lineSpacing: 6) {
             HStack(spacing: 5) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(store.activeAccent)
@@ -26,7 +27,7 @@ struct AudioBatchSelectionActionBarView: View {
                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
             }
 
-            Divider().frame(height: 14)
+            FlowRowSeparator()
 
             // ⌥⌘↑ / ⌥⌘↓ work while the bar shows, wherever the focus is in the window.
             Button { controller.move(selectedTrackIDs, by: -1) } label: { Image(systemName: "arrow.up") }
@@ -42,7 +43,7 @@ struct AudioBatchSelectionActionBarView: View {
                 .help(KroutonL10n.tr("Move the selected tracks down (Option-Command-Down Arrow)"))
                 .accessibilityLabel(Text("Move Down"))
 
-            Divider().frame(height: 14)
+            FlowRowSeparator()
 
             Text("Transitions:")
                 .kroutonReadout()
@@ -70,7 +71,7 @@ struct AudioBatchSelectionActionBarView: View {
             }
             .buttonStyle(PillButtonStyle(isOn: false))
 
-            Divider().frame(height: 14)
+            FlowRowSeparator()
 
             Button(KroutonL10n.tr("Use Album Artist")) {
                 guard !project.albumPerformer.isEmpty else { return }
@@ -80,50 +81,7 @@ struct AudioBatchSelectionActionBarView: View {
             .disabled(project.albumPerformer.isEmpty)
             .help("Stamp the Album Artist onto all checked tracks")
 
-            Button(KroutonL10n.tr("Auto-ISRC…")) {
-                showISRCBatchPopover.toggle()
-            }
-            .buttonStyle(PillButtonStyle(isOn: showISRCBatchPopover))
-            .popover(isPresented: $showISRCBatchPopover, arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("SEQUENTIAL ISO 3901 ISRC GENERATOR")
-                        .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                    Text("Assigns incrementing 12-char ISRCs to the \(selectedTrackIDs.count) selected track(s) in disc order.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    HStack(spacing: 6) {
-                        TextField("CCXXXYYNNNNN (12 chars)", text: $batchISRCSeed)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 11, design: .monospaced))
-                            .frame(width: 140)
-                        Button(KroutonL10n.tr("Apply")) {
-                            let applied = controller.assignSequentialISRCs(baseISRC: batchISRCSeed, to: selectedTrackIDs)
-                            if applied > 0 {
-                                isrcDrafts.removeAll()
-                                invalidISRCTrackIDs.removeAll()
-                                showISRCBatchPopover = false
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(store.activeAccent)
-                        .controlSize(.small)
-                        .disabled(batchISRCSeed.filter { !$0.isWhitespace && $0 != "-" }.count != 12)
-                    }
-                }
-                .padding(12)
-                .frame(width: 310)
-            }
-
-            Button(KroutonL10n.tr("Clear Sub-Indexes")) {
-                controller.applyBatchTransition(to: selectedTrackIDs, actionName: "Clear Sub-Indexes") {
-                    var s = $0
-                    s.subIndexRatios.removeAll()
-                    return s
-                }
-            }
-            .buttonStyle(PillButtonStyle(isOn: false))
-
-            Spacer(minLength: 4)
+            if store.showsExpertDetail { expertBatchTools }
 
             Button {
                 let ids = selectedTrackIDs
@@ -147,6 +105,55 @@ struct AudioBatchSelectionActionBarView: View {
                 .stroke(store.activeAccent.opacity(0.35), lineWidth: 1)
         )
     }
+
+    // MARK: - Expert Mode Tools
+
+    /// Auto-ISRC and Clear Sub-Indexes, shown in Expert Mode only.
+    @ViewBuilder
+    private var expertBatchTools: some View {
+        Button(KroutonL10n.tr("Auto-ISRC…")) {
+            showISRCBatchPopover.toggle()
+        }
+        .buttonStyle(PillButtonStyle(isOn: showISRCBatchPopover))
+        .popover(isPresented: $showISRCBatchPopover, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("SEQUENTIAL ISO 3901 ISRC GENERATOR")
+                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                Text("Assigns incrementing 12-char ISRCs to the \(selectedTrackIDs.count) selected track(s) in disc order.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    TextField("CCXXXYYNNNNN (12 chars)", text: $batchISRCSeed)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11, design: .monospaced))
+                        .frame(width: 140)
+                    Button(KroutonL10n.tr("Apply")) {
+                        let applied = controller.assignSequentialISRCs(baseISRC: batchISRCSeed, to: selectedTrackIDs)
+                        if applied > 0 {
+                            isrcDrafts.removeAll()
+                            invalidISRCTrackIDs.removeAll()
+                            showISRCBatchPopover = false
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(store.activeAccent)
+                    .controlSize(.small)
+                    .disabled(batchISRCSeed.filter { !$0.isWhitespace && $0 != "-" }.count != 12)
+                }
+            }
+            .padding(12)
+            .frame(width: 310)
+        }
+
+        Button(KroutonL10n.tr("Clear Sub-Indexes")) {
+            controller.applyBatchTransition(to: selectedTrackIDs, actionName: "Clear Sub-Indexes") {
+                var s = $0
+                s.subIndexRatios.removeAll()
+                return s
+            }
+        }
+        .buttonStyle(PillButtonStyle(isOn: false))
+    }
 }
 
 struct AudioAdditionalDiscHeaderView: View {
@@ -159,8 +166,8 @@ struct AudioAdditionalDiscHeaderView: View {
 
     var body: some View {
         let dNum = disc.number
-        let usedStr = RedBookAudio.formatFramesToMMSSFF(disc.usedFrames)
-        let capStr = RedBookAudio.formatFramesToMMSSFF(disc.capacityFrames)
+        let usedStr = store.showsExpertDetail ? RedBookAudio.formatFramesToMMSSFF(disc.usedFrames) : RedBookAudioWorkspaceView.minutesAndSeconds(frames: disc.usedFrames)
+        let capStr = store.showsExpertDetail ? RedBookAudio.formatFramesToMMSSFF(disc.capacityFrames) : RedBookAudioWorkspaceView.minutesAndSeconds(frames: disc.capacityFrames)
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -170,7 +177,7 @@ struct AudioAdditionalDiscHeaderView: View {
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .foregroundStyle(store.uiSecondaryAccent)
                 Spacer()
-                if isProvisional {
+                if isProvisional, store.showsExpertDetail {
                     Text("PROVISIONAL")
                         .font(.system(size: 9, weight: .heavy, design: .monospaced))
                         .padding(.horizontal, 6).padding(.vertical, 2)
@@ -194,20 +201,14 @@ struct AudioAdditionalDiscHeaderView: View {
                 }
             }
 
-            HStack(spacing: 10) {
-                Text("Disc \(dNum) Album:").font(.caption.bold()).fixedSize()
-                TextField("Disc \(dNum) Album Title (≤60 Latin-1 chars)", text: controller.discTitleBinding(forDisc: dNum))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(minWidth: 110)
-
-                Text("Artist:").font(.caption.bold()).fixedSize()
-                TextField("Disc \(dNum) Performer", text: controller.discPerformerBinding(forDisc: dNum))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(minWidth: 110)
-
-                Text("UPC/EAN:").font(.caption.bold()).fixedSize()
-                DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.discUPCBinding(forDisc: dNum))
-                    .frame(width: 125)
+            // One row while the fields keep 160 pt each; otherwise the pairs wrap.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    discMetadataFields(dNum, fieldWidth: nil)
+                }
+                FlowRow(spacing: 10, lineSpacing: 6) {
+                    discMetadataFields(dNum, fieldWidth: 160)
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -223,6 +224,35 @@ struct AudioAdditionalDiscHeaderView: View {
         }
         .overlay(alignment: .bottom) {
             Rectangle().fill(store.uiSecondaryAccent.opacity(0.35)).frame(height: 1)
+        }
+    }
+}
+
+extension AudioAdditionalDiscHeaderView {
+    /// Album, artist and (in Expert Mode) UPC, each with its label. With `fieldWidth` nil the text fields
+    /// stretch (an `HStack`'s items); otherwise they take that width (a `FlowRow`'s).
+    @ViewBuilder
+    func discMetadataFields(_ dNum: Int, fieldWidth: CGFloat?) -> some View {
+        HStack(spacing: 10) {
+            Text("Disc \(dNum) Album:").font(.caption.bold()).fixedSize()
+            TextField(store.showsExpertDetail ? String(format: KroutonL10n.tr("Disc %lld Album Title (≤60 Latin-1 chars)"), dNum) : String(format: KroutonL10n.tr("Disc %lld Album Title"), dNum),
+                      text: controller.discTitleBinding(forDisc: dNum))
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 110, idealWidth: fieldWidth ?? 160, maxWidth: fieldWidth ?? .infinity)
+        }
+        HStack(spacing: 10) {
+            Text("Artist:").font(.caption.bold()).fixedSize()
+            TextField("Disc \(dNum) Performer", text: controller.discPerformerBinding(forDisc: dNum))
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 110, idealWidth: fieldWidth ?? 160, maxWidth: fieldWidth ?? .infinity)
+        }
+        // UPC/EAN is an Expert Mode field (dev-notes/expert-mode.md).
+        if store.showsExpertDetail {
+            HStack(spacing: 10) {
+                Text("UPC/EAN:").font(.caption.bold()).fixedSize()
+                DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.discUPCBinding(forDisc: dNum))
+                    .frame(width: 125)
+            }
         }
     }
 }

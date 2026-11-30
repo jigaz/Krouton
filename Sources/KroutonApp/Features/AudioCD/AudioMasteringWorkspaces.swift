@@ -32,11 +32,20 @@ struct RedBookAudioWorkspaceView: View {
     @State var batchISRCSeed: String = ""
     @State var isTidyingTitles: Bool = false
     @State var tidiedTitleCount: Int? = nil
+    /// The track table's width, measured; it decides whether the artist and ISRC columns fit.
+    @State var trackTableWidth: CGFloat = 0
+
+    /// In Expert Mode the fixed columns, spacing and padding take 715 pt with the artist and ISRC
+    /// columns (436 without); the plain interface has no Pause, ISRC or Montage column and takes
+    /// 387 pt with the artist column. Show them only when the title column keeps at least 160 pt.
+    var showsArtistAndISRCColumns: Bool { trackTableWidth >= (store.showsExpertDetail ? 875 : 547) }
 
     var controller: AudioProjectController { store.audioController }
     var project: AudioProject { controller.project }
 
     var deckHeaderTitle: String {
+        // Expert Mode names the standard and the sample format; otherwise the format's own name.
+        guard store.showsExpertDetail else { return spec.exactShortDisplayName.uppercased() }
         switch spec.id {
         case "cd-extra": return KroutonL10n.tr("BLUE BOOK 2-SESSION AUDIO + DATA DECK")
         case "dts-cd": return KroutonL10n.tr("IEC 61937 5.1 DTS-CD SURROUND MASTERING DECK")
@@ -127,17 +136,25 @@ struct RedBookAudioWorkspaceView: View {
 
         MasteringDeckCard(store: store) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Image(systemName: spec.sfSymbol).foregroundStyle(store.activeAccent)
-                    Text(verbatim: deckHeaderTitle)
-                        .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
+                // Wraps instead of running off: title first, then the CD-Text readout and buttons.
+                FlowRow(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: spec.sfSymbol).foregroundStyle(store.activeAccent)
+                        Text(verbatim: deckHeaderTitle)
+                            .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
 
-                    Text("ISO-8859-1 • ≤60 chars/field • \(packs)/255 Packs")
-                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(packs > 240 ? .orange : .secondary)
+                    if store.showsExpertDetail {
+                        Text("ISO-8859-1 • ≤60 chars/field • \(packs)/255 Packs")
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(packs > 240 ? .orange : .secondary)
+                    } else if packs > 240 {
+                        Text("Too many titles for CD-Text: shorten some")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.orange)
+                    }
 
                     Button {
                         store.stampProjectTracklistOrManifestOnDisc(albumTitle: project.albumTitle, performer: project.albumPerformer)
@@ -145,38 +162,46 @@ struct RedBookAudioWorkspaceView: View {
                         Label("Sync to Label", systemImage: "opticaldisc").font(.system(size: 10, weight: .bold))
                     }.buttonStyle(.bordered).controlSize(.small)
 
-                    Button {
-                        showAudioCuePopover.toggle()
-                    } label: {
-                        Label(".CUE (\(packs) Packs)", systemImage: "doc.text.magnifyingglass")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    // The cue sheet is Expert Mode, like View › Inspect Compiled Red Book CUE Sheet
+                    // (⌃⌘U), which opens this button's popover; a guided tour shows it too.
+                    if store.showsExpertDetail {
+                        Button {
+                            showAudioCuePopover.toggle()
+                        } label: {
+                            Label(".CUE (\(packs) Packs)", systemImage: "doc.text.magnifyingglass")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        }
+                        .buttonStyle(.bordered).controlSize(.small)
+                        .popover(isPresented: $showAudioCuePopover, arrowEdge: .bottom) {
+                            AudioCuePopoverView(store: store)
+                        }
+                        .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectAudioCue)) { _ in showAudioCuePopover = true }
                     }
-                    .buttonStyle(.bordered).controlSize(.small)
-                    .popover(isPresented: $showAudioCuePopover, arrowEdge: .bottom) {
-                        AudioCuePopoverView(store: store)
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectAudioCue)) { _ in showAudioCuePopover = true }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        Text("Album:").font(.caption.bold()).fixedSize()
-                        TextField("Album Title (≤60 Latin-1 chars)", text: controller.albumTitleBinding)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(minWidth: 130)
-                            .disabled(!project.writeCDText)
-
-                        Text("Artist:").font(.caption.bold()).fixedSize()
-                        TextField("Album Performer (≤60 Latin-1 chars)", text: controller.albumPerformerBinding)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(minWidth: 130)
-                            .disabled(!project.writeCDText)
+                    // Album and artist side by side while both fields keep 200 pt; stacked below that.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) {
+                            albumTitleField
+                            albumArtistField
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            albumTitleField
+                            albumArtistField
+                        }
                     }
 
-                    HStack(spacing: 10) {
-                        Text("UPC/EAN:").font(.caption.bold()).fixedSize()
-                        DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.upcBinding)
-                            .frame(width: 125)
+                    // The CD-Text controls wrap onto a second line rather than run off.
+                    FlowRow(spacing: 10) {
+                        // UPC/EAN is an Expert Mode field (dev-notes/expert-mode.md).
+                        if store.showsExpertDetail {
+                            HStack(spacing: 10) {
+                                Text("UPC/EAN:").font(.caption.bold()).fixedSize()
+                                DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.upcBinding)
+                                    .frame(width: 125)
+                            }
+                        }
 
                         Toggle(KroutonL10n.tr("Write CD-TEXT"), isOn: controller.writeCDTextBinding)
                             .toggleStyle(.checkbox)
@@ -186,11 +211,30 @@ struct RedBookAudioWorkspaceView: View {
                         tidyTitlesButton
 
                         CasePhotoTrackListButton(controller: controller)
-
-                        Spacer(minLength: 0)
                     }
                 }
             }
+        }
+    }
+
+    /// "Album:" and its field; the label keeps its width, the field takes the rest.
+    var albumTitleField: some View {
+        HStack(spacing: 10) {
+            Text("Album:").font(.caption.bold()).fixedSize()
+            TextField(KroutonL10n.tr(store.showsExpertDetail ? "Album Title (≤60 Latin-1 chars)" : "Album Title"), text: controller.albumTitleBinding)
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 130, idealWidth: 200, maxWidth: .infinity)
+                .disabled(!project.writeCDText)
+        }
+    }
+
+    var albumArtistField: some View {
+        HStack(spacing: 10) {
+            Text("Artist:").font(.caption.bold()).fixedSize()
+            TextField(KroutonL10n.tr(store.showsExpertDetail ? "Album Performer (≤60 Latin-1 chars)" : "Album Artist"), text: controller.albumPerformerBinding)
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 130, idealWidth: 200, maxWidth: .infinity)
+                .disabled(!project.writeCDText)
         }
     }
 
@@ -211,8 +255,8 @@ struct RedBookAudioWorkspaceView: View {
                     store: store,
                     isDropTargeted: isDropTargeted,
                     sfSymbol: spec.sfSymbol,
-                    headline: KroutonL10n.tr("Drop Audio Tracks or Album Folders (.WAV, .FLAC, .AIFF, .M4A, .MP3)"),
-                    subtitle: KroutonL10n.tr("Folders and nested album subfolders are unpacked in alphabetical order with off-main-actor analysis.")
+                    headline: KroutonL10n.tr(store.showsExpertDetail ? "Drop Audio Tracks or Album Folders (.WAV, .FLAC, .AIFF, .M4A, .MP3)" : "Drop Audio Tracks or Album Folders"),
+                    subtitle: store.showsExpertDetail ? KroutonL10n.tr("Folders and nested album subfolders are unpacked in alphabetical order with off-main-actor analysis.") : ""
                 )
             } else {
                 VStack(spacing: 0) {
@@ -234,16 +278,25 @@ struct RedBookAudioWorkspaceView: View {
                         .frame(width: 20, alignment: .center)
 
                         Text("#").frame(width: 42, alignment: .leading)
-                        Text("Pause").frame(width: 68, alignment: .leading)
-                        Text("CD-TEXT Title (≤60 Latin-1)").frame(maxWidth: .infinity, alignment: .leading)
-                        if !isCenterWorkspaceNarrow {
-                            Text("CD-TEXT Artist").lineLimit(1).frame(width: 145, alignment: .leading)
-                            Text("ISRC (ISO 3901)").lineLimit(1).frame(width: 118, alignment: .leading)
+                        // Pause, ISRC and Montage are Expert Mode columns (dev-notes/expert-mode.md);
+                        // Artist and ISRC also need the table wide enough (showsArtistAndISRCColumns).
+                        if store.showsExpertDetail {
+                            Text("Pause").frame(width: 68, alignment: .leading)
+                            Text("CD-TEXT Title (≤60 Latin-1)").frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            Text("Title").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if !isCenterWorkspaceNarrow && showsArtistAndISRCColumns {
+                            Text(KroutonL10n.tr(store.showsExpertDetail ? "CD-TEXT Artist" : "Artist")).lineLimit(1).frame(width: 145, alignment: .leading)
+                            if store.showsExpertDetail { Text("ISRC (ISO 3901)").lineLimit(1).frame(width: 118, alignment: .leading) }
                         }
                         Text("Length").frame(width: 68, alignment: .trailing)
-                        Text("Montage").frame(width: 118, alignment: .center)
-                        Spacer().frame(width: 44)
+                        if store.showsExpertDetail { Text("Montage").frame(width: 118, alignment: .center) }
+                        // Not a Spacer: outside a stack's own axis a Spacer grows both ways, and
+                        // this one stretched the header row to half the table's height.
+                        Color.clear.frame(width: 44, height: 1)
                     }
+                    .lineLimit(1)
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 14).padding(.vertical, 6)
@@ -310,61 +363,6 @@ struct RedBookAudioWorkspaceView: View {
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: onHandleFinderDrop)
-    }
-
-    @ViewBuilder
-    var bottomTransportFooter: some View {
-        let cdTextBlock = project.compileCDTextBlock()
-        let packCount = cdTextBlock?.packs.count ?? 0
-        let warningCount = cdTextBlock?.warnings.count ?? 0
-
-        let spans = project.discPlan().discs
-        HStack(spacing: 12) {
-            if let totalFrames = project.totalFrames {
-                Text("\(project.tracks.count) Tracks across \(spans.count) Disc\(spans.count == 1 ? "" : "s") • \(RedBookAudio.formatFramesToMMSSFF(totalFrames)) Total")
-                    .kroutonReadout(emphasised: spans.count > 1)
-            } else {
-                Text("\(project.tracks.count) Tracks • Analyzing length…")
-                    .kroutonReadout()
-            }
-
-            Text("• Drag ≡ to reorder")
-                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-
-            Spacer()
-
-            Button {
-                guard let first = project.tracks.first else { return }
-                let second = project.track(after: first.id)
-                auditioner.startTransitionAudition(
-                    trackID: first.id,
-                    outgoingURL: first.source,
-                    incomingURL: second?.source,
-                    spec: controller.transition(after: first.id),
-                    suppressedAtDiscBoundary: controller.isTransitionSuppressedByDiscBreak(after: first.id)
-                )
-            } label: {
-                Image(systemName: auditioner.isPlaying ? "stop.fill" : "play.fill")
-                    .font(.system(size: 10, weight: .bold))
-                    .frame(width: 26, height: 20)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-
-            Spacer()
-
-            if project.writeCDText {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(packCount > 240 ? Color.orange : Color.green)
-                        .frame(width: 6, height: 6)
-                    Text("CD-TEXT: \(packCount)/255 Packs • ISO-8859-1\(warningCount > 0 ? " (\(warningCount) folded)" : "")")
-                        .kroutonReadout()
-                }
-            }
-        }
-        .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(Color.primary.opacity(0.04))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { trackTableWidth = $0 }
     }
 }

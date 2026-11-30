@@ -7,7 +7,7 @@ extension SettingsWindowView {
     var generalPane: some View {
         VStack(alignment: .leading, spacing: 18) {
             settingsCard(title: "Appearance") {
-                HStack(alignment: .center) {
+                SettingsRow {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(KroutonL10n.tr("Color"))
                             .fontWeight(.medium)
@@ -15,8 +15,8 @@ extension SettingsWindowView {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    HStack(spacing: 9) {
+                } control: {
+                    WrappingLayout(spacing: 9, lineSpacing: 9) {
                         ForEach(AccentColorPreset.allPresets) { preset in
                             Button {
                                 store.selectedAccentIndex = preset.id
@@ -61,7 +61,7 @@ extension SettingsWindowView {
 
                 Divider()
 
-                        HStack(alignment: .center, spacing: 12) {
+                        SettingsRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Second Accent Color")
                                     .font(.system(size: 13, weight: .semibold))
@@ -70,7 +70,7 @@ extension SettingsWindowView {
                                     .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                             }
-                            Spacer()
+                        } control: {
                             HarmonyToggle(
                                 isOn: Bindable(store).enableSecondaryAccentUITints,
                                 primaryColor: store.activeAccent,
@@ -79,7 +79,7 @@ extension SettingsWindowView {
                         }
 
                         Divider()
-                HStack(alignment: .center) {
+                SettingsRow {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(KroutonL10n.tr("Icon & widget style"))
                             .fontWeight(.medium)
@@ -87,8 +87,8 @@ extension SettingsWindowView {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    HStack(spacing: 12) {
+                } control: {
+                    WrappingLayout(spacing: 12, lineSpacing: 10) {
                         ForEach(IconStyle.allCases) { style in
                             Button {
                                 store.iconWidgetStyle = style
@@ -141,11 +141,11 @@ extension SettingsWindowView {
                     }
                 }
                 Divider()
-                HStack {
+                SettingsRow {
                     Text(KroutonL10n.tr("Appearance Mode"))
                         .fontWeight(.medium)
-                    Spacer()
-                    HStack(spacing: 8) {
+                } control: {
+                    WrappingLayout {
                         ForEach(AppearanceMode.allCases) { mode in
                             pillToggleButton(
                                 verbatim: mode.title,
@@ -158,10 +158,10 @@ extension SettingsWindowView {
                     }
                 }
                 Divider()
-                HStack {
+                SettingsRow {
                     Text(KroutonL10n.tr("Folder color"))
                         .fontWeight(.medium)
-                    Spacer()
+                } control: {
                     HStack(spacing: 6) {
                         Image(systemName: "folder.fill")
                             .foregroundStyle(store.resolvedFolderIconColor)
@@ -182,6 +182,14 @@ extension SettingsWindowView {
     @ViewBuilder
     private var generalPaneBottomSection: some View {
         VStack(alignment: .leading, spacing: 14) {
+
+            settingsCard(title: "Interface") {
+                Toggle(KroutonL10n.tr("Expert Mode"), isOn: Bindable(store).expertMode)
+                    .fontWeight(.medium)
+                Text(KroutonL10n.tr("Show technical detail and advanced controls, such as standards, sector counts, ISRC codes and test burns."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             settingsCard(title: "Sidebar") {
                 HStack {
@@ -216,10 +224,10 @@ extension SettingsWindowView {
                     #endif
                 }
                 Divider()
-                HStack {
+                SettingsRow {
                     Text(KroutonL10n.tr("Disc Size Units"))
-                    Spacer()
-                    HStack(spacing: 8) {
+                } control: {
+                    WrappingLayout {
                         pillToggleButton(title: "Base-10 (4.7 GB / 25 GB)", sfSymbol: "opticaldisc", isSelected: store.useBase10Units) {
                             store.useBase10Units = true
                         }

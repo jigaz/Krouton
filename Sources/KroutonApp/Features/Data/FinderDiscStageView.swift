@@ -63,8 +63,10 @@ struct FinderDiscStageView: View {
                         isDropTargeted: isDropTargeted,
                         sfSymbol: "macwindow.on.rectangle",
                         symbolSize: 34,
-                        headline: KroutonL10n.tr("Drop Files or Folders to Author a Custom Finder Disc Layout"),
-                        subtitle: KroutonL10n.tr("Arrange icons, assign Finder color tags, write Spotlight comments, or switch between Icon, List, Column, and Gallery views. Krouton writes a real .DS_Store into your hybrid image.")
+                        headline: KroutonL10n.tr(store.showsExpertDetail ? "Drop Files or Folders to Author a Custom Finder Disc Layout" : "Drop Files or Folders to Arrange the Disc's Window"),
+                        subtitle: store.showsExpertDetail
+                            ? KroutonL10n.tr("Arrange icons, assign Finder color tags, write Spotlight comments, or switch between Icon, List, Column, and Gallery views. Krouton writes a real .DS_Store into your hybrid image.")
+                            : KroutonL10n.tr("Arrange the icons and choose how the window looks when the disc opens on a Mac.")
                     )
                 } else {
                     activeViewCanvas
@@ -86,7 +88,8 @@ struct FinderDiscStageView: View {
 
     @ViewBuilder
     var finderToolbar: some View {
-        HStack(spacing: 8) {
+        // Wraps onto a second line in a narrow workspace rather than running past its edge.
+        FlowRow(spacing: 8, lineSpacing: 6) {
             Picker("", selection: $blueprint.displayMode) {
                 ForEach(FinderDisplayMode.allCases, id: \.self) { mode in
                     Image(systemName: mode.sfSymbol)
@@ -126,8 +129,6 @@ struct FinderDiscStageView: View {
             if let current = selectedEntry {
                 tagSwatchStrip(for: current.name)
             }
-
-            Spacer(minLength: 4)
 
             HStack(spacing: 4) {
                 Image(systemName: "magnifyingglass")

@@ -509,3 +509,10 @@ without that Mac can still open a PR and let CI check it.
   - Since agent/burn-pool-ledger the ticket is claimed before the image is built, so the claimed ticket is the one to build from.
 - **Answer by:** either build each card's disc from the data-disc plan for `ticket.spannedDiscNumber` (the files `dataDiscPlan` puts on that disc, and `ticket.volumeLabel`), or hand a spanned deck with burner cards to the multi-disc set path and show only copies in the pool.
 - **Who decides:** settled by the owner (per-disc builds).
+
+### 32. Main window columns: the workspace's narrow layout
+- **Status:** open, found on agent/layout (2026-11-29).
+- **Known:** `MainWindowColumns` (OpticalCore) now keeps the workspace at 600 pt or more: side columns shrink to their minimums, then one steps aside. `WindowLayout.workspaceBreakpoint` still turns the workspace narrow only below 510 pt, so the narrow labels behind `isCenterWorkspaceNarrow` no longer show in the main window. Views whose regular layout didn't fit 600 pt now measure their own width instead (the Audio CD track table's artist and ISRC columns, the Depot below 640 pt, the Disc Label inspector below 760 pt) or wrap (`FlowRow`, `ViewThatFits`).
+- **Answer by:** either raise the workspace breakpoint above 600 pt (Suite 39 pins today's values against the old flags, so it changes too) and review every narrow label, or drop the workspace's narrow size and its short labels.
+- **Needs:** the owner's look at a 1000 pt and a 1440 pt window.
+- **Who decides:** Owner.

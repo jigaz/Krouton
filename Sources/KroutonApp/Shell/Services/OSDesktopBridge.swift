@@ -39,6 +39,13 @@ enum OSDesktopBridge {
         EnvironmentValues().openURL(URL(fileURLWithPath: path, isDirectory: true))
     }
 
+    /// Opens a file in the app macOS has set to open it (SwiftUI's openURL, as double-clicking
+    /// it in Finder would), such as an audio track in the default player.
+    @MainActor
+    static func openInDefaultApp(url: URL) {
+        EnvironmentValues().openURL(url)
+    }
+
     static func isSystemDarkMode() -> Bool {
         UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
     }

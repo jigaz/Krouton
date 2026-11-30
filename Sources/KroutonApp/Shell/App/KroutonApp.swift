@@ -42,11 +42,15 @@ struct KroutonApp: App {
 
         // The one Settings window. Krouton › Settings… (⌘,) opens it through `WorkspaceCommands`,
         // which replaces the app-settings menu item, so there is no separate `Settings {}` scene.
+        // An ordinary window: resizable both ways down to the content's minimum size, with the
+        // zoom and full-screen buttons. It opens at 1120 × 720 the first time; macOS then keeps
+        // the size and position the owner leaves it at.
         Window("Krouton Settings", id: "settings") {
             SettingsWindowView(store: wm.store, driveController: wm.driveController)
                 .modifier(SceneActionBinder())
         }
         .defaultSize(width: 1120, height: 720)
+        .windowResizability(.contentMinSize)
 
         WindowGroup("Phase Scope", id: "phase-scope", for: String.self) { $driveID in
             let targetID = driveID ?? "network-spool-drive"

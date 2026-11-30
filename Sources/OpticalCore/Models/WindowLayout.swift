@@ -77,3 +77,83 @@ public struct WindowLayout: Sendable, Equatable {
             queue: queueBreakpoint.size(forWidth: queue, previous: previous?.queue))
     }
 }
+
+// MARK: - Column Widths
+
+/// How wide the main window draws its three columns, and which side columns it shows.
+///
+/// The workspace never gets less than `minimumWorkspace`: when the window narrows, the format
+/// sidebar shrinks to its minimum first, then the destination queue, and then one side column
+/// steps aside (the one not in `keeps`), then the other. A column that steps aside comes back by
+/// itself when the window widens again; only the toolbar toggles hide one for good.
+public struct MainWindowColumns: Sendable, Equatable {
+    /// One of the two side columns.
+    public enum Side: Sendable, Equatable {
+        case sidebar
+        case queue
+    }
+
+    /// The format sidebar's width, in points.
+    public static let sidebarRange: ClosedRange<Double> = 182...340
+    /// The destination queue's width, in points.
+    public static let queueRange: ClosedRange<Double> = 262...440
+    /// The narrowest the workspace gets. Its regular layout is drawn for this width and up.
+    public static let minimumWorkspace: Double = 600
+    /// The width of the splitter beside each side column.
+    public static let splitter: Double = 11
+    /// The narrowest window: the workspace and the destination queue at their minimums.
+    public static var minimumWindowWidth: Double { minimumWorkspace + splitter + queueRange.lowerBound }
+
+    /// Whether the format sidebar is drawn.
+    public var showsSidebar: Bool
+    /// Whether the destination queue is drawn.
+    public var showsQueue: Bool
+    /// The sidebar's width, also while it is hidden (the width it comes back at).
+    public var sidebar: Double
+    /// The workspace's width.
+    public var workspace: Double
+    /// The queue's width, also while it is hidden.
+    public var queue: Double
+
+    /// The sidebar's drawn width: 0 while hidden.
+    public var drawnSidebar: Double { showsSidebar ? sidebar : 0 }
+    /// The queue's drawn width: 0 while hidden.
+    public var drawnQueue: Double { showsQueue ? queue : 0 }
+
+    /// The columns for a window `width` points wide. `wantsSidebar` and `wantsQueue` are the
+    /// toolbar toggles; `preferredSidebar` and `preferredQueue` the widths the splitters were
+    /// dragged to; `keeps` the side column that stays when only one fits.
+    public static func fit(width: Double, wantsSidebar: Bool, wantsQueue: Bool,
+                           preferredSidebar: Double, preferredQueue: Double,
+                           keeps: Side) -> MainWindowColumns {
+        let needsSidebar = sidebarRange.lowerBound + splitter
+        let needsQueue = queueRange.lowerBound + splitter
+        var showsSidebar = wantsSidebar
+        var showsQueue = wantsQueue
+        if showsSidebar && showsQueue && width < minimumWorkspace + needsSidebar + needsQueue {
+            if keeps == .sidebar { showsQueue = false } else { showsSidebar = false }
+        }
+        if showsSidebar && width < minimumWorkspace + needsSidebar { showsSidebar = false }
+        if showsQueue && width < minimumWorkspace + needsQueue { showsQueue = false }
+
+        let splitters = (showsSidebar ? splitter : 0) + (showsQueue ? splitter : 0)
+        var queue = clamp(preferredQueue, to: queueRange)
+        var sidebar = clamp(preferredSidebar, to: sidebarRange)
+        // The sidebar gives way first, down to its minimum; then the queue.
+        if showsSidebar {
+            let room = width - splitters - (showsQueue ? queue : 0) - minimumWorkspace
+            sidebar = clamp(min(sidebar, room), to: sidebarRange)
+        }
+        if showsQueue {
+            let room = width - splitters - (showsSidebar ? sidebar : 0) - minimumWorkspace
+            queue = clamp(min(queue, room), to: queueRange)
+        }
+        let workspace = max(0, width - splitters - (showsSidebar ? sidebar : 0) - (showsQueue ? queue : 0))
+        return MainWindowColumns(showsSidebar: showsSidebar, showsQueue: showsQueue,
+                                 sidebar: sidebar, workspace: workspace, queue: queue)
+    }
+
+    private static func clamp(_ value: Double, to range: ClosedRange<Double>) -> Double {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+}

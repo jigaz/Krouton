@@ -15,8 +15,10 @@ extension CopyAndRipWorkspaceView {
                     .foregroundStyle(store.activeAccent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(KroutonL10n.tr("CD Info & Metadata Tags")).font(.headline)
-                    Text(verbatim: mountedCDSnapshot?.musicBrainzDiscID ?? KroutonL10n.tr("No Disc Mounted"))
-                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                    if store.showsExpertDetail || mountedCDSnapshot == nil {
+                        Text(verbatim: mountedCDSnapshot?.musicBrainzDiscID ?? KroutonL10n.tr("No Disc Mounted"))
+                            .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 Button(KroutonL10n.tr("Get Track Names")) {
@@ -100,12 +102,17 @@ extension CopyAndRipWorkspaceView {
                                 Label(KroutonL10n.tr("Get Track Names"), systemImage: "sparkles.tv")
                             }.buttonStyle(.bordered).controlSize(.mini).fixedSize()
                             Spacer(minLength: 4)
-                            Text("Out: \(copyOutputFolderPath)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            if store.showsExpertDetail {
+                                Text("Out: \(copyOutputFolderPath)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            }
                         }
-                        HStack(spacing: 12) {
-                            Toggle(KroutonL10n.tr("Check With AccurateRip"), isOn: Bindable(store).verifyAccurateRip).toggleStyle(.checkbox).font(.caption).fixedSize()
-                            Toggle(KroutonL10n.tr("Write .CUE + .LOG"), isOn: $audioRipGenerateCueLog).toggleStyle(.checkbox).font(.caption).fixedSize()
-                            Spacer(minLength: 0)
+                        // AccurateRip and the .cue/.log files are Expert Mode switches.
+                        if store.showsExpertDetail {
+                            HStack(spacing: 12) {
+                                Toggle(KroutonL10n.tr("Check With AccurateRip"), isOn: Bindable(store).verifyAccurateRip).toggleStyle(.checkbox).font(.caption).fixedSize()
+                                Toggle(KroutonL10n.tr("Write .CUE + .LOG"), isOn: $audioRipGenerateCueLog).toggleStyle(.checkbox).font(.caption).fixedSize()
+                                Spacer(minLength: 0)
+                            }
                         }
                     }
                 }
@@ -155,10 +162,10 @@ extension CopyAndRipWorkspaceView {
             }
             Spacer(minLength: 6)
 
-            if store.verifyAccurateRip {
-                let badgeColor: Color = item.arStatus.contains("Canceled") || item.arStatus.contains("Error") || item.arStatus.contains("✗")
-                    ? .red
-                    : (item.arStatus.contains("CRC") ? .cyan : .green)
+            // Outside Expert Mode the AccurateRip badge shows only when something went wrong.
+            let arFailed = item.arStatus.contains("Canceled") || item.arStatus.contains("Error") || item.arStatus.contains("✗")
+            if store.verifyAccurateRip, store.showsExpertDetail || arFailed {
+                let badgeColor: Color = arFailed ? .red : (item.arStatus.contains("CRC") ? .cyan : .green)
                 Text(verbatim: item.arStatus)
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(badgeColor)
@@ -199,10 +206,10 @@ extension CopyAndRipWorkspaceView {
         .contextMenu {
             Button("Start / Convert Track \(String(format: "%02d", item.num))") {
                 startHardwareAudioCDExtraction(onlyTrackNumber: item.num)
-            }.keyboardShortcut("r", modifiers: [.command, .shift])
+            }
             Button(KroutonL10n.tr("Play Track in Default Player")) {
                 if let src = mountedCDSnapshot?.tracks.first(where: { $0.trackNumber == item.num })?.sourceAIFFURL {
-                    OSDesktopBridge.revealInFinder(url: src)
+                    OSDesktopBridge.openInDefaultApp(url: src)
                 }
             }
             Divider()
@@ -213,7 +220,7 @@ extension CopyAndRipWorkspaceView {
                 if let src = mountedCDSnapshot?.tracks.first(where: { $0.trackNumber == item.num })?.sourceAIFFURL {
                     OSDesktopBridge.revealInFinder(url: src)
                 }
-            }.keyboardShortcut("f", modifiers: [.command, .shift])
+            }
             Divider()
             Button(audioRipSelectedTracks.contains(item.num) ? "Uncheck Selection" : "Check Selection") {
                 if audioRipSelectedTracks.contains(item.num) { audioRipSelectedTracks.remove(item.num) }
