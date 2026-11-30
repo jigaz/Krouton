@@ -79,8 +79,11 @@ struct DepotWorkspaceView: View {
         let heroMeta = depotChannelHeadline
         let heroItem = depotHeroSelectedItem
 
-        return GeometryReader { _ in
-            let isNarrowWorkspace = isCenterWorkspaceNarrow
+        return GeometryReader { geo in
+            // The workspace is never narrower than 600 pt now (`MainWindowColumns`), so the
+            // window-wide size alone no longer says when the hero banner's details column gets
+            // squeezed by its 225 pt tree panel; below 640 pt the depot takes its narrow layout.
+            let isNarrowWorkspace = isCenterWorkspaceNarrow || geo.size.width < 640
 
             VStack(alignment: .leading, spacing: 10) {
                 // Row 1: Responsive Sub-Library Header + Search Bar

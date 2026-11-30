@@ -18,7 +18,8 @@ struct AudioBatchSelectionActionBarView: View {
     private var project: AudioProject { controller.project }
 
     var body: some View {
-        HStack(spacing: 8) {
+        // Wraps onto a second line rather than running past the workspace's edge.
+        FlowRow(spacing: 8, lineSpacing: 6) {
             HStack(spacing: 5) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(store.activeAccent)
@@ -26,7 +27,7 @@ struct AudioBatchSelectionActionBarView: View {
                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
             }
 
-            Divider().frame(height: 14)
+            FlowRowSeparator()
 
             // ⌥⌘↑ / ⌥⌘↓ work while the bar shows, wherever the focus is in the window.
             Button { controller.move(selectedTrackIDs, by: -1) } label: { Image(systemName: "arrow.up") }
@@ -42,7 +43,7 @@ struct AudioBatchSelectionActionBarView: View {
                 .help(KroutonL10n.tr("Move the selected tracks down (Option-Command-Down Arrow)"))
                 .accessibilityLabel(Text("Move Down"))
 
-            Divider().frame(height: 14)
+            FlowRowSeparator()
 
             Text("Transitions:")
                 .kroutonReadout()
@@ -70,7 +71,7 @@ struct AudioBatchSelectionActionBarView: View {
             }
             .buttonStyle(PillButtonStyle(isOn: false))
 
-            Divider().frame(height: 14)
+            FlowRowSeparator()
 
             Button(KroutonL10n.tr("Use Album Artist")) {
                 guard !project.albumPerformer.isEmpty else { return }
@@ -122,8 +123,6 @@ struct AudioBatchSelectionActionBarView: View {
                 }
             }
             .buttonStyle(PillButtonStyle(isOn: false))
-
-            Spacer(minLength: 4)
 
             Button {
                 let ids = selectedTrackIDs
@@ -194,20 +193,14 @@ struct AudioAdditionalDiscHeaderView: View {
                 }
             }
 
-            HStack(spacing: 10) {
-                Text("Disc \(dNum) Album:").font(.caption.bold()).fixedSize()
-                TextField("Disc \(dNum) Album Title (≤60 Latin-1 chars)", text: controller.discTitleBinding(forDisc: dNum))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(minWidth: 110)
-
-                Text("Artist:").font(.caption.bold()).fixedSize()
-                TextField("Disc \(dNum) Performer", text: controller.discPerformerBinding(forDisc: dNum))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(minWidth: 110)
-
-                Text("UPC/EAN:").font(.caption.bold()).fixedSize()
-                DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.discUPCBinding(forDisc: dNum))
-                    .frame(width: 125)
+            // One row while the fields keep 160 pt each; otherwise the pairs wrap.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    discMetadataFields(dNum, fieldWidth: nil)
+                }
+                FlowRow(spacing: 10, lineSpacing: 6) {
+                    discMetadataFields(dNum, fieldWidth: 160)
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -223,6 +216,31 @@ struct AudioAdditionalDiscHeaderView: View {
         }
         .overlay(alignment: .bottom) {
             Rectangle().fill(store.uiSecondaryAccent.opacity(0.35)).frame(height: 1)
+        }
+    }
+}
+
+extension AudioAdditionalDiscHeaderView {
+    /// Album, artist and UPC, each with its label. With `fieldWidth` nil the text fields
+    /// stretch (an `HStack`'s items); otherwise they take that width (a `FlowRow`'s).
+    @ViewBuilder
+    func discMetadataFields(_ dNum: Int, fieldWidth: CGFloat?) -> some View {
+        HStack(spacing: 10) {
+            Text("Disc \(dNum) Album:").font(.caption.bold()).fixedSize()
+            TextField("Disc \(dNum) Album Title (≤60 Latin-1 chars)", text: controller.discTitleBinding(forDisc: dNum))
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 110, idealWidth: fieldWidth ?? 160, maxWidth: fieldWidth ?? .infinity)
+        }
+        HStack(spacing: 10) {
+            Text("Artist:").font(.caption.bold()).fixedSize()
+            TextField("Disc \(dNum) Performer", text: controller.discPerformerBinding(forDisc: dNum))
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 110, idealWidth: fieldWidth ?? 160, maxWidth: fieldWidth ?? .infinity)
+        }
+        HStack(spacing: 10) {
+            Text("UPC/EAN:").font(.caption.bold()).fixedSize()
+            DigitsOnlyTextField(placeholder: "12/13 digits", text: controller.discUPCBinding(forDisc: dNum))
+                .frame(width: 125)
         }
     }
 }

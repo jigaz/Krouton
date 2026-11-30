@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 extension RedBookAudioWorkspaceView {
     @ViewBuilder
     func trackPerformerAndISRCFields(track: AudioTrack, isISRCInvalid: Bool) -> some View {
-        if !isCenterWorkspaceNarrow {
+        if !isCenterWorkspaceNarrow && showsArtistAndISRCColumns {
             TextField(project.albumPerformer.isEmpty ? "Track Artist" : project.albumPerformer, text: controller.performerBinding(track.id))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11))
@@ -156,7 +156,7 @@ extension RedBookAudioWorkspaceView {
 
             // 7. Track Montage Editor Toggle Button
             if isLastTrack {
-                Spacer().frame(width: 118)
+                Color.clear.frame(width: 118, height: 1)
             } else {
                 Button {
                     withAnimation(kroutonMotion(.easeInOut(duration: 0.16))) {

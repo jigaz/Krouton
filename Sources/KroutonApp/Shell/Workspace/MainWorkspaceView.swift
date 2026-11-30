@@ -20,6 +20,10 @@ struct MainWorkspaceView: View {
     @State var dropRejectShakePhase: CGFloat = 0
     @State var isLeftSidebarCollapsed: Bool = false
     @State var isRightSidebarCollapsed: Bool = false
+    /// The side column that stays when the window has room for only one.
+    @State var sideColumnKeptWhenCrowded: MainWindowColumns.Side = .queue
+    /// The columns as last drawn, for the toolbar toggles; nil until the first layout.
+    @State var drawnColumns: MainWindowColumns? = nil
     /// The columns' sizes, published to them as `\.kroutonLayout`; nil until the first layout.
     @State var windowLayout: WindowLayout? = nil
     @State var isDropTargeted: Bool = false
@@ -46,7 +50,9 @@ struct MainWorkspaceView: View {
 
     var body: some View {
         mainContentStack
-            .frame(minWidth: 1180, idealWidth: 1380, minHeight: 720, idealHeight: 880)
+            // The narrowest window still fits the workspace and the destination queue at their
+            // minimums; below the room for all three columns, a side column steps aside.
+            .frame(minWidth: CGFloat(MainWindowColumns.minimumWindowWidth), idealWidth: 1380, minHeight: 720, idealHeight: 880)
             .background(store.enableSecondaryAccentUITints ? store.activeAccent.opacity(0.11) : Color.clear)
             .background(Color.kroutonWindowSurface)
             .preferredColorScheme(store.resolvedColorScheme)
@@ -73,10 +79,10 @@ struct MainWorkspaceView: View {
             .modifier(ProjectSheetModifier(store: store, driveController: driveController))
             .modifier(HybridLBALayoutSheetModifier(store: store))
             .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("krouton.toggleLeftSidebar"))) { _ in
-                withAnimation(kroutonMotion(.spring(response: 0.32, dampingFraction: 0.78))) { isLeftSidebarCollapsed.toggle() }
+                toggleSideColumn(.sidebar)
             }
             .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("krouton.toggleRightSidebar"))) { _ in
-                withAnimation(kroutonMotion(.spring(response: 0.32, dampingFraction: 0.78))) { isRightSidebarCollapsed.toggle() }
+                toggleSideColumn(.queue)
             }
     }
 
@@ -94,15 +100,13 @@ struct MainWorkspaceView: View {
     var topProToolbar: some View {
         HStack(spacing: 14) {
             Button {
-                withAnimation(kroutonMotion(.spring(response: 0.32, dampingFraction: 0.78))) {
-                    isLeftSidebarCollapsed.toggle()
-                }
+                toggleSideColumn(.sidebar)
             } label: {
                 Image(systemName: "sidebar.left")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isLeftSidebarCollapsed ? store.activeAccent : .secondary)
+                    .foregroundStyle(!isSidebarShown ? store.activeAccent : .secondary)
                     .padding(6)
-                    .background(Color.primary.opacity(isLeftSidebarCollapsed ? 0.12 : 0.06))
+                    .background(Color.primary.opacity(!isSidebarShown ? 0.12 : 0.06))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain)
@@ -126,7 +130,7 @@ struct MainWorkspaceView: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             HStack(spacing: 10) {
                 toolbarManualAndToursMenu
@@ -148,13 +152,11 @@ struct MainWorkspaceView: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    withAnimation(kroutonMotion(.spring(response: 0.32, dampingFraction: 0.78))) {
-                        isRightSidebarCollapsed.toggle()
-                    }
+                    toggleSideColumn(.queue)
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "sidebar.right")
-                        if isRightSidebarCollapsed && !driveController.availableDrives.isEmpty {
+                        if !isQueueShown && !driveController.availableDrives.isEmpty {
                             Text("\(driveController.availableDrives.count)")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .padding(.horizontal, 4)
@@ -165,14 +167,16 @@ struct MainWorkspaceView: View {
                         }
                     }
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isRightSidebarCollapsed ? store.activeAccent : .secondary)
+                    .foregroundStyle(!isQueueShown ? store.activeAccent : .secondary)
                     .padding(6)
-                    .background(Color.primary.opacity(isRightSidebarCollapsed ? 0.12 : 0.06))
+                    .background(Color.primary.opacity(!isQueueShown ? 0.12 : 0.06))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .help("Toggle Right Destination Queue Sidebar (⌥⌘S)")
             }
+            // The buttons keep their size; the drive status line truncates first.
+            .fixedSize()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

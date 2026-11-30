@@ -20,118 +20,20 @@ struct BurnWorkspaceView: View {
     var body: some View {
         let activeSpec = store.discFormats.first(where: { $0.id == store.selectedTaskID }) ?? store.discFormats[0]
         return VStack(alignment: .leading, spacing: 12) {
-            // The format's header, with an Add button that fits the format. Narrow windows get a
-            // shorter layout, so no label wraps one word per line.
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
-                        StyledIconBadge(
-                            sfSymbol: activeSpec.sfSymbol,
-                            tintColor: store.activeAccent,
-                            style: store.iconWidgetStyle,
-                            size: 28,
-                            symbolSize: 15
-                        )
-                        let isCDDA = (activeSpec.id == "cd-da")
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 8) {
-                                Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
-                                    .font(.title3.bold())
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                if !isCenterWorkspaceNarrow && !isCDDA && !activeSpec.colloquialName.isEmpty {
-                                    Text(verbatim: activeSpec.colloquialName)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : Color.secondary)
-                                        .lineLimit(1)
-                                        .fixedSize(horizontal: true, vertical: false)
-                                }
-                            }
-                            Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
-                                .font(.title3.bold())
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-                        }
-                    }
-                    if !isCenterWorkspaceNarrow {
-                        Text("Spec: \(activeSpec.bookOrFileSystem) • Laser: \(activeSpec.laserType) • Source: \(activeSpec.sourceSupport)")
-                            .font(.caption)
-                            .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.82) : Color.secondary)
-                            .lineLimit(1)
+            // The format's header, with an Add button that fits the format. One row while it
+            // fits (the spec line truncates); otherwise the controls go below the title and wrap.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 10) {
+                    formatTitleBlock(activeSpec)
+                        .frame(minWidth: 0, idealWidth: 240, maxWidth: .infinity, alignment: .leading)
+                    headerControls(activeSpec)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    formatTitleBlock(activeSpec)
+                    FlowRow(spacing: 10) {
+                        headerControls(activeSpec)
                     }
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(activeSpec.technicalName), \(activeSpec.colloquialName)")
-                .accessibilityValue("Spec: \(activeSpec.bookOrFileSystem), Laser: \(activeSpec.laserType), Source: \(activeSpec.sourceSupport)")
-                Spacer(minLength: 6)
-
-                if SpanningDiscMedium.supportsTargetDiscSizeSelection(forFormatID: activeSpec.id) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "opticaldisc")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(store.activeAccent)
-                        if !isCenterWorkspaceNarrow {
-                            Text(KroutonL10n.tr("Disc Size:"))
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .fixedSize()
-                        }
-                        Picker("", selection: store.targetDiscMediumBinding(forFormatID: activeSpec.id)) {
-                            ForEach(SpanningDiscMedium.allowedMedia(forFormatID: activeSpec.id)) { med in
-                                Text(verbatim: med.title).tag(med)
-                            }
-                        }
-                        .labelsHidden()
-                        .controlSize(.small)
-                        .frame(width: isCenterWorkspaceNarrow ? 145 : 190)
-                        .help("Select target optical disc storage size for this task — automatically recalculates multi-disc spanning")
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.kroutonControlSurface)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 1))
-                    .fixedSize(horizontal: true, vertical: false)
-                }
-
-                if !store.stagedFiles.isEmpty {
-                    Button {
-                        store.clearStagedFiles()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "trash")
-                            if !isCenterWorkspaceNarrow {
-                                Text(KroutonL10n.tr("Clear All"))
-                                    .lineLimit(1)
-                            }
-                        }
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.kroutonControlSurface)
-                        .clipShape(Capsule())
-                        .fixedSize(horizontal: true, vertical: false)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Button {
-                    onPromptToAddFiles()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: addButtonSymbol(for: activeSpec))
-                        Text(verbatim: isCenterWorkspaceNarrow ? KroutonL10n.tr("Add Files...") : addButtonTitle(for: activeSpec))
-                            .lineLimit(1)
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(store.activeAccent)
-                    .foregroundStyle(store.activeOnAccentText)
-                    .clipShape(Capsule())
-                    .fixedSize(horizontal: true, vertical: false)
-                }
-                .buttonStyle(.plain)
             }
 
             Divider()
@@ -199,6 +101,124 @@ struct BurnWorkspaceView: View {
                 )
             }
         }
+    }
+
+    // MARK: - Format Header
+
+    @ViewBuilder
+    func formatTitleBlock(_ activeSpec: OpticalWorkflowSpec) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                StyledIconBadge(
+                    sfSymbol: activeSpec.sfSymbol,
+                    tintColor: store.activeAccent,
+                    style: store.iconWidgetStyle,
+                    size: 28,
+                    symbolSize: 15
+                )
+                let isCDDA = (activeSpec.id == "cd-da")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                            .font(.title3.bold())
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                        if !isCenterWorkspaceNarrow && !isCDDA && !activeSpec.colloquialName.isEmpty {
+                            Text(verbatim: activeSpec.colloquialName)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : Color.secondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                    Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                        .font(.title3.bold())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                }
+            }
+            if !isCenterWorkspaceNarrow {
+                Text("Spec: \(activeSpec.bookOrFileSystem) • Laser: \(activeSpec.laserType) • Source: \(activeSpec.sourceSupport)")
+                    .font(.caption)
+                    .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.82) : Color.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(activeSpec.technicalName), \(activeSpec.colloquialName)")
+        .accessibilityValue("Spec: \(activeSpec.bookOrFileSystem), Laser: \(activeSpec.laserType), Source: \(activeSpec.sourceSupport)")
+    }
+
+    /// The disc size picker, Clear All and the Add button: an `HStack`'s or a `FlowRow`'s items.
+    @ViewBuilder
+    func headerControls(_ activeSpec: OpticalWorkflowSpec) -> some View {
+        if SpanningDiscMedium.supportsTargetDiscSizeSelection(forFormatID: activeSpec.id) {
+            HStack(spacing: 5) {
+                Image(systemName: "opticaldisc")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(store.activeAccent)
+                if !isCenterWorkspaceNarrow {
+                    Text(KroutonL10n.tr("Disc Size:"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
+                Picker("", selection: store.targetDiscMediumBinding(forFormatID: activeSpec.id)) {
+                    ForEach(SpanningDiscMedium.allowedMedia(forFormatID: activeSpec.id)) { med in
+                        Text(verbatim: med.title).tag(med)
+                    }
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: isCenterWorkspaceNarrow ? 145 : 190)
+                .help("Select target optical disc storage size for this task — automatically recalculates multi-disc spanning")
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.kroutonControlSurface)
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 1))
+            .fixedSize(horizontal: true, vertical: false)
+        }
+
+        if !store.stagedFiles.isEmpty {
+            Button {
+                store.clearStagedFiles()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "trash")
+                    if !isCenterWorkspaceNarrow {
+                        Text(KroutonL10n.tr("Clear All"))
+                            .lineLimit(1)
+                    }
+                }
+                .font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.kroutonControlSurface)
+                .clipShape(Capsule())
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .buttonStyle(.plain)
+        }
+
+        Button {
+            onPromptToAddFiles()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: addButtonSymbol(for: activeSpec))
+                Text(verbatim: isCenterWorkspaceNarrow ? KroutonL10n.tr("Add Files...") : addButtonTitle(for: activeSpec))
+                    .lineLimit(1)
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(store.activeAccent)
+            .foregroundStyle(store.activeOnAccentText)
+            .clipShape(Capsule())
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Subviews

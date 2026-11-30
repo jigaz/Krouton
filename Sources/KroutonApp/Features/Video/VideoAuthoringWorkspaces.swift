@@ -33,10 +33,12 @@ struct VideoAuthoringWorkspaceView: View {
         VStack(alignment: .leading, spacing: 10) {
             MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "film.stack.fill").foregroundStyle(store.activeAccent)
-                        Text(verbatim: videoDeckHeaderTitle).font(.system(size: 10, weight: .heavy, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength: 4)
+                    // Wraps instead of truncating the title: title first, then the hint and the button.
+                    FlowRow(spacing: 8) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "film.stack.fill").foregroundStyle(store.activeAccent)
+                            Text(verbatim: videoDeckHeaderTitle).font(.system(size: 10, weight: .heavy, design: .monospaced)).foregroundStyle(.secondary).lineLimit(2)
+                        }
                         Text(isBluRay ? "Add the folder holding BDMV" : "Add the folder holding VIDEO_TS")
                             .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.green).lineLimit(1)
                         Button {
@@ -95,12 +97,11 @@ struct VideoAuthoringWorkspaceView: View {
                 VStack(spacing: 0) {
                     HStack(spacing: 10) {
                         Text("TITLE").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary).frame(width: 48, alignment: .leading)
-                        Text("VIDEO STREAM & CHAPTER TOPOLOGY").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+                        Text("VIDEO STREAM & CHAPTER TOPOLOGY").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                         Spacer()
-                        Text("MUX / SUBS / CHAPTERS").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary).frame(width: 195, alignment: .center)
                         Text("SECTORS").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary).frame(width: 82, alignment: .trailing)
                         Text("SIZE").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary).frame(width: 68, alignment: .trailing)
-                        Spacer().frame(width: 18)
+                        Color.clear.frame(width: 18, height: 1)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 6).background(Color.black.opacity(0.18))
                     Divider()

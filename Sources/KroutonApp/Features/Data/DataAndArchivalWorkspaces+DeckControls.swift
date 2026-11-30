@@ -1,7 +1,7 @@
 import OpticalCore
 import SwiftUI
 
-// MARK: - Data & Archival Deck Header & Bottom Options
+// MARK: - Data & Archival Deck Header (Wide and Narrow Bars)
 
 extension DataAndArchivalWorkspaceView {
     @ViewBuilder
@@ -130,10 +130,6 @@ extension DataAndArchivalWorkspaceView {
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .popover(isPresented: $showHybridLBAMapPopover, arrowEdge: .bottom) {
-                            HybridLBAMapPopoverView(store: store, activeSpec: activeSpec)
-                        }
-                        .onReceive(NotificationCenter.default.publisher(for: .kroutonTourShowSectorMap)) { _ in showHybridLBAMapPopover = true }
 
                         if !isRetro83 {
                             Toggle(KroutonL10n.tr("Customize Finder Layout"), isOn: Bindable(store).enableCustomFinderLayoutTab)
@@ -148,7 +144,14 @@ extension DataAndArchivalWorkspaceView {
                     }
 
                     // 2. Narrow: stacked, so no label wraps one word per line or is cut off.
+                    dataDeckBottomOptionsSection
                 }
+                // On the bar rather than on either button, so the narrow bar's LBA Map button
+                // opens it too (it used to have no popover to open).
+                .popover(isPresented: $showHybridLBAMapPopover, arrowEdge: .bottom) {
+                    HybridLBAMapPopoverView(store: store, activeSpec: activeSpec)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .kroutonTourShowSectorMap)) { _ in showHybridLBAMapPopover = true }
         }
     }
     @ViewBuilder
@@ -157,6 +160,8 @@ extension DataAndArchivalWorkspaceView {
         let isRetro83 = (activeSpec.id == "data-retro-iso")
         let isClassicHFS = (activeSpec.id == "macos9-hfs")
         let isPhotoCD = (activeSpec.id == "photo-cd")
+        // The narrow form of the bar below the M-DISC parity row; `dataDeckTopControlsSection`
+        // falls back to it.
         VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             Image(systemName: "opticaldisc")

@@ -71,49 +71,53 @@ extension MainWorkspaceView {
         return true
     }
 
+    /// The columns for a window `width` points wide; see `MainWindowColumns`.
+    func fittedColumns(width: CGFloat) -> MainWindowColumns {
+        MainWindowColumns.fit(
+            width: Double(width),
+            wantsSidebar: !isLeftSidebarCollapsed,
+            wantsQueue: !isRightSidebarCollapsed,
+            preferredSidebar: Double(leftColumnLiveWidth),
+            preferredQueue: Double(rightColumnLiveWidth),
+            keeps: sideColumnKeptWhenCrowded
+        )
+    }
+
     @ViewBuilder
     func splitColumnsLayout(windowSize: CGSize) -> some View {
         let totalW = windowSize.width
-        let minLeftW: CGFloat = 182
-        let maxLeftW: CGFloat = 340
-        let minCenterW: CGFloat = 345
-        let minRightW: CGFloat = 262
-        let maxRightW: CGFloat = 440
-        let splittersW: CGFloat = (isLeftSidebarCollapsed ? 0 : 11) + (isRightSidebarCollapsed ? 0 : 11)
-        let effectiveRightRef = isRightSidebarCollapsed ? 0 : max(minRightW, rightColumnLiveWidth)
-        let maxAllowedLeft = max(minLeftW, min(maxLeftW, totalW - effectiveRightRef - minCenterW - splittersW))
-        let clampedLeft = min(max(minLeftW, leftColumnLiveWidth), maxAllowedLeft)
-        let drawLeftW: CGFloat = isLeftSidebarCollapsed ? 0 : clampedLeft
-        let maxAllowedRight = max(minRightW, min(maxRightW, totalW - drawLeftW - minCenterW - splittersW))
-        let clampedRight = min(max(minRightW, rightColumnLiveWidth), maxAllowedRight)
-        let drawRightW: CGFloat = isRightSidebarCollapsed ? 0 : clampedRight
-        let centerLiveW = max(0, totalW - drawLeftW - drawRightW - splittersW)
+        let columns = fittedColumns(width: totalW)
+        let leftW = CGFloat(columns.sidebar)
+        let rightW = CGFloat(columns.queue)
+        let centerW = CGFloat(columns.workspace)
 
         HStack(spacing: 0) {
-            if !isLeftSidebarCollapsed {
+            if columns.showsSidebar {
                 FormatChooserColumnView(store: store, driveController: driveController)
-                    .frame(width: clampedLeft)
+                    .frame(width: leftW)
                     .frame(maxHeight: .infinity)
                     .clipped()
                     .transition(.move(edge: .leading))
 
-                leftColumnSplitter(totalW: totalW, clampedLeft: clampedLeft, drawRightW: drawRightW, minCenterW: minCenterW)
+                leftColumnSplitter(drawnWidth: leftW)
             }
 
+            // Leading alignment: should a view ever ask for more than the workspace has, it
+            // runs past the trailing edge rather than losing its leading edge.
             centerAdaptableWorkspace
-                .frame(width: centerLiveW)
+                .frame(width: centerW, alignment: .topLeading)
                 .frame(maxHeight: .infinity)
                 .clipped()
 
-            if !isRightSidebarCollapsed {
-                rightColumnSplitter(totalW: totalW, drawLeftW: drawLeftW, clampedRight: clampedRight, minRightW: minRightW, minCenterW: minCenterW)
+            if columns.showsQueue {
+                rightColumnSplitter(drawnWidth: rightW)
 
                 DestinationRackColumnView(
                     store: store,
                     driveController: driveController,
                     primarySelectedDrive: primarySelectedDrive
                 )
-                .frame(width: clampedRight)
+                .frame(width: rightW)
                 .frame(maxHeight: .infinity)
                 .clipped()
                 .transition(.move(edge: .trailing))
@@ -126,78 +130,109 @@ extension MainWorkspaceView {
             TutorialOverlayView(
                 store: store,
                 driveController: driveController,
-                leftWidth: drawLeftW,
-                centerWidth: centerLiveW,
-                rightWidth: drawRightW,
+                leftWidth: CGFloat(columns.drawnSidebar),
+                centerWidth: centerW,
+                rightWidth: CGFloat(columns.drawnQueue),
                 totalSize: windowSize
             )
         }
         // Every width change counts, a window resize as much as a splitter drag. The sizes keep
         // the gap between their breakpoints (`WindowLayout`), so labels don't flicker.
         .onAppear {
-            windowLayout = .forWidths(sidebar: clampedLeft, workspace: centerLiveW, queue: clampedRight, previous: nil)
+            drawnColumns = columns
+            windowLayout = .forWidths(sidebar: columns.sidebar, workspace: columns.workspace, queue: columns.queue, previous: nil)
         }
-        .onChange(of: [clampedLeft, centerLiveW, clampedRight]) { _, widths in
-            let next = WindowLayout.forWidths(sidebar: widths[0], workspace: widths[1], queue: widths[2], previous: windowLayout)
-            guard next != windowLayout else { return }
+        .onChange(of: columns) { _, next in
             var tx = Transaction()
             tx.disablesAnimations = true
-            withTransaction(tx) { windowLayout = next }
+            withTransaction(tx) {
+                drawnColumns = next
+                let layout = WindowLayout.forWidths(sidebar: next.sidebar, workspace: next.workspace, queue: next.queue, previous: windowLayout)
+                if layout != windowLayout { windowLayout = layout }
+            }
         }
     }
 
-    private func leftColumnSplitter(totalW: CGFloat, clampedLeft: CGFloat, drawRightW: CGFloat, minCenterW: CGFloat) -> some View {
+    // MARK: - Splitters
+
+    /// Drags clamp only to the column's own range; `MainWindowColumns` keeps the workspace at
+    /// its minimum, and the drag's end settles on the width actually drawn.
+    private func leftColumnSplitter(drawnWidth: CGFloat) -> some View {
+        splitterHandle
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { val in
+                        if leftSidebarDragStartWidth == nil { leftSidebarDragStartWidth = drawnWidth }
+                        let startW = leftSidebarDragStartWidth ?? drawnWidth
+                        let range = MainWindowColumns.sidebarRange
+                        let newW = min(max(CGFloat(range.lowerBound), startW + val.translation.width), CGFloat(range.upperBound))
+                        var tx = Transaction(); tx.disablesAnimations = true
+                        withTransaction(tx) { leftColumnLiveWidth = newW }
+                    }
+                    .onEnded { _ in
+                        leftColumnLiveWidth = drawnWidth
+                        leftSidebarDragStartWidth = nil
+                    }
+            )
+    }
+
+    private func rightColumnSplitter(drawnWidth: CGFloat) -> some View {
+        splitterHandle
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { val in
+                        if rightSidebarDragStartWidth == nil { rightSidebarDragStartWidth = drawnWidth }
+                        let startW = rightSidebarDragStartWidth ?? drawnWidth
+                        let range = MainWindowColumns.queueRange
+                        let newW = min(max(CGFloat(range.lowerBound), startW - val.translation.width), CGFloat(range.upperBound))
+                        var tx = Transaction(); tx.disablesAnimations = true
+                        withTransaction(tx) { rightColumnLiveWidth = newW }
+                    }
+                    .onEnded { _ in
+                        rightColumnLiveWidth = drawnWidth
+                        rightSidebarDragStartWidth = nil
+                    }
+            )
+    }
+
+    private var splitterHandle: some View {
         ZStack {
             Rectangle().fill(Color.primary.opacity(0.10)).frame(width: 1)
             Capsule().fill(Color.secondary.opacity(0.45)).frame(width: 3, height: 28)
         }
-        .frame(width: 11)
+        .frame(width: CGFloat(MainWindowColumns.splitter))
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { val in
-                    if leftSidebarDragStartWidth == nil { leftSidebarDragStartWidth = clampedLeft }
-                    let startW = leftSidebarDragStartWidth ?? clampedLeft
-                    let maxL = max(182, min(340, totalW - drawRightW - minCenterW - 22))
-                    let newW = min(max(182, startW + val.translation.width), maxL)
-                    var tx = Transaction(); tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        leftColumnLiveWidth = newW
-                    }
-                }
-                .onEnded { _ in
-                    leftColumnLiveWidth = clampedLeft
-                    leftSidebarDragStartWidth = nil
-                }
-        )
     }
 
-    private func rightColumnSplitter(totalW: CGFloat, drawLeftW: CGFloat, clampedRight: CGFloat, minRightW: CGFloat, minCenterW: CGFloat) -> some View {
-        ZStack {
-            Rectangle().fill(Color.primary.opacity(0.10)).frame(width: 1)
-            Capsule().fill(Color.secondary.opacity(0.45)).frame(width: 3, height: 28)
+    // MARK: - Side Column Toggles
+
+    /// Whether the format sidebar is drawn now, including when it stepped aside for room.
+    var isSidebarShown: Bool { drawnColumns?.showsSidebar ?? !isLeftSidebarCollapsed }
+    /// Whether the destination queue is drawn now.
+    var isQueueShown: Bool { drawnColumns?.showsQueue ?? !isRightSidebarCollapsed }
+
+    /// The toolbar buttons and ⌃⌘S / ⌥⌘S: hide a column that is showing; show one that is
+    /// hidden, also one that stepped aside for room, which then makes the other step aside.
+    func toggleSideColumn(_ side: MainWindowColumns.Side) {
+        withAnimation(kroutonMotion(.spring(response: 0.32, dampingFraction: 0.78))) {
+            switch side {
+            case .sidebar:
+                if isSidebarShown {
+                    isLeftSidebarCollapsed = true
+                } else {
+                    isLeftSidebarCollapsed = false
+                    sideColumnKeptWhenCrowded = .sidebar
+                }
+            case .queue:
+                if isQueueShown {
+                    isRightSidebarCollapsed = true
+                } else {
+                    isRightSidebarCollapsed = false
+                    sideColumnKeptWhenCrowded = .queue
+                }
+            }
         }
-        .frame(width: 11)
-        .frame(maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { val in
-                    if rightSidebarDragStartWidth == nil { rightSidebarDragStartWidth = clampedRight }
-                    let startW = rightSidebarDragStartWidth ?? clampedRight
-                    let maxR = max(minRightW, min(440, totalW - drawLeftW - minCenterW - 22))
-                    let newW = min(max(minRightW, startW - val.translation.width), maxR)
-                    var tx = Transaction(); tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        rightColumnLiveWidth = newW
-                    }
-                }
-                .onEnded { _ in
-                    rightColumnLiveWidth = clampedRight
-                    rightSidebarDragStartWidth = nil
-                }
-        )
     }
 }
 

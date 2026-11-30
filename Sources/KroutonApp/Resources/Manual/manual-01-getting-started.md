@@ -28,6 +28,8 @@ The main window has three columns.
 - **Mastering deck** (middle). What goes on the disc: files, tracks or a disc image, plus the settings for that kind of disc and the capacity bar.
 - **Destination queue** (right). Where the result goes. A destination can be a burner on this Mac, a burner on a Krouton Server, a disc image file, an audio rip folder or a label print sheet. Hide it with ⌥⌘S.
 
+The mastering deck always keeps its full width. Narrow the window and the side columns shrink first; when there is no longer room for all three, one side column steps aside (the Format Chooser, unless you last showed it with ⌃⌘S) and comes back when the window is wide enough again. Its toolbar button stays highlighted while it is hidden.
+
 The five workspaces have their own shortcuts: ⌘1 Burn, ⌘2 Disc Image Depot, ⌘3 Copy, Rip & Rescue, ⌘4 Disc Label and ⌘5 Rip Audio CD.
 
 ## Projects

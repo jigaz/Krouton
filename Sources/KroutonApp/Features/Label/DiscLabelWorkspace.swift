@@ -65,6 +65,8 @@ struct DiscLabelWorkspaceView: View {
     var store: StateStore
     @State var activeTool: LabelTool = .background
     @State var newPresetName: String = ""
+    /// The workspace's width, measured; below 760 pt the inspector narrows to 236 pt.
+    @State var labelWorkspaceWidth: CGFloat = 1000
 
     init(store: StateStore) {
         self.store = store
@@ -132,7 +134,7 @@ struct DiscLabelWorkspaceView: View {
                         ZStack {
                             Color(red: 0.11, green: 0.12, blue: 0.14)
 
-                            let baseDim = min(max(240, min(geo.size.width - 48, geo.size.height - 48)), 420)
+                            let baseDim = min(max(160, min(geo.size.width - 48, geo.size.height - 48)), 420)
                             DiscLabelArtworkCanvas(
                                 preset: activePreset,
                                 isExportMode: false,
@@ -200,6 +202,10 @@ struct DiscLabelWorkspaceView: View {
                         }
                     }
 
+                    // A zoomed-in disc stays on its pasteboard instead of drawing over the rail
+                    // and the inspector.
+                    .clipped()
+
                     Divider()
                     bottomCanvasStatusBar(preset: activePreset)
                 }
@@ -212,10 +218,12 @@ struct DiscLabelWorkspaceView: View {
                     contextualInspectorPanel()
                         .padding(14)
                 }
-                .frame(width: 296)
+                .frame(width: labelWorkspaceWidth < 760 ? 236 : 296)
                 .background(Color.primary.opacity(0.03))
             }
         }
+        // A narrow workspace gives the inspector less, so the canvas keeps room for its bar.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWorkspaceWidth = $0 }
         // Auto Label's model loads while the editor is open and a title needs tidying, and goes
         // when the editor closes.
         .onAppear {
