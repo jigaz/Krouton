@@ -15,7 +15,7 @@ A **Disc Image File** card saves the same disc as a .cue sheet and a .bin file i
 
 ## Gaps between tracks
 
-Each track has a transition into the next:
+Each track has a transition into the next. Tick tracks and choose **Gapless (0s)**, **2s Pause** or **2.5s X-Fade** in the bar above the list; in Expert Mode each track also has its own **Pause** menu and a **Montage** button that opens the crossfade editor below. The transitions are:
 
 - **2 sec Standard Pause**, the normal gap on commercial CDs;
 - **1 sec Pause** or a custom pre-gap;
@@ -24,7 +24,7 @@ Each track has a transition into the next:
 
 ## Shaping a crossfade
 
-Choose **Crossfade** on a transition to open the **Track Montage Editor**. It shows the outgoing and incoming tracks over a 5-second window; **Zoom Out** widens it to 15 seconds.
+Choose **Crossfade** on a transition to open the **Track Montage Editor** (Expert Mode). It shows the outgoing and incoming tracks over a 5-second window; **Zoom Out** widens it to 15 seconds.
 
 Each fade is a curve. Hover near a quarter or three-quarter point of either curve and a faint diamond appears. Click to place a handle there, then drag it to change how that part of the fade rises or falls. Double-click a handle to remove it; **Reset** puts the curves back to the default. The **X-Fade** and **Tension** sliders set the length and overall shape.
 
@@ -48,13 +48,13 @@ Tracks without tags get their file name as a title. **Tidy Titles** (next to **W
 
 Nothing changes until you check the list. The review sheet shows each of your tracks with the title the photo proposes (you can correct it) and a tick box, and the album and artist the same way. Titles you typed yourself start unticked and are replaced only if you tick them; a track artist you typed is never replaced. **Use Titles** applies the ticked rows in one step, and **Edit › Undo** reverts it. With Apple Intelligence on (Settings › Labels & Printers), misread letters in the titles are corrected on your Mac first; a correction that changes more than a few letters, or a different number of titles, is ignored. A sharp photo taken straight on, in even light, reads best.
 
-**ISRC** codes identify recordings (ISO 3901). **Auto-ISRC…** numbers a run of tracks for you from a prefix. **UPC/EAN** is the disc's barcode number, 12 or 13 digits.
+**ISRC** codes identify recordings (ISO 3901). **Auto-ISRC…** numbers a run of tracks for you from a prefix. **UPC/EAN** is the disc's barcode number, 12 or 13 digits. These three, the CD-Text pack counter and the track lengths in minutes, seconds and frames (MM:SS:FF, 75 frames a second) show in Expert Mode; otherwise lengths are in minutes and seconds, and the editor warns only when the CD-Text is nearly full.
 
 Check the result with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U). It shows the track table with every index position and the CD-Text that will be written.
 
 ## MP3 CDs for the car
 
-**MP3 / FLAC Car Audio CD** puts your music on a data CD that car stereos can play. Before burning, Krouton converts every audio file (folders are opened in name order) to MP3 at the chosen **Profile**: 320 or 192 kbps constant bit rate, or about 115 kbps variable for the most music per disc. The files are numbered in play order (**Zero-Pad Prefixes**), listed in PLAYLIST.M3U, and tagged ID3v2.3 with an ID3v1 copy, which older stereos need. **Strip Cover Art & Lyrics**, **Joint Stereo** and the **19 kHz Low-Pass Filter** are encoder settings. Only the audio goes on the disc, so no .DS_Store or ._ files reach it.
+**MP3 / FLAC Car Audio CD** puts your music on a data CD that car stereos can play. Before burning, Krouton converts every audio file (folders are opened in name order) to MP3 at the chosen **Profile**: 320 or 192 kbps constant bit rate, or about 115 kbps variable for the most music per disc (outside Expert Mode these read **Best Quality**, **More Music** and **Most Music**). The files are numbered in play order (**Zero-Pad Prefixes**), listed in PLAYLIST.M3U, and tagged ID3v2.3 with an ID3v1 copy, which older stereos need. **Strip Cover Art & Lyrics**, **Joint Stereo** and the **19 kHz Low-Pass Filter** are encoder settings; the tag version, Joint Stereo and the low-pass filter are shown in Expert Mode. Only the audio goes on the disc, so no .DS_Store or ._ files reach it.
 
 Converting needs ffmpeg, which you install separately (Homebrew: brew install ffmpeg). Choose **Files As They Are** to burn the files unconverted, still numbered and listed.
 
@@ -71,4 +71,4 @@ Converting needs ffmpeg, which you install separately (Homebrew: brew install ff
 
 Tracks are saved in ~/Music/Krouton Rips, in a folder per album, named by the pattern in Settings › Ripping (01 - Artist - Title to start with; a / in the pattern makes folders), and tagged with the album, artist, track and the fields in **CD Info** (⌘I): composer, genre, year, disc number and compilation (Vorbis comments in FLAC, iTunes tags in ALAC, INFO chunks in WAV, text chunks in AIFF). The rip log records each track's CRC-32.
 
-When every track of the disc is ripped and **Check With AccurateRip** is on, Krouton looks the disc up in the AccurateRip database (only the disc's ID is sent) and compares each track. The track list then shows **AR ✓** with the number of other rips that came out identical, or **AR ✗** when the database has the track but your rip differs, which usually means a scratch. macOS doesn't correct a drive's read offset, so Krouton finds your drive's offset from the database and reports it in the log. Krouton checks AccurateRip v1 checksums; a disc whose only entries are v2 won't match yet. A track with read errors is reported as failed; Krouton doesn't yet re-read damaged sectors to repair it.
+When every track of the disc is ripped and **Check With AccurateRip** is on (in Settings › Ripping & Transcoding, or above the track list in Expert Mode), Krouton looks the disc up in the AccurateRip database (only the disc's ID is sent) and compares each track. The track list then shows (in Expert Mode) **AR ✓** with the number of other rips that came out identical, or (always) **AR ✗** when the database has the track but your rip differs, which usually means a scratch. macOS doesn't correct a drive's read offset, so Krouton finds your drive's offset from the database and reports it in the log. Krouton checks AccurateRip v1 checksums; a disc whose only entries are v2 won't match yet. A track with read errors is reported as failed; Krouton doesn't yet re-read damaged sectors to repair it.

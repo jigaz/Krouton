@@ -71,7 +71,7 @@ struct MainWorkspaceView: View {
             .onChange(of: store.selectedTaskID) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
             .onChange(of: store.selectedCategory) { _, _ in store.reconcileUniqueDriveAssignments(driveController: driveController) }
             .sheet(item: Bindable(driveController).completionReport) { report in
-                MasteringReportSheet(report: report, accent: store.activeAccent) {
+                MasteringReportSheet(report: report, accent: store.activeAccent, showsExpertDetail: store.showsExpertDetail) {
                     driveController.completionReport = nil
                 }
             }
@@ -117,16 +117,20 @@ struct MainWorkspaceView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(KroutonL10n.tr("KROUTON"))
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    Group {
-                        if driveController.availableDrives.isEmpty {
-                            Text("No optical drive connected • Save disc images or burn on a Krouton Server")
-                        } else {
-                            Text("\(driveController.availableDrives.count) Optical Drive(s) Online • \(driveController.hardwareStatusLog)")
+                    // The drive status line is expert detail: the destination cards say what a
+                    // normal user needs (no drive, which burner, its disc).
+                    if store.showsExpertDetail {
+                        Group {
+                            if driveController.availableDrives.isEmpty {
+                                Text("No optical drive connected • Save disc images or burn on a Krouton Server")
+                            } else {
+                                Text("\(driveController.availableDrives.count) Optical Drive(s) Online • \(driveController.hardwareStatusLog)")
+                            }
                         }
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.90) : Color.secondary)
+                        .lineLimit(1)
                     }
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.90) : Color.secondary)
-                    .lineLimit(1)
                 }
             }
 

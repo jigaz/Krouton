@@ -49,6 +49,27 @@ struct DepotWorkspaceView: View {
 
     /// The hero banner's badge, title and subtitle, already localized; a channel's own name and
     /// description come from the depot feed and are shown as they are.
+    // MARK: - Expert Mode Wording
+
+    /// Size, sector count and what to do next in Expert Mode; otherwise the size.
+    func stagedEntryDetail(_ entry: StagedFileEntry) -> Text {
+        let size = ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)
+        guard store.showsExpertDetail else { return Text(verbatim: size) }
+        return Text("\(size) (\(entry.sectorsLBA) LBA Sectors) — Ready for physical burn or hex sector inspection.")
+    }
+
+    /// The grid's caption: the channel, with a hint in Expert Mode.
+    func depotGridCaption(badge: String) -> Text {
+        guard store.showsExpertDetail else { return Text(verbatim: badge) }
+        return isCenterWorkspaceNarrow ? Text("CLICK ANY TITLE TO INSPECT") : Text("\(badge) • CLICK ANY CARD TO INSPECT")
+    }
+
+    /// How many titles; Expert Mode adds that each is checked by SHA-256.
+    var depotGridCount: Text {
+        guard store.showsExpertDetail else { return Text("\(filteredDepotItems.count) Titles") }
+        return isCenterWorkspaceNarrow ? Text("SHA-256 Verified") : Text("\(filteredDepotItems.count) Titles in Sub-Library  •  SHA-256 Verified")
+    }
+
     var depotChannelHeadline: (badge: String, title: String, subtitle: String) {
         let channelID: String? = switch store.selectedTaskID {
         case "depot-shelf": "shelf"
@@ -167,7 +188,7 @@ struct DepotWorkspaceView: View {
                                     .lineLimit(1)
                             }
                             if !isNarrowWorkspace {
-                                Text("\(ByteCountFormatter.string(fromByteCount: stagedEntry.byteSize, countStyle: .file)) (\(stagedEntry.sectorsLBA) LBA Sectors) — Ready for physical burn or hex sector inspection.")
+                                stagedEntryDetail(stagedEntry)
                                     .font(.system(size: 10))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -182,7 +203,7 @@ struct DepotWorkspaceView: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "waveform.path.ecg.rectangle.fill")
-                                Text(isNarrowWorkspace ? "Hex Map" : "Inspect Sector & Hex Map")
+                                Text(store.showsExpertDetail ? (isNarrowWorkspace ? "Hex Map" : "Inspect Sector & Hex Map") : "Open in Burn Image")
                                     .lineLimit(1)
                             }
                             .font(.system(size: 10, weight: .bold))
@@ -215,12 +236,12 @@ struct DepotWorkspaceView: View {
 
                 // Row 4: Sub-Library Grid Header
                 HStack(spacing: 6) {
-                    Text(isNarrowWorkspace ? "CLICK ANY TITLE TO INSPECT" : "\(heroMeta.badge) • CLICK ANY CARD TO INSPECT")
+                    depotGridCaption(badge: heroMeta.badge)
                         .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(isNarrowWorkspace ? "SHA-256 Verified" : "\(filteredDepotItems.count) Titles in Sub-Library  •  SHA-256 Verified")
+                    depotGridCount
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .foregroundStyle((store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : store.activeAccent))
                         .lineLimit(1)

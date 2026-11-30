@@ -126,7 +126,9 @@ struct RetroConsoleWorkspaceView: View {
 
     /// The convert button's title for a staged .bin (to .iso) or .iso (to .bin/.cue).
     private func conversionTitle(for entry: StagedFileEntry) -> String {
-        entry.url.pathExtension.lowercased() == "bin"
+        let isBin = entry.url.pathExtension.lowercased() == "bin"
+        guard store.showsExpertDetail else { return isBin ? KroutonL10n.tr("Convert to .ISO") : KroutonL10n.tr("Convert to .BIN/.CUE") }
+        return isBin
             ? KroutonL10n.tr("Convert .BIN -> .ISO (2,048 B/sec)")
             : KroutonL10n.tr("Convert .ISO -> .BIN/.CUE (2,352 B/sec)")
     }

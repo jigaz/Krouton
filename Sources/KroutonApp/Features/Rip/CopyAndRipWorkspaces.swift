@@ -164,7 +164,13 @@ struct CopyAndRipWorkspaceView: View {
                 tintColor: store.activeAccent, style: store.iconWidgetStyle, size: 28, symbolSize: 14
             )
             VStack(alignment: .leading, spacing: 1) {
-                Text(KroutonL10n.tr(isRescueTask ? "Rescue a Damaged Disc" : (isAudioRipTask ? "Audio CD Ripper & AccurateRip Archiver" : (isShrinkTask ? "Duplicate Disc & Fit-to-Disc Requantizer" : "Video Disc Extractor (MKV Remux)"))))
+                Group {
+                    if store.showsExpertDetail {
+                        Text(KroutonL10n.tr(isRescueTask ? "Rescue a Damaged Disc" : (isAudioRipTask ? "Audio CD Ripper & AccurateRip Archiver" : (isShrinkTask ? "Duplicate Disc & Fit-to-Disc Requantizer" : "Video Disc Extractor (MKV Remux)"))))
+                    } else {
+                        Text(KroutonL10n.tr(isRescueTask ? "Rescue a Damaged Disc" : (isAudioRipTask ? "Rip an Audio CD" : (isShrinkTask ? "Copy a Disc" : "Copy Videos from a Disc"))))
+                    }
+                }
                     .font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.8)
                 Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
@@ -177,7 +183,7 @@ struct CopyAndRipWorkspaceView: View {
             Button {
                 rescanOpticalDiscForCopyTask(isAudioRipTask: isAudioRipTask, fetchMetadata: true)
             } label: {
-                Label(isScanningTOC ? "Scanning..." : (compact ? "Scan TOC" : (isAudioRipTask ? "Scan TOC" : "Scan Disc")), systemImage: "arrow.clockwise.circle.fill")
+                Label(isScanningTOC ? "Scanning..." : (store.showsExpertDetail && (compact || isAudioRipTask) ? "Scan TOC" : "Scan Disc"), systemImage: "arrow.clockwise.circle.fill")
                     .font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 6)
                     .background(store.uiSecondaryAccent.opacity(0.18)).foregroundStyle(store.uiSecondaryAccent).clipShape(Capsule())
             }.buttonStyle(.plain).fixedSize()
@@ -268,7 +274,7 @@ struct CopyAndRipWorkspaceView: View {
                             )).labelsHidden().toggleStyle(.checkbox)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: item.name).font(.system(size: 12, weight: .semibold))
-                                Text("\(item.streamInfo) • \(item.sizeLabel)").font(.system(size: 10)).foregroundStyle(.secondary)
+                                Text(verbatim: store.showsExpertDetail ? "\(item.streamInfo) • \(item.sizeLabel)" : item.sizeLabel).font(.system(size: 10)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(verbatim: item.duration).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent)
@@ -288,7 +294,7 @@ struct CopyAndRipWorkspaceView: View {
             MasteringDeckCard(store: store) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 14) {
-                        Toggle(KroutonL10n.tr("Fit Dual-Layer DVD-9 (8.5 GB) onto Single-Layer DVD-5 (4.7 GB)"), isOn: Bindable(store).fitToDiscDVD9Shrink).toggleStyle(.checkbox).font(.caption.bold())
+                        Toggle(KroutonL10n.tr(store.showsExpertDetail ? "Fit Dual-Layer DVD-9 (8.5 GB) onto Single-Layer DVD-5 (4.7 GB)" : "Shrink to Fit a 4.7 GB DVD"), isOn: Bindable(store).fitToDiscDVD9Shrink).toggleStyle(.checkbox).font(.caption.bold())
                         Toggle(KroutonL10n.tr("Keep the DVD menus (off: the disc plays every title in order)"), isOn: Bindable(store).preserveMenusAndExtras).toggleStyle(.checkbox).font(.caption)
                         Spacer()
                     }
@@ -298,8 +304,13 @@ struct CopyAndRipWorkspaceView: View {
                         Button("Shrink Again at \(kbps) kbps") { startVideoOrDiscExtraction(isShrinkTask: true) }
                             .buttonStyle(.bordered).controlSize(.small).disabled(isRippingCD)
                     }
-                    Text(verbatim: String(format: KroutonL10n.tr("VideoKit Requantizer Ratio: %.1f%% • Output: %.2f GB • Requantize: %@"), plan.requantizationRatio * 100.0, Double(plan.estimatedOutputBytes) / 1_000_000_000.0, plan.requiresRequantization ? KroutonL10n.tr("ACTIVE") : KroutonL10n.tr("PASSTHROUGH")))
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent)
+                    if store.showsExpertDetail {
+                        Text(verbatim: String(format: KroutonL10n.tr("VideoKit Requantizer Ratio: %.1f%% • Output: %.2f GB • Requantize: %@"), plan.requantizationRatio * 100.0, Double(plan.estimatedOutputBytes) / 1_000_000_000.0, plan.requiresRequantization ? KroutonL10n.tr("ACTIVE") : KroutonL10n.tr("PASSTHROUGH")))
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent)
+                    } else {
+                        Text(verbatim: String(format: KroutonL10n.tr("About %.1f GB once copied"), Double(plan.estimatedOutputBytes) / 1_000_000_000.0))
+                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(store.activeAccent)
+                    }
                 }
             }
         }

@@ -17,7 +17,9 @@ extension CopyAndRipWorkspaceView {
                         .font(.system(size: 9.5, weight: .heavy, design: .monospaced)).foregroundStyle(.secondary)
                     Spacer(minLength: 4)
                 }
-                Text("Krouton copies everything that reads easily first, then goes back to the damaged areas one sector at a time. Sectors that never read are saved as zeros and listed in a map file beside the image (GNU ddrescue's format), so you can try again later, in another drive, or with ddrescue itself.")
+                Text(KroutonL10n.tr(store.showsExpertDetail
+                     ? "Krouton copies everything that reads easily first, then goes back to the damaged areas one sector at a time. Sectors that never read are saved as zeros and listed in a map file beside the image (GNU ddrescue's format), so you can try again later, in another drive, or with ddrescue itself."
+                     : "Krouton copies what reads easily first, then goes back to the damaged parts. Whatever never reads is left blank, and you can try again later or in another drive."))
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 8) {

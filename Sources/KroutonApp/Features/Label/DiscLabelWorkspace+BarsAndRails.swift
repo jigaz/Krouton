@@ -37,7 +37,13 @@ extension DiscLabelWorkspaceView {
                 Text("Optical Disc Label Designer")
                     .font(.headline.bold())
                     .lineLimit(1)
-                Text("\(preset.name) • Outer \(Int(preset.outerDiameterMM))mm / Hub \(Int(preset.innerDiameterMM))mm • Offset X:\(String(format: "%+.1f", preset.offsetXMM)) Y:\(String(format: "%+.1f", preset.offsetYMM))mm")
+                Group {
+                    if store.showsExpertDetail {
+                        Text("\(preset.name) • Outer \(Int(preset.outerDiameterMM))mm / Hub \(Int(preset.innerDiameterMM))mm • Offset X:\(String(format: "%+.1f", preset.offsetXMM)) Y:\(String(format: "%+.1f", preset.offsetYMM))mm")
+                    } else {
+                        Text(verbatim: preset.name)
+                    }
+                }
                     .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -78,7 +84,7 @@ extension DiscLabelWorkspaceView {
         Button {
             exportLabel(.pdf)
         } label: {
-            Label("Export 1:1 PDF", systemImage: "printer.fill")
+            Label(store.showsExpertDetail ? "Export 1:1 PDF" : "Export PDF", systemImage: "printer.fill")
                 .font(.caption.bold())
         }
         .buttonStyle(.bordered)
@@ -88,7 +94,13 @@ extension DiscLabelWorkspaceView {
         Button {
             exportLabel(.png)
         } label: {
-            Label("Export \(store.labelPrint.dotsPerInch)-DPI PNG", systemImage: "square.and.arrow.down.fill")
+            Group {
+                if store.showsExpertDetail {
+                    Label("Export \(store.labelPrint.dotsPerInch)-DPI PNG", systemImage: "square.and.arrow.down.fill")
+                } else {
+                    Label("Export PNG", systemImage: "square.and.arrow.down.fill")
+                }
+            }
                 .font(.caption.bold())
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
@@ -279,7 +291,7 @@ extension DiscLabelWorkspaceView {
                 .font(.caption2.bold())
                 .foregroundStyle(.green)
                 .lineLimit(1)
-        } else {
+        } else if store.showsExpertDetail {
             Text("\(store.labelTextElements.count) Text Layer(s) • Outer \(Int(preset.outerDiameterMM))mm / Hub \(Int(preset.innerDiameterMM))mm")
                 .font(.caption2.monospaced())
                 .foregroundStyle(.secondary)

@@ -142,6 +142,7 @@ enum StorageAndReset {
         store.poolDispatchMode = .autoAssign
         store.distinctDriveVoices = true
         store.trackpadHaptics = true
+        store.expertMode = false
         store.menuBarStatusMode = .whileWorking
         store.labelSuggestionsEnabled = true
         store.label.labelPresets = LabelDocument.defaultLabelPresets

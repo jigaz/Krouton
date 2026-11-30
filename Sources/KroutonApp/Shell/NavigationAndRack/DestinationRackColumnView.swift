@@ -117,10 +117,12 @@ struct DestinationRackColumnView: View {
                 .buttonStyle(.plain)
                 .disabled(burnSet.isBusy) // the drives belong to the running set
 
-                Text(verbatim: store.queueStatusSummaryText)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if !store.queueStatusSummaryText.isEmpty {
+                    Text(verbatim: store.queueStatusSummaryText)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
 
                 if offersMultiDiscSet || burnSet.phase != .idle {
                     Button {
@@ -170,7 +172,8 @@ struct KroutonQueueJobProgressView: View {
                 }
                 ProgressView(value: driveController.activeJobProgress, total: 1.0)
                     .tint(store.activeAccent)
-                if !driveController.activeJobDetail.isEmpty {
+                // The detail line (sectors, speeds, file names) is Expert Mode chatter.
+                if store.showsExpertDetail, !driveController.activeJobDetail.isEmpty {
                     Text(verbatim: driveController.activeJobDetail)
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.secondary)
@@ -231,7 +234,7 @@ struct ServerDriveSectionView: View {
                     .accessibilityLabel("Krouton Server")
                 }
                 Spacer(minLength: 4)
-                scopeButton
+                if store.showsExpertDetail { scopeButton }
             }
 
             if isConnectedToSelection, !spoolClient.remoteDrives.isEmpty {

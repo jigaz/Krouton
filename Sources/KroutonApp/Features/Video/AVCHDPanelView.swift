@@ -33,7 +33,9 @@ struct AVCHDPanelView: View {
                         .disabled(sources.isEmpty || !avchd.ffmpegInstalled)
                     }
                 }
-                Text("The videos play one after another as a single title, with a chapter at each video and every five minutes. Each is converted to 1080p or 720p H.264 with Dolby Digital sound, at up to 18 Mbit/s or less if needed to fit.")
+                Text(KroutonL10n.tr(store.showsExpertDetail
+                     ? "The videos play one after another as a single title, with a chapter at each video and every five minutes. Each is converted to 1080p or 720p H.264 with Dolby Digital sound, at up to 18 Mbit/s or less if needed to fit."
+                     : "The videos play one after another, with a chapter at each video and every five minutes."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if avchd.isRunning {
                     ProgressView(value: avchd.fraction)

@@ -11,12 +11,24 @@ import UniformTypeIdentifiers
 struct MasteringReportSheet: View {
     let report: BurnSessionReport
     let accent: Color
+    /// Expert Mode: firmware, sectors, speeds, the archival grade and the copy buttons.
+    var showsExpertDetail: Bool = true
     let onDismiss: () -> Void
+
+    /// What a normal user needs: the drive, the disc, how much was written and how long it took.
+    private var plainRows: [(String, String)] {
+        [
+            (KroutonL10n.tr("Drive"), report.driveModel),
+            (KroutonL10n.tr("Disc"), "\(report.mediaFormattedName) • \(report.volumeName)"),
+            (KroutonL10n.tr("Data Written"), ByteCountFormatter.string(fromByteCount: report.bytesWritten, countStyle: .file)),
+            (KroutonL10n.tr("Time Taken"), report.elapsedDurationText),
+        ]
+    }
 
     var body: some View {
         // The drive, media and speed texts come from the drive (DriveKit) and RescueKit and stay
         // as they are (open question #13); the labels and the sentences around them are translated.
-        let rows: [(String, String)] = [
+        let rows: [(String, String)] = !showsExpertDetail ? plainRows : [
             (KroutonL10n.tr("Optical Drive & Firmware"), String(format: KroutonL10n.tr("%@ (FW %@)"), report.driveModel, report.firmwareRevision)),
             (KroutonL10n.tr("Media Format & Volume"), "\(report.mediaFormattedName) • \(report.volumeName)"),
             (KroutonL10n.tr("Sectors & Data Written"), String(format: KroutonL10n.tr("%lld LBA (%@)"), Int64(report.sectorsWrittenLBA),
@@ -50,14 +62,7 @@ struct MasteringReportSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             HStack {
-                let cert = RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)
-                Button(KroutonL10n.tr("Copy Archival Certificate")) {
-                    OSDesktopBridge.copyTextToClipboard(cert.certificateText)
-                }
-                .disabled(cert.gradeBadge == "NOT MEASURED") // no error scan yet (open question 6)
-                Button(KroutonL10n.tr("Copy Telemetry Log")) {
-                    OSDesktopBridge.copyTextToClipboard("\(report.title)\n\(report.summary)\nSectors: \(report.sectorsWrittenLBA) LBA")
-                }
+                if showsExpertDetail { expertCopyButtons }
                 Spacer()
                 Button(KroutonL10n.tr("Done")) { onDismiss() }.buttonStyle(.borderedProminent).tint(accent).keyboardShortcut(.defaultAction)
             }
@@ -65,5 +70,19 @@ struct MasteringReportSheet: View {
         // At least 400 pt tall, and taller when a long summary or advice needs it, rather than
         // squeezing the rows.
         .padding(24).frame(width: 580).frame(minHeight: 400).background(Color.kroutonWindowSurface)
+    }
+
+    // MARK: - Expert Mode
+
+    @ViewBuilder
+    private var expertCopyButtons: some View {
+        let cert = RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)
+        Button(KroutonL10n.tr("Copy Archival Certificate")) {
+            OSDesktopBridge.copyTextToClipboard(cert.certificateText)
+        }
+        .disabled(cert.gradeBadge == "NOT MEASURED") // no error scan yet (open question 6)
+        Button(KroutonL10n.tr("Copy Telemetry Log")) {
+            OSDesktopBridge.copyTextToClipboard("\(report.title)\n\(report.summary)\nSectors: \(report.sectorsWrittenLBA) LBA")
+        }
     }
 }

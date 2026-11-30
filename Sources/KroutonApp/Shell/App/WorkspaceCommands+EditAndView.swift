@@ -146,6 +146,7 @@ extension WorkspaceCommands {
                 }
             }
             .keyboardShortcut("b", modifiers: [.command, .control])
+            .disabled(!wm.store.showsExpertDetail) // its popover hangs off an Expert Mode button
 
             Divider()
 

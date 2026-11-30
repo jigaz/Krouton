@@ -139,7 +139,8 @@ struct DestinationCardView: View {
 
             // The small Phase Scope: shown while the drive works or when pinned with the Scope
             // button, unless it is open in its own window.
-            if (item.kind == .physicalBurner || item.kind == .networkBurner),
+            // Expert Mode only: the progress bar under the queue is what a normal user follows.
+            if store.showsExpertDetail, (item.kind == .physicalBurner || item.kind == .networkBurner),
                let scopeTel = scopeTel,
                isInlineVisible {
                 MiniPhaseScopeView(telemetry: scopeTel, accent: store.uiSecondaryAccent) {
@@ -160,12 +161,14 @@ struct DestinationCardView: View {
             .keyboardShortcut("b", modifiers: .command)
             .disabled(driveController.isExecutingQueue)
             if item.kind == .physicalBurner || item.kind == .networkBurner {
-                Button(KroutonL10n.tr("Phase Scope Window")) {
-                    WindowRouter.shared.openFloatingPhaseScopeWindow(driveID: activeCardDriveID)
-                }.keyboardShortcut("p", modifiers: [.command, .option])
-                Button(KroutonL10n.tr("Reset Phase Scope")) {
-                    driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
-                }.keyboardShortcut("p", modifiers: [.command, .shift])
+                if store.showsExpertDetail {
+                    Button(KroutonL10n.tr("Phase Scope Window")) {
+                        WindowRouter.shared.openFloatingPhaseScopeWindow(driveID: activeCardDriveID)
+                    }.keyboardShortcut("p", modifiers: [.command, .option])
+                    Button(KroutonL10n.tr("Reset Phase Scope")) {
+                        driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
+                    }.keyboardShortcut("p", modifiers: [.command, .shift])
+                }
                 Button(KroutonL10n.tr("Eject Disc")) {
                     driveController.ejectDrive(id: activeCardDriveID)
                 }.keyboardShortcut("e", modifiers: .command)

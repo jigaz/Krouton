@@ -77,10 +77,12 @@ struct DepotItemCardView: View {
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(verbatim: item.bootStandard)
-                        .font(.system(size: 9, weight: isSelectedInHero ? .semibold : .regular, design: .monospaced))
-                        .foregroundStyle(bootStdColor)
-                        .lineLimit(1)
+                    if store.showsExpertDetail {
+                        Text(verbatim: item.bootStandard)
+                            .font(.system(size: 9, weight: isSelectedInHero ? .semibold : .regular, design: .monospaced))
+                            .foregroundStyle(bootStdColor)
+                            .lineLimit(1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -162,11 +164,13 @@ struct DepotItemCardView: View {
             }
             .keyboardShortcut("2", modifiers: .command)
 
-            Button(KroutonL10n.tr("Stage Image & Open Sector Hex Inspector")) {
-                store.selectedDepotHeroItemID = item.id
-                store.downloadAndStageDepotItem(id: item.id, jumpToInspector: true)
+            if store.showsExpertDetail {
+                Button(KroutonL10n.tr("Stage Image & Open Sector Hex Inspector")) {
+                    store.selectedDepotHeroItemID = item.id
+                    store.downloadAndStageDepotItem(id: item.id, jumpToInspector: true)
+                }
+                .keyboardShortcut("6", modifiers: [.command, .control])
             }
-            .keyboardShortcut("6", modifiers: [.command, .control])
 
             Divider()
 

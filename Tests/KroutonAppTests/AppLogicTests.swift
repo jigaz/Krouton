@@ -66,7 +66,7 @@ final class CloudSettingsTests: XCTestCase {
                     .lastCategory, .lastTaskID, .rememberLastTask, .projectsInICloudDrive, .burnSetMedium] {
             XCTAssertFalse(synced.contains(key), key.rawValue)
         }
-        for key in [DefaultsKey.selectedAccentIndex, .appearanceMode, .notificationEvents, .menuBarStatus] {
+        for key in [DefaultsKey.selectedAccentIndex, .appearanceMode, .notificationEvents, .menuBarStatus, .expertMode] {
             XCTAssertTrue(synced.contains(key), key.rawValue)
         }
     }

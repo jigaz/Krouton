@@ -5,6 +5,10 @@ import SwiftUI
 // MARK: - Destination Card Physical Burner Drive, Speed & Batch Sections
 
 extension DestinationCardView {
+    /// Simulate is an Expert Mode control, but a card left simulating shows it anyway, so a
+    /// burn never quietly writes nothing.
+    var showsSimulate: Bool { store.showsExpertDetail || item.simulationMode }
+
     @ViewBuilder
     var physicalBurnerDriveAndSpeedSection: some View {
         let cardID = item.id
@@ -39,10 +43,12 @@ extension DestinationCardView {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                             Text(KroutonL10n.tr("No Optical Drive Connected")).font(.system(size: 11, weight: .semibold))
                         }
-                        Text("Switch this card to a Disc Image File or a Krouton Server.")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if store.showsExpertDetail {
+                            Text("Switch this card to a Disc Image File or a Krouton Server.")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 } else {
                     Menu {
@@ -123,8 +129,10 @@ extension DestinationCardView {
                     HStack(spacing: 4) {
                         speedPickerMenu(cardID: cardID, offeredSpeeds: offeredSpeeds, activeSpeed: activeSpeed).fixedSize()
                         Spacer(minLength: 2)
-                        simCheckboxToggle(cardID: cardID, label: isRightQueueCompact ? KroutonL10n.tr("Sim") : KroutonL10n.tr("Simulate")).fixedSize()
-                        Spacer(minLength: 2)
+                        if showsSimulate {
+                            simCheckboxToggle(cardID: cardID, label: isRightQueueCompact ? KroutonL10n.tr("Sim") : KroutonL10n.tr("Simulate")).fixedSize()
+                            Spacer(minLength: 2)
+                        }
                         verifyCheckboxToggle(cardID: cardID).fixedSize()
                         Spacer(minLength: 2)
                         copiesStepperView().fixedSize()
@@ -136,7 +144,7 @@ extension DestinationCardView {
                             copiesStepperView()
                         }
                         HStack(spacing: 10) {
-                            simCheckboxToggle(cardID: cardID, label: KroutonL10n.tr("Sim"))
+                            if showsSimulate { simCheckboxToggle(cardID: cardID, label: KroutonL10n.tr("Sim")) }
                             verifyCheckboxToggle(cardID: cardID)
                             Spacer(minLength: 0)
                         }

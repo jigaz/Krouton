@@ -163,7 +163,10 @@ extension StateStore {
         case .label: return "printer.fill"
         }
     }
+    /// The line under the main button. Outside Expert Mode it says only what isn't shown
+    /// elsewhere (the capacity bar already gives the size), and is empty when there's nothing to say.
     var queueStatusSummaryText: String {
+        guard showsExpertDetail else { return plainQueueStatusText }
         let staged = ByteCountFormatter.string(fromByteCount: totalStagedBytes, countStyle: .file)
         switch selectedCategory {
         case .burn:
@@ -188,6 +191,18 @@ extension StateStore {
             }
         case .label:
             return KroutonL10n.tr("Canvas Ready • 300-DPI Polar Vector Disc Label")
+        }
+    }
+    private var plainQueueStatusText: String {
+        switch selectedCategory {
+        case .depot:
+            let item = self.depotItems.first(where: { $0.id == self.selectedDepotHeroItemID }) ?? self.depotItems.first
+            return item?.title ?? KroutonL10n.tr("No disc images listed")
+        case .copy where selectedCopyTaskID == .ripAudioCD:
+            guard let cd = mountedAudioCD else { return KroutonL10n.tr("Insert an audio CD") }
+            return String(format: KroutonL10n.tr("%lld Tracks"), Int64(cd.tracks.count))
+        default:
+            return ""
         }
     }
     /// Maps any (category, taskID) pair to its logical Destination Domain bucket

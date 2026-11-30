@@ -110,6 +110,14 @@ final class StateStore {
             if !isHydratingPreferences { Defaults.set(trackpadHaptics, for: .trackpadHaptics) }
         }
     }
+    /// Settings › General › Expert Mode. Off, the workspaces show what's needed to make a disc;
+    /// on, they also show the technical detail and the expert-only controls (`dev-notes/expert-mode.md`).
+    var expertMode: Bool = false {
+        didSet { if !isHydratingPreferences { Defaults.set(expertMode, for: .expertMode) } }
+    }
+    /// What the views check: Expert Mode, or a guided tour running (the tours show the expert
+    /// tools, such as crossfades, the Phase Scope and the sector map).
+    var showsExpertDetail: Bool { expertMode || TutorialController.shared.isRunning }
     /// Auto-Label tidies raw titles with the on-device model (Settings › Labels & Printers).
     var labelSuggestionsEnabled: Bool = true {
         didSet { if !isHydratingPreferences { Defaults.set(labelSuggestionsEnabled, for: .labelSuggestions) } }
@@ -232,6 +240,7 @@ final class StateStore {
         notificationMatrix = Defaults.notificationEvents(defaults: Self.defaultNotificationMatrix)
         distinctDriveVoices = Defaults.bool(for: .distinctDriveVoices, default: true)
         trackpadHaptics = Defaults.bool(for: .trackpadHaptics, default: true)
+        expertMode = Defaults.bool(for: .expertMode)
         labelSuggestionsEnabled = Defaults.bool(for: .labelSuggestions, default: true)
         label.labelPresets = LabelDocument.savedLabelPresets()
         label.selectedLabelPresetIndex = min(label.selectedLabelPresetIndex, max(0, label.labelPresets.count - 1))
