@@ -209,7 +209,7 @@ extension CopyAndRipWorkspaceView {
             }
             Button(KroutonL10n.tr("Play Track in Default Player")) {
                 if let src = mountedCDSnapshot?.tracks.first(where: { $0.trackNumber == item.num })?.sourceAIFFURL {
-                    OSDesktopBridge.revealInFinder(url: src)
+                    OSDesktopBridge.openInDefaultApp(url: src)
                 }
             }
             Divider()
