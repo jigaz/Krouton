@@ -196,7 +196,7 @@ extension StateStore {
     private var plainQueueStatusText: String {
         switch selectedCategory {
         case .depot:
-            let item = depotItems.first(where: { $0.id == selectedDepotHeroItemID }) ?? depotItems.first
+            let item = self.depotItems.first(where: { $0.id == self.selectedDepotHeroItemID }) ?? self.depotItems.first
             return item?.title ?? KroutonL10n.tr("No disc images listed")
         case .copy where selectedCopyTaskID == .ripAudioCD:
             guard let cd = mountedAudioCD else { return KroutonL10n.tr("Insert an audio CD") }
