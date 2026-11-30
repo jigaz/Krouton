@@ -15,8 +15,9 @@ the choices can be reviewed. Expert Mode shows all of it as it was.
   crossfades, encoder switches, AccurateRip) keep applying. One exception to hiding: a burner
   card set to **Simulate** shows the switch in both modes, so a burn never silently writes
   nothing.
-- Menu commands stay in both modes. **View › Inspect Video Bitrate Budget** is disabled outside
-  Expert Mode, because its popover hangs off the hidden **Bitrate & Fit** button.
+- Menu commands stay in both modes. **View › Inspect Video Bitrate Budget** and **View ›
+  Inspect Compiled Red Book CUE Sheet** are disabled outside Expert Mode, because their
+  popovers hang off the hidden **Bitrate & Fit** and **.CUE** buttons.
 
 ## Window and destination queue
 
@@ -42,7 +43,7 @@ the choices can be reviewed. Expert Mode shows all of it as it was.
 |---|---|
 | Deck title "RED BOOK AUDIO CD & CD-TEXT MASTERING DECK (44.1 kHz / 16-BIT PCM)" | "AUDIO CD" (the format's short name) |
 | "ISO-8859-1 • ≤60 chars/field • 10/255 Packs" | Hidden; above 240 packs, "Too many titles for CD-Text: shorten some" |
-| **.CUE (n Packs)** button | **Cue Sheet** |
+| **.CUE (n Packs)** button | Hidden; View › Inspect Compiled Red Book CUE Sheet (⌃⌘U) is disabled |
 | Album / artist placeholders "(≤60 Latin-1 chars)" | "Album Title", "Album Artist" |
 | **UPC/EAN** field (album and each extra disc) | Hidden |
 | Columns: **Pause**, **ISRC (ISO 3901)**, **Montage** and their cells | Hidden (gaps and crossfades are still set from the selection bar) |
@@ -53,7 +54,7 @@ the choices can be reviewed. Expert Mode shows all of it as it was.
 | Selection bar: **Auto-ISRC…**, **Clear Sub-Indexes** | Hidden; transitions, Use Album Artist, Move, Remove stay |
 | Extra-disc header: MM:SS:FF, **PROVISIONAL** badge | m:ss; badge hidden |
 | Empty list: format list and "off-main-actor analysis" subtitle | "Drop Audio Tracks or Album Folders" |
-| Right-click "Inspect Compiled Red Book CUE Sheet" | "Show Cue Sheet" |
+| Right-click "Inspect Compiled Red Book CUE Sheet" | Hidden |
 
 Kept in both: Sync to Label, Write CD-TEXT, Tidy Titles, Read Track List from Photo, the Data
 Session panel of CD-Extra.
@@ -157,7 +158,8 @@ The inspectors (disc size, print setup, background, planet, shapes) are design t
    the plain interface from the selection bar (tick tracks › Gapless / 2s Pause / 2.5s X-Fade).
    Should a plain crossfade editor stay visible instead?
 2. **Write CD-TEXT**, the speed menu and **Customize Finder Layout** stay in the plain interface.
-3. The **Cue Sheet** button stays in both modes (renamed) because View › Inspect Compiled Red
-   Book CUE Sheet opens its popover; it could move to Expert Mode if the menu item did too.
+3. Decided 2026-11-29: the cue sheet is Expert Mode. The **.CUE** button and the track row's
+   right-click item are hidden, and View › Inspect Compiled Red Book CUE Sheet (⌃⌘U) is
+   disabled outside Expert Mode (its popover hangs off the button); a guided tour still opens it.
 4. Guided tours show the Expert Mode controls while they run. The alternative is tours that
    skip steps about hidden controls.

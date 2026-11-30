@@ -6,7 +6,7 @@
 2. Drag in audio files. WAV, AIFF, FLAC, ALAC, MP3 and AAC all work; Krouton converts each to CD audio (44.1 kHz, 16-bit stereo).
 3. Drag tracks to reorder them, or tick some and press ⌥⌘↑ or ⌥⌘↓ (the arrows in the bar above the list) to move them together. The capacity bar counts minutes: 74 on a 650 MB blank, 80 on a 700 MB blank.
 4. Fill in the disc's title and artist. These become CD-Text, which many car stereos and CD players show.
-5. Check it with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U).
+5. In Expert Mode, check it with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U).
 6. Insert a blank CD-R and press **Burn** on a burner card.
 
 Krouton renders the disc exactly as the editor plays it, pauses and crossfades included, and writes it in one pass (session-at-once) with the ISRCs, the UPC/EAN as the disc's catalog number, and CD-Text. Audio discs aren't read back afterwards, because drives can't read audio sectors at an exact position; play the disc to check it. A project longer than one CD has to be split into projects first.
@@ -50,7 +50,7 @@ Nothing changes until you check the list. The review sheet shows each of your tr
 
 **ISRC** codes identify recordings (ISO 3901). **Auto-ISRC…** numbers a run of tracks for you from a prefix. **UPC/EAN** is the disc's barcode number, 12 or 13 digits. These three, the CD-Text pack counter and the track lengths in minutes, seconds and frames (MM:SS:FF, 75 frames a second) show in Expert Mode; otherwise lengths are in minutes and seconds, and the editor warns only when the CD-Text is nearly full.
 
-Check the result with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U). It shows the track table with every index position and the CD-Text that will be written.
+In Expert Mode, check the result with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U) or the **.CUE** button above the track list; outside Expert Mode both are unavailable. It shows the track table with every index position and the CD-Text that will be written.
 
 ## MP3 CDs for the car
 

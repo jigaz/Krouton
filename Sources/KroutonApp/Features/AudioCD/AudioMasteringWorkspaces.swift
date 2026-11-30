@@ -162,22 +162,21 @@ struct RedBookAudioWorkspaceView: View {
                         Label("Sync to Label", systemImage: "opticaldisc").font(.system(size: 10, weight: .bold))
                     }.buttonStyle(.bordered).controlSize(.small)
 
-                    Button {
-                        showAudioCuePopover.toggle()
-                    } label: {
-                        if store.showsExpertDetail {
+                    // The cue sheet is Expert Mode, like View › Inspect Compiled Red Book CUE Sheet
+                    // (⌃⌘U), which opens this button's popover; a guided tour shows it too.
+                    if store.showsExpertDetail {
+                        Button {
+                            showAudioCuePopover.toggle()
+                        } label: {
                             Label(".CUE (\(packs) Packs)", systemImage: "doc.text.magnifyingglass")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        } else {
-                            Label("Cue Sheet", systemImage: "doc.text.magnifyingglass")
-                                .font(.system(size: 10, weight: .bold))
                         }
+                        .buttonStyle(.bordered).controlSize(.small)
+                        .popover(isPresented: $showAudioCuePopover, arrowEdge: .bottom) {
+                            AudioCuePopoverView(store: store)
+                        }
+                        .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectAudioCue)) { _ in showAudioCuePopover = true }
                     }
-                    .buttonStyle(.bordered).controlSize(.small)
-                    .popover(isPresented: $showAudioCuePopover, arrowEdge: .bottom) {
-                        AudioCuePopoverView(store: store)
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: .kroutonMenuInspectAudioCue)) { _ in showAudioCuePopover = true }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {

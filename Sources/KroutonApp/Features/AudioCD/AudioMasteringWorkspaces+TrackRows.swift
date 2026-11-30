@@ -257,7 +257,10 @@ extension RedBookAudioWorkspaceView {
             Button(isSelected ? "Uncheck Track" : "Check Track") {
                 if isSelected { selectedTrackIDs.remove(track.id) } else { selectedTrackIDs.insert(track.id) }
             }
-            Button(KroutonL10n.tr(store.showsExpertDetail ? "Inspect Compiled Red Book CUE Sheet" : "Show Cue Sheet")) { NotificationCenter.default.post(name: .kroutonMenuInspectAudioCue, object: nil) }.keyboardShortcut("u", modifiers: [.command, .control])
+            // Opens the deck header's cue sheet popover, which is Expert Mode.
+            if store.showsExpertDetail {
+                Button(KroutonL10n.tr("Inspect Compiled Red Book CUE Sheet")) { NotificationCenter.default.post(name: .kroutonMenuInspectAudioCue, object: nil) }.keyboardShortcut("u", modifiers: [.command, .control])
+            }
             Button(role: .destructive) {
                 selectedTrackIDs.remove(track.id)
                 controller.remove(track.id)

@@ -135,6 +135,7 @@ extension WorkspaceCommands {
                 }
             }
             .keyboardShortcut("u", modifiers: [.command, .control])
+            .disabled(!wm.store.showsExpertDetail) // its popover hangs off an Expert Mode button
 
             Button(KroutonL10n.tr("Inspect Video Bitrate Budget")) {
                 if wm.store.selectedCategory != .burn || wm.store.activeFormatSpec().workspaceKind != .videoAuthoring {
