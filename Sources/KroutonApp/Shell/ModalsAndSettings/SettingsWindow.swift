@@ -99,13 +99,9 @@ struct SettingsWindowView: View {
     @State var burnServerAddressDraft: String = ""
     @State var searchText: String = ""
 
-    @State var formatFilter: WorkflowFilterGroup = .all
-    @State var formatSortOrder: [KeyPathComparator<OpticalWorkflowSpec>] = [
-        .init(\.technicalName, order: .forward)
-    ]
-    // periphery:ignore - the Format Chooser table's selection binding.
-    @State var selectedFormatIDs: Set<OpticalWorkflowSpec.ID> = []
-    @AppStorage("KroutonFormatTableColumnCustomization") var columnCustomization: TableColumnCustomization<OpticalWorkflowSpec>
+    // The Format Chooser pane's filter, sort and selected rows are in `store.formatChooser`, saved
+    // as they change; the table saves its column order and widths itself.
+    @AppStorage(DefaultsKey.formatChooserColumns.rawValue) var columnCustomization: TableColumnCustomization<OpticalWorkflowSpec>
 
     @State var newPresetName: String = "Custom Disc Tray Preset"
     @State var newOuterMM: Double = 120.0
@@ -117,6 +113,9 @@ struct SettingsWindowView: View {
         self.store = store
         self.driveController = driveController
     }
+
+    /// The smallest size of the Settings window.
+    static let minimumSize = CGSize(width: 720, height: 480)
 
     var trimmedSearchQuery: String {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -210,7 +209,7 @@ struct SettingsWindowView: View {
                     .padding(.top, 4)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 210, ideal: 225, max: 250)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 250)
             .onChange(of: trimmedSearchQuery) { _, newQuery in
                 guard !newQuery.isEmpty else { return }
                 let matches = matchingCategories
@@ -224,7 +223,9 @@ struct SettingsWindowView: View {
                 .background(store.enableSecondaryAccentUITints ? store.activeAccent.opacity(0.11) : Color.clear)
                 .background(Color.kroutonWindowSurface)
         }
-        .frame(minWidth: 980, idealWidth: 1120, minHeight: 600, idealHeight: 720)
+        // The smallest the window goes: the panes reflow down to this (`SettingsRow`,
+        // `WrappingLayout`), and the Format Chooser table scrolls sideways.
+        .frame(minWidth: SettingsWindowView.minimumSize.width, minHeight: SettingsWindowView.minimumSize.height)
         .preferredColorScheme(store.resolvedColorScheme)
         .tint(store.activeAccent)
     }
@@ -251,15 +252,18 @@ struct SettingsWindowView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if isSearchingSettings {
-                        HStack(spacing: 8) {
-                            Image(systemName: "sparkle.magnifyingglass")
-                                .foregroundStyle(store.activeAccent)
-                            Text("Search Results for '\(trimmedSearchQuery)' (\(matchingCategories.count) Categor\(matchingCategories.count == 1 ? "y" : "ies"))")
-                                .font(.headline)
-                            Spacer()
-                            ForEach(matchingCategories) { cat in
-                                pillToggleButton(verbatim: cat.title, sfSymbol: cat.sfSymbol, isSelected: store.selectedSettingsPane == cat) {
-                                    store.selectedSettingsPane = cat
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "sparkle.magnifyingglass")
+                                    .foregroundStyle(store.activeAccent)
+                                Text("Search Results for '\(trimmedSearchQuery)' (\(matchingCategories.count) Categor\(matchingCategories.count == 1 ? "y" : "ies"))")
+                                    .font(.headline)
+                            }
+                            WrappingLayout {
+                                ForEach(matchingCategories) { cat in
+                                    pillToggleButton(verbatim: cat.title, sfSymbol: cat.sfSymbol, isSelected: store.selectedSettingsPane == cat) {
+                                        store.selectedSettingsPane = cat
+                                    }
                                 }
                             }
                         }

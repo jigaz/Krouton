@@ -206,7 +206,7 @@ extension CopyAndRipWorkspaceView {
         .contextMenu {
             Button("Start / Convert Track \(String(format: "%02d", item.num))") {
                 startHardwareAudioCDExtraction(onlyTrackNumber: item.num)
-            }.keyboardShortcut("r", modifiers: [.command, .shift])
+            }
             Button(KroutonL10n.tr("Play Track in Default Player")) {
                 if let src = mountedCDSnapshot?.tracks.first(where: { $0.trackNumber == item.num })?.sourceAIFFURL {
                     OSDesktopBridge.revealInFinder(url: src)
@@ -220,7 +220,7 @@ extension CopyAndRipWorkspaceView {
                 if let src = mountedCDSnapshot?.tracks.first(where: { $0.trackNumber == item.num })?.sourceAIFFURL {
                     OSDesktopBridge.revealInFinder(url: src)
                 }
-            }.keyboardShortcut("f", modifiers: [.command, .shift])
+            }
             Divider()
             Button(audioRipSelectedTracks.contains(item.num) ? "Uncheck Selection" : "Check Selection") {
                 if audioRipSelectedTracks.contains(item.num) { audioRipSelectedTracks.remove(item.num) }

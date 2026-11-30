@@ -33,6 +33,8 @@ final class StateStore {
     let avchd = AVCHDController()
     /// Each burner card's prepared disc, kept between its Auto-Load copies.
     let preparedBurnCache = PreparedBurnCache()
+    /// Settings › Format Chooser's filter, sort and selected rows.
+    let formatChooser = FormatChooserPreferences()
 
     static weak var shared: StateStore?
     var isHydratingPreferences: Bool = false
@@ -94,7 +96,14 @@ final class StateStore {
     var targetDiscMediumByTask: [String: SpanningDiscMedium] = [:]
     var dataDiscVolumeOverrides: [Int: String] = [:]
     var finderLayoutBlueprint = FinderLayoutBlueprint()
-    var discFormats: [OpticalWorkflowSpec] = OpticalWorkflowCatalog.defaultFormats
+    /// The format catalog. Which formats are shown in the Format Chooser is saved at every change
+    /// (`FormatChooserStorage.swift`), so it is the same after a relaunch.
+    var discFormats: [OpticalWorkflowSpec] = OpticalWorkflowCatalog.defaultFormats {
+        didSet {
+            guard !isHydratingPreferences, discFormats.map(\.showInTaskChooser) != oldValue.map(\.showInTaskChooser) else { return }
+            Defaults.saveFormatVisibility(discFormats, defaults: OpticalWorkflowCatalog.defaultFormats)
+        }
+    }
 
     var notificationMatrix: [NotificationEventSetting] = StateStore.defaultNotificationMatrix {
         didSet { if !isHydratingPreferences { Defaults.saveNotificationEvents(notificationMatrix) } }
@@ -244,6 +253,8 @@ final class StateStore {
         labelSuggestionsEnabled = Defaults.bool(for: .labelSuggestions, default: true)
         label.labelPresets = LabelDocument.savedLabelPresets()
         label.selectedLabelPresetIndex = min(label.selectedLabelPresetIndex, max(0, label.labelPresets.count - 1))
+        discFormats = Defaults.formatVisibility(applyingTo: OpticalWorkflowCatalog.defaultFormats)
+        formatChooser.load(knownIDs: Set(discFormats.map(\.id)))
         menuBarStatusMode = Defaults.string(for: .menuBarStatus).flatMap(LiveStatus.MenuBarMode.init(rawValue:)) ?? .whileWorking
         if let rawTpl = Defaults.string(for: .labelTemplate),
            let tpl = LabelTemplate(rawValue: rawTpl) {

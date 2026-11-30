@@ -158,7 +158,6 @@ struct DestinationCardView: View {
             Button(KroutonL10n.tr("Run This Card Only")) {
                 store.executeSingleDestination(item, driveController: driveController, primarySelectedDrive: primarySelectedDrive)
             }
-            .keyboardShortcut("b", modifiers: .command)
             .disabled(driveController.isExecutingQueue)
             if item.kind == .physicalBurner || item.kind == .networkBurner {
                 if store.showsExpertDetail {
@@ -167,7 +166,7 @@ struct DestinationCardView: View {
                     }.keyboardShortcut("p", modifiers: [.command, .option])
                     Button(KroutonL10n.tr("Reset Phase Scope")) {
                         driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
-                    }.keyboardShortcut("p", modifiers: [.command, .shift])
+                    }
                 }
                 Button(KroutonL10n.tr("Eject Disc")) {
                     driveController.ejectDrive(id: activeCardDriveID)

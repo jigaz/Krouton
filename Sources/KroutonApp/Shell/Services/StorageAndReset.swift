@@ -136,6 +136,7 @@ enum StorageAndReset {
         store.label.selectedLabelTemplate = .synthGrid
         store.notificationMatrix = StateStore.defaultNotificationMatrix
         store.discFormats = OpticalWorkflowCatalog.defaultFormats
+        store.formatChooser.load(knownIDs: Set(store.discFormats.map(\.id)))
         store.preserveMenusAndExtras = true
         store.fitToDiscDVD9Shrink = true
         store.mdiscParityPercent = 10

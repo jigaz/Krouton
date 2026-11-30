@@ -241,7 +241,7 @@ struct DataAndArchivalWorkspaceView: View {
                                                 }
                                                 Divider()
                                             }
-                                            Button(KroutonL10n.tr("Reveal in Finder")) { OSDesktopBridge.revealURLsInFinder([entry.url]) }.keyboardShortcut("f", modifiers: [.command, .shift])
+                                            Button(KroutonL10n.tr("Reveal in Finder")) { OSDesktopBridge.revealURLsInFinder([entry.url]) }
                                             if store.showsExpertDetail {
                                                 Button(KroutonL10n.tr("Inspect Hybrid ISO/UDF LBA Layout")) { showHybridLBAMapPopover = true }.keyboardShortcut("l", modifiers: [.command, .control])
                                             }

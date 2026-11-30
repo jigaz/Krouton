@@ -30,7 +30,7 @@ Each fade is a curve. Hover near a quarter or three-quarter point of either curv
 
 Press **Preview** to hear the transition. Changes are audible as you drag.
 
-The editor can float in its own window: **Window › Track Montage Editor** (⌥⌘M). Clicking the small waveform left in the track list brings that window to the front.
+The editor can float in its own window: **Window › Track Montage Editor** (⇧⌘M). Clicking the small waveform left in the track list brings that window to the front.
 
 The montage header shows the tempo of both tracks and the difference between them, which helps match beat-driven music.
 
