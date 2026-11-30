@@ -28,7 +28,7 @@ enum DefaultsKey: String, CaseIterable, Sendable {
     case labelSuggestions = "krouton.pref.labelSuggestions"
     case labelPresets = "krouton.pref.labelPresets"
     /// Settings › Format Chooser: the formats shown or hidden in the Format Chooser column,
-    /// as the differences from the catalog's defaults (`PreferenceStorage+FormatChooser.swift`).
+    /// as the differences from the catalog's defaults (`FormatChooserStorage.swift`).
     case formatChooserVisibility = "krouton.pref.formatChooserVisibility"
     /// The pane's filter, its sort (column and direction) and its selected rows. This Mac's own.
     case formatChooserFilter = "krouton.pref.formatChooserFilter"

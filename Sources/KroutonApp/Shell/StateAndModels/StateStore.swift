@@ -97,7 +97,7 @@ final class StateStore {
     var dataDiscVolumeOverrides: [Int: String] = [:]
     var finderLayoutBlueprint = FinderLayoutBlueprint()
     /// The format catalog. Which formats are shown in the Format Chooser is saved at every change
-    /// (`PreferenceStorage+FormatChooser.swift`), so it is the same after a relaunch.
+    /// (`FormatChooserStorage.swift`), so it is the same after a relaunch.
     var discFormats: [OpticalWorkflowSpec] = OpticalWorkflowCatalog.defaultFormats {
         didSet {
             guard !isHydratingPreferences, discFormats.map(\.showInTaskChooser) != oldValue.map(\.showInTaskChooser) else { return }

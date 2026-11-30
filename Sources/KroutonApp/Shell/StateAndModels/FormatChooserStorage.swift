@@ -11,6 +11,8 @@ struct FormatVisibilityOverrides: Codable, Equatable, Sendable {
     /// Formats the catalog shows that the owner chose to hide.
     var hidden: [String] = []
 
+    init() {}
+
     /// What differs between `formats` (as the owner left them) and the catalog's `defaults`.
     init(formats: [OpticalWorkflowSpec], defaults: [OpticalWorkflowSpec]) {
         let defaultByID = Dictionary(defaults.map { ($0.id, $0.showInTaskChooser) }, uniquingKeysWith: { first, _ in first })
