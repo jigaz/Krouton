@@ -13,7 +13,7 @@ extension SettingsWindowView {
                 switch store.formatChooser.filter {
                 case .all: return true
                 case .enabled: return fmt.showInTaskChooser
-                default: return fmt.filterGroup == formatFilter
+                default: return fmt.filterGroup == store.formatChooser.filter
                 }
             }()
             guard groupMatch else { return false }
