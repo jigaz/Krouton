@@ -16,31 +16,12 @@ extension StateStore {
         guard selectedCategory == .burn else { return [] }
         let spec = activeFormatSpec()
         if spec.filterGroup == .audio && spec.id != "mp3-cd" {
-            let plan = audioController.project.discPlan()
-            let total = max(1, plan.discs.count)
-            return (1...total).map { dNum in
-                let custom = plan.discs.first(where: { $0.number == dNum })?.metadata.volumeLabel
-                return DiscVolumeMetadata.resolvedVolumeLabel(
-                    baseTitle: discVolumeTitle,
-                    customTitle: custom,
-                    discNumber: dNum,
-                    totalDiscs: total,
-                    fallback: "AUDIO_CD"
-                )
-            }
+            return DiscImageSet.audioVolumeLabels(plan: audioController.project.discPlan(), baseTitle: discVolumeTitle)
         }
         let plan = dataDiscPlan(forFormatID: spec.id)
-        let total = max(1, plan.discs.count)
-        let fallback = (selectedFormatID == .dvdVideo) ? "DVD_VIDEO" : "KROUTON_DISC"
-        return (1...total).map { dNum in
-            DiscVolumeMetadata.resolvedVolumeLabel(
-                baseTitle: discVolumeTitle,
-                customTitle: dataDiscVolumeOverrides[dNum],
-                discNumber: dNum,
-                totalDiscs: total,
-                fallback: fallback
-            )
-        }
+        return DiscImageSet.dataVolumeLabels(
+            discCount: plan.discs.count, baseTitle: discVolumeTitle, overrides: dataDiscVolumeOverrides,
+            fallback: selectedFormatID == .dvdVideo ? "DVD_VIDEO" : "KROUTON_DISC")
     }
 
     /// Per-disc byte estimates for the active single-disc or multi-disc plan.
@@ -61,85 +42,61 @@ extension StateStore {
     /// - If physical burners are present in `destinationQueue`, keeps the physical burner drive slots
     ///   in the upper active zone (sorted fastest-first) and populates `waitingBurnPool` (the lower
     ///   secondary-tinted waiting zone) with all remaining copies (`Copy 2..20`) or spanned discs (`Disc 2..7`).
-    /// - If only `.discImage` cards are used, synchronizes one `.discImage` card per spanned disc.
+    /// - A Disc Image File card saves the whole set itself, one image per disc
+    ///   (`saveDiscImageSet`), so it never holds a pool ticket or a disc number.
+    ///
+    /// Called when the plan's labels, the Audio CD project, the drives or the queue's cards change.
+    /// Before 2026-12-01 a pure image queue got one auto-spawned card per extra disc, but only when
+    /// the labels changed: a burner card turned into an image card (or a burner removed) kept its
+    /// "DISC 1" ticket and no card for Disc 2 ever appeared, and the one card refused the set.
     func syncSpannedDestinations(driveController: DriveController) {
         guard selectedCategory == .burn || selectedCategory == .depot || selectedCategory == .copy else {
             waitingBurnPool.removeAll()
             burnPoolPlanKey = []
             return
         }
-        let labels = activeSpannedDiscLabels()
-        let requiredDiscs = max(1, labels.count)
-        let ext = (defaultDiscImagePath as NSString).pathExtension
+        retireSpannedImageCards()
 
-        func sanitizedFileStem(_ raw: String) -> String {
-            let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "_")
-            return cleaned.isEmpty ? "KROUTON_DISC" : cleaned
-        }
-
-        let hasPhysicalBurnerInQueue = destinationQueue.contains { $0.kind == .physicalBurner }
-
-        if hasPhysicalBurnerInQueue {
-            // Remove any legacy auto-spawned .discImage cards that were previously created as overflow for spanned discs
-            if requiredDiscs > 1 {
-                destinationQueue.removeAll { item in
-                    item.kind == .discImage && (item.spannedDiscNumber ?? 0) > 1
-                }
-            }
+        if destinationQueue.contains(where: { $0.kind == .physicalBurner }) {
             syncBurnPoolTickets(driveController: driveController)
             savedQueuesByDomain[currentDestinationDomainKey] = destinationQueue
             return
         }
 
-        // Pure .discImage queue mode: 1 .discImage card per spanned disc
         waitingBurnPool.removeAll()
         burnPoolPlanKey = []
-        destinationQueue.removeAll { item in
-            if let dNum = item.spannedDiscNumber, dNum > requiredDiscs { return true }
-            return false
-        }
-
-        if !destinationQueue.isEmpty {
-            if requiredDiscs > 1 {
-                if destinationQueue[0].spannedDiscNumber == nil {
-                    destinationQueue[0].spannedDiscNumber = 1
-                }
-            } else if destinationQueue[0].spannedDiscNumber == 1 {
-                destinationQueue[0].spannedDiscNumber = nil
-            }
-        }
-
-        if requiredDiscs > 1 {
-            for dNum in 2...requiredDiscs {
-                if !destinationQueue.contains(where: { $0.spannedDiscNumber == dNum }) {
-                    let stem = sanitizedFileStem(labels[dNum - 1])
-                    destinationQueue.append(
-                        .discImage(path: "~/Desktop/\(stem).\(ext)", spannedDiscNumber: dNum)
-                    )
-                }
-            }
-        }
-
-        for idx in destinationQueue.indices {
-            let dNum = destinationQueue[idx].spannedDiscNumber ?? (idx == 0 ? 1 : nil)
-            if destinationQueue[idx].kind == .discImage, let dNum, dNum >= 1, dNum <= labels.count {
-                let currentPath = destinationQueue[idx].hardwareOrPath
-                let dir = (currentPath as NSString).deletingLastPathComponent
-                let baseDir = dir.isEmpty ? "~/Desktop" : dir
-                let stem = sanitizedFileStem(labels[dNum - 1])
-                destinationQueue[idx].hardwareOrPath = "\(baseDir)/\(stem).\(ext)"
-            }
-        }
-
-        destinationQueue.sort { lhs, rhs in
-            switch (lhs.spannedDiscNumber, rhs.spannedDiscNumber) {
-            case let (a?, b?): return a < b
-            case (_?, nil):    return true
-            case (nil, _?):    return false
-            case (nil, nil):   return false
-            }
+        // The first image card follows the deck's title: one disc's label, or for a set the
+        // title alone (each disc's image adds "_Disc_N").
+        if selectedCategory == .burn, let index = destinationQueue.firstIndex(where: { $0.kind == .discImage }) {
+            let labels = activeSpannedDiscLabels()
+            let defaultPath = defaultDiscImagePath as NSString
+            let titleStem = (defaultPath.lastPathComponent as NSString).deletingPathExtension
+            let raw = labels.count == 1 ? labels[0] : titleStem
+            let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "_")
+            let stem = cleaned.isEmpty ? "KROUTON_DISC" : cleaned
+            let folder = (destinationQueue[index].hardwareOrPath as NSString).deletingLastPathComponent
+            let path = "\(folder.isEmpty ? "~/Desktop" : folder)/\(stem).\(defaultPath.pathExtension)"
+            if destinationQueue[index].hardwareOrPath != path { destinationQueue[index].hardwareOrPath = path }
         }
         savedQueuesByDomain[currentDestinationDomainKey] = destinationQueue
+    }
+
+    /// Removes the per-disc image cards older versions added for Disc 2 onwards, and clears the
+    /// pool ticket and disc number a card kept when it was turned from a burner into another
+    /// kind. Only burner cards take tickets.
+    private func retireSpannedImageCards() {
+        var queue = destinationQueue
+        queue.removeAll { card in
+            card.kind == .discImage && (card.spannedDiscNumber ?? 0) > 1
+                && card.assignedPoolTicket == nil && card.pendingApprovalTicket == nil
+        }
+        for index in queue.indices where queue[index].kind != .physicalBurner {
+            queue[index].spannedDiscNumber = nil
+            queue[index].assignedPoolTicket = nil
+            queue[index].pendingApprovalTicket = nil
+            queue[index].isPoolTicketClaimed = false
+        }
+        if queue != destinationQueue { destinationQueue = queue }
     }
 
     // MARK: - Burn Pool

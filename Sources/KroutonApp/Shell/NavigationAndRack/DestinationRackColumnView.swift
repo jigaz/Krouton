@@ -90,6 +90,11 @@ struct DestinationRackColumnView: View {
             .onChange(of: driveController.availableDrives) { _, _ in
                 store.syncSpannedDestinations(driveController: driveController)
             }
+            // A card added, removed or turned into another kind (a burner into a Disc Image
+            // File) changes who takes the pool's tickets.
+            .onChange(of: store.destinationQueue.map(\.kind)) { _, _ in
+                store.syncSpannedDestinations(driveController: driveController)
+            }
 
             Divider()
 

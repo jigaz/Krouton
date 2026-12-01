@@ -34,28 +34,37 @@ extension StateStore {
             return .success(PlannedBurnDisc(number: 1, total: 1, files: stagedFiles, volumeLabel: discVolumeTitle,
                                             audioProject: isAudio ? audioController.project : nil))
         }
-        let number = ticket.spannedDiscNumber
-        let changed = BurnInputError(message: "The disc set changed after the waiting pool was dealt. Check the discs in the pool, then burn again. Nothing was written.")
-        if isAudio {
+        return plannedDisc(
+            number: ticket.spannedDiscNumber, of: ticket.totalSpannedDiscs, volumeLabel: ticket.volumeLabel,
+            changed: "The disc set changed after the waiting pool was dealt. Check the discs in the pool, then burn again. Nothing was written.")
+    }
+
+    /// Disc `number` of a split deck that had `total` discs when the job started: that disc's
+    /// files, or for an Audio CD its tracks and album details, under `volumeLabel`. Burner cards
+    /// and Disc Image File cards both build each disc from this. `changed` is what the report
+    /// says when the plan no longer has `total` discs.
+    func plannedDisc(number: Int, of total: Int, volumeLabel: String,
+                     changed: String) -> Result<PlannedBurnDisc, BurnInputError> {
+        if activeBurnSupport == .audioCD {
             if activeFormatSpec().formatID == .cdExtra {
-                return .failure(BurnInputError(message: "A CD-Extra keeps its data on one disc, so it must fit one CD. Remove tracks or data, then burn. Nothing was written."))
+                return .failure(BurnInputError(message: "A CD-Extra keeps its data on one disc, so it must fit one CD. Remove tracks or data, then try again. Nothing was written."))
             }
             let plan = audioController.project.discPlan()
             guard plan.isBurnable else {
-                return .failure(BurnInputError(message: "Some tracks are still being measured, or a track is longer than a CD. Wait for every length, then burn. Nothing was written."))
+                return .failure(BurnInputError(message: "Some tracks are still being measured, or a track is longer than a CD. Wait for every length, then try again. Nothing was written."))
             }
-            guard plan.discs.count == ticket.totalSpannedDiscs,
-                  let disc = audioController.project.project(forDisc: number) else { return .failure(changed) }
+            guard plan.discs.count == total,
+                  let disc = audioController.project.project(forDisc: number) else { return .failure(BurnInputError(message: changed)) }
             return .success(PlannedBurnDisc(number: number, total: plan.discs.count, files: [],
-                                            volumeLabel: ticket.volumeLabel, audioProject: disc))
+                                            volumeLabel: volumeLabel, audioProject: disc))
         }
         let plan = dataDiscPlan(forFormatID: activeFormatSpec().id)
         guard plan.isBurnable else {
-            return .failure(BurnInputError(message: "Some sizes are still being measured, or an item is larger than one disc. Wait for the sizes, or move that item to a larger disc, then burn. Nothing was written."))
+            return .failure(BurnInputError(message: "Some sizes are still being measured, or an item is larger than one disc. Wait for the sizes, or move that item to a larger disc, then try again. Nothing was written."))
         }
-        guard plan.discs.count == ticket.totalSpannedDiscs,
-              let disc = plan.discs.first(where: { $0.number == number }) else { return .failure(changed) }
+        guard plan.discs.count == total,
+              let disc = plan.discs.first(where: { $0.number == number }) else { return .failure(BurnInputError(message: changed)) }
         return .success(PlannedBurnDisc(number: number, total: plan.discs.count, files: disc.items,
-                                        volumeLabel: ticket.volumeLabel, audioProject: nil))
+                                        volumeLabel: volumeLabel, audioProject: nil))
     }
 }
