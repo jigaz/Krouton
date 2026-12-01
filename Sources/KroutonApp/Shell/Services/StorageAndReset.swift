@@ -74,7 +74,7 @@ enum StorageAndReset {
     /// Kept: images on the deck, and the images of a multi-disc set that can still be resumed.
     static func emptyCaches(_ store: StateStore) async {
         let burnSet = BurnSetController.shared
-        var keep = Set(store.stagedFiles.map { $0.url.standardizedFileURL.path })
+        var keep = Set(store.allDeckURLs.map { $0.standardizedFileURL.path })
         if burnSet.resumable != nil || burnSet.hasUnfinishedDiscs {
             keep.insert(KroutonDomainIdentity.ephemeralBurnCacheDirectory().appendingPathComponent("BurnSets", isDirectory: true).standardizedFileURL.path)
         }

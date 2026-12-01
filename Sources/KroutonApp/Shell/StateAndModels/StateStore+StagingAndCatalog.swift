@@ -203,6 +203,8 @@ extension StateStore {
                 }
                 if !self.stagedFiles.contains(where: { $0.url.standardizedFileURL == entry.url.standardizedFileURL }) {
                     self.stagedFiles.append(entry)
+                    // On the audio deck a file is a track of the shared audio project.
+                    if self.activeContentKind == .audio { self.audioController.add([entry.url]) }
                 }
             }
         }
@@ -225,6 +227,19 @@ extension StateStore {
             rejectedDropNotice = nil
         }
         guard !scan.compatibleURLs.isEmpty else { return }
+        // The task changed to another kind of content while the files were read: they belong to
+        // the deck they were added to, not the one on screen now.
+        if let addedKind = FormatID(rawValue: taskID)?.contentKind, addedKind != activeContentKind {
+            var held = (spec.id == "image-burn" || spec.filterGroup == .console) ? [] : (otherKindFiles[addedKind] ?? [])
+            for entry in scan.entries where !held.contains(where: { $0.url == entry.url }) {
+                held.append(entry)
+            }
+            otherKindFiles[addedKind] = held
+            if spec.filterGroup == .audio {
+                audioController.add(scan.compatibleURLs)
+            }
+            return
+        }
         var staged = (spec.id == "image-burn" || spec.filterGroup == .console) ? [] : stagedFiles
         for entry in scan.entries where !staged.contains(where: { $0.url == entry.url }) {
             staged.append(entry)
@@ -240,8 +255,11 @@ extension StateStore {
     }
 
     func removeStagedFile(id: UUID) {
+        // On the audio deck a file is a track of the shared audio project.
+        if activeContentKind == .audio, let entry = stagedFiles.first(where: { $0.id == id }) {
+            removeAudioTracks(of: entry)
+        }
         stagedFiles.removeAll { $0.id == id }
-        audioController.remove(id)
     }
 
     func toggleMacVisibility(id: UUID) {

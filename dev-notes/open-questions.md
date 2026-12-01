@@ -516,3 +516,10 @@ without that Mac can still open a PR and let CI check it.
 - **Answer by:** either raise the workspace breakpoint above 600 pt (Suite 39 pins today's values against the old flags, so it changes too) and review every narrow label, or drop the workspace's narrow size and its short labels.
 - **Needs:** the owner's look at a 1000 pt and a 1440 pt window.
 - **Who decides:** Owner.
+
+### 33. Content follows you between formats of one kind: Mac checks
+- **Status:** built on agent/format-carryover (2026-12-01), not run on a Mac (no Swift toolchain in the cloud sandbox; CI only compiles and runs the unit tests).
+- **Known:** `ContentKind` (OpticalCore) maps each format to audio, data, video or a single slot (Burn Image, each console); `StateStore.stagedFiles` is the deck of `activeContentKind` and the others wait in `otherKindFiles`. The audio deck is rebuilt from `audioController.project`; the MP3 CD burns the project's tracks in their order. BD-R SL/DL and BDXL are in the video kind (they open the video workspace and burn a BDMV folder), not the data kind. The disc title stays one value for every format. The MP3 CD's file names and ID3 tags still come from the source files: `CarAudioDiscPreparer` takes URLs only, so the track titles and artists of the Audio CD list aren't used there.
+- **Needs (Mac):** switch Audio CD → MP3 CD → Hybrid Data → back to Audio CD and MP3 CD: both lists are as left, adding a track in MP3 CD shows in Audio CD and removing one in Audio CD is gone in MP3 CD; quit and relaunch (and crash-restore) in Hybrid Data with an audio list and a video list made: all three come back; Save Project (.krut) and open it: same; open a .krut from before this change; Data workspace right-click › Add Tracks from Audio CD; burn an MP3 CD after reordering in Audio CD.
+- **Answer by:** the owner's look at the table of kinds (BD-R in video, DTS-CD and DVD-Audio in audio) and whether the MP3 CD should name files from the track titles.
+- **Who decides:** Owner.
