@@ -38,7 +38,7 @@ extension StateStore {
         stagedFiles = otherKindFiles.removeValue(forKey: kind) ?? []
         activeContentKind = kind
         // The Depot's "on the deck" mark belongs to the disc image slot.
-        if kind != .single(.imageBurn) { stagedDepotItemID = nil }
+        if kind != .single(.imageBurn) { self.stagedDepotItemID = nil }
         if kind == .audio { syncAudioDeckWithProject() }
     }
 
