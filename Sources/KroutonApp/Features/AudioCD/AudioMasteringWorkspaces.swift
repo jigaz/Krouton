@@ -17,8 +17,6 @@ struct RedBookAudioWorkspaceView: View {
     @Environment(\.undoManager) var undoManager
 
     let spec: OpticalWorkflowSpec
-    @Environment(\.kroutonLayout) var windowLayout
-    var isCenterWorkspaceNarrow: Bool { windowLayout.workspace == .narrow }
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -286,7 +284,7 @@ struct RedBookAudioWorkspaceView: View {
                         } else {
                             Text("Title").frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        if !isCenterWorkspaceNarrow && showsArtistAndISRCColumns {
+                        if showsArtistAndISRCColumns {
                             Text(KroutonL10n.tr(store.showsExpertDetail ? "CD-TEXT Artist" : "Artist")).lineLimit(1).frame(width: 145, alignment: .leading)
                             if store.showsExpertDetail { Text("ISRC (ISO 3901)").lineLimit(1).frame(width: 118, alignment: .leading) }
                         }

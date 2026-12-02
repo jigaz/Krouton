@@ -9,8 +9,6 @@ import VideoKit
 struct CarSafeAudioWorkspaceView: View {
     var store: StateStore
     let spec: OpticalWorkflowSpec
-    @Environment(\.kroutonLayout) var windowLayout
-    var isCenterWorkspaceNarrow: Bool { windowLayout.workspace == .narrow }
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -22,7 +20,7 @@ struct CarSafeAudioWorkspaceView: View {
     /// The deck's title: the standards in Expert Mode, otherwise the format's name.
     private var deckTitle: String {
         guard store.showsExpertDetail else { return spec.exactShortDisplayName.uppercased() }
-        return KroutonL10n.tr(isCenterWorkspaceNarrow ? "CAR-SAFE ISO9660 + JOLIET" : "CAR-SAFE ISO9660 + JOLIET AUDIO ENGINE (OEM HEAD-UNIT SAFE)")
+        return KroutonL10n.tr("CAR-SAFE ISO9660 + JOLIET AUDIO ENGINE (OEM HEAD-UNIT SAFE)")
     }
 
     private var profileLabel: String {

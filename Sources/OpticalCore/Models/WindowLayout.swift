@@ -36,24 +36,23 @@ public struct ColumnBreakpoint: Sendable, Equatable {
 
 // MARK: - Window Layout
 
-/// The sizes of the main window's three columns: the format sidebar, the workspace and the
-/// destination queue. They resize separately, so each has its own size.
+/// The sizes of the main window's two side columns: the format sidebar and the destination
+/// queue. They resize separately, so each has its own size. The workspace has none: it is never
+/// narrower than `MainWindowColumns.minimumWorkspace` (600 pt), well above the 510 pt its short
+/// labels were sized for, so those labels could never show. Views in the workspace measure their
+/// own width where their layout depends on it.
 ///
 /// The breakpoints are the ones the separate flags used before 2026-11-27
-/// (`isLeftSidebarUltraSkinny`, `isCenterWorkspaceNarrow`, `isRightQueueCompact`), whose short
-/// labels were sized for them. Change one only together with the labels it guards.
+/// (`isLeftSidebarUltraSkinny`, `isRightQueueCompact`), whose short labels were sized for them.
+/// Change one only together with the labels it guards.
 public struct WindowLayout: Sendable, Equatable {
     /// The format sidebar.
     public var sidebar: ColumnSize
-    /// The center workspace.
-    public var workspace: ColumnSize
     /// The destination queue.
     public var queue: ColumnSize
 
-    public init(sidebar: ColumnSize = .regular, workspace: ColumnSize = .regular,
-                queue: ColumnSize = .regular) {
+    public init(sidebar: ColumnSize = .regular, queue: ColumnSize = .regular) {
         self.sidebar = sidebar
-        self.workspace = workspace
         self.queue = queue
     }
 
@@ -62,18 +61,15 @@ public struct WindowLayout: Sendable, Equatable {
 
     /// Breakpoints for the format sidebar, in points.
     public static let sidebarBreakpoint = ColumnBreakpoint(narrowBelow: 215, regularAbove: 228, startsNarrowBelow: 215)
-    /// Breakpoints for the workspace, in points.
-    public static let workspaceBreakpoint = ColumnBreakpoint(narrowBelow: 510, regularAbove: 535, startsNarrowBelow: 520)
     /// Breakpoints for the destination queue, in points.
     public static let queueBreakpoint = ColumnBreakpoint(narrowBelow: 355, regularAbove: 368, startsNarrowBelow: 355)
 
     /// The layout for these column widths. Pass the previous layout to keep the gap between
     /// the breakpoints; nil for the first layout of a window.
-    public static func forWidths(sidebar: Double, workspace: Double, queue: Double,
+    public static func forWidths(sidebar: Double, queue: Double,
                                  previous: WindowLayout?) -> WindowLayout {
         WindowLayout(
             sidebar: sidebarBreakpoint.size(forWidth: sidebar, previous: previous?.sidebar),
-            workspace: workspaceBreakpoint.size(forWidth: workspace, previous: previous?.workspace),
             queue: queueBreakpoint.size(forWidth: queue, previous: previous?.queue))
     }
 }
@@ -82,10 +78,13 @@ public struct WindowLayout: Sendable, Equatable {
 
 /// How wide the main window draws its three columns, and which side columns it shows.
 ///
-/// The workspace never gets less than `minimumWorkspace`: when the window narrows, the format
-/// sidebar shrinks to its minimum first, then the destination queue, and then one side column
-/// steps aside (the one not in `keeps`), then the other. A column that steps aside comes back by
-/// itself when the window widens again; only the toolbar toggles hide one for good.
+/// The workspace never gets less than `minimumWorkspace` (600 pt), and with both side columns
+/// showing never less than `minimumWorkspaceWithBothColumns` (900 pt, what the Audio CD track
+/// table needs to lay out without wrapping): when the window narrows, the format sidebar shrinks
+/// to its minimum first, then the destination queue, and below `widthForBothSideColumns` one side
+/// column steps aside (the one not in `keeps`), then, below the width for one, the other. A
+/// column that steps aside comes back by itself when the window widens again; only the toolbar
+/// toggles hide one for good.
 public struct MainWindowColumns: Sendable, Equatable {
     /// One of the two side columns.
     public enum Side: Sendable, Equatable {
@@ -97,12 +96,23 @@ public struct MainWindowColumns: Sendable, Equatable {
     public static let sidebarRange: ClosedRange<Double> = 182...340
     /// The destination queue's width, in points.
     public static let queueRange: ClosedRange<Double> = 262...440
-    /// The narrowest the workspace gets. Its regular layout is drawn for this width and up.
+    /// The narrowest the workspace gets. Views in it wrap or measure their own width down to this.
     public static let minimumWorkspace: Double = 600
+    /// The narrowest the workspace gets while both side columns show: the Audio CD track table in
+    /// Expert Mode needs 875 pt for its artist and ISRC columns (`showsArtistAndISRCColumns`),
+    /// and the data deck, video, Depot and Disc Label workspaces all lay out in less. Below it
+    /// a side column steps aside instead of squeezing the workspace.
+    public static let minimumWorkspaceWithBothColumns: Double = 900
     /// The width of the splitter beside each side column.
     public static let splitter: Double = 11
     /// The narrowest window: the workspace and the destination queue at their minimums.
     public static var minimumWindowWidth: Double { minimumWorkspace + splitter + queueRange.lowerBound }
+
+    /// The narrowest window that shows both side columns: the workspace at
+    /// `minimumWorkspaceWithBothColumns` between the two columns at their minimums, 1,366 pt.
+    public static var widthForBothSideColumns: Double {
+        minimumWorkspaceWithBothColumns + sidebarRange.lowerBound + queueRange.lowerBound + 2 * splitter
+    }
 
     /// Whether the format sidebar is drawn.
     public var showsSidebar: Bool
@@ -130,22 +140,23 @@ public struct MainWindowColumns: Sendable, Equatable {
         let needsQueue = queueRange.lowerBound + splitter
         var showsSidebar = wantsSidebar
         var showsQueue = wantsQueue
-        if showsSidebar && showsQueue && width < minimumWorkspace + needsSidebar + needsQueue {
+        if showsSidebar && showsQueue && width < widthForBothSideColumns {
             if keeps == .sidebar { showsQueue = false } else { showsSidebar = false }
         }
         if showsSidebar && width < minimumWorkspace + needsSidebar { showsSidebar = false }
         if showsQueue && width < minimumWorkspace + needsQueue { showsQueue = false }
 
         let splitters = (showsSidebar ? splitter : 0) + (showsQueue ? splitter : 0)
+        let workspaceFloor = showsSidebar && showsQueue ? minimumWorkspaceWithBothColumns : minimumWorkspace
         var queue = clamp(preferredQueue, to: queueRange)
         var sidebar = clamp(preferredSidebar, to: sidebarRange)
         // The sidebar gives way first, down to its minimum; then the queue.
         if showsSidebar {
-            let room = width - splitters - (showsQueue ? queue : 0) - minimumWorkspace
+            let room = width - splitters - (showsQueue ? queue : 0) - workspaceFloor
             sidebar = clamp(min(sidebar, room), to: sidebarRange)
         }
         if showsQueue {
-            let room = width - splitters - (showsSidebar ? sidebar : 0) - minimumWorkspace
+            let room = width - splitters - (showsSidebar ? sidebar : 0) - workspaceFloor
             queue = clamp(min(queue, room), to: queueRange)
         }
         let workspace = max(0, width - splitters - (showsSidebar ? sidebar : 0) - (showsQueue ? queue : 0))

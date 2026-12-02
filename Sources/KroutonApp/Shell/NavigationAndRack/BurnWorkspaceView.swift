@@ -11,8 +11,6 @@ import UniformTypeIdentifiers
 struct BurnWorkspaceView: View {
     var store: StateStore
     let primarySelectedDrive: OpticalDriveInfo?
-    @Environment(\.kroutonLayout) var windowLayout
-    var isCenterWorkspaceNarrow: Bool { windowLayout.workspace == .narrow }
     @Binding var isDropTargeted: Bool
     let onPromptToAddFiles: () -> Void
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
@@ -119,11 +117,11 @@ struct BurnWorkspaceView: View {
                 let isCDDA = (activeSpec.id == "cd-da")
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow || !store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                        Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (!store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
                             .font(.title3.bold())
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                        if store.showsExpertDetail && !isCenterWorkspaceNarrow && !isCDDA && !activeSpec.colloquialName.isEmpty {
+                        if store.showsExpertDetail && !isCDDA && !activeSpec.colloquialName.isEmpty {
                             Text(verbatim: activeSpec.colloquialName)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent : Color.secondary)
@@ -131,14 +129,14 @@ struct BurnWorkspaceView: View {
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                     }
-                    Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (isCenterWorkspaceNarrow || !store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                    Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (!store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
                         .font(.title3.bold())
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
                 }
             }
             // The format's description and spec line are Expert Mode detail.
-            if store.showsExpertDetail && !isCenterWorkspaceNarrow {
+            if store.showsExpertDetail {
                 Text("Spec: \(activeSpec.bookOrFileSystem) • Laser: \(activeSpec.laserType) • Source: \(activeSpec.sourceSupport)")
                     .font(.caption)
                     .foregroundStyle(store.enableSecondaryAccentUITints ? store.activeSecondaryAccent.opacity(0.82) : Color.secondary)
@@ -158,12 +156,10 @@ struct BurnWorkspaceView: View {
                 Image(systemName: "opticaldisc")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(store.activeAccent)
-                if !isCenterWorkspaceNarrow {
-                    Text(KroutonL10n.tr("Disc Size:"))
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                }
+                Text(KroutonL10n.tr("Disc Size:"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
                 Picker("", selection: store.targetDiscMediumBinding(forFormatID: activeSpec.id)) {
                     ForEach(SpanningDiscMedium.allowedMedia(forFormatID: activeSpec.id)) { med in
                         Text(verbatim: med.title).tag(med)
@@ -171,7 +167,7 @@ struct BurnWorkspaceView: View {
                 }
                 .labelsHidden()
                 .controlSize(.small)
-                .frame(width: isCenterWorkspaceNarrow ? 145 : 190)
+                .frame(width: 190)
                 .help("Select target optical disc storage size for this task — automatically recalculates multi-disc spanning")
             }
             .padding(.horizontal, 8)
@@ -188,10 +184,8 @@ struct BurnWorkspaceView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "trash")
-                    if !isCenterWorkspaceNarrow {
-                        Text(KroutonL10n.tr("Clear All"))
-                            .lineLimit(1)
-                    }
+                    Text(KroutonL10n.tr("Clear All"))
+                        .lineLimit(1)
                 }
                 .font(.system(size: 11, weight: .medium))
                 .padding(.horizontal, 10)
@@ -208,7 +202,7 @@ struct BurnWorkspaceView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: addButtonSymbol(for: activeSpec))
-                Text(verbatim: isCenterWorkspaceNarrow ? KroutonL10n.tr("Add Files...") : addButtonTitle(for: activeSpec))
+                Text(verbatim: addButtonTitle(for: activeSpec))
                     .lineLimit(1)
             }
             .font(.system(size: 12, weight: .semibold))
