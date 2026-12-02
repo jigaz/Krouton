@@ -140,14 +140,14 @@ extension MainWorkspaceView {
         // the gap between their breakpoints (`WindowLayout`), so labels don't flicker.
         .onAppear {
             drawnColumns = columns
-            windowLayout = .forWidths(sidebar: columns.sidebar, workspace: columns.workspace, queue: columns.queue, previous: nil)
+            windowLayout = .forWidths(sidebar: columns.sidebar, queue: columns.queue, previous: nil)
         }
         .onChange(of: columns) { _, next in
             var tx = Transaction()
             tx.disablesAnimations = true
             withTransaction(tx) {
                 drawnColumns = next
-                let layout = WindowLayout.forWidths(sidebar: next.sidebar, workspace: next.workspace, queue: next.queue, previous: windowLayout)
+                let layout = WindowLayout.forWidths(sidebar: next.sidebar, queue: next.queue, previous: windowLayout)
                 if layout != windowLayout { windowLayout = layout }
             }
         }

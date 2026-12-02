@@ -8,14 +8,14 @@ import UniformTypeIdentifiers
 extension RedBookAudioWorkspaceView {
     @ViewBuilder
     func trackPerformerAndISRCFields(track: AudioTrack, isISRCInvalid: Bool) -> some View {
-        if !isCenterWorkspaceNarrow && showsArtistAndISRCColumns {
+        if showsArtistAndISRCColumns {
             TextField(project.albumPerformer.isEmpty ? "Track Artist" : project.albumPerformer, text: controller.performerBinding(track.id))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11))
                 .frame(width: 145, alignment: .leading)
         }
         // ISRC codes are for commercial releases: an Expert Mode column, and only when it fits.
-        if !isCenterWorkspaceNarrow && showsArtistAndISRCColumns, store.showsExpertDetail {
+        if showsArtistAndISRCColumns, store.showsExpertDetail {
             TextField(
                 "CCXXXYYNNNNN",
                 text: Binding(
