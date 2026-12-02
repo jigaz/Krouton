@@ -19,6 +19,7 @@ Index checked 2026-11-28.
 | [`demo.md`](demo.md) | Showing Krouton with no burner or discs: a simulated Krouton Server, sample files, pairing and reset. | give a demo or test burns without hardware. | Current, 2026-11-28 |
 | [`keyboard-shortcuts.md`](keyboard-shortcuts.md) | Which shortcuts Krouton avoids because macOS or common utilities use them, the rules for a new one, and what the 2026-11-29 audit changed. | add or change a keyboard shortcut. | Current, 2026-11-29 |
 | [`local-review.md`](local-review.md) | Running `Scripts/local-review.py` over Ollama on several Macs at once: host settings, per-Mac setup, models for 16 GB, LAN exposure, why not exo. | use the local reviewer, or add a Mac to it. | Current; fleet tested with fake servers 2026-12-01 |
+| [`cross-review.md`](cross-review.md) | How Claude and Gemini review each other's code through GitHub issues: the thread, the finding format, verdicts, labels, and what only the owner decides. | ask the other AI to check code, or answer a cross-review. | Current; set up 2026-12-01 |
 | [`agents.md`](agents.md) | How a lead session runs AI subagents in their own git worktrees, and how their work comes back as draft PRs. | use AI coding agents on this repository. | Current, 2026-11-28 |
 
 ## Archive
