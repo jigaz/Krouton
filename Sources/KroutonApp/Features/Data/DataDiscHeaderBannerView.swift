@@ -9,6 +9,9 @@ struct DataDiscHeaderBannerView: View {
     let totalDiscs: Int
     let medium: SpanningDiscMedium
     let hasOversizeItem: Bool
+    var showRepackAction: Bool = false
+    var repackTargetDiscCount: Int? = nil
+    var onRepack: (() -> Void)? = nil
 
     var body: some View {
         let dNum = disc.number
@@ -60,16 +63,39 @@ struct DataDiscHeaderBannerView: View {
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 230)
 
-                if dNum == 1, let secondItem = disc.items.dropFirst().first {
-                    Spacer()
-                    Button {
-                        store.toggleDataManualDiscBreak(before: secondItem.id)
-                    } label: {
-                        Label("Insert Disc Break", systemImage: "scissors")
+                if dNum == 1 {
+                    let secondItem = disc.items.dropFirst().first
+                    if showRepackAction || secondItem != nil { Spacer() }
+                    if showRepackAction {
+                        Button {
+                            onRepack?()
+                        } label: {
+                            Label(
+                                verbatim: repackTargetDiscCount.map { String(format: KroutonL10n.tr("Repack to %lld Discs"), Int64($0)) }
+                                    ?? KroutonL10n.tr("Repack to Use Fewer Discs"),
+                                systemImage: "rectangle.compress.vertical"
+                            )
                             .font(.system(size: 10, weight: .semibold))
+                            .lineLimit(1)
+                        }
+                        .buttonStyle(PillButtonStyle(isOn: false))
+                        .disabled(repackTargetDiscCount == nil || onRepack == nil)
+                        .help(
+                            repackTargetDiscCount.map {
+                                String(format: KroutonL10n.tr("Reorder staged files to fit on %lld discs"), Int64($0))
+                            } ?? KroutonL10n.tr("Files already use the fewest discs possible")
+                        )
                     }
-                    .buttonStyle(PillButtonStyle(isOn: false))
-                    .help("Split subsequent staged items onto Disc 2")
+                    if let secondItem {
+                        Button {
+                            store.toggleDataManualDiscBreak(before: secondItem.id)
+                        } label: {
+                            Label("Insert Disc Break", systemImage: "scissors")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .buttonStyle(PillButtonStyle(isOn: false))
+                        .help("Split subsequent staged items onto Disc 2")
+                    }
                 }
             }
         }

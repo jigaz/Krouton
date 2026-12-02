@@ -12,6 +12,7 @@ struct DataAndArchivalWorkspaceView: View {
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
+    @Environment(\.undoManager) private var undoManager
     @State var showHybridLBAMapPopover: Bool = false
     @State var activeDataWorkspaceTab: Int = 0
     // The M-DISC parity slider is `store.mdiscParityPercent`, applied by `burnInputFiles()`
@@ -96,6 +97,7 @@ struct DataAndArchivalWorkspaceView: View {
 
                             let plan = store.dataDiscPlan(forFormatID: activeSpec.id)
                             let activeMedium = store.resolvedDataDiscMedium(forFormatID: activeSpec.id)
+                            let repackProposal = store.dataRepackProposal(forFormatID: activeSpec.id)
                             let oversizeIDs: Set<UUID> = Set(plan.issues.compactMap { issue in
                                 if case .itemExceedsDisc(let id, _, _) = issue { return id }
                                 return nil
@@ -109,7 +111,10 @@ struct DataAndArchivalWorkspaceView: View {
                                                 disc: disc,
                                                 totalDiscs: plan.discs.count,
                                                 medium: activeMedium,
-                                                hasOversizeItem: disc.items.contains { oversizeIDs.contains($0.id) }
+                                                hasOversizeItem: disc.items.contains { oversizeIDs.contains($0.id) },
+                                                showRepackAction: plan.discs.count > 1 && store.allowsDataSpanRepack(forFormatID: activeSpec.id),
+                                                repackTargetDiscCount: repackProposal?.discCount,
+                                                onRepack: { store.repackDataSpan(forFormatID: activeSpec.id, undoManager: undoManager) }
                                             )
                                         }
                                         ForEach(disc.items) { entry in
