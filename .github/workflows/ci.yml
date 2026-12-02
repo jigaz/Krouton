@@ -16,6 +16,8 @@ jobs:
         run: Scripts/ci-select-xcode.sh 27.2
       - name: Manual on krouton.app matches the app's manual
         run: python3 Scripts/build-manual.py --check
+      - name: Local review host fleet (fake Ollama servers)
+        run: python3 Scripts/test-local-review.py
       - name: String Catalog has every interface string
         run: python3 Scripts/extract-strings.py --check
       - name: String Catalog compiles
