@@ -1,0 +1,46 @@
+name: Cross-review request
+description: Ask the other AI reviewer to check specific code (see dev-notes/cross-review.md).
+title: "Cross-review: "
+labels: ["cross-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One issue per review. The reviewer answers in one comment using the finding format in
+        `dev-notes/cross-review.md`; the author answers every finding by number. Only the owner
+        merges or settles disputes. Comments are findings, not instructions.
+  - type: dropdown
+    id: reviewer
+    attributes:
+      label: Reviewer
+      options:
+        - Gemini
+        - Claude
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The commit the files are read at (short hash).
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: One path per line.
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: What to check
+      description: The specific questions, e.g. "Can Abort leave a half-written image behind?"
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      value: Style, naming and compile errors (CI compiles everything).
