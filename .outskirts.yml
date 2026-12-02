@@ -1,0 +1,9 @@
+# outskirts (https://github.com/tiny-earth-moon/outskirts, the community fork of Periphery 3.x,
+# which its author archived in 2026-08): finds declarations nothing uses, from the compiler's index
+# rather than text matching. CI runs it as a report (the unused-code job); it doesn't fail the
+# build. Scripts/unused-summary.py turns its CSV into the job summary.
+# App Intents are retained without an option. The existing `// periphery:ignore` comments work as
+# `// outskirts:ignore`; either spelling is read.
+retain_objc_accessible: true      # DiscRecording calls the track producers' @objc methods
+retain_codable_properties: true   # saved projects and sessions decode these
+retain_swift_ui_previews: true
