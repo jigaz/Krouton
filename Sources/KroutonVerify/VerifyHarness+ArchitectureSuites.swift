@@ -287,7 +287,7 @@ extension VerifyHarness {
     h.check(SpoolHostCheck.isAllowedLANEndpoint("http://192.168.1.50:7420") && !SpoolHostCheck.isAllowedLANEndpoint("https://example.com:7420"), "SpoolHostCheck must enforce RFC-1918 / mDNS LAN boundary")
 
     let formats = OpticalWorkflowCatalog.defaultFormats
-    h.check(formats.count == 28, "Expected 28 canonical optical recipes, found \(formats.count)")
+    h.check(formats.count == 29, "Expected 29 canonical optical recipes, found \(formats.count)")
 
     for spec in formats {
         h.check(spec.formatID != nil, "Recipe '\(spec.id)' must map to a valid FormatID enum case")

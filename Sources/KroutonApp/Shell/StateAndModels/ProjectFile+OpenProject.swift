@@ -46,25 +46,26 @@ extension StateStore {
         }.value
         if let photoURL, let photo { applyPlanetPhoto(photo, from: photoURL) }
         // The deck on screen is the kind it was saved as; an older project holds the deck of the
-        // selected task's kind.
-        if let kind = manifest.activeContentKindKey.flatMap(ContentKind.init(storageKey:))
-            ?? FormatID(rawValue: manifest.selectedTaskID)?.contentKind {
-            activeContentKind = kind
-        }
+        // selected task's kind. A project that names BD-R SL, BD-R DL or BDXL, which were video
+        // formats, keeps its video list for Blu-ray Video and opens those as data formats.
+        let taskKind = FormatID(rawValue: manifest.selectedTaskID)?.contentKind
+        let savedKind = manifest.activeContentKindKey.flatMap(ContentKind.init(storageKey:)) ?? taskKind
         let main = await Self.restoredProjectEntries(manifest.stagedSources, projectURL: projectURL)
         var missingNames = main.missing
-        stagedFiles = main.entries
-        var otherDecks: [ContentKind: [StagedFileEntry]] = [:]
+        var savedDecks: [String: [StagedFileEntry]] = [:]
         for (key, records) in (manifest.otherDeckSources ?? [:]).sorted(by: { $0.key < $1.key }) {
-            guard let kind = ContentKind(storageKey: key), kind != activeContentKind else { continue }
             let deck = await Self.restoredProjectEntries(records, projectURL: projectURL)
             missingNames.append(contentsOf: deck.missing)
-            if !deck.entries.isEmpty { otherDecks[kind] = deck.entries }
+            savedDecks[key] = deck.entries
         }
-        otherKindFiles = otherDecks
+        let activeKind = taskKind ?? savedKind ?? activeContentKind
+        let placed = Self.placeSavedDecks(main: main.entries, savedKind: savedKind, activeKind: activeKind, others: savedDecks)
+        activeContentKind = activeKind
+        stagedFiles = placed.active
+        restoreOtherDecks(placed.others, includeAudio: true)
         // The audio deck is the audio project: the project's tracks are the saved audio list.
-        let audioDeck = activeContentKind == .audio ? main.entries : (otherDecks[.audio] ?? [])
-        if activeContentKind == .audio || otherDecks[.audio] != nil {
+        let audioDeck = activeContentKind == .audio ? placed.active : (otherKindFiles[.audio] ?? [])
+        if activeContentKind == .audio || otherKindFiles[.audio] != nil {
             audioController.clearAll()
             audioController.add(audioDeck.map(\.url))
         }

@@ -45,9 +45,9 @@ extension FormatID {
         switch self {
         case .cdDA, .mp3CD, .cdExtra, .dtsCD, .dvdAudio:
             return .audio
-        case .dvdVideo, .bdOnDVD, .bd25, .bd50, .bdUHD, .vcdSVCD:
+        case .dvdVideo, .bdOnDVD, .bluRayVideo, .vcdSVCD:
             return .video
-        case .dataHybrid, .dataUDFModern, .dataAppleAPFS, .dataRetroISO, .mdiscVault, .dvdRAM, .macos9HFS, .photoCD:
+        case .dataHybrid, .dataUDFModern, .bd25, .bd50, .bdUHD, .dataAppleAPFS, .dataRetroISO, .mdiscVault, .dvdRAM, .macos9HFS, .photoCD:
             return .data
         case .imageBurn, .consoleWii, .consoleGC, .consolePS2, .consolePS1, .consoleXbox,
              .consoleDC, .consoleSaturn, .console3DO:

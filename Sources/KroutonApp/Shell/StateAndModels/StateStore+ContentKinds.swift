@@ -115,13 +115,30 @@ extension StateStore {
     }
 
     /// Puts saved decks back as the decks that aren't on screen. A kind Krouton doesn't know, and
-    /// the kind on screen, are left out.
-    func restoreOtherDecks(_ decks: [String: [StagedFileEntry]]) {
+    /// the kind on screen, are left out; so is the audio deck unless `includeAudio` (a project
+    /// saves it, a session rebuilds it from the audio project).
+    func restoreOtherDecks(_ decks: [String: [StagedFileEntry]], includeAudio: Bool = false) {
         var restored: [ContentKind: [StagedFileEntry]] = [:]
         for (key, files) in decks where !files.isEmpty {
-            guard let kind = ContentKind(storageKey: key), kind != activeContentKind, kind != .audio else { continue }
+            guard let kind = ContentKind(storageKey: key), kind != activeContentKind else { continue }
+            if kind == .audio && !includeAudio { continue }
             restored[kind] = files
         }
         otherKindFiles = restored
+    }
+
+    /// Where saved decks go when they are put back. The deck on screen was saved as `savedKind`;
+    /// when the selected format is now of another kind (BD-R SL, BD-R DL and BDXL were video
+    /// formats and are data formats now), that deck waits as its own kind and the selected kind's
+    /// own saved deck, if any, comes onto the screen. With no saved kind, or the same one, nothing moves.
+    nonisolated static func placeSavedDecks(
+        main: [StagedFileEntry], savedKind: ContentKind?, activeKind: ContentKind,
+        others: [String: [StagedFileEntry]]
+    ) -> (active: [StagedFileEntry], others: [String: [StagedFileEntry]]) {
+        guard let savedKind, savedKind != activeKind else { return (main, others) }
+        var decks = others
+        decks[savedKind.storageKey] = main
+        let own = decks.removeValue(forKey: activeKind.storageKey) ?? []
+        return (own, decks)
     }
 }

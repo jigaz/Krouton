@@ -37,8 +37,8 @@ The five workspaces have their own shortcuts: ⌘1 Burn, ⌘2 Disc Image Depot, 
 What you have added follows you to another format of the same kind, and each kind keeps its own list.
 
 - **Audio:** Audio CD, CD-Extra, MP3 CD, DTS-CD and DVD-Audio share one track list: the tracks and their order. Add or remove a track in one and it changes in the others. Titles, artists, gaps, CD-Text, ISRC codes and crossfades belong to the Audio CD editor and stay in it; a format that doesn't use them leaves them as they are.
-- **Data:** Hybrid, UDF 2.50, M-DISC, HFS+, DOS 8.3, Mac OS 9 (HFS), Photo CD and DVD-RAM share one list of files and folders. Settings such as the file system and the PAR2 recovery percentage stay with the format.
-- **Video:** DVD-Video, AVCHD, Blu-ray video and Video CD share one list of video sources. AVCHD's conversion settings stay with AVCHD.
+- **Data:** Hybrid, UDF 2.50, BD-R SL, BD-R DL, BDXL, M-DISC, HFS+, DOS 8.3, Mac OS 9 (HFS), Photo CD and DVD-RAM share one list of files and folders. Settings such as the file system and the PAR2 recovery percentage stay with the format.
+- **Video:** DVD-Video, AVCHD, Blu-ray Video and Video CD share one list of video sources. AVCHD's conversion settings stay with AVCHD, and Blu-ray Video keeps its disc size.
 - **Burn Image and each game console** keep a list of their own, one image each.
 
 Kinds don't mix by themselves: switch from Audio CD to Hybrid Data and you see the data files, and the track list is waiting when you go back. The disc title, the destination queue (burners and copies) and the label are the same in every format. The disc size, the burn speed and where a set splits into discs are chosen for each format, and Krouton plans the split again for the list it shows.

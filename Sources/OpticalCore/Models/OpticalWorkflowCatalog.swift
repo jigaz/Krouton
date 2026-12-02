@@ -13,6 +13,7 @@ public enum FormatID: String, CaseIterable, Codable, Sendable {
 
     case dvdVideo = "dvd-video"
     case bdOnDVD = "bd-on-dvd"
+    case bluRayVideo = "bluray-video"
     case bd25 = "bd-25"
     case bd50 = "bd-50"
     case bdUHD = "bd-uhd"
@@ -69,9 +70,10 @@ public enum FormatID: String, CaseIterable, Codable, Sendable {
         case .dvdAudio: return "DVD-Audio"
         case .dvdVideo: return "DVD-Video"
         case .bdOnDVD: return "AVCHD"
+        case .bluRayVideo: return "Blu-ray Video"
         case .bd25: return "BD-R SL"
         case .bd50: return "BD-R DL"
-        case .bdUHD: return "BDXL UHD"
+        case .bdUHD: return "BDXL"
         case .imageBurn: return "Burn Image"
         case .dataHybrid: return "Hybrid Data"
         case .dataUDFModern: return "UDF 2.50"
@@ -242,7 +244,7 @@ extension OpticalWorkflowSpec {
             return ["wav", "aiff", "aif", "flac", "alac", "m4a", "mp3", "ogg", "opus", "wv", "ape", "dsf", "dff", "caf", "ac3", "dts"]
         case .mp3CD:
             return ["mp3", "flac", "m4a", "wav", "ogg", "aac", "wma", "opus"]
-        case .dvdVideo, .bdOnDVD, .bd25, .bd50, .bdUHD, .vcdSVCD:
+        case .dvdVideo, .bdOnDVD, .bluRayVideo, .vcdSVCD:
             return ["mkv", "mp4", "m4v", "mov", "m2ts", "mts", "ts", "vob", "IFO", "ifo", "avi", "webm", "mpg", "mpeg", "wmv", "hevc", "h264", "bdmv"]
         case .imageBurn:
             return ["iso", "dmg", "cdr", "bin", "cue", "img", "toast", "nrg", "mds", "mdf", "ccd", "chd", "rvz"]
@@ -302,7 +304,7 @@ extension OpticalWorkflowSpec {
 
 // MARK: - Format Catalog
 
-/// The format catalog the app shows: 28 formats.
+/// The format catalog the app shows: 29 formats.
 public enum OpticalWorkflowCatalog {
     public static let defaultFormats: [OpticalWorkflowSpec] = [
         OpticalWorkflowSpec(id: "cd-da", showInTaskChooser: true, technicalName: "Audio CD (Red Book)", colloquialName: "Red Book Audio CD w/ CD-TEXT & ISRC", launchYear: "1982", capacity: "700 MB / 80m", capacityGB: 0.7, laserType: "780nm IR", platform: "All CD / DVD / BD Players", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "IEC 60908 Red Book", sfSymbol: "waveform.circle.fill", filterGroup: .audio, isMediaPlaylist: true, isDataDisc: false),
@@ -313,9 +315,10 @@ public enum OpticalWorkflowCatalog {
 
         OpticalWorkflowSpec(id: "dvd-video", showInTaskChooser: true, technicalName: "DVD-Video (DVD-5 / DVD-9)", colloquialName: "Standard Movie DVD w/ Menus", launchYear: "1996", capacity: "4.7 GB / 8.5 GB", capacityGB: 4.7, laserType: "650nm Red", platform: "Standalone DVD & BD Players", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 1.02 Bridge (VIDEO_TS)", sfSymbol: "film.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
         OpticalWorkflowSpec(id: "bd-on-dvd", showInTaskChooser: true, technicalName: "AVCHD / BD-5 / BD-9", colloquialName: "1080p Blu-ray Video on 4.7GB DVD", launchYear: "2006", capacity: "4.7 GB / 8.5 GB", capacityGB: 4.7, laserType: "650nm Red", platform: "Blu-ray Players, PS3/PS4/PS5", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BDMV on DVD)", sfSymbol: "sparkles.tv.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
-        OpticalWorkflowSpec(id: "bd-25", showInTaskChooser: true, technicalName: "BD-R / BD-RE SL (BDMV)", colloquialName: "25 GB Single-Layer Blu-ray Video", launchYear: "2006", capacity: "25.0 GB", capacityGB: 25.0, laserType: "405nm Violet", platform: "Blu-ray Players & Consoles", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BDMV)", sfSymbol: "film.stack.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
-        OpticalWorkflowSpec(id: "bd-50", showInTaskChooser: true, technicalName: "BD-R DL Dual-Layer (BDMV)", colloquialName: "50 GB Dual-Layer Blu-ray Video", launchYear: "2006", capacity: "50.0 GB", capacityGB: 50.0, laserType: "405nm Violet", platform: "Blu-ray Players & Consoles", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BDMV)", sfSymbol: "square.stack.3d.up.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
-        OpticalWorkflowSpec(id: "bd-uhd", showInTaskChooser: true, technicalName: "BDXL / UHD-BD (TL / QL)", colloquialName: "4K Ultra HD Blu-ray (an authored BDMV)", launchYear: "2016", capacity: "100 / 128 GB BD-R XL", capacityGB: 100.0, laserType: "405nm Violet", platform: "4K UHD players that accept BD-R XL", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BD-ROM Part 2), HEVC 10-bit", sfSymbol: "4k.tv.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
+        OpticalWorkflowSpec(id: "bluray-video", showInTaskChooser: true, technicalName: "Blu-ray Video (BDMV)", colloquialName: "Authored Blu-ray Video on BD-R, BD-R DL or BDXL", launchYear: "2006", capacity: "25 - 128 GB", capacityGB: 25.0, laserType: "405nm Violet", platform: "Blu-ray Players & Consoles", deprecationStatus: "Current", sourceSupport: "New & Image", bookOrFileSystem: "UDF 2.50 (BDMV)", sfSymbol: "film.stack.fill", filterGroup: .video, isMediaPlaylist: true, isDataDisc: false),
+        OpticalWorkflowSpec(id: "bd-25", showInTaskChooser: true, technicalName: "BD-R SL Data Disc (UDF 2.50)", colloquialName: "25 GB Single-Layer Blu-ray Data Disc", launchYear: "2006", capacity: "25.0 GB", capacityGB: 25.0, laserType: "405nm Violet", platform: "macOS, Windows 10/11, Linux", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "UDF 2.50 (no ISO 9660)", sfSymbol: "externaldrive.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
+        OpticalWorkflowSpec(id: "bd-50", showInTaskChooser: true, technicalName: "BD-R DL Data Disc (UDF 2.50)", colloquialName: "50 GB Dual-Layer Blu-ray Data Disc", launchYear: "2006", capacity: "50.0 GB", capacityGB: 50.0, laserType: "405nm Violet", platform: "macOS, Windows 10/11, Linux", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "UDF 2.50 (no ISO 9660)", sfSymbol: "square.stack.3d.up.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
+        OpticalWorkflowSpec(id: "bd-uhd", showInTaskChooser: true, technicalName: "BDXL Data Disc (UDF 2.50)", colloquialName: "100 / 128 GB BD-R XL Data Disc", launchYear: "2016", capacity: "100 / 128 GB BD-R XL", capacityGB: 100.0, laserType: "405nm Violet", platform: "macOS, Windows 10/11, Linux (BD-R XL drives)", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "UDF 2.50 (no ISO 9660)", sfSymbol: "internaldrive.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),
 
         OpticalWorkflowSpec(id: "image-burn", showInTaskChooser: true, technicalName: "Burn Disc Image (.ISO / .BIN / .DMG)", colloquialName: "Sector-Exact Image & Bootable OS Burner", launchYear: "1988", capacity: "700 MB - 128 GB", capacityGB: 4.7, laserType: "All Lasers", platform: "Bootable PC, Mac, Linux & Consoles", deprecationStatus: "Current", sourceSupport: "Disc Image", bookOrFileSystem: "El Torito / APM / Raw 2,352B & 2,048B", sfSymbol: "opticaldisc.fill", filterGroup: .data, isMediaPlaylist: false, isDataDisc: false),
         OpticalWorkflowSpec(id: "data-hybrid", showInTaskChooser: true, technicalName: "Universal Hybrid Data (Mac + PC + Linux)", colloquialName: "Hybrid Disc (ISO 9660 + Joliet + HFS+, UDF on DVD & BD)", launchYear: "1995", capacity: "700 MB - 128 GB", capacityGB: 4.7, laserType: "All Lasers", platform: "Every Mac, Windows & Linux PC", deprecationStatus: "Current", sourceSupport: "New File Tree", bookOrFileSystem: "ISO9660/Joliet + HFS+ (+ UDF on DVD & BD)", sfSymbol: "externaldrive.fill.badge.plus", filterGroup: .data, isMediaPlaylist: false, isDataDisc: true),

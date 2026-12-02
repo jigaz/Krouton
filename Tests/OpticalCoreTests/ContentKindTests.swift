@@ -14,13 +14,13 @@ final class ContentKindTests: XCTestCase {
     }
 
     func testTheDataFormatsShareOneKind() {
-        for format in [FormatID.dataHybrid, .dataUDFModern, .dataAppleAPFS, .dataRetroISO, .mdiscVault, .dvdRAM, .macos9HFS, .photoCD] {
+        for format in [FormatID.dataHybrid, .dataUDFModern, .bd25, .bd50, .bdUHD, .dataAppleAPFS, .dataRetroISO, .mdiscVault, .dvdRAM, .macos9HFS, .photoCD] {
             XCTAssertEqual(format.contentKind, ContentKind.data)
         }
     }
 
     func testTheVideoFormatsShareOneKind() {
-        for format in [FormatID.dvdVideo, .bdOnDVD, .bd25, .bd50, .bdUHD, .vcdSVCD] {
+        for format in [FormatID.dvdVideo, .bdOnDVD, .bluRayVideo, .vcdSVCD] {
             XCTAssertEqual(format.contentKind, ContentKind.video)
         }
     }
@@ -54,6 +54,30 @@ final class ContentKindTests: XCTestCase {
             }
             XCTAssertEqual(format.contentKind, expected)
         }
+    }
+
+    func testTheBluRayDataFormatsBurnFilesAtTheirOwnSize() {
+        for format in [FormatID.bd25, .bd50, .bdUHD] {
+            XCTAssertTrue(format.burnSupport == BurnSupport.dataDisc)
+            XCTAssertTrue(format.writesUDF250DataImage)
+        }
+        XCTAssertTrue(FormatID.dataUDFModern.writesUDF250DataImage)
+        XCTAssertFalse(FormatID.dataHybrid.writesUDF250DataImage)
+        XCTAssertEqual(SpanningDiscMedium.allowedMedia(forFormatID: "bd-25"), [.bd25Single])
+        XCTAssertEqual(SpanningDiscMedium.allowedMedia(forFormatID: "bd-50"), [.bd50Dual])
+        XCTAssertEqual(SpanningDiscMedium.allowedMedia(forFormatID: "bd-uhd"), [.bdxl100Triple, .bdxl128Quad])
+        XCTAssertEqual(SpanningDiscMedium.defaultMedium(forFormatID: "bd-50"), .bd50Dual)
+    }
+
+    func testBluRayVideoIsOneFormatWithAPickedSize() {
+        XCTAssertEqual(FormatID.bluRayVideo.rawValue, "bluray-video")
+        XCTAssertTrue(FormatID.bluRayVideo.burnSupport == BurnSupport.bluRayVideo)
+        XCTAssertEqual(SpanningDiscMedium.allowedMedia(forFormatID: "bluray-video"),
+                       [.bd25Single, .bd50Dual, .bdxl100Triple, .bdxl128Quad])
+        XCTAssertEqual(SpanningDiscMedium.defaultMedium(forFormatID: "bluray-video"), .bd25Single)
+        XCTAssertEqual(OpticalWorkflowCatalog.defaultFormats.count, 29)
+        let spec = OpticalWorkflowCatalog.defaultFormats.first { $0.id == "bluray-video" }
+        XCTAssertTrue(spec?.workspaceKind == MasteringWorkspaceKind.videoAuthoring)
     }
 
     func testStorageKeysRoundTrip() {

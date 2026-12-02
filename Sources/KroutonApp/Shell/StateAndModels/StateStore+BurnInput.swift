@@ -40,7 +40,7 @@ extension StateStore {
         if activeBurnSupport == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
             input = try await withFinderLayout(input)
         }
-        if format == .dataUDFModern { input = try await asUDFImage(input, profile: .bluRay, label: label) }
+        if format?.writesUDF250DataImage == true { input = try await asUDFImage(input, profile: .bluRay, label: label) }
         if format == .macos9HFS { input = try await asHFSImage(input, label: label) }
         if format == .dvdVideo {
             guard let items = await dvdVideoItems(input.files) else {

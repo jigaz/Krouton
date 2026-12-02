@@ -6,6 +6,7 @@ Pick a data format in the Format Chooser, under **Data & Archival Media**, or fr
 
 - **Hybrid ISO-9660 + Joliet + UDF** (⌃⌘1) is the right choice almost every time. Windows, macOS, Linux and most DVD and Blu-ray players can read it. Long file names and Unicode survive through Joliet and UDF.
 - **UDF 2.50 Large-File Volume** is for files of 4 GiB or more, which ISO-9660 can't hold. Krouton writes the files as a UDF 2.50 disc of its own, with no ISO-9660 side: macOS, Windows 10 and later and Linux read it, older systems and most players don't.
+- **BD-R SL, BD-R DL and BDXL** write your files to a Blu-ray as a UDF 2.50 data disc, the same way as UDF 2.50 Large-File Volume, for a 25 GB, 50 GB or 100 / 128 GB blank. The disc size is fixed by the format (BDXL offers 100 or 128 GB). For a Blu-ray you have already authored as video, use Blu-ray Video instead (see Video, copying and other formats).
 - **M-DISC Archival Disc** (⌃⌘5) is a hybrid disc meant for M-DISC blanks. With **PAR2** above Off, Krouton adds recovery files (KROUTON_RECOVERY.par2 and its volume) holding that percentage of the data, so damaged files can be rebuilt from the disc itself with `par2 repair`. This needs par2, which you install separately (Homebrew: brew install par2).
 - **Burn Disc Image** (⌃⌘6) writes an existing .iso, .cue/.bin or .dmg exactly as it is.
 

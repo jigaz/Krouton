@@ -183,7 +183,7 @@ extension StateStore {
             }
             defer { if let folder = input.folder { try? FileManager.default.removeItem(at: folder) } }
             // Large-file UDF and DVD-Video arrive as a finished image from Krouton's writer.
-            if [.dataUDFModern, .dvdVideo, .macos9HFS].contains(activeFormatSpec().formatID), let image = input.files.first?.url {
+            if let format = activeFormatSpec().formatID, format.writesUDF250DataImage || [.dvdVideo, .macos9HFS].contains(format), let image = input.files.first?.url {
                 let path = NSString(string: target.hardwareOrPath).expandingTildeInPath
                 let output = URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension(image.pathExtension)
                 do {

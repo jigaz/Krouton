@@ -69,12 +69,35 @@ final class ContentKindDeckTests: XCTestCase {
         XCTAssertEqual(names(store), [])
         store.stagedFiles = [entry("wii.rvz")]
 
-        store.selectedTaskID = FormatID.bd25.rawValue
+        store.selectedTaskID = FormatID.bluRayVideo.rawValue
         XCTAssertEqual(names(store), ["movie.mkv"])
         store.selectedTaskID = FormatID.dataHybrid.rawValue
         XCTAssertEqual(names(store), ["data.txt"])
         store.selectedTaskID = FormatID.consoleWii.rawValue
         XCTAssertEqual(names(store), ["wii.rvz"])
+    }
+
+    func testTheBluRayDataFormatsShareTheDataList() {
+        let store = makeStore()
+        store.stagedFiles = [entry("data.txt")]
+        store.selectedTaskID = FormatID.bd25.rawValue
+        XCTAssertEqual(names(store), ["data.txt"])
+        store.selectedTaskID = FormatID.bdUHD.rawValue
+        XCTAssertEqual(names(store), ["data.txt"])
+        store.selectedTaskID = FormatID.bluRayVideo.rawValue
+        XCTAssertEqual(names(store), [])
+    }
+
+    func testAVideoDeckSavedForAFormerVideoFormatWaitsForBluRayVideo() {
+        // A session or project saved while BD-R SL (then a video format) was selected.
+        let placed = StateStore.placeSavedDecks(
+            main: [entry("BDMV")], savedKind: .video, activeKind: .data, others: ["data": [entry("data.txt")]])
+        XCTAssertEqual(placed.active.map(\.name), ["data.txt"])
+        XCTAssertEqual(placed.others["video"]?.map(\.name), ["BDMV"])
+        let same = StateStore.placeSavedDecks(main: [entry("a")], savedKind: .data, activeKind: .data, others: [:])
+        XCTAssertEqual(same.active.map(\.name), ["a"])
+        let older = StateStore.placeSavedDecks(main: [entry("a")], savedKind: nil, activeKind: .data, others: [:])
+        XCTAssertEqual(older.active.map(\.name), ["a"])
     }
 
     func testEachGameFormatKeepsItsOwnSlot() {
