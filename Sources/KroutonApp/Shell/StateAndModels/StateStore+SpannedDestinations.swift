@@ -233,4 +233,47 @@ extension StateStore {
         if pool.completedTicketCount != completedPoolTicketCount { completedPoolTicketCount = pool.completedTicketCount }
         return result
     }
+
+    // MARK: - Data Span Repacking
+
+    /// Only data-span workspaces may reorder staged files; audio, video and playlists never repack.
+    func allowsDataSpanRepack(forFormatID formatID: String) -> Bool {
+        discFormats.first(where: { $0.id == formatID })?.workspaceKind == .dataAndArchival
+    }
+
+    /// Returns a first-fit-decreasing proposal when repacking reduces the disc count, or `nil`.
+    func dataRepackProposal(forFormatID formatID: String) -> DiscRepacker.Proposal<StagedFileEntry>? {
+        guard allowsDataSpanRepack(forFormatID: formatID), stagedFiles.count > 1 else { return nil }
+        let medium = resolvedDataDiscMedium(forFormatID: formatID)
+        let plan = dataDiscPlan(forFormatID: formatID)
+        guard plan.discs.count > 1 else { return nil }
+        return DiscRepacker.proposal(
+            for: stagedFiles,
+            capacityUnits: max(1, medium.maxDataSectors2048),
+            currentDiscCount: plan.discs.count
+        ) { max(1, $0.sectorsLBA) }
+    }
+
+    /// Reorders staged files to use fewer discs as one undoable edit, clearing manual breaks.
+    @discardableResult
+    func repackDataSpan(forFormatID formatID: String, undoManager: UndoManager? = nil) -> Bool {
+        guard let proposal = dataRepackProposal(forFormatID: formatID) else { return false }
+        let repacked = proposal.order.map { entry -> StagedFileEntry in
+            var copy = entry
+            copy.startsNewDisc = false
+            return copy
+        }
+        applyStagedFilesOrder(repacked, undoManager: undoManager, actionName: KroutonL10n.tr("Repack to Use Fewer Discs"))
+        return true
+    }
+
+    private func applyStagedFilesOrder(_ newOrder: [StagedFileEntry], undoManager: UndoManager?, actionName: String) {
+        let previous = stagedFiles
+        stagedFiles = newOrder
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { store in
+            store.applyStagedFilesOrder(previous, undoManager: undoManager, actionName: actionName)
+        }
+        undoManager.setActionName(actionName)
+    }
 }
