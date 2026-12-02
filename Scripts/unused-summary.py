@@ -5,6 +5,9 @@
 
 Results in KroutonVerify and Tests are left out: they are test code. A declaration used only
 by them still counts as used, which Suite 28's ratchet covers for public library types.
+Unused String Catalog keys (kind localized_string, an outskirts addition) are counted apart and
+not listed: Scripts/extract-strings.py owns the catalog, and most of these keys are reached
+through KroutonL10n.tr or format strings the index can't see.
 """
 import csv
 import re
@@ -21,7 +24,11 @@ def main():
     # Column names differ in case between versions.
     rows = [{(k or "").strip().lower(): (v or "") for k, v in row.items()} for row in reader]
     by_module = defaultdict(list)
+    catalog_keys = 0
     for row in rows:
+        if row.get("kind", "") == "localized_string":
+            catalog_keys += 1
+            continue
         location = row.get("location", "")
         path = location.split(":")[0]
         if "/KroutonVerify/" in path or "/Tests/" in path:
@@ -34,6 +41,8 @@ def main():
     print(f"## Unused code (outskirts): {total} findings\n")
     print("A report, not a gate: some findings are reached in ways the index can't see. Sort them "
           "before deleting anything.\n")
+    if catalog_keys:
+        print(f"{catalog_keys} unused String Catalog keys are not counted (see the CSV artifact).\n")
     print("| Module | Findings |\n|---|---|")
     for module, items in sorted(by_module.items(), key=lambda kv: -len(kv[1])):
         print(f"| {module} | {len(items)} |")
