@@ -141,6 +141,23 @@ public enum CarAudioDiscPreparer {
         return String(stem.prefix(60)) + "." + ext
     }
 
+    /// `name`, or `name` with " (2)", " (3)"… before the extension when a track already took it, so
+    /// two tracks with the same title never overwrite each other. Compared without case, as the
+    /// disc's file systems do.
+    static func uniqueName(_ name: String, taken: inout Set<String>) -> String {
+        let ext = (name as NSString).pathExtension
+        let stem = (name as NSString).deletingPathExtension
+        var candidate = name
+        var number = 2
+        while taken.contains(candidate.lowercased()) {
+            let suffix = " (\(number))"
+            candidate = String(stem.prefix(max(1, 60 - suffix.count))) + suffix + (ext.isEmpty ? "" : "." + ext)
+            number += 1
+        }
+        taken.insert(candidate.lowercased())
+        return candidate
+    }
+
     /// The ffmpeg arguments that convert one file.
     public static func ffmpegArguments(
         input: URL,
@@ -185,7 +202,7 @@ public enum CarAudioDiscPreparer {
         options: CarAudioOptions,
         into directory: URL,
         ffmpeg: URL?,
-        trackMetadata: [CarAudioTrackMetadata] = [],
+        trackMetadata: [URL: [CarAudioTrackMetadata]] = [:],
         runTool: (_ executable: URL, _ arguments: [String]) throws -> Int32 = CarAudioDiscPreparer.runFFmpeg,
         isCancelled: () -> Bool = { false },
         progress: (Double) -> Void = { _ in }
@@ -196,10 +213,19 @@ public enum CarAudioDiscPreparer {
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         var names: [String] = []
+        var taken: Set<String> = []
+        var seen: [URL: Int] = [:]
         for (index, file) in files.enumerated() {
             if isCancelled() { throw CancellationError() }
-            let meta = index < trackMetadata.count ? trackMetadata[index] : nil
-            let name = discName(for: file, index: index, options: options, trackTitle: meta?.trimmedTitle)
+            // Matched by file, not position: a missing or non-audio source is skipped above, and
+            // must not shift titles onto the tracks after it. A file added twice takes its
+            // entries in order.
+            let key = file.standardizedFileURL
+            let occurrence = seen[key, default: 0]
+            seen[key] = occurrence + 1
+            let meta = trackMetadata[key].flatMap { occurrence < $0.count ? $0[occurrence] : nil }
+            let name = uniqueName(
+                discName(for: file, index: index, options: options, trackTitle: meta?.trimmedTitle), taken: &taken)
             let output = directory.appendingPathComponent(name)
             if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
             if let ffmpeg, options.needsFFmpeg {

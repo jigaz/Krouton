@@ -200,27 +200,12 @@ extension StateStore {
         let project = audioController.project
         let album = project.albumTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let albumArtist = project.albumPerformer.trimmingCharacters(in: .whitespacesAndNewlines)
-        var metaByURL: [URL: [(title: String?, artist: String?)]] = [:]
+        // Each track's metadata, keyed by its file; the preparer matches them by file.
+        var trackMetadata: [URL: [CarAudioTrackMetadata]] = [:]
         for track in project.tracks {
-            let t = track.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            let p = track.performer.trimmingCharacters(in: .whitespacesAndNewlines)
-            metaByURL[track.source.standardizedFileURL, default: []].append((
-                title: t.isEmpty ? nil : t,
-                artist: p.isEmpty ? nil : p
-            ))
-        }
-        var consumedByURL: [URL: Int] = [:]
-        let trackMetadata: [CarAudioTrackMetadata] = sources.map { url in
-            let key = url.standardizedFileURL
-            let idx = consumedByURL[key, default: 0]
-            consumedByURL[key] = idx + 1
-            let pair = metaByURL[key].flatMap { idx < $0.count ? $0[idx] : nil }
-            return CarAudioTrackMetadata(
-                title: pair?.title,
-                artist: pair?.artist,
-                album: album.isEmpty ? nil : album,
-                albumArtist: albumArtist.isEmpty ? nil : albumArtist
-            )
+            trackMetadata[track.source.standardizedFileURL, default: []].append(CarAudioTrackMetadata(
+                title: track.title, artist: track.performer,
+                album: album.isEmpty ? nil : album, albumArtist: albumArtist.isEmpty ? nil : albumArtist))
         }
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonCarMP3_\(UUID().uuidString)", isDirectory: true)
