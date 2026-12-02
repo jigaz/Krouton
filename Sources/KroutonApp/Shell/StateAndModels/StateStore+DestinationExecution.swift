@@ -142,65 +142,8 @@ extension StateStore {
                 await copyDiscSectors(for: target, driveController: driveController, drive: primarySelectedDrive)
                 return
             }
-            if activeBurnSupport == .audioCD {
-                do {
-                    let cue = try await saveAudioDiscImage(path: target.hardwareOrPath)
-                    driveController.completionReport = refusalReport(
-                        "Wrote \(cue.lastPathComponent) and its .bin: the audio CD as it will play, ready for Burn Disc Image.",
-                        title: "Audio CD Image Saved", ok: true)
-                } catch {
-                    driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Save the Audio CD Image")
-                }
-                return
-            }
-            if activeBurnSupport == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
-                let path = NSString(string: target.hardwareOrPath).expandingTildeInPath
-                let output = URL(fileURLWithPath: path).pathExtension.lowercased() == "iso"
-                    ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension("iso")
-                let built = await buildingImage(driveController) { [self] in
-                    try await self.buildBluRayImage(root: root, output: output)
-                }
-                switch built {
-                case nil: return
-                case .success(let image)?:
-                    driveController.completionReport = refusalReport(
-                        "Wrote \(image.lastPathComponent): UDF 2.50, ready to burn to a BD-R.", title: "Blu-ray Image Saved", ok: true)
-                case .failure(let error)?:
-                    driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Build the Blu-ray Image")
-                }
-                return
-            }
-            let built = await buildingImage(driveController, discard: { made in
-                if let folder = made.folder { try? FileManager.default.removeItem(at: folder) }
-            }) { [self] in try await self.burnInputFiles() }
-            let input: (files: [StagedFileEntry], folder: URL?)
-            switch built {
-            case nil: return
-            case .success(let value)?: input = value
-            case .failure(let error)?:
-                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
-                return
-            }
-            defer { if let folder = input.folder { try? FileManager.default.removeItem(at: folder) } }
-            // Large-file UDF and DVD-Video arrive as a finished image from Krouton's writer.
-            if [.dataUDFModern, .dvdVideo, .macos9HFS].contains(activeFormatSpec().formatID), let image = input.files.first?.url {
-                let path = NSString(string: target.hardwareOrPath).expandingTildeInPath
-                let output = URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension(image.pathExtension)
-                do {
-                    try await Self.replaceItem(at: output, with: image)
-                    driveController.completionReport = refusalReport(
-                        "Wrote \(output.lastPathComponent), ready for Burn Disc Image.", title: "Disc Image Saved", ok: true)
-                } catch {
-                    driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Save the UDF Image")
-                }
-                return
-            }
-            let _ = await driveController.createDiscImageFile(
-                stagedFiles: input.files,
-                volumeTitle: discVolumeTitle,
-                outputPathString: target.hardwareOrPath,
-                compressImage: target.compressAfterCreation
-            )
+            // One image per disc of the deck's plan, each built as a burner builds that disc.
+            await saveDiscImageSet(target, driveController: driveController)
         case .discPrinter, .pdfVector:
             executeLabelDestinationExport(target)
         case .videoExtract:
@@ -269,32 +212,6 @@ extension StateStore {
     private static func freeDrive(_ driveController: DriveController) -> OpticalDriveInfo? {
         let free = driveController.availableDrives.filter { !driveController.isInCopyRun($0.id) }
         return free.first { $0.isMediaPresent && $0.isMediaBlank } ?? free.first
-    }
-
-    // MARK: - Building a Disc Image File
-
-    /// Builds what a Disc Image File card saves while the bank shows it as busy. Abort cancels the
-    /// build part-way (Krouton's writers remove their partial image); then the report says so
-    /// and this returns nil. When the build finished just as Abort came, `discard` gets what it
-    /// made and this returns nil too, unless there is no `discard`: then the result is kept.
-    private func buildingImage<T: Sendable>(
-        _ driveController: DriveController,
-        discard: ((T) -> Void)? = nil,
-        _ work: @escaping @MainActor @Sendable () async throws -> T
-    ) async -> Result<T, any Error>? {
-        let abortCount = driveController.beginBankWork("Preparing \(discVolumeTitle) for the Image...")
-        let result: Result<T, any Error> = await driveController.cancelOnAbort {
-            do { return .success(try await work()) } catch { return .failure(error) }
-        }
-        driveController.endBankWork(since: abortCount)
-        guard driveController.abortRequestCount != abortCount else { return result }
-        if case .success(let made) = result {
-            guard let discard else { return result }
-            discard(made)
-        }
-        driveController.completionReport = refusalReport(
-            "Abort stopped the image while it was being built. The unfinished image was deleted.", title: "Burn Aborted")
-        return nil
     }
 
     // MARK: - Ripping From the Queue
