@@ -1,6 +1,5 @@
 import Foundation
 import OpticalCore
-import RescueKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -24,18 +23,6 @@ struct WorkspaceCommands: Commands {
 
     init(wm: WindowRouter) {
         self.wm = wm
-    }
-
-    /// The certificate for the disc in the first drive. Krouton passes no error-scan figures yet,
-    /// so this is always "NOT MEASURED" and the menu item stays off.
-    var archivalCertificate: ArchivalQualityCertificate {
-        let drv = wm.driveController.availableDrives.first
-        let lba = max(150, Int64((drv?.usedBytes ?? wm.store.totalStagedBytes) / 2048))
-        return RescuePolicy.evaluateArchivalDiscGrade(
-            driveModel: drv?.displayName ?? "Optical Drive",
-            mediaType: drv?.mediaType ?? "Optical Media",
-            sectorsWrittenLBA: lba
-        )
     }
 
     var body: some Commands {
@@ -232,13 +219,6 @@ struct WorkspaceCommands: Commands {
             .disabled(wm.driveController.availableDrives.isEmpty)
 
             Toggle(KroutonL10n.tr("Leave Disc Open for More Sessions"), isOn: Bindable(wm.store).leaveDiscOpenForMoreSessions)
-
-            Button(KroutonL10n.tr("Copy Archival Quality Certificate")) {
-                OSDesktopBridge.copyTextToClipboard(archivalCertificate.certificateText)
-            }
-            // No shortcut: ⌥⌘C is Copy Style in macOS apps and Alfred's Clipboard History.
-            // No C1/C2/jitter scan exists yet, so there is no grade to copy (open question 6).
-            .disabled(archivalCertificate.gradeBadge == "NOT MEASURED")
 
             Divider()
 

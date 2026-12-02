@@ -15,7 +15,7 @@ public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < 
 @testable import RescueKit
 
 final class RescueKitTests: XCTestCase {
-    func testBadSectorRescueDecisionAndArchivalGrade() {
+    func testBadSectorRescueDecision() {
         let retry = RescuePolicy.evaluateSectorRescue(
             lba: 12_000,
             c2ErrorCount: 4,
@@ -25,14 +25,7 @@ final class RescueKitTests: XCTestCase {
         )
         XCTAssertEqual(retry.action, .downshiftRetry2xCLV)
 
-        let cert = RescuePolicy.evaluateArchivalDiscGrade(
-            driveModel: "PIONEER BDR-S13U",
-            mediaType: "M-DISC BD-R SL",
-            sectorsWrittenLBA: 250_000,
-            c1Rate: 0.8,
-            c2Count: 0,
-            jitterPercent: 6.1
-        )
-        XCTAssertFalse(String(describing: cert).isEmpty)
+        let clean = RescuePolicy.evaluateSectorRescue(lba: 12_001, c2ErrorCount: 0, retryAttempt: 0)
+        XCTAssertEqual(clean.action, .readCleanFullSpeed)
     }
 }

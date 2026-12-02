@@ -1,6 +1,5 @@
 import Foundation
 import OpticalCore
-import RescueKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -36,7 +35,6 @@ struct MasteringReportSheet: View {
                                                               ByteCountFormatter.string(fromByteCount: report.bytesWritten, countStyle: .file))),
             (KroutonL10n.tr("Transfer Rate (Avg / Peak)"), String(format: KroutonL10n.tr("%@ • Peak %@"), report.averageSpeedText, report.peakSpeedText)),
             (KroutonL10n.tr("Time Taken"), report.elapsedDurationText),
-            (KroutonL10n.tr("Archival Quality Grade"), RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA).summaryLine)
         ]
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
@@ -123,11 +121,6 @@ struct MasteringReportSheet: View {
 
     @ViewBuilder
     private var expertCopyButtons: some View {
-        let cert = RescuePolicy.evaluateArchivalDiscGrade(driveModel: report.driveModel, mediaType: report.mediaFormattedName, sectorsWrittenLBA: report.sectorsWrittenLBA)
-        Button(KroutonL10n.tr("Copy Archival Certificate")) {
-            OSDesktopBridge.copyTextToClipboard(cert.certificateText)
-        }
-        .disabled(cert.gradeBadge == "NOT MEASURED") // no error scan yet (open question 6)
         Button(KroutonL10n.tr("Copy Telemetry Log")) {
             OSDesktopBridge.copyTextToClipboard("\(report.title)\n\(report.summary)\nSectors: \(report.sectorsWrittenLBA) LBA")
         }
