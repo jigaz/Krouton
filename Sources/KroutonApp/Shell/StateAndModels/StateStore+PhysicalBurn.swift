@@ -202,7 +202,7 @@ extension StateStore {
         }
         return PreparedBurnInputs(
             support: support, formatID: format, volumeTitle: disc.volumeLabel, sources: sources,
-            cdExtraSources: cdExtraSources, audioProject: support == .audioCD ? disc.audioProject : nil,
+            cdExtraSources: cdExtraSources, audioProject: (support == .audioCD || format == .mp3CD) ? audioController.project : nil,
             carAudioOptions: carAudioOptions, parityPercent: mdiscParityPercent,
             finderLayout: enableCustomFinderLayoutTab ? finderLayoutBlueprint : nil)
     }

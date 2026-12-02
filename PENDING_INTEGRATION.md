@@ -40,6 +40,9 @@ These need a device or a listening test before they are wired in.
 - `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/TrackAutoIdentifier.swift)
 - `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/TrackAutoIdentifier.swift)
 - `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/PeakPyramid.swift)
+- `RescuePolicy` — project owner · 2027-01-31 · wire `evaluateSectorRescue` into `DiscRescuer` or delete it (RescueKit/RescuePolicy.swift)
+- `SectorRescueDecision` — project owner · 2027-01-31 · return value of `RescuePolicy.evaluateSectorRescue`; goes with it (RescueKit/RescuePolicy.swift)
+- `SectorRescueAction` — project owner · 2027-01-31 · action enum on `SectorRescueDecision`; goes with it (RescueKit/RescuePolicy.swift)
 
 ## Decided 2026-11-25
 
@@ -96,8 +99,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `PolarArcGlyphPlacement` — `LabelGeometry` · returned
 - `RawSectorMode` — `DiscImageCueTrack` · a property
 - `RippedTrackResult` — `MountedAudioCDReader` · returned
-- `SectorRescueAction` — `SectorRescueDecision` · a property
-- `SectorRescueDecision` — `RescuePolicy` · returned by `evaluateSectorRescue` (only krouton-verify and the tests call it so far)
 - `ShrunkDVD5CellEntry` — `DVD9MenuShrinkBlueprint` · its cells
 - `MediaProbeResult` — `MediaProbe` · returned
 - `LaunchVerdict` — `RunLock` · returned

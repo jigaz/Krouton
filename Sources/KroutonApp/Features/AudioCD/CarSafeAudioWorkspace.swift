@@ -124,7 +124,12 @@ struct CarSafeAudioWorkspaceView: View {
                                     )
                                 }
                                 ForEach(Array(disc.items.enumerated()), id: \.element.id) { idx, entry in
-                                let displayFile = CarAudioDiscPreparer.discName(for: entry.url, index: idx, options: store.carAudioOptions)
+                                let matchedTitle = store.audioController.project.tracks.first(where: {
+                                        $0.source.standardizedFileURL == entry.url.standardizedFileURL
+                                    })?.title
+                                    let displayFile = CarAudioDiscPreparer.discName(
+                                        for: entry.url, index: idx, options: store.carAudioOptions, trackTitle: matchedTitle
+                                    )
                                 HStack(spacing: 10) {
                                     Text(verbatim: String(format: "#%03d", idx + 1)).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(store.activeAccent).frame(width: 44, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 2) {

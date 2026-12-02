@@ -360,7 +360,6 @@ extension FloatingPhaseScopeView {
             (KroutonL10n.tr("BUFFER"),
              telemetry.bufferFillPercent > 0 ? String(format: KroutonL10n.tr("%@ Full"), (telemetry.bufferFillPercent / 100).formatted(.percent.precision(.fractionLength(0)))) : KroutonL10n.tr("Not reported"),
              KroutonL10n.tr("Underrun protection is handled inside the drive"), primaryColor),
-            (KroutonL10n.tr("ERROR SCAN"), KroutonL10n.tr("Not measured"), KroutonL10n.tr("No C1/C2 or jitter scan runs during a burn"), useHarmony ? harmonyColor : primaryColor)
         ]
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ForEach(tiles, id: \.0) { title, pri, sec, col in
