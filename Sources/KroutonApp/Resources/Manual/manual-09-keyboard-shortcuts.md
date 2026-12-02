@@ -39,7 +39,7 @@
 - ⌃⌘1 Hybrid ISO-9660 + Joliet + UDF
 - ⌃⌘2 Red Book Audio CD
 - ⌃⌘3 DVD-Video
-- ⌃⌘4 Blu-ray 25 GB
+- ⌃⌘4 Blu-ray Video
 - ⌃⌘5 M-DISC Archival Disc
 - ⌃⌘6 Burn Disc Image
 - ⌃⌘7 Duplicate Disc or Shrink a DVD-9

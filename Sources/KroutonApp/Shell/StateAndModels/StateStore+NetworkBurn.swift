@@ -191,8 +191,8 @@ extension StateStore {
     private var networkDiscDescription: String {
         switch activeFormatSpec().formatID {
         case .dvdVideo: return "DVD-Video (ISO 9660 + UDF 1.02, mastered by the server)"
-        case .dataUDFModern: return "UDF 2.50 data disc"
-        case .bd25, .bd50, .bdUHD: return "Blu-ray video (UDF 2.50)"
+        case .dataUDFModern, .bd25, .bd50, .bdUHD: return "UDF 2.50 data disc"
+        case .bluRayVideo: return "Blu-ray video (UDF 2.50)"
         default: return activeBurnSupport == .discImage || stagedFiles.count == 1 && DriveController.soleDiscImage(in: stagedFiles) != nil
             ? "Disc image, as it is" : "Data disc (ISO 9660 + Joliet + UDF)"
         }

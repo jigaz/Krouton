@@ -124,6 +124,13 @@ struct DataAndArchivalWorkspaceView: View {
                 .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
                     onHandleFinderDrop(providers)
                 }
+                .contextMenu {
+                    // The audio list stays as it is; its files are added here as ordinary files.
+                    Button("Add Tracks from Audio CD") {
+                        store.addAudioTracksToDataDeck()
+                    }
+                    .disabled(store.audioController.project.tracks.isEmpty)
+                }
             }
         }
     }

@@ -50,6 +50,8 @@ final class StateStore {
     }
     var selectedTaskID: String = FormatID.dataHybrid.rawValue {
         didSet {
+            // Before the early return: the deck follows the format even while preferences load.
+            if selectedTaskID != oldValue { switchContentKind(toTaskID: selectedTaskID) }
             guard !isHydratingPreferences, self.rememberLastTaskOnLaunch else { return }
             Defaults.set(selectedTaskID, for: .lastTaskID)
             scheduleSessionSave()
@@ -60,7 +62,15 @@ final class StateStore {
     var autoLoadNextDiscBatchMode: Bool = true
     var autoLoadCountdownSeconds: Int = 5
 
+    /// The deck: the files of `activeContentKind`. Switching to a format of another kind swaps in
+    /// that kind's list (`StateStore+ContentKinds.swift`), so callers keep reading and writing this.
     var stagedFiles: [StagedFileEntry] = [] {
+        didSet { scheduleSessionSave() }
+    }
+    /// The kind of content `stagedFiles` holds now.
+    var activeContentKind: ContentKind = FormatID.dataHybrid.contentKind
+    /// The decks of the other kinds, kept for when you come back to them. Empty decks aren't kept.
+    var otherKindFiles: [ContentKind: [StagedFileEntry]] = [:] {
         didSet { scheduleSessionSave() }
     }
     /// CD-Extra: the files for the data session after the audio (the tracks are the Audio CD

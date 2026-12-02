@@ -96,7 +96,8 @@ extension StateStore {
 
     func clearStagedFiles() {
         stagedFiles.removeAll()
-        audioController.clearAll()
+        // The audio list is the audio deck: clearing a data or video deck leaves it alone.
+        if activeContentKind == .audio { audioController.clearAll() }
     }
 
 }

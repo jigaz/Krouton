@@ -125,6 +125,9 @@ struct WorkspaceCommands: Commands {
                 Button(KroutonL10n.tr("Hybrid ISO-9660 + Joliet + UDF")) { selectBurnFormat(.dataHybrid) }
                     .keyboardShortcut("1", modifiers: [.command, .control])
                 Button(KroutonL10n.tr("UDF 2.50 Large-File Volume")) { selectBurnFormat(.dataUDFModern) }
+                Button(KroutonL10n.tr("Blu-ray Data Disc (BD-R 25 GB)")) { selectBurnFormat(.bd25) }
+                Button(KroutonL10n.tr("Blu-ray Data Disc (BD-R DL 50 GB)")) { selectBurnFormat(.bd50) }
+                Button(KroutonL10n.tr("Blu-ray Data Disc (BDXL 100 / 128 GB)")) { selectBurnFormat(.bdUHD) }
                 Button(KroutonL10n.tr("M-DISC Archival Disc")) { selectBurnFormat(.mdiscVault) }
                     .keyboardShortcut("5", modifiers: [.command, .control])
                 Button(KroutonL10n.tr("Burn Disc Image (.iso / .cue / .dmg)")) { selectBurnFormat(.imageBurn) }
@@ -140,10 +143,8 @@ struct WorkspaceCommands: Commands {
                 Button(KroutonL10n.tr("DVD-Video (VIDEO_TS)")) { selectBurnFormat(.dvdVideo) }
                     .keyboardShortcut("3", modifiers: [.command, .control])
                 Button(KroutonL10n.tr("AVCHD High-Definition")) { selectBurnFormat(.bdOnDVD) }
-                Button(KroutonL10n.tr("Blu-ray Disc Single-Layer (BD-R 25 GB)")) { selectBurnFormat(.bd25) }
+                Button(KroutonL10n.tr("Blu-ray Video (BDMV)")) { selectBurnFormat(.bluRayVideo) }
                     .keyboardShortcut("4", modifiers: [.command, .control])
-                Button(KroutonL10n.tr("Blu-ray Disc Dual-Layer (BD-R 50 GB)")) { selectBurnFormat(.bd50) }
-                Button(KroutonL10n.tr("Ultra HD Blu-ray (BDXL 100 GB)")) { selectBurnFormat(.bdUHD) }
             }
             Menu(KroutonL10n.tr("Game Console Discs")) {
                 Button(KroutonL10n.tr("Nintendo Wii")) { selectBurnFormat(.consoleWii) }

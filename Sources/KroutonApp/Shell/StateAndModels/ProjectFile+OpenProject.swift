@@ -40,20 +40,62 @@ extension StateStore {
     /// network volume, and a panorama takes a while to decode).
     func applyProjectManifest(_ manifest: ProjectManifest, projectURL: URL? = nil, driveController: DriveController? = nil) async {
         applyProjectSettings(manifest)
-        let sources = manifest.stagedSources
         let photoURL = manifest.discLabel.planetPhotoPath.map { URL(fileURLWithPath: $0) }
-        let (resolved, photo) = await Task.detached(priority: .userInitiated) {
-            (sources.map { $0.resolveURL(relativeTo: projectURL) }, photoURL.flatMap { StateStore.decodePlanetPreview($0) })
+        let photo = await Task.detached(priority: .userInitiated) {
+            photoURL.flatMap { StateStore.decodePlanetPreview($0) }
         }.value
         if let photoURL, let photo { applyPlanetPhoto(photo, from: photoURL) }
+        // The deck on screen is the kind it was saved as; an older project holds the deck of the
+        // selected task's kind. A project that names BD-R SL, BD-R DL or BDXL, which were video
+        // formats, keeps its video list for Blu-ray Video and opens those as data formats.
+        let taskKind = FormatID(rawValue: manifest.selectedTaskID)?.contentKind
+        let savedKind = manifest.activeContentKindKey.flatMap(ContentKind.init(storageKey:)) ?? taskKind
+        let main = await Self.restoredProjectEntries(manifest.stagedSources, projectURL: projectURL)
+        var missingNames = main.missing
+        var savedDecks: [String: [StagedFileEntry]] = [:]
+        for (key, records) in (manifest.otherDeckSources ?? [:]).sorted(by: { $0.key < $1.key }) {
+            let deck = await Self.restoredProjectEntries(records, projectURL: projectURL)
+            missingNames.append(contentsOf: deck.missing)
+            savedDecks[key] = deck.entries
+        }
+        let activeKind = taskKind ?? savedKind ?? activeContentKind
+        let placed = Self.placeSavedDecks(main: main.entries, savedKind: savedKind, activeKind: activeKind, others: savedDecks)
+        activeContentKind = activeKind
+        stagedFiles = placed.active
+        restoreOtherDecks(placed.others, includeAudio: true)
+        // The audio deck is the audio project: the project's tracks are the saved audio list.
+        let audioDeck = activeContentKind == .audio ? placed.active : (otherKindFiles[.audio] ?? [])
+        if activeContentKind == .audio || otherKindFiles[.audio] != nil {
+            audioController.clearAll()
+            audioController.add(audioDeck.map(\.url))
+        }
+        if activeContentKind == .audio { syncAudioDeckWithProject() }
 
-        var missingNames: [String] = []
-        var restoredFiles: [StagedFileEntry] = []
+        if !missingNames.isEmpty {
+            rejectedDropNotice = "Offline Media Notice: \(missingNames.count) source file(s) (\(missingNames.joined(separator: ", "))) could not be found at their original path."
+        } else {
+            rejectedDropNotice = nil
+        }
+
+        if let dm = driveController {
+            reconcileUniqueDriveAssignments(driveController: dm)
+        }
+    }
+
+    /// A project's sources found and read as staged entries, with the names of those that
+    /// couldn't be found (they stay on the deck, as missing). A bookmark can wait on a sleeping
+    /// network volume, so the lookup runs off the main actor.
+    private nonisolated static func restoredProjectEntries(
+        _ sources: [ProjectSourceRecord], projectURL: URL?
+    ) async -> (entries: [StagedFileEntry], missing: [String]) {
+        let resolved = await Task.detached(priority: .userInitiated) {
+            sources.map { $0.resolveURL(relativeTo: projectURL) }
+        }.value
+        var missing: [String] = []
+        var entries: [StagedFileEntry] = []
         for (src, location) in zip(sources, resolved) {
-            if location.isMissing {
-                missingNames.append(src.name)
-            }
-            restoredFiles.append(StagedFileEntry(
+            if location.isMissing { missing.append(src.name) }
+            entries.append(StagedFileEntry(
                 url: location.url,
                 name: src.name,
                 isDirectory: src.isDirectory,
@@ -67,17 +109,7 @@ extension StateStore {
                 measuredSectors: src.measuredSectors
             ))
         }
-        stagedFiles = restoredFiles
-
-        if !missingNames.isEmpty {
-            rejectedDropNotice = "Offline Media Notice: \(missingNames.count) source file(s) (\(missingNames.joined(separator: ", "))) could not be found at their original path."
-        } else {
-            rejectedDropNotice = nil
-        }
-
-        if let dm = driveController {
-            reconcileUniqueDriveAssignments(driveController: dm)
-        }
+        return (entries, missing)
     }
 
     /// The part of a project that needs no disk: the task, the disc's text, the label and the

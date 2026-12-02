@@ -31,6 +31,15 @@ public enum BurnSupport: Sendable, Equatable {
 }
 
 extension FormatID {
+    /// True for the formats that write the staged files as one UDF 2.50 image (`UDFImageWriter`,
+    /// no ISO 9660 side): large-file UDF and the Blu-ray data discs.
+    public var writesUDF250DataImage: Bool {
+        switch self {
+        case .dataUDFModern, .bd25, .bd50, .bdUHD: return true
+        default: return false
+        }
+    }
+
     /// What burning this format does today. The comments on each case record what the burn really
     /// writes.
     public var burnSupport: BurnSupport {
@@ -71,8 +80,13 @@ extension FormatID {
             // mastered. A .gdi is a GD-ROM and is refused.
             return .discImage
 
-        case .bd25, .bd50, .bdUHD:
+        case .bluRayVideo:
+            // The BDMV folder as one UDF 2.50 image, on BD-R 25 or 50 GB or BDXL 100 or 128 GB
+            // (the disc size picker).
             return .bluRayVideo
+        case .bd25, .bd50, .bdUHD:
+            // Plain files as one UDF 2.50 image, like `.dataUDFModern`, held to the disc's size.
+            return .dataDisc
         case .bdOnDVD:
             return .notYet("Click Make Disc Image in the AVCHD panel. It converts the videos, then opens the disc image in Burn Disc Image.")
 

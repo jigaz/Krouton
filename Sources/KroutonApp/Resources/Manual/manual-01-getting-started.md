@@ -32,13 +32,26 @@ The mastering deck keeps room to lay out without wrapping (at least 900 points w
 
 The five workspaces have their own shortcuts: ⌘1 Burn, ⌘2 Disc Image Depot, ⌘3 Copy, Rip & Rescue, ⌘4 Disc Label and ⌘5 Rip Audio CD.
 
+## Switching formats
+
+What you have added follows you to another format of the same kind, and each kind keeps its own list.
+
+- **Audio:** Audio CD, CD-Extra, MP3 CD, DTS-CD and DVD-Audio share one track list: the tracks and their order. Add or remove a track in one and it changes in the others. Titles, artists, gaps, CD-Text, ISRC codes and crossfades belong to the Audio CD editor and stay in it; a format that doesn't use them leaves them as they are.
+- **Data:** Hybrid, UDF 2.50, BD-R SL, BD-R DL, BDXL, M-DISC, HFS+, DOS 8.3, Mac OS 9 (HFS), Photo CD and DVD-RAM share one list of files and folders. Settings such as the file system and the PAR2 recovery percentage stay with the format.
+- **Video:** DVD-Video, AVCHD, Blu-ray Video and Video CD share one list of video sources. AVCHD's conversion settings stay with AVCHD, and Blu-ray Video keeps its disc size.
+- **Burn Image and each game console** keep a list of their own, one image each.
+
+Kinds don't mix by themselves: switch from Audio CD to Hybrid Data and you see the data files, and the track list is waiting when you go back. The disc title, the destination queue (burners and copies) and the label are the same in every format. The disc size, the burn speed and where a set splits into discs are chosen for each format, and Krouton plans the split again for the list it shows.
+
+To put the audio tracks on a data disc as plain files, right-click the file list of a data format and choose **Add Tracks from Audio CD**.
+
 ## Expert Mode
 
 Krouton starts with a plain window: what goes on the disc, how long or how big it is, the space left, the burner and the burn button. **Expert Mode** in Settings › General shows the rest: the standards and file systems behind each format, sector, frame and CD-Text pack counts, and the controls most discs never need, such as ISRC and UPC/EAN codes, per-track pauses and the Track Montage Editor, Simulate, the Phase Scope, the sector map and the sector hex viewer. Nothing is switched off when it's hidden: a setting you changed in Expert Mode still applies, and a burner card set to Simulate keeps showing it. While a guided tour runs, the window shows the Expert Mode controls the tour points to. This manual marks the controls that appear only in Expert Mode.
 
 ## Projects
 
-Krouton remembers what you were working on and restores it the next time you open it. To keep a disc layout for later, choose **File › Save Project (.krut)…** (⌘S). A project file stores the file list, track order and transitions, disc breaks and label. It refers to your files where they are; it does not copy them.
+Krouton remembers what you were working on and restores it the next time you open it. To keep a disc layout for later, choose **File › Save Project (.krut)…** (⌘S). A project file stores the file list of every kind (the audio tracks, the data files, the video sources and the image), disc breaks and label. It refers to your files where they are; it does not copy them.
 
 ## What works today
 

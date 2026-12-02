@@ -155,6 +155,11 @@ struct ProjectManifest: Codable, Hashable, Sendable {
     var stagedSources: [ProjectSourceRecord]
     var activeQueue: [SavedDestinationRecord]
     var savedQueuesByDomain: [String: [SavedDestinationRecord]]
+    /// The kind of content `stagedSources` is the deck of (`ContentKind.storageKey`: audio, data,
+    /// video or single:format). Absent in older projects: the selected task's kind.
+    var activeContentKindKey: String?
+    /// The decks of the other kinds, by `ContentKind.storageKey`. Absent when there are none.
+    var otherDeckSources: [String: [ProjectSourceRecord]]?
 
     static let maxAllowedKrutBytes: Int = 16 * 1024 * 1024
 
@@ -291,7 +296,12 @@ extension StateStore {
             labelPresetIndex: self.selectedLabelPresetIndex,
             stagedSources: stagedFiles.map { ProjectSourceRecord(from: $0, relativeTo: projectURL) },
             activeQueue: destinationQueue.map { SavedDestinationRecord(from: $0) },
-            savedQueuesByDomain: domainMap
+            savedQueuesByDomain: domainMap,
+            activeContentKindKey: activeContentKind.storageKey,
+            otherDeckSources: otherKindFiles.isEmpty || isSidecar ? nil : Dictionary(
+                uniqueKeysWithValues: otherKindFiles.map { kind, files in
+                    (kind.storageKey, files.map { ProjectSourceRecord(from: $0, relativeTo: projectURL) })
+                })
         )
     }
 
@@ -309,7 +319,8 @@ extension StateStore {
     /// source inside the project's folder also records its path relative to the project, and the
     /// project still finds it when the folder is moved or opened on another Mac.
     func finishSavingProject(at url: URL) {
-        guard stagedFiles.contains(where: { $0.url.path.hasPrefix(url.deletingLastPathComponent().path + "/") }) else { return }
+        let folder = url.deletingLastPathComponent().path + "/"
+        guard allDeckURLs.contains(where: { $0.path.hasPrefix(folder) }) else { return }
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         do {

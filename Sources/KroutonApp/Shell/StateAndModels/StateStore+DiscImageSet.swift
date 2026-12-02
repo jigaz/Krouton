@@ -111,7 +111,7 @@ extension StateStore {
         let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel)
         defer { Self.removeTemporaryItem(input.folder) }
         // Large-file UDF, DVD-Video and Mac OS 9 arrive as a finished image from Krouton's writers.
-        if [.dataUDFModern, .dvdVideo, .macos9HFS].contains(activeFormatSpec().formatID), let image = input.files.first?.url {
+        if let format = activeFormatSpec().formatID, format.writesUDF250DataImage || [.dvdVideo, .macos9HFS].contains(format), let image = input.files.first?.url {
             let output = job.url.deletingPathExtension().appendingPathExtension(image.pathExtension)
             try await Self.replaceItem(at: output, with: image)
             return [output]

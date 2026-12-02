@@ -31,6 +31,7 @@ struct VideoAuthoringWorkspaceView: View {
 
     var body: some View {
         let isDualLayer = spec.technicalName.contains("DL") || spec.technicalName.contains("DVD-9") || spec.colloquialName.contains("50 GB") || spec.colloquialName.contains("UHD") || spec.id == "dvd-video"
+            || (spec.id == "bluray-video" && store.resolvedDataDiscMedium(forFormatID: spec.id) != .bd25Single)
         let isBluRay = spec.technicalName.contains("BD") || spec.technicalName.contains("AVCHD")
 
         VStack(alignment: .leading, spacing: 10) {

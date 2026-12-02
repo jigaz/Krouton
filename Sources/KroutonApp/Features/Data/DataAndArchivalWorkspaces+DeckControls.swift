@@ -91,7 +91,7 @@ extension DataAndArchivalWorkspaceView {
                                 .font(.caption.bold())
                                 .foregroundStyle(.green)
                                 .lineLimit(1)
-                        } else if activeSpec.id == "data-udf-modern" {
+                        } else if activeSpec.formatID?.writesUDF250DataImage == true {
                             Label("UDF 2.50: Files of Any Size (No ISO 9660 for Old Systems)", systemImage: "checkmark.seal.fill")
                                 .font(.caption.bold())
                                 .foregroundStyle(.green)
@@ -214,7 +214,7 @@ extension DataAndArchivalWorkspaceView {
                                     .font(.caption.bold())
                                     .foregroundStyle(.green)
                                     .lineLimit(1)
-                            } else if activeSpec.id == "data-udf-modern" {
+                            } else if activeSpec.formatID?.writesUDF250DataImage == true {
                                 Label("UDF 2.50 (Any File Size)", systemImage: "checkmark.seal.fill")
                                     .font(.caption.bold())
                                     .foregroundStyle(.green)

@@ -223,6 +223,20 @@
           "$ref": "#/$defs/destination"
         }
       }
+    },
+    "activeContentKindKey": {
+      "type": "string",
+      "description": "The kind of content stagedSources is the list of: audio, data, video, or single: followed by a format id (Burn Image and the game consoles keep a list each). Absent in older projects, which hold the list of the selected task's kind."
+    },
+    "otherDeckSources": {
+      "type": "object",
+      "description": "The lists of the other kinds, by the same keys, so each is as it was left. Absent when there are none.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/properties/stagedSources/items"
+        }
+      }
     }
   },
   "$defs": {

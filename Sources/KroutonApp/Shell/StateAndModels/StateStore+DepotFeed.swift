@@ -128,6 +128,8 @@ extension StateStore {
             if let previous { await previous.value }
             let entry = await StateStore.inspectedOffMain(url)
             guard let self else { return }
+            // The image goes on the Burn Image deck, whichever format was open.
+            self.activateContentKind(.single(.imageBurn))
             self.stagedFiles = [entry]
             self.leaveDiscOpenForMoreSessions = false
             self.selectedCategory = .burn
@@ -137,6 +139,8 @@ extension StateStore {
 
     private func stageDepotImage(_ url: URL, for item: DepotCatalogItem, jumpToInspector: Bool) async {
         let entry = await Self.inspectedOffMain(url)
+        // A Depot image is a disc image: it goes on the Burn Image deck, not on the one on screen.
+        activateContentKind(.single(.imageBurn))
         stagedFiles = [entry]
         self.stagedDepotItemID = item.id
         self.leaveDiscOpenForMoreSessions = item.feed?.burn?.leaveOpen ?? false

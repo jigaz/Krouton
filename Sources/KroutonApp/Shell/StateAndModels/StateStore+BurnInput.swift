@@ -28,14 +28,19 @@ extension StateStore {
         let format = activeFormatSpec().formatID
         var input: (files: [StagedFileEntry], folder: URL?)
         switch format {
-        case .mp3CD: input = try await carMP3Files(deck)
+        // The MP3 CD is the audio list of Audio CD, in its order; a split deck's disc is as given.
+        case .mp3CD:
+            let tracks = files == nil
+                ? Self.orderedLikeProject(deck, sources: audioController.project.tracks.map(\.source))
+                : deck
+            input = try await carMP3Files(tracks)
         case .mdiscVault where mdiscParityPercent > 0: input = try await filesWithParity(deck)
         default: input = try await Self.asISONamedImage((deck, nil))
         }
         if activeBurnSupport == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
             input = try await withFinderLayout(input)
         }
-        if format == .dataUDFModern { input = try await asUDFImage(input, profile: .bluRay, label: label) }
+        if format?.writesUDF250DataImage == true { input = try await asUDFImage(input, profile: .bluRay, label: label) }
         if format == .macos9HFS { input = try await asHFSImage(input, label: label) }
         if format == .dvdVideo {
             guard let items = await dvdVideoItems(input.files) else {

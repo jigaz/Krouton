@@ -63,7 +63,7 @@ public enum SpanningDiscMedium: String, CaseIterable, Identifiable, Codable, Sen
         switch FormatID(rawValue: formatID) {
         case .cdDA, .cdExtra, .dtsCD, .vcdSVCD, .macos9HFS, .photoCD, .dataRetroISO, .mp3CD:
             return .cd80Min700MB
-        case .bd25, .mdiscVault, .dataUDFModern:
+        case .bd25, .bluRayVideo, .mdiscVault, .dataUDFModern:
             return .bd25Single
         case .bd50:
             return .bd50Dual
@@ -89,8 +89,15 @@ public enum SpanningDiscMedium: String, CaseIterable, Identifiable, Codable, Sen
         case .bdOnDVD:
             // AVCHD: from a 4.7 GB DVD-5 up to a 128 GB BDXL
             return [.dvd5Single, .dvd9Dual, .bd25Single, .bd50Dual, .bdxl100Triple, .bdxl128Quad]
-        case .bd25, .bd50, .bdUHD:
+        case .bluRayVideo:
+            // Blu-ray Video: the size is picked, from a 25 GB BD-R up to a 128 GB BDXL
             return [.bd25Single, .bd50Dual, .bdxl100Triple, .bdxl128Quad]
+        case .bd25:
+            return [.bd25Single]
+        case .bd50:
+            return [.bd50Dual]
+        case .bdUHD:
+            return [.bdxl100Triple, .bdxl128Quad]
         case .mdiscVault:
             return [.dvd5Single, .bd25Single, .bd50Dual, .bdxl100Triple, .bdxl128Quad]
         default:

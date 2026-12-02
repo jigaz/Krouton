@@ -134,13 +134,22 @@ final class CrashRecoveryController {
         guard store.rememberLastTaskOnLaunch, !showCrashRecoveryPrompt, !isRestoringSession else { return nil }
         let snap = snapshot(of: store, fileReferences: [])
         let urls = store.stagedFiles.map(\.url)
+        let deckSizes = (snap.otherDecks ?? []).map(\.paths.count)
+        let deckURLs = store.otherDecksForSaving.flatMap { $0.files.map(\.url) }
         let previous = lastSaveTask
         let cache = referenceCache
         let target = sessionStore
         let task = Task.detached(priority: .utility) {
             if let previous { await previous.value }
             var complete = snap
-            complete.fileReferences = await cache.references(for: urls)
+            // One call for every deck, so the cache forgets only files that are on no deck.
+            let all = await cache.references(for: urls + deckURLs)
+            complete.fileReferences = Array(all.prefix(urls.count))
+            var offset = urls.count
+            for (index, size) in deckSizes.enumerated() where complete.otherDecks?.indices.contains(index) == true {
+                complete.otherDecks?[index].fileReferences = Array(all[offset..<(offset + size)])
+                offset += size
+            }
             await target.scheduleSave(complete)
         }
         lastSaveTask = task
@@ -159,7 +168,16 @@ final class CrashRecoveryController {
             fileReferences: fileReferences,
             stagedFileFlags: store.stagedFiles.map { StagedFileFlags($0) },
             audioProject: store.audioController.project,
-            destinationQueue: store.destinationQueue
+            destinationQueue: store.destinationQueue,
+            activeContentKindKey: store.activeContentKind.storageKey,
+            otherDecks: store.otherDecksForSaving.map { deck in
+                SavedDeck(
+                    kind: deck.key,
+                    paths: deck.files.map { $0.url.path },
+                    fileReferences: [],
+                    flags: deck.files.map { StagedFileFlags($0) }
+                )
+            }
         )
     }
 
@@ -172,6 +190,7 @@ final class CrashRecoveryController {
         pendingSnapshot = nil
         missingStagedFilePaths.removeAll()
         store.stagedFiles.removeAll()
+        store.otherKindFiles.removeAll()
         store.audioController.clearAll()
         store.discVolumeTitle = ""
         store.selectedCategory = .burn
@@ -238,9 +257,42 @@ final class CrashRecoveryController {
         }
         store.audioController.restore(snap.audioProject)
 
-        let refs: [FileReference] = !snap.fileReferences.isEmpty
-            ? snap.fileReferences
-            : snap.stagedFilePaths.map { FileReference(url: URL(fileURLWithPath: $0)) }
+        // The deck on screen is the kind it was saved as; a session from before decks were kept
+        // per kind holds the deck of the selected task's kind.
+        let taskKind = FormatID(rawValue: snap.selectedTaskID)?.contentKind
+        let savedKind = snap.activeContentKindKey.flatMap(ContentKind.init(storageKey:)) ?? taskKind
+        let main = await restoredDeck(
+            paths: snap.stagedFilePaths, references: snap.fileReferences, flags: snap.stagedFileFlags)
+        var missingPaths = main.missing
+        var otherDecks: [String: [StagedFileEntry]] = [:]
+        for deck in snap.otherDecks ?? [] {
+            let restored = await restoredDeck(paths: deck.paths, references: deck.fileReferences, flags: deck.flags)
+            otherDecks[deck.kind] = restored.entries
+            missingPaths.append(contentsOf: restored.missing)
+        }
+        let activeKind = taskKind ?? savedKind ?? store.activeContentKind
+        let placed = StateStore.placeSavedDecks(main: main.entries, savedKind: savedKind, activeKind: activeKind, others: otherDecks)
+        store.activeContentKind = activeKind
+        if !placed.active.isEmpty {
+            store.stagedFiles = placed.active
+        }
+        store.restoreOtherDecks(placed.others)
+        // The audio deck isn't saved: it is the audio project's tracks, read again.
+        if store.activeContentKind != .audio {
+            let tracks = await StateStore.inspectedOffMain(existing: snap.audioProject.tracks.map(\.source))
+            if !tracks.isEmpty { store.otherKindFiles[.audio] = tracks }
+        }
+        missingStagedFilePaths = missingPaths
+    }
+
+    /// A saved deck's files, found and read off the main actor, with the switches each was saved
+    /// with, and the paths of those that couldn't be found.
+    private func restoredDeck(
+        paths: [String], references: [FileReference], flags: [StagedFileFlags]
+    ) async -> (entries: [StagedFileEntry], missing: [String]) {
+        let refs: [FileReference] = !references.isEmpty
+            ? references
+            : paths.map { FileReference(url: URL(fileURLWithPath: $0)) }
 
         let resolutions = await sessionStore.resolve(refs, timeoutPerFile: 2.0)
         var found: [(index: Int, url: URL)] = []
@@ -258,13 +310,9 @@ final class CrashRecoveryController {
         let inspected = await Task.detached(priority: .userInitiated) {
             foundURLs.map { DriveController.inspectFileOrFolder(url: $0) }
         }.value
-        let flags = snap.stagedFileFlags
-        let restoredEntries = zip(found, inspected).map { item, entry in
+        let entries = zip(found, inspected).map { item, entry in
             flags.indices.contains(item.index) ? flags[item.index].applied(to: entry) : entry
         }
-        if !restoredEntries.isEmpty {
-            store.stagedFiles = restoredEntries
-        }
-        missingStagedFilePaths = missingPaths
+        return (entries, missingPaths)
     }
 }

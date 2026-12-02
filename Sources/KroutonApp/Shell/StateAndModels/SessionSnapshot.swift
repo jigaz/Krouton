@@ -21,6 +21,12 @@ struct PersistedSessionSnapshot: Codable, Sendable, Equatable {
     var audioProject: AudioProject
     var destinationQueue: [DestinationCard]
     var savedAtISO8601: String
+    /// The kind of content the staged files above are the deck of (`ContentKind.storageKey`).
+    /// Nil in a session saved before each kind kept a deck: the kind of the selected task.
+    var activeContentKindKey: String?
+    /// The decks of the other kinds, so each is as you left it. The audio deck is the audio
+    /// project, so it isn't here. Nil in a session saved before decks were kept per kind.
+    var otherDecks: [SavedDeck]?
 
     init(
         selectedCategoryRaw: String,
@@ -33,7 +39,9 @@ struct PersistedSessionSnapshot: Codable, Sendable, Equatable {
         stagedFileFlags: [StagedFileFlags] = [],
         audioProject: AudioProject = AudioProject(),
         destinationQueue: [DestinationCard],
-        savedAtISO8601: String = ISO8601DateFormatter().string(from: Date())
+        savedAtISO8601: String = ISO8601DateFormatter().string(from: Date()),
+        activeContentKindKey: String? = nil,
+        otherDecks: [SavedDeck]? = nil
     ) {
         self.selectedCategoryRaw = selectedCategoryRaw
         self.selectedTaskID = selectedTaskID
@@ -46,7 +54,20 @@ struct PersistedSessionSnapshot: Codable, Sendable, Equatable {
         self.audioProject = audioProject
         self.destinationQueue = destinationQueue
         self.savedAtISO8601 = savedAtISO8601
+        self.activeContentKindKey = activeContentKindKey
+        self.otherDecks = otherDecks
     }
+}
+
+// MARK: - Saved Decks
+
+/// One kind's deck that isn't on screen, saved like the staged files above.
+struct SavedDeck: Codable, Sendable, Equatable {
+    /// `ContentKind.storageKey`.
+    var kind: String
+    var paths: [String]
+    var fileReferences: [FileReference]
+    var flags: [StagedFileFlags]
 }
 
 // MARK: - Staged File Switches

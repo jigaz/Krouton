@@ -77,7 +77,7 @@ struct CapacityBarView: View {
             if gb <= 8.60 { return ("DVD-9 DL (8.5 GB)", "DVD-9") }
             if gb <= 25.5 { return ("BD-R SL (25 GB)", "BD-25") }
             if gb <= 50.5 { return ("BD-R DL (50 GB)", "BD-50") }
-            return ("BDXL UHD (100 GB)", "BDXL")
+            return ("BDXL (100 GB)", "BDXL")
         }()
         return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), targetMedium.full), targetMedium.short, usedB, totalB, "\(store.totalStagedSectorsLBA) LBA")
     }
