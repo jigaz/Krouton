@@ -9,9 +9,9 @@
 5. In Expert Mode, check it with **View › Inspect Compiled Red Book CUE Sheet** (⌃⌘U).
 6. Insert a blank CD-R and press **Burn** on a burner card.
 
-Krouton renders the disc exactly as the editor plays it, pauses and crossfades included, and writes it in one pass (session-at-once) with the ISRCs, the UPC/EAN as the disc's catalog number, and CD-Text. Audio discs aren't read back afterwards, because drives can't read audio sectors at an exact position; play the disc to check it. A project longer than one CD has to be split into projects first.
+Krouton renders the disc exactly as the editor plays it, pauses and crossfades included, and writes it in one pass (session-at-once) with the ISRCs, the UPC/EAN as the disc's catalog number, and CD-Text. Audio discs aren't read back afterwards, because drives can't read audio sectors at an exact position; play the disc to check it. A project longer than one CD is split into discs in the track list; each burner card burns the disc the waiting pool gives it.
 
-A **Disc Image File** card saves the same disc as a .cue sheet and a .bin file instead, to burn later with **Burn Disc Image** or another app. Krouton Server burns data discs and disc images, not audio CDs: save a .cue/.bin, or burn on a drive connected to this Mac.
+A **Disc Image File** card saves the same disc as a .cue sheet and a .bin file instead, to burn later with **Burn Disc Image** or another app. When the project needs several CDs, the one card saves an image of each disc, with that disc's tracks, title, performer and CD-Text: Album_Disc_1.cue and .bin, Album_Disc_2.cue and .bin, and so on, next to the name on the card. The card says how many images it saves; in Expert Mode, **Each Disc's Image** lists their files. A CD-Extra keeps its data on one disc, so it has to fit one CD, and it can't be saved as a .cue/.bin at all. Krouton Server burns data discs and disc images, not audio CDs: save a .cue/.bin, or burn on a drive connected to this Mac.
 
 ## Gaps between tracks
 

@@ -521,3 +521,11 @@ without that Mac can still open a PR and let CI check it.
 - **Answer by:** either raise the workspace breakpoint above 600 pt (Suite 39 pins today's values against the old flags, so it changes too) and review every narrow label, or drop the workspace's narrow size and its short labels.
 - **Needs:** the owner's look at a 1000 pt and a 1440 pt window.
 - **Who decides:** Owner.
+
+### 33. Disc Image File cards: one image per disc of a set
+- **Status:** implemented on agent/multidisc-images (2026-12-01). Needs a check on a Mac.
+- **Done:** `StateStore.saveDiscImageSet` (`StateStore+DiscImageSet.swift`) writes one image per disc of `activeSpannedDiscLabels()`, named by `DiscImageSet.jobs` (`<stem>_Disc_N.<ext>`; one disc keeps the card's name), each disc built through `plannedDisc(number:of:volumeLabel:changed:)`, which `plannedBurnDisc(for:)` now shares. `syncSpannedDestinations` no longer spawns one image card per disc; it removes those older cards and clears pool tickets from non-burner cards, and the rack resyncs when the queue's kinds change (why "Disc 2" never appeared: a burner card turned into an image card kept its Disc 1 ticket, and nothing resynced). Image reports carry `BurnSessionReport.savedImageFiles` and `MasteringReportSheet` lists the files instead of drive rows. Tests: `KroutonAppTests/DiscImageSetTests`.
+- **Left (check on a Mac):** save a 2-CD Audio CD project as images and burn each `_Disc_N.cue` with Burn Disc Image; check tracks, CD-Text and volume label per disc. Save a two-disc data deck as .iso, and press Abort during disc 2: disc 1's image stays, disc 2's is deleted, and the report lists disc 1. Check what name hdiutil gives a `.iso` from `makehybrid` (the report looks for `.iso`, `.iso.cdr` and `.iso.dmg`).
+- **Known:** Blu-ray video and CD-Extra sets are refused (one BDMV folder, one data session). A DVD-Video set works when each disc's items hold their own VIDEO_TS, as with burner cards. A `.krut` saved by an older build with per-disc image cards reopens them as separate cards (the file never stored the disc number), and each would now save the whole set; remove the extra cards. Per-disc paths are shown, not editable, in Expert Mode.
+- **Who decides:** Contributor.
+

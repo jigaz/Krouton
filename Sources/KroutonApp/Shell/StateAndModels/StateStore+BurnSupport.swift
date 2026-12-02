@@ -138,20 +138,6 @@ extension StateStore {
             dataVolumeName: volumeLabel ?? discVolumeTitle)
     }
 
-    /// Renders the project and saves it as a `.cue` + `.bin` pair at `path`.
-    func saveAudioDiscImage(path: String) async throws -> URL {
-        let project = audioController.project
-        var cue = URL(fileURLWithPath: NSString(string: path).expandingTildeInPath)
-        if cue.pathExtension.lowercased() != "cue" { cue = cue.deletingPathExtension().appendingPathExtension("cue") }
-        let (tracks, folder) = try await renderAudioTracks()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let target = cue
-        try await Task.detached(priority: .userInitiated) {
-            try AudioDiscRenderer.writeBinCue(tracks, project: project, cueURL: target)
-        }.value
-        return target
-    }
-
     // MARK: - Blu-ray Video
 
     /// The folder to put at the root of a Blu-ray disc: the staged folder that holds `BDMV`, or
