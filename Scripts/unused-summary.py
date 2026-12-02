@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Summarise Periphery's CSV (periphery scan --format csv) as Markdown, by module.
+"""Summarise outskirts' CSV (outskirts scan --format csv; Periphery's format) as Markdown, by module.
 
-  python3 Scripts/periphery-summary.py periphery.csv >> "$GITHUB_STEP_SUMMARY"
+  python3 Scripts/unused-summary.py unused.csv >> "$GITHUB_STEP_SUMMARY"
 
 Results in KroutonVerify and Tests are left out: they are test code. A declaration used only
 by them still counts as used, which Suite 28's ratchet covers for public library types.
@@ -18,7 +18,7 @@ def module_of(path):
 def main():
     reader = csv.DictReader(open(sys.argv[1], encoding="utf-8"))
     print(f"<!-- columns: {reader.fieldnames} -->", file=sys.stderr)
-    # Column names differ in case between Periphery versions.
+    # Column names differ in case between versions.
     rows = [{(k or "").strip().lower(): (v or "") for k, v in row.items()} for row in reader]
     by_module = defaultdict(list)
     for row in rows:
@@ -31,7 +31,7 @@ def main():
         what = row.get("hints") or "unused"
         by_module[module_of(path)].append((rel, line, row.get("kind", ""), row.get("name", ""), what))
     total = sum(len(v) for v in by_module.values())
-    print(f"## Unused code (Periphery): {total} findings\n")
+    print(f"## Unused code (outskirts): {total} findings\n")
     print("A report, not a gate: some findings are reached in ways the index can't see. Sort them "
           "before deleting anything.\n")
     print("| Module | Findings |\n|---|---|")
