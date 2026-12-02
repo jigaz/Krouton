@@ -192,7 +192,7 @@ extension StateStore {
                 ? String(format: KroutonL10n.tr("Abort stopped disc %lld of %lld while its image was being built. The unfinished image was deleted."),
                          Int64(disc), Int64(total))
                 : KroutonL10n.tr("Abort stopped the image while it was being built. The unfinished image was deleted.")
-            return imageSaveReport(ok: false, title: KroutonL10n.tr("Burn Aborted"), summary: summary + kept, files: written,
+            return imageSaveReport(ok: false, title: KroutonL10n.tr("Image Save Stopped"), summary: summary + kept, files: written,
                                    advice: KroutonL10n.tr("Run the card again to save the images."), since: started)
         case .failed(let disc, let reason):
             let summary = total > 1
