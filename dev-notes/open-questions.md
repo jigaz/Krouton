@@ -34,7 +34,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 7 | Do projects saved by earlier versions still open? | **Withdrawn**: one format until the first release (PR #53) | — | Owner, at the first release |
 | 8 | Destination cards that say one thing and do another | Mostly settled (PR #5, agent/cards-state); item 1 left (audio CD .bin/.cue) | CD drive for item 1 | Contributor |
 | 9 | Unused-code report triage | **Settled** (PR #75): the 34 findings on `main` deleted or marked; 3 left, a Periphery quirk on the App Intents; half-built features decided by the owner 2026-11-29 (1–5 finished, 6–9 deleted) | Mac with Xcode 27.2 | Contributor |
-| 10 | Periphery is archived: what should CI run? | Open | No hardware | Owner |
+| 10 | Periphery is archived: what should CI run? | **Settled** (PR #85): outskirts 3.31.0, pinned | No hardware | Owner |
 | 11 | A burn coordinator outside the UI store | Partly settled (PR #8) | Mac with Xcode 27.2; burner for the later steps | Owner |
 | 12 | Can we drop `--build-system native`? | **Settled** for `bundle-app.sh` (PR #16, #68); two CI jobs stay on native | CI | Contributor |
 | 13 | Text the String Catalog can't see yet | **Settled** for `Text`, `Label`, `Button`, `Picker` and the app's composed sentences (PR #6, agent/ui-tidy, #68, agent/text-unused); library-module text left | No hardware | Contributor; Owner for languages |
@@ -186,7 +186,7 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner for the half-built features (Auto-Label was decided 2026-11-29: wired in). Contributor for the rest.
 
 ### 10. Periphery is archived: what should CI run?
-- **Status:** open. CI still runs `brew install periphery` (the last open-source release, 3.8.0).
+- **Status:** **Settled** (owner, 2026-12-01: replace Periphery). The `unused-code` job runs **outskirts** 3.31.0.
 - **Needs:** no hardware; a CI change.
 - **Known:** The author archived `peripheryapp/periphery` on 2026-08-12 and moved to a closed-source commercial successor, Periphery Pro (prebuilt `periphery-cli`). Homebrew deprecated the formula and disables it on 2027-08-12; until then CI keeps getting 3.8.0 under the MIT licence. A community fork (`tiny-earth-moon`) has since been renamed **outskirts**. It builds with Xcode 27.1 / Swift 6.4, has fixed false positives, and installs with `brew install tiny-earth-moon/tap/outskirts`. It is run by one account and has no release binaries outside its Apple-silicon bottle.
 - **Options:**
@@ -195,7 +195,12 @@ without that Mac can still open a PR and let CI check it.
   3. Switch to outskirts. Same config and CSV format; pin a version and keep the summary script.
   4. Buy Periphery Pro.
   5. Drop the job and rely on Suite 28 plus review.
-- **Recommendation:** 3, pinned to a version, falling back to 2 if the fork stalls. The job is a report, not a gate, so a tool change can't break builds.
+- **Chosen:** 3, outskirts, pinned in `ci.yml` (`OUTSKIRTS_VERSION`). Still a report: findings go to the job summary (`Scripts/unused-summary.py`) and the `unused-code-report` artifact (`unused.csv`).
+  - Why: the only maintained tool that reads the compiler's index store like Periphery, so results stay comparable. It is MIT, ships a release almost every day (3.31.0 on 2026-12-01), is tested against Xcode 27 and 26, and keeps `.periphery.yml`, the CSV format and `// periphery:ignore` working. It retains App Intents without an option (the three retain options in `.outskirts.yml` are unchanged), which should clear the 3 findings Periphery 3.8.0 contradicted itself on. It installs from a release archive with a checksum and a GitHub build attestation, or from source at the tag on a non-arm64 runner.
+  - Rejected: SwiftLint's `unused_declaration` / `unused_import` analyzer rules (maintained, but it needs an `xcodebuild` compiler log, skips public declarations by default and has no `@objc`-from-framework, Codable or preview retain rules, so it would flag far more and need a new `.swiftlint.yml` and build step); an in-house IndexStoreDB tool (a second code base to keep right for what outskirts already does); Periphery Pro (closed source, paid); building Periphery 3.8.0 (frozen); doing nothing (Homebrew disables the formula on 2027-08-12); dropping the job (Suite 28 only covers public library types).
+  - Risk: one maintainer account. If it stalls, build 3.8.0 from its tag (option 2) or reconsider; the job can't break a build.
+  - First run (PR #85): 984 raw findings, 972 of them unused String Catalog keys (a new outskirts check; `Scripts/unused-summary.py` counts them apart and doesn't list them), leaving 12: 7 assign-only properties (a new kind), 3 `public init()`s of the App Intents (still reported, as redundant public), 1 superfluous ignore comment and 1 unused import. Periphery 3.8.0 had 3.
+  - Not changed: the 49 files with `// periphery:ignore` keep it (read as `// outskirts:ignore`). `--retain-equatable-properties` / `--retain-hashable-properties` could replace the "compared whole" marks; not adopted, since they'd hide real findings.
 - **Who decides:** Owner (licence, and trust in a one-account fork).
 
 ---

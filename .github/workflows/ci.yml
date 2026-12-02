@@ -172,31 +172,53 @@ jobs:
           ls -d "$resources"/*.lproj | xargs -n 1 basename | tr '\n' ' ' | tee -a "$GITHUB_STEP_SUMMARY"
 
   unused-code:
-    # A report, not a gate: Periphery lists declarations nothing uses, from the compiler's index.
+    # A report, not a gate: outskirts (the maintained fork of the archived Periphery) lists
+    # declarations nothing uses, from the compiler's index.
     runs-on: xcode-27
     continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OUTSKIRTS_VERSION: 3.31.0
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
         run: Scripts/ci-select-xcode.sh 27.2
-      - name: Install Periphery
-        run: brew install periphery && periphery version
+      - name: Install outskirts
+        # Pinned: the release's Apple-silicon archive (checksum and build attestation checked),
+        # or the same tag built from source on any other runner.
+        run: |
+          base="https://github.com/tiny-earth-moon/outskirts/releases/download/$OUTSKIRTS_VERSION"
+          archive="outskirts-$OUTSKIRTS_VERSION-macos-arm64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/outskirts" && cd "$RUNNER_TEMP/outskirts"
+          if [ "$(uname -m)" = arm64 ]; then
+            curl -fLO "$base/$archive" && curl -fLO "$base/$archive.sha256"
+            shasum -a 256 -c "$archive.sha256"
+            gh attestation verify "$archive" -R tiny-earth-moon/outskirts
+            tar xzf "$archive"
+            bin="$PWD/outskirts-$OUTSKIRTS_VERSION-macos-arm64"
+          else
+            git clone --depth 1 --branch "$OUTSKIRTS_VERSION" https://github.com/tiny-earth-moon/outskirts.git src
+            (cd src && swift build -c release --product outskirts)
+            bin="$PWD/src/.build/release"
+          fi
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/outskirts" version
       - name: Scan
-        # Swift 6.4's default build system writes no index store Periphery can find; the native
-        # one does, so build with it and point Periphery at the store.
+        # Swift 6.4's default build system writes no index store outskirts can find; the native
+        # one does, so build with it and point outskirts at the store.
         run: |
           swift build --build-system native
           store=$(find .build -type d -path '*index/store' | head -n 1)
           echo "Index store: $store"
-          periphery scan --skip-build --index-store-path "$store" --format csv --quiet > periphery.csv
+          outskirts scan --skip-build --index-store-path "$store" --format csv --quiet > unused.csv
       - name: Summary
         if: always()
-        run: python3 Scripts/periphery-summary.py periphery.csv | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 Scripts/unused-summary.py unused.csv | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: periphery-report
-          path: periphery.csv
+          name: unused-code-report
+          path: unused.csv
 
   hfs-linux-mount:
     # Linux's own HFS driver mounts the classic HFS image Suite 38 wrote (macOS can't read
