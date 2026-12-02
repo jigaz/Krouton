@@ -246,6 +246,10 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
     public let elapsedDurationText: String
     /// What to try next, for a failed burn.
     public let diagnosticAdvice: String
+    /// Set for a disc image save, whether it worked or not: the files it wrote, in order (empty
+    /// when none was finished). Nil for burns and everything else that uses a drive. A report
+    /// with files shows them instead of the drive, speed and archival rows.
+    public let savedImageFiles: [SavedImageFile]?
 
     public init(
         id: UUID = UUID(),
@@ -261,7 +265,8 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         averageSpeedText: String,
         peakSpeedText: String,
         elapsedDurationText: String,
-        diagnosticAdvice: String
+        diagnosticAdvice: String,
+        savedImageFiles: [SavedImageFile]? = nil
     ) {
         self.id = id
         self.isSuccess = isSuccess
@@ -277,7 +282,24 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         self.peakSpeedText = peakSpeedText
         self.elapsedDurationText = elapsedDurationText
         self.diagnosticAdvice = diagnosticAdvice
+        self.savedImageFiles = savedImageFiles
     }
+}
+
+/// A file a disc image save wrote: a .cue, its .bin, an .iso or a .dmg.
+public struct SavedImageFile: Hashable, Sendable {
+    /// Where the file is.
+    public let url: URL
+    /// Its size in bytes.
+    public let bytes: Int64
+
+    public init(url: URL, bytes: Int64) {
+        self.url = url
+        self.bytes = bytes
+    }
+
+    /// The file's name.
+    public var name: String { url.lastPathComponent }
 }
 
 /// Something that holds live drive telemetry keyed by drive ID (the drive bank).

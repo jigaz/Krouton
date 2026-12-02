@@ -62,3 +62,7 @@ On a data disc, the **LBA Sector Map** button (Expert Mode) shows this map for t
 ## Making an image instead of a disc
 
 Add a **Disc Image File** destination (⇧⌘D, then choose the kind) to save the disc as an .iso instead of burning it. You can burn the image later, here or on another machine, or keep it as an archive copy.
+
+When the files need several discs, the card saves one image per disc, each holding the files the plan puts on that disc under that disc's volume label: Backup_Disc_1.iso, Backup_Disc_2.iso and so on, in the folder on the card. A deck that fits one disc keeps the card's name. The card says how many images it saves, and in Expert Mode **Each Disc's Image** lists their files. A Blu-ray video folder has to fit one disc.
+
+When the images are saved, the report lists each file and its size; **Show in Finder** selects them. If a disc can't be built, the report says why, and the images finished before it are kept.

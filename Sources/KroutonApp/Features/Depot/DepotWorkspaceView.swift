@@ -6,8 +6,6 @@ import SwiftUI
 
 struct DepotWorkspaceView: View {
     var store: StateStore
-    @Environment(\.kroutonLayout) var windowLayout
-    var isCenterWorkspaceNarrow: Bool { windowLayout.workspace == .narrow }
 
     @State private var depotSearchQuery: String = ""
 
@@ -61,13 +59,13 @@ struct DepotWorkspaceView: View {
     /// The grid's caption: the channel, with a hint in Expert Mode.
     func depotGridCaption(badge: String) -> Text {
         guard store.showsExpertDetail else { return Text(verbatim: badge) }
-        return isCenterWorkspaceNarrow ? Text("CLICK ANY TITLE TO INSPECT") : Text("\(badge) • CLICK ANY CARD TO INSPECT")
+        return Text("\(badge) • CLICK ANY CARD TO INSPECT")
     }
 
     /// How many titles; Expert Mode adds that each is checked by SHA-256.
     var depotGridCount: Text {
         guard store.showsExpertDetail else { return Text("\(filteredDepotItems.count) Titles") }
-        return isCenterWorkspaceNarrow ? Text("SHA-256 Verified") : Text("\(filteredDepotItems.count) Titles in Sub-Library  •  SHA-256 Verified")
+        return Text("\(filteredDepotItems.count) Titles in Sub-Library  •  SHA-256 Verified")
     }
 
     var depotChannelHeadline: (badge: String, title: String, subtitle: String) {
@@ -101,10 +99,10 @@ struct DepotWorkspaceView: View {
         let heroItem = depotHeroSelectedItem
 
         return GeometryReader { geo in
-            // The workspace is never narrower than 600 pt now (`MainWindowColumns`), so the
-            // window-wide size alone no longer says when the hero banner's details column gets
-            // squeezed by its 225 pt tree panel; below 640 pt the depot takes its narrow layout.
-            let isNarrowWorkspace = isCenterWorkspaceNarrow || geo.size.width < 640
+            // The workspace is never narrower than 600 pt (`MainWindowColumns`), so the depot
+            // measures itself: below 640 pt the hero banner's details column would be squeezed
+            // by its 225 pt tree panel, and the depot takes its narrow layout.
+            let isNarrowWorkspace = geo.size.width < 640
 
             VStack(alignment: .leading, spacing: 10) {
                 // Row 1: Responsive Sub-Library Header + Search Bar
@@ -275,9 +273,9 @@ struct DepotWorkspaceView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            TextField(KroutonL10n.tr(isCenterWorkspaceNarrow ? "Filter or search Archive.org..." : "Filter or search archive.org..."), text: $depotSearchQuery)
+            TextField(KroutonL10n.tr("Filter or search archive.org..."), text: $depotSearchQuery)
                 .textFieldStyle(.plain)
-                .frame(minWidth: isCenterWorkspaceNarrow ? 90 : 140, maxWidth: isCenterWorkspaceNarrow ? .infinity : 210)
+                .frame(minWidth: 140, maxWidth: 210)
                 .accessibilityLabel(KroutonL10n.tr("Filter Depot or Search Internet Archive"))
                 .onSubmit {
                     store.selectedTaskID = "depot-ia-live"
@@ -305,7 +303,7 @@ struct DepotWorkspaceView: View {
                         Image(systemName: "building.columns.fill")
                             .font(.system(size: 9))
                     }
-                    Text(isCenterWorkspaceNarrow ? "Archive.org" : "Archive.org API")
+                    Text("Archive.org API")
                         .font(.system(size: 9.5, weight: .bold))
                         .lineLimit(1)
                 }

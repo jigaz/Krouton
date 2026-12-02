@@ -78,6 +78,14 @@ struct DestinationCardView: View {
                         set: { newPath in store.updateQueueItem(cardID) { $0.hardwareOrPath = newPath } }
                     )
                 )
+                // A deck that needs several discs: this one card saves an image of each.
+                if store.selectedCategory == .burn {
+                    let jobs = store.discImageJobs(for: item)
+                    if jobs.count > 1 {
+                        DiscImageSetSummaryView(jobs: jobs, showsExpertDetail: store.showsExpertDetail,
+                                                accent: store.uiSecondaryAccent)
+                    }
+                }
             } else if item.kind == .audioRip || item.kind == .discPrinter || item.kind == .pdfVector {
                 DestinationFolderRowView(
                     folderPath: item.kind == .audioRip ? item.ripFolderURL.path : item.labelExportFolderURL.path,

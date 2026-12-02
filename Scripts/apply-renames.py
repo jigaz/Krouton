@@ -19,7 +19,7 @@ The table is Scripts/renames.tsv (tab-separated, `#` starts a comment line):
             intent        an App Intents, widget or Live Activity type, whose name the system stores
             catalog       the name appears in Localizable.xcstrings
             manual        the name appears in the user manual
-            ci            also rewrite Scripts/, .github/ and .periphery.yml
+            ci            also rewrite Scripts/, .github/ and .outskirts.yml
             shared-name   (member and case rows) the new name is already used by an unrelated
                           member elsewhere; checked that nothing in the same scope clashes
 
@@ -61,7 +61,7 @@ NEVER = {"CHANGELOG.md", "dev-notes/project_history.md", "dev-notes/AI_HANDOFF.m
          "dev-notes/naming-and-structure.md", "Scripts/renames.tsv", "Scripts/apply-renames.py"}
 CATALOG = "Sources/KroutonApp/Resources/Localizable.xcstrings"
 MANUAL_GLOB = "Sources/KroutonApp/Resources/Manual/*.md"
-CI_GLOBS = ["Scripts/*.py", "Scripts/*.sh", ".github/workflows/*.yml", ".periphery.yml"]
+CI_GLOBS = ["Scripts/*.py", "Scripts/*.sh", ".github/workflows/*.yml", ".outskirts.yml"]
 RENAMED_FILE_ROOTS = ("Sources/", "Tests/", "XcodeHost/")
 
 INTENT_PROTOCOLS = re.compile(r"\b(AppIntent|AppEntity|AppEnum|AppShortcutsProvider|AppIntentsPackage|EntityQuery|"

@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 // MARK: - MasteringReportSheet
 
 /// The report shown after a destination card runs: the drive, the disc, what was written,
-/// the speed and the time taken.
+/// the speed and the time taken. For a disc image save (`report.savedImageFiles`), the files
+/// written instead, with no drive, speed or archival rows.
 struct MasteringReportSheet: View {
     let report: BurnSessionReport
     let accent: Color
@@ -47,22 +48,22 @@ struct MasteringReportSheet: View {
                 }
                 Spacer()
             }
-            VStack(spacing: 6) {
-                ForEach(rows, id: \.0) { label, val in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(verbatim: label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                            .fixedSize()
-                        Spacer(minLength: 12)
-                        Text(verbatim: val).font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .multilineTextAlignment(.trailing)
-                    }
-                }
-            }.padding(14).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 10))
+            if let files = report.savedImageFiles {
+                savedFilesList(files)
+            } else {
+                telemetryRows(rows)
+            }
             Label(verbatim: report.diagnosticAdvice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             HStack {
-                if showsExpertDetail { expertCopyButtons }
+                if let files = report.savedImageFiles {
+                    if !files.isEmpty {
+                        Button(KroutonL10n.tr("Show in Finder")) { OSDesktopBridge.revealURLsInFinder(files.map(\.url)) }
+                    }
+                } else if showsExpertDetail {
+                    expertCopyButtons
+                }
                 Spacer()
                 Button(KroutonL10n.tr("Done")) { onDismiss() }.buttonStyle(.borderedProminent).tint(accent).keyboardShortcut(.defaultAction)
             }
@@ -70,6 +71,52 @@ struct MasteringReportSheet: View {
         // At least 400 pt tall, and taller when a long summary or advice needs it, rather than
         // squeezing the rows.
         .padding(24).frame(width: 580).frame(minHeight: 400).background(Color.kroutonWindowSurface)
+    }
+
+    // MARK: - Rows
+
+    /// The drive, disc, speed and time rows of a burn.
+    private func telemetryRows(_ rows: [(String, String)]) -> some View {
+        VStack(spacing: 6) {
+            ForEach(rows, id: \.0) { label, val in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        .fixedSize()
+                    Spacer(minLength: 12)
+                    Text(verbatim: val).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+        }.padding(14).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// The files an image save wrote, with their sizes and the folder they are in.
+    @ViewBuilder
+    private func savedFilesList(_ files: [SavedImageFile]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if files.isEmpty {
+                Text(KroutonL10n.tr("No image was written."))
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            } else {
+                ForEach(files, id: \.url) { file in
+                    HStack(alignment: .firstTextBaseline) {
+                        Image(systemName: "doc").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(verbatim: file.name).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 12)
+                        Text(verbatim: ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file))
+                            .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
+                    }
+                }
+                let folders = Set(files.map { $0.url.deletingLastPathComponent().path })
+                if folders.count == 1, let folder = folders.first {
+                    Text(verbatim: String(format: KroutonL10n.tr("In %@"), (folder as NSString).abbreviatingWithTildeInPath))
+                        .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14).background(Color.kroutonControlSurface).clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - Expert Mode
