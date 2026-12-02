@@ -109,6 +109,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Burning: with Run All, a later card on the same drive could burn on the blank an Auto-Load copy was waiting for. It now waits for that card's copies to finish; a card set to any drive uses another drive.
 
 ### Removed
+- Repository: the unused `Resources/Assets.xcassets` at the top of the repository (nothing built from it; the app's icon set is `Sources/KroutonApp/Resources/Assets.xcassets`, and the `.icns` files in `Resources/` stay for the Dock icon styles and `bundle-app.sh`).
 - Code: the per-disc cue sheet, the server list's `save`, `FormatBurnSupport`'s unused checks and the never-drawn "show track list on disc" label setting (also gone from `.krut`).
 - App: the Sound Lab card (each notification's sound picker already plays and shapes the same sounds), the second language picker in Settings › General, the second Settings scene, and settings-search words for features Krouton doesn't have. **Show the Restore Prompt** is in debug builds only.
 - Depot: the made-up catalogue and placeholder images.
