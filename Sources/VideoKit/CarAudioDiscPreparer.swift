@@ -66,6 +66,41 @@ public enum CarAudioError: Error, LocalizedError, Sendable, Equatable {
 /// `-map 0:a:0` keeps only the first audio stream, which is how cover art is dropped; with art
 /// kept, the picture stream is copied as an attached picture. Names are cut to 60 characters
 /// and stripped of the characters Joliet refuses, so the data-disc writer never renames them.
+/// Metadata from the shared Audio CD project for one MP3 CD track.
+public struct CarAudioTrackMetadata: Sendable, Equatable {
+    public var title: String?
+    public var artist: String?
+    public var album: String?
+    public var albumArtist: String?
+
+    public init(title: String? = nil, artist: String? = nil, album: String? = nil, albumArtist: String? = nil) {
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.albumArtist = albumArtist
+    }
+
+    var trimmedTitle: String? {
+        guard let t = title?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return t
+    }
+
+    var trimmedArtist: String? {
+        guard let a = artist?.trimmingCharacters(in: .whitespacesAndNewlines), !a.isEmpty else { return nil }
+        return a
+    }
+
+    var trimmedAlbum: String? {
+        guard let al = album?.trimmingCharacters(in: .whitespacesAndNewlines), !al.isEmpty else { return nil }
+        return al
+    }
+
+    var trimmedAlbumArtist: String? {
+        guard let aa = albumArtist?.trimmingCharacters(in: .whitespacesAndNewlines), !aa.isEmpty else { return nil }
+        return aa
+    }
+}
+
 public enum CarAudioDiscPreparer {
     static let audioExtensions: Set<String> = ["mp3", "flac", "m4a", "wav", "aiff", "aif", "ogg", "aac", "wma", "opus", "alac", "caf"]
 
@@ -90,23 +125,41 @@ public enum CarAudioDiscPreparer {
         return result
     }
 
-    /// The file name a track gets on the disc.
-    public static func discName(for source: URL, index: Int, options: CarAudioOptions) -> String {
+    /// The file name a track gets on the disc, using an edited track title when provided.
+    public static func discName(
+        for source: URL,
+        index: Int,
+        options: CarAudioOptions,
+        trackTitle: String? = nil
+    ) -> String {
         let forbidden = CharacterSet(charactersIn: "*/:;?\\\"<>|")
-        let base = source.deletingPathExtension().lastPathComponent
-            .components(separatedBy: forbidden).joined(separator: "_")
+        let custom = trackTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawBase = (custom?.isEmpty == false) ? custom! : source.deletingPathExtension().lastPathComponent
+        let base = rawBase.components(separatedBy: forbidden).joined(separator: "_")
         let ext = options.profile == .passthrough ? source.pathExtension.lowercased() : "mp3"
         let stem = options.zeroPadNumbers ? String(format: "%03d - %@", index + 1, base) : base
         return String(stem.prefix(60)) + "." + ext
     }
 
     /// The ffmpeg arguments that convert one file.
-    public static func ffmpegArguments(input: URL, output: URL, options: CarAudioOptions) -> [String] {
+    public static func ffmpegArguments(
+        input: URL,
+        output: URL,
+        options: CarAudioOptions,
+        metadata: CarAudioTrackMetadata? = nil
+    ) -> [String] {
         var args = ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", input.path, "-map", "0:a:0"]
         if !options.stripArtwork {
             args += ["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic"]
         }
-        args += ["-map_metadata", "0", "-c:a", "libmp3lame", "-ar", "44100"]
+        args += ["-map_metadata", "0"]
+        if let meta = metadata {
+            if let t = meta.trimmedTitle { args += ["-metadata", "title=\(t)"] }
+            if let art = meta.trimmedArtist ?? meta.trimmedAlbumArtist { args += ["-metadata", "artist=\(art)"] }
+            if let alb = meta.trimmedAlbum { args += ["-metadata", "album=\(alb)"] }
+            if let aa = meta.trimmedAlbumArtist { args += ["-metadata", "album_artist=\(aa)"] }
+        }
+        args += ["-c:a", "libmp3lame", "-ar", "44100"]
         switch options.profile {
         case .cbr320: args += ["-b:a", "320k"]
         case .cbr192: args += ["-b:a", "192k"]
@@ -132,6 +185,7 @@ public enum CarAudioDiscPreparer {
         options: CarAudioOptions,
         into directory: URL,
         ffmpeg: URL?,
+        trackMetadata: [CarAudioTrackMetadata] = [],
         runTool: (_ executable: URL, _ arguments: [String]) throws -> Int32 = CarAudioDiscPreparer.runFFmpeg,
         isCancelled: () -> Bool = { false },
         progress: (Double) -> Void = { _ in }
@@ -144,13 +198,14 @@ public enum CarAudioDiscPreparer {
         var names: [String] = []
         for (index, file) in files.enumerated() {
             if isCancelled() { throw CancellationError() }
-            let name = discName(for: file, index: index, options: options)
+            let meta = index < trackMetadata.count ? trackMetadata[index] : nil
+            let name = discName(for: file, index: index, options: options, trackTitle: meta?.trimmedTitle)
             let output = directory.appendingPathComponent(name)
             if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
             if let ffmpeg, options.needsFFmpeg {
                 let status: Int32
                 do {
-                    status = try runTool(ffmpeg, ffmpegArguments(input: file, output: output, options: options))
+                    status = try runTool(ffmpeg, ffmpegArguments(input: file, output: output, options: options, metadata: meta))
                 } catch {
                     try? fm.removeItem(at: output)
                     throw error

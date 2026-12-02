@@ -197,6 +197,31 @@ extension StateStore {
     private func carMP3Files(_ deck: [StagedFileEntry]) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let sources = deck.map(\.url)
         let options = carAudioOptions
+        let project = audioController.project
+        let album = project.albumTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let albumArtist = project.albumPerformer.trimmingCharacters(in: .whitespacesAndNewlines)
+        var metaByURL: [URL: [(title: String?, artist: String?)]] = [:]
+        for track in project.tracks {
+            let t = track.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let p = track.performer.trimmingCharacters(in: .whitespacesAndNewlines)
+            metaByURL[track.source.standardizedFileURL, default: []].append((
+                title: t.isEmpty ? nil : t,
+                artist: p.isEmpty ? nil : p
+            ))
+        }
+        var consumedByURL: [URL: Int] = [:]
+        let trackMetadata: [CarAudioTrackMetadata] = sources.map { url in
+            let key = url.standardizedFileURL
+            let idx = consumedByURL[key, default: 0]
+            consumedByURL[key] = idx + 1
+            let pair = metaByURL[key].flatMap { idx < $0.count ? $0[idx] : nil }
+            return CarAudioTrackMetadata(
+                title: pair?.title,
+                artist: pair?.artist,
+                album: album.isEmpty ? nil : album,
+                albumArtist: albumArtist.isEmpty ? nil : albumArtist
+            )
+        }
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonCarMP3_\(UUID().uuidString)", isDirectory: true)
         // Abort cancels this task, which stops ffmpeg part-way and starts no further file.
@@ -205,7 +230,7 @@ extension StateStore {
             let tree = try await Self.cancellableDetached(stopping: cancellation) {
                 try CarAudioDiscPreparer.prepare(
                     sources: sources, options: options, into: folder.appendingPathComponent("Disc", isDirectory: true),
-                    ffmpeg: OpticalDiscVolumeScanner.locateFFmpeg(),
+                    ffmpeg: OpticalDiscVolumeScanner.locateFFmpeg(), trackMetadata: trackMetadata,
                     runTool: { try ImageToolProcess.run(executableURL: $0, arguments: $1, cancellation: cancellation) },
                     isCancelled: { cancellation.isCancelled })
             }
