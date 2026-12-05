@@ -19,7 +19,11 @@ line numbers drift as the phases land.
 - **Saved names:** Swift names may change, but anything stored (Codable properties, raw values,
   UserDefaults keys, window ids, wire keys) keeps its spelling through `CodingKeys` or an explicit raw
   value. Nothing saved breaks.
-- **Bugs the audit found are fixed first, in their own PR**, so behaviour changes stay apart from moves.
+- **US English everywhere** (naming rule 6): identifiers, comments, docs, the manual and interface
+  text. Names that sit next to Apple's API keep its spelling (`isCancelled`). New text is written in
+  US English from now on; existing text is converted in phase 3 (code, comments, interface text)
+  and by a docs sweep (dev-notes, manual, README and the other top-level docs, the web site).
+- **Bugs the audit found are fixed first, in their own PR**, so behavior changes stay apart from moves.
 
 ## Phases
 
@@ -48,10 +52,13 @@ renames don't fight file moves.
    `lib.rs`, shared helpers (`unix_now`, file writes) in one place, a file-system enum, names that
    mean two things, the `COM0` check, stale protocol docs. Wire names and `job.json` keys stay.
 
+5. **Guides for readers:** a short README for each module (what it is for, its main types, where to
+   start reading, how it connects to the others) and `ARCHITECTURE.md` brought up to date.
+
 ## Rules for the agents doing it
 
 - Work in a worktree (`Scripts/agent-worktree.sh`), one draft PR per piece, claiming its files.
-- Behaviour must not change outside phase 0. Every PR passes CI (`swift test`, `krouton-verify`,
+- Behavior must not change outside phase 0. Every PR passes CI (`swift test`, `krouton-verify`,
   `extract-strings.py --check`, `build-manual.py --check`; cargo for the server).
 - Update path and name strings that krouton-verify, `Scripts/`, `CLAUDE.md`, `PENDING_INTEGRATION.md`
   and `dev-notes` use, in the same PR.
