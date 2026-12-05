@@ -225,7 +225,7 @@ final class StateStore {
 
     var activeLocale: Locale { appearance.activeLocale }
     var totalStagedBytes: Int64 { stagedFiles.reduce(0) { $0 + $1.byteSize } }
-    var totalStagedSectorsLBA: Int64 { stagedFiles.reduce(0) { $0 + $1.sectorsLBA } }
+    var totalStagedSectors: Int64 { stagedFiles.reduce(0) { $0 + $1.dataSectorCount } }
 
     // MARK: - Session Saving
 

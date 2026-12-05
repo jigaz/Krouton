@@ -174,7 +174,7 @@ public final class BurnCoordinator {
     static func refusal(title: String, summary: String, advice: String, volume: String) -> BurnSessionReport {
         BurnSessionReport(
             isSuccess: false, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
-            mediaFormattedName: "—", subject: volume, sectorsWrittenLBA: 0, bytesWritten: 0,
+            mediaFormattedName: "—", subject: volume, sectorsWritten: 0, bytesWritten: 0,
             averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice)
     }
 }

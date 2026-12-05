@@ -62,7 +62,7 @@ public final class DriveController: DriveTelemetryStore {
     public var averageSpeedX: Double = 0.0
     public var currentSpindleRPM: Int = 0
     public var currentSectorLBA: Int64 = 0
-    var totalTargetSectorsLBA: Int64 = 0
+    var totalTargetSectors: Int64 = 0
     var driveBufferFillPercent: Double = 0.0
     public var laserWavelengthText: String = "780 nm IR (CD)"
     public var writeStrategyText: String = "P-CAV / CLV"
@@ -288,9 +288,9 @@ public final class DriveController: DriveTelemetryStore {
                     isMediaAppendable: isAppendable,
                     sessionCount: sessions,
                     trackCount: tracks,
-                    freeSectorsLBA: freeBlocks,
+                    freeSectors: freeBlocks,
                     freeBytes: freeByteCount,
-                    usedSectorsLBA: usedBlocks,
+                    usedSectors: usedBlocks,
                     usedBytes: usedByteCount,
                     mediaManufacturer: manufacturer,
                     bookStandard: bookSpec,
@@ -328,7 +328,7 @@ public final class DriveController: DriveTelemetryStore {
         for driveID: String,
         driveName: String,
         eventTitle: String,
-        totalSectorsLBA: Int64,
+        totalSectors: Int64,
         laserText: String,
         strategyText: String,
         pinInlineOverride: Bool? = nil
@@ -351,7 +351,7 @@ public final class DriveController: DriveTelemetryStore {
             targetSpeedX: nil,
             currentSpindleRPM: 0,
             currentSectorLBA: 0,
-            totalSectorsLBA: max(0, totalSectorsLBA),
+            totalSectors: max(0, totalSectors),
             bufferFillPercent: 0.0,
             laserWavelengthText: laserText,
             writeStrategyText: strategyText,

@@ -80,7 +80,7 @@ final class StagedFolderSectorTests: XCTestCase {
         // not the one sector their 1,000 bytes would round to.
         let measured = StagedFileEntry.sectors(forFileSizes: Array(repeating: Int64(100), count: 10), directoryCount: 1)
         XCTAssertEqual(measured, 11)
-        XCTAssertEqual(folder(bytes: 1_000, items: 10, measured: measured).sectorsLBA, 11)
+        XCTAssertEqual(folder(bytes: 1_000, items: 10, measured: measured).dataSectorCount, 11)
     }
 
     func testEmptyFilesTakeNoDataSectorsAndExactSectorsDontRoundUp() {
@@ -89,14 +89,14 @@ final class StagedFolderSectorTests: XCTestCase {
 
     func testAFolderKnownOnlyByItsTotalIsNeverUnderestimated() {
         // 10 files, 1,000 bytes: at most one part-full sector each plus the directory.
-        XCTAssertEqual(folder(bytes: 1_000, items: 10).sectorsLBA, 11)
+        XCTAssertEqual(folder(bytes: 1_000, items: 10).dataSectorCount, 11)
         // A folder with no item count still rounds its total up.
-        XCTAssertEqual(folder(bytes: 4_097, items: 0).sectorsLBA, 3)
+        XCTAssertEqual(folder(bytes: 4_097, items: 0).dataSectorCount, 3)
     }
 
     func testAFileStillRoundsItsOwnSize() {
         let file = StagedFileEntry(url: URL(fileURLWithPath: "/tmp/a.bin"), name: "a.bin", isDirectory: false,
                                    byteSize: 2_049, itemCount: 1, posixPermissions: "0644", modifiedDate: Date())
-        XCTAssertEqual(file.sectorsLBA, 2)
+        XCTAssertEqual(file.dataSectorCount, 2)
     }
 }

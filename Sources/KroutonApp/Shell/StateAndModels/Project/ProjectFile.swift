@@ -225,7 +225,7 @@ extension StateStore {
             formatID: selectedTaskID,
             volumeLabel: discVolumeTitle,
             sectorSizeBytes: sectorSize,
-            totalSectorsLBA: totalStagedSectorsLBA,
+            totalSectors: totalStagedSectors,
             expectedPayloadBytes: totalStagedBytes,
             payloadSHA256Hex: verifiedSHA256,
             writeMethod: writeMethod,

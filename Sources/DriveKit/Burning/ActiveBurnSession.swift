@@ -19,7 +19,7 @@ struct BurnJobContext {
     let volumeLabel: String
     var itemCount: Int
     var totalBytes: Int64
-    var totalLBA: Int64
+    var totalSectors: Int64
     let requestedSpeedLabel: String
     let simulationMode: Bool
     var verifyDisc: Bool
@@ -39,7 +39,7 @@ struct BurnJobContext {
     mutating func adopt(_ disc: AudioBurnDisc) {
         isAudioDisc = true
         itemCount = disc.tracks.count
-        totalLBA = max(1, disc.totalFrames)
+        totalSectors = max(1, disc.totalFrames)
         totalBytes = disc.tracks.reduce(0) { $0 + $1.frames * 2352 }
         verifyDisc = false
     }

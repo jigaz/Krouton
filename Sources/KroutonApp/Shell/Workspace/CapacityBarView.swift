@@ -46,7 +46,7 @@ struct CapacityBarView: View {
         let usedB = store.totalStagedBytes
         let totalB = max(1, activeDiscCapacityBytes)
         if let drive = primarySelectedDrive, drive.isMediaPresent, drive.freeBytes > 0 {
-            return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), drive.mediaType), drive.mediaType, usedB, totalB, "\(store.totalStagedSectorsLBA) LBA")
+            return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), drive.mediaType), drive.mediaType, usedB, totalB, "\(store.totalStagedSectors) LBA")
         }
 
         let spec = store.activeFormatSpec()
@@ -58,14 +58,14 @@ struct CapacityBarView: View {
                 let perDiscCap = max(1, medium.maxRedBookFrames * 2352)
                 let totalCap = perDiscCap * Int64(discCount)
                 let usedAudioBytes = plan.discs.reduce(Int64(0)) { $0 + ($1.usedFrames * 2352) }
-                let suffix = discCount > 1 ? "\(discCount) Discs • \(plan.discs.reduce(0) { $0 + $1.usedFrames }) Frames" : "\(store.totalStagedSectorsLBA) LBA"
+                let suffix = discCount > 1 ? "\(discCount) Discs • \(plan.discs.reduce(0) { $0 + $1.usedFrames }) Frames" : "\(store.totalStagedSectors) LBA"
                 return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), medium.title), medium.title, max(usedB, usedAudioBytes), totalCap, suffix)
             } else {
                 let plan = store.dataDiscPlan(forFormatID: spec.id)
                 let discCount = max(1, plan.discs.count)
                 let perDiscCap = max(1, medium.maxPayloadBytes)
                 let totalCap = perDiscCap * Int64(discCount)
-                let suffix = discCount > 1 ? "\(discCount) Discs • \(store.totalStagedSectorsLBA) LBA" : "\(store.totalStagedSectorsLBA) LBA"
+                let suffix = discCount > 1 ? "\(discCount) Discs • \(store.totalStagedSectors) LBA" : "\(store.totalStagedSectors) LBA"
                 return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), medium.title), medium.title, usedB, totalCap, suffix)
             }
         }
@@ -79,7 +79,7 @@ struct CapacityBarView: View {
             if gb <= 50.5 { return ("BD-R DL (50 GB)", "BD-50") }
             return ("BDXL (100 GB)", "BDXL")
         }()
-        return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), targetMedium.full), targetMedium.short, usedB, totalB, "\(store.totalStagedSectorsLBA) LBA")
+        return (String(format: KroutonL10n.tr("DISC SPACE (%@)"), targetMedium.full), targetMedium.short, usedB, totalB, "\(store.totalStagedSectors) LBA")
     }
 
     /// Where a rip goes; Expert Mode names the drive kind.

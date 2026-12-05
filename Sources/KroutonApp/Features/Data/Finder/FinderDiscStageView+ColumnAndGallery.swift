@@ -145,7 +145,7 @@ extension FinderDiscStageView {
             Divider()
 
             Group {
-                infoLine(KroutonL10n.tr("LBA Sectors"), "\(entry.sectorsLBA) sectors")
+                infoLine(KroutonL10n.tr("LBA Sectors"), "\(entry.dataSectorCount) sectors")
                 infoLine(KroutonL10n.tr("Permissions"), entry.posixPermissions)
                 infoLine(KroutonL10n.tr("Finder Tag"), ann.tagColor.title)
             }

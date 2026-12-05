@@ -49,7 +49,7 @@ extension DriveController {
             firmwareRevision: context.firmware,
             mediaFormattedName: context.mediaType,
             subject: context.volumeLabel,
-            sectorsWrittenLBA: sectors,
+            sectorsWritten: sectors,
             bytesWritten: bytes,
             averageSpeedText: averageSpeedX > 0 ? String(format: "%.1fx (%.0f KB/s)", averageSpeedX, averageSpeedX * context.speedDivisor) : "—",
             peakSpeedText: peakSpeedX > 0 ? String(format: "%.1fx (%.0f KB/s)", peakSpeedX, peakSpeedX * context.speedDivisor) : "—",

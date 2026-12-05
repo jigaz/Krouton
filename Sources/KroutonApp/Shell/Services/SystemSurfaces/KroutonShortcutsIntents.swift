@@ -60,7 +60,7 @@ struct KroutonListOpticalDrivesIntent: AppIntent {
         }
         let lines = drives.map { d -> String in
             let freeStr = ByteCountFormatter.string(fromByteCount: d.freeBytes, countStyle: .file)
-            return "• \(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)): \(d.statusBadgeText) — Free: \(freeStr) (\(d.freeSectorsLBA) LBA) • MID: \(d.mediaManufacturer)"
+            return "• \(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)): \(d.statusBadgeText) — Free: \(freeStr) (\(d.freeSectors) LBA) • MID: \(d.mediaManufacturer)"
         }
         let summary = lines.joined(separator: "\n")
         return .result(value: summary, dialog: IntentDialog(stringLiteral: summary))

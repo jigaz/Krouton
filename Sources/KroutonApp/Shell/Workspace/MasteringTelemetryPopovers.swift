@@ -36,7 +36,7 @@ struct HybridLBAMapPopoverView: View {
                     LBA \(plan.elToritoBootRecordLBA ?? -1): El Torito Boot Catalog
                     LBA \(plan.jolietSVDSectorLBA): Joliet UCS-2 SVD
                     LBA \(plan.udfAnchorAVDPLBA): ECMA-167 UDF Anchor (AVDP)
-                    TOTAL SECTORS: \(plan.totalSectorsLBA) (\(plan.totalBytes) bytes)
+                    TOTAL SECTORS: \(plan.totalSectors) (\(plan.totalBytes) bytes)
                     """
                     OSDesktopBridge.copyTextToClipboard(report)
                 } label: {
@@ -68,7 +68,7 @@ struct HybridLBAMapPopoverView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(plan.sharedHybridExtents) { ext in
                             HStack(spacing: 8) {
-                                Text(verbatim: String(format: "LBA %06lld..%06lld", ext.startLBA, ext.startLBA + ext.sectorCountLBA - 1))
+                                Text(verbatim: String(format: "LBA %06lld..%06lld", ext.startLBA, ext.startLBA + ext.sectorCount - 1))
                                     .foregroundStyle(store.activeAccent)
                                 Text(verbatim: ext.iso9660Name)
                                     .lineLimit(1)
@@ -234,7 +234,7 @@ struct VideoBitratePopoverView: View {
                 Spacer()
                 Button {
                     let summary = """
-                    MEDIUM: \(medium.rawValue) (\(medium.totalSectorsLBA) LBA sectors / \(medium.capacityBytes) B)
+                    MEDIUM: \(medium.rawValue) (\(medium.totalSectors) LBA sectors / \(medium.capacityBytes) B)
                     TARGET VIDEO BITRATE: \(budget.targetVideoKbps) kbps (Max Ceiling: \(budget.maxHardwareCeilingKbps) kbps)
                     VBV BUFFER: \(budget.vbvBufferKilobits) kilobits • Audio: \(budget.audioBitrateKbps) kbps
                     DVD-9 -> DVD-5 SHRINK RATIO: \(String(format: "%.1f%%", shrinkPlan.requantizationRatio * 100.0))
@@ -252,7 +252,7 @@ struct VideoBitratePopoverView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 5) {
-                Text("• Disc            : \(medium.rawValue) (\(medium.totalSectorsLBA) sectors of 2,048 bytes)")
+                Text("• Disc            : \(medium.rawValue) (\(medium.totalSectors) sectors of 2,048 bytes)")
                 Text("• Video bitrate   : \(budget.targetVideoKbps) kbps (the format allows up to \(budget.maxHardwareCeilingKbps) kbps)")
                     .foregroundStyle(store.activeAccent)
                 Text("• Decoder buffer  : \(budget.vbvBufferKilobits) kilobits • Audio: \(budget.audioBitrateKbps) kbps")
@@ -283,10 +283,10 @@ struct VideoBitratePopoverView: View {
             .background(Color.black.opacity(0.20))
             .clipShape(RoundedRectangle(cornerRadius: 6))
 
-            let totalLBA = max(0, stagedBytes / 2048)
+            let totalSectors = max(0, stagedBytes / 2048)
             let sampleCells: [DVD9CellDescriptor] = store.stagedFiles.enumerated().map { idx, entry in
                 let sectors = max(1, entry.byteSize / 2048)
-                return DVD9CellDescriptor(cellID: idx + 1, originalStartSectorLBA: 0, originalSectorCountLBA: sectors, hadDualLayerBreakPause: totalLBA > 2_086_912 && idx == 0)
+                return DVD9CellDescriptor(cellID: idx + 1, originalStartSectorLBA: 0, originalSectorCount: sectors, hadDualLayerBreakPause: totalSectors > 2_086_912 && idx == 0)
             }
             let blueprint = VideoDiscPlanner.buildDVD9ToDVD5MenuShrinkBlueprint(
                 menuVobBytes: extrasBytes,

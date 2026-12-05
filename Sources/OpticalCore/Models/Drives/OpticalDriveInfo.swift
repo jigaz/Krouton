@@ -96,11 +96,11 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
     // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let trackCount: Int
     /// Free 2,048-byte blocks.
-    public let freeSectorsLBA: Int64
+    public let freeSectors: Int64
     /// Free bytes.
     public let freeBytes: Int64
     /// Used 2,048-byte blocks.
-    public let usedSectorsLBA: Int64
+    public let usedSectors: Int64
     /// Used bytes.
     public let usedBytes: Int64
     public let mediaManufacturer: String
@@ -134,9 +134,9 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         isMediaAppendable: Bool = false,
         sessionCount: Int = 0,
         trackCount: Int = 0,
-        freeSectorsLBA: Int64 = 0,
+        freeSectors: Int64 = 0,
         freeBytes: Int64 = 0,
-        usedSectorsLBA: Int64 = 0,
+        usedSectors: Int64 = 0,
         usedBytes: Int64 = 0,
         mediaManufacturer: String = "Unknown ATIP/MID",
         bookStandard: String = "ISO/IEC Standard",
@@ -165,9 +165,9 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         self.isMediaAppendable = isMediaAppendable
         self.sessionCount = sessionCount
         self.trackCount = trackCount
-        self.freeSectorsLBA = freeSectorsLBA
+        self.freeSectors = freeSectors
         self.freeBytes = freeBytes
-        self.usedSectorsLBA = usedSectorsLBA
+        self.usedSectors = usedSectors
         self.usedBytes = usedBytes
         self.mediaManufacturer = mediaManufacturer
         self.bookStandard = bookStandard
@@ -210,7 +210,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
 
     /// The disc's total blocks as a CD time (minutes:seconds:frames). Only meaningful for CDs.
     public var redBookTimecodeCapacity: String {
-        let totalSectors = max(freeSectorsLBA + usedSectorsLBA, 1)
+        let totalSectors = max(freeSectors + usedSectors, 1)
         let totalSeconds = Int(totalSectors / 75)
         let mins = totalSeconds / 60
         let secs = totalSeconds % 60

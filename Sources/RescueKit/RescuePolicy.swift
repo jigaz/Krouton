@@ -49,7 +49,7 @@ public enum RescuePolicy {
         maxRetries: Int = 5,
         normalSpeedX: Int = 16,
         sectorSizeBytes: Int = 2048,
-        fastSkipStepLBA: Int64 = 16
+        fastSkipSectors: Int64 = 16
     ) -> SectorRescueDecision {
         if c2ErrorCount <= 0 {
             return SectorRescueDecision(
@@ -72,7 +72,7 @@ public enum RescuePolicy {
         }
 
         // Out of retries: substitute zeros so every later sector keeps its offset, and skip ahead.
-        let step = max(1, fastSkipStepLBA)
+        let step = max(1, fastSkipSectors)
         return SectorRescueDecision(
             lba: lba,
             action: .substituteZeroSector,

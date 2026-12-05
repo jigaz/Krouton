@@ -35,7 +35,7 @@ extension VerifyHarness {
             }
 
             // The disc part of a .krut project.
-            if let data = try? JSONEncoder().encode(KrutCoreSpec(totalSectorsLBA: 1000, expectedPayloadBytes: 2_048_000)),
+            if let data = try? JSONEncoder().encode(KrutCoreSpec(totalSectors: 1000, expectedPayloadBytes: 2_048_000)),
                let written = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let schema = Self.loadSchema(schemas.appendingPathComponent("krut/v1.json")),
                let core = (schema["properties"] as? [String: Any])?["coreSpec"] as? [String: Any] {

@@ -211,7 +211,7 @@ extension StateStore {
         let seconds = max(0, Int(Date().timeIntervalSince(started)))
         return BurnSessionReport(
             isSuccess: ok, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
-            mediaFormattedName: "—", subject: discVolumeTitle, sectorsWrittenLBA: 0,
+            mediaFormattedName: "—", subject: discVolumeTitle, sectorsWritten: 0,
             bytesWritten: files.reduce(Int64(0)) { $0 + $1.bytes },
             averageSpeedText: "—", peakSpeedText: "—",
             elapsedDurationText: String(format: "%02d:%02d", seconds / 60, seconds % 60),

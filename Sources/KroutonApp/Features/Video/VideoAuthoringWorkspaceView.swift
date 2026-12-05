@@ -148,7 +148,7 @@ struct VideoAuthoringWorkspaceView: View {
                                     Spacer()
 
                                     if store.showsExpertDetail {
-                                        Text("\(entry.sectorsLBA) LBA").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent).frame(width: 82, alignment: .trailing)
+                                        Text("\(entry.dataSectorCount) LBA").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent).frame(width: 82, alignment: .trailing)
                                     }
                                     Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).frame(width: 68, alignment: .trailing)
                                     Button { store.removeStagedFile(id: entry.id) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel(KroutonL10n.tr("Remove Item")).help(KroutonL10n.tr("Remove Item")).frame(width: 18)

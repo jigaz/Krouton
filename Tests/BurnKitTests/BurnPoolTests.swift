@@ -255,7 +255,7 @@ final class BurnCoordinatorTests: XCTestCase {
     func testTheJournalTellsAnAbortFromAFailure() {
         func report(_ ok: Bool) -> BurnSessionReport {
             BurnSessionReport(isSuccess: ok, title: "T", summary: "The drive reported a write error.", driveModel: "-",
-                              firmwareRevision: "-", mediaFormattedName: "-", subject: "V", sectorsWrittenLBA: 0,
+                              firmwareRevision: "-", mediaFormattedName: "-", subject: "V", sectorsWritten: 0,
                               bytesWritten: 0, averageSpeedText: "-", peakSpeedText: "-", elapsedDurationText: "00:00",
                               diagnosticAdvice: "")
         }

@@ -47,10 +47,10 @@ struct DiscMediaPopover: View {
                 }
 
                 HStack {
-                    Text("Used: \(usedStr) (\(drive.usedSectorsLBA) LBA)").font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    Text("Used: \(usedStr) (\(drive.usedSectors) LBA)").font(.system(size: 10, weight: .semibold, design: .monospaced))
                     Spacer()
-                    if drive.freeSectorsLBA > 0 {
-                        Text("Free: \(freeStr) (\(drive.freeSectorsLBA) LBA) • \(drive.redBookTimecodeCapacity)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                    if drive.freeSectors > 0 {
+                        Text("Free: \(freeStr) (\(drive.freeSectors) LBA) • \(drive.redBookTimecodeCapacity)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                     } else {
                         Text("Free space not reported by the drive").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                     }

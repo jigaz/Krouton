@@ -86,7 +86,7 @@ struct DiscImageInspectorWorkspaceView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: entry.name).font(.headline).lineLimit(1).truncationMode(.middle)
                                     Text(verbatim: store.showsExpertDetail
-                                         ? String(format: KroutonL10n.tr("%@ • %lld LBA (%@)"), entry.url.path, Int64(entry.sectorsLBA), ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                                         ? String(format: KroutonL10n.tr("%@ • %lld LBA (%@)"), entry.url.path, Int64(entry.dataSectorCount), ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                                          : String(format: KroutonL10n.tr("%@ • %@"), entry.url.path, ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)))
                                         .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                                 }

@@ -27,7 +27,7 @@ struct FloatingPhaseScopeView: View {
         let rpmColor: Color = useHarmony ? harmonyColor : (isLight ? Color(.displayP3, red: 0.74, green: 0.44, blue: 0.00) : Color(.displayP3, red: 1.00, green: 0.82, blue: 0.24))
         let progress = min(1.0, max(0.0, telemetry.progressFraction))
         let elapsedSec = max(0, telemetry.elapsedSeconds)
-        let totalKB = Double(max(1, telemetry.totalSectorsLBA)) * 2.0
+        let totalKB = Double(max(1, telemetry.totalSectors)) * 2.0
         let estimatedTotalSec = (elapsedSec > 0 && progress > 0.02)
             ? max(elapsedSec, Int((Double(elapsedSec) / progress).rounded()))
             : max(4, Int((totalKB / max(1400.0, telemetry.currentSpeedKBs)).rounded()))
@@ -43,7 +43,7 @@ struct FloatingPhaseScopeView: View {
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: telemetry.driveName).font(.system(size: 14, weight: .bold))
-                    Text("\(telemetry.phaseTitle) • LBA \(telemetry.currentSectorLBA) / \(telemetry.totalSectorsLBA) • Elapsed \(formatMMSS(elapsedSec)), \(formatMMSS(remainingSec)) left")
+                    Text("\(telemetry.phaseTitle) • LBA \(telemetry.currentSectorLBA) / \(telemetry.totalSectors) • Elapsed \(formatMMSS(elapsedSec)), \(formatMMSS(remainingSec)) left")
                         .font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()

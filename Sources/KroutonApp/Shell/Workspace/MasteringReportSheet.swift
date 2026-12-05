@@ -31,7 +31,7 @@ struct MasteringReportSheet: View {
         let rows: [(String, String)] = !showsExpertDetail ? plainRows : [
             (KroutonL10n.tr("Optical Drive & Firmware"), String(format: KroutonL10n.tr("%@ (FW %@)"), report.driveModel, report.firmwareRevision)),
             (KroutonL10n.tr("Media Format & Volume"), "\(report.mediaFormattedName) • \(report.subject)"),
-            (KroutonL10n.tr("Sectors & Data Written"), String(format: KroutonL10n.tr("%lld LBA (%@)"), Int64(report.sectorsWrittenLBA),
+            (KroutonL10n.tr("Sectors & Data Written"), String(format: KroutonL10n.tr("%lld LBA (%@)"), Int64(report.sectorsWritten),
                                                               ByteCountFormatter.string(fromByteCount: report.bytesWritten, countStyle: .file))),
             (KroutonL10n.tr("Transfer Rate (Avg / Peak)"), String(format: KroutonL10n.tr("%@ • Peak %@"), report.averageSpeedText, report.peakSpeedText)),
             (KroutonL10n.tr("Time Taken"), report.elapsedDurationText),
@@ -122,7 +122,7 @@ struct MasteringReportSheet: View {
     @ViewBuilder
     private var expertCopyButtons: some View {
         Button(KroutonL10n.tr("Copy Telemetry Log")) {
-            OSDesktopBridge.copyTextToClipboard("\(report.title)\n\(report.summary)\nSectors: \(report.sectorsWrittenLBA) LBA")
+            OSDesktopBridge.copyTextToClipboard("\(report.title)\n\(report.summary)\nSectors: \(report.sectorsWritten) LBA")
         }
     }
 }

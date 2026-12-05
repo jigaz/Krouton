@@ -15,7 +15,7 @@ public struct ScannedOpticalVideoDisc: Sendable, Equatable {
     /// The volume's size in bytes.
     public var totalBytes: Int64
     /// The volume's size in 2,048-byte sectors.
-    public var totalSectorsLBA: Int64
+    public var totalSectors: Int64
     /// The titles found.
     public var titles: [VideoExtractTitleItem]
     /// The files that make up each title, by title ID, in play order.
@@ -165,7 +165,7 @@ public enum OpticalDiscVolumeScanner {
             mountPath: volumeRoot.path,
             discKind: "DVD-Video (VIDEO_TS)",
             totalBytes: totalBytes,
-            totalSectorsLBA: (totalBytes + 2047) / 2048,
+            totalSectors: (totalBytes + 2047) / 2048,
             titles: titles,
             titleSegmentURLs: segmentMap
         )
@@ -233,7 +233,7 @@ public enum OpticalDiscVolumeScanner {
             mountPath: volumeRoot.path,
             discKind: "Blu-ray (BDMV)",
             totalBytes: totalBytes,
-            totalSectorsLBA: (totalBytes + 2047) / 2048,
+            totalSectors: (totalBytes + 2047) / 2048,
             titles: titles,
             titleSegmentURLs: segmentMap
         )
@@ -278,7 +278,7 @@ public enum OpticalDiscVolumeScanner {
             mountPath: volumeRoot.path,
             discKind: "Optical Volume",
             totalBytes: totalBytes,
-            totalSectorsLBA: (totalBytes + 2047) / 2048,
+            totalSectors: (totalBytes + 2047) / 2048,
             titles: titles,
             titleSegmentURLs: segmentMap
         )

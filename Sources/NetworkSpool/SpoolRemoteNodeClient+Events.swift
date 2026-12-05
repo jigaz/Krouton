@@ -159,7 +159,7 @@ extension SpoolRemoteNodeClient {
         tel.peakSpeedX = max(tel.peakSpeedX, speed)
         if speed > 0 { tel.averageSpeedX = tel.averageSpeedX == 0 ? speed : tel.averageSpeedX * 0.85 + speed * 0.15 }
         tel.bufferFillPercent = clean.driveClamp * 100
-        tel.totalSectorsLBA = packet.totalLba
+        tel.totalSectors = packet.totalLba
         tel.currentSectorLBA = packet.currentLba
         // Bounded: appending every packet grew the array (and its copy on each write back) for
         // as long as the burn ran.

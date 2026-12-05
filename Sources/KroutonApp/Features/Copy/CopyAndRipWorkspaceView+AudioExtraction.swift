@@ -54,7 +54,7 @@ extension CopyAndRipWorkspaceView {
                     store.discVolumeTitle = disc.volumeLabel
                 }
                 let sizeStr = ByteCountFormatter.string(fromByteCount: disc.totalBytes, countStyle: .file)
-                copyStatusBanner = "Scanned \(disc.discKind) [\(stamp)]: \(disc.volumeLabel) • \(disc.titles.count) Title(s) (\(sizeStr) • \(disc.totalSectorsLBA) LBA)"
+                copyStatusBanner = "Scanned \(disc.discKind) [\(stamp)]: \(disc.volumeLabel) • \(disc.titles.count) Title(s) (\(sizeStr) • \(disc.totalSectors) LBA)"
             } else {
                 scannedVideoDisc = nil
                 videoExtractTitles = []

@@ -44,7 +44,7 @@ extension DriveController {
         func refuse(title: String, summary: String, media: String, advice: String) {
             let report = BurnSessionReport(
                 isSuccess: false, title: title, summary: summary, driveModel: driveName, firmwareRevision: fwRev,
-                mediaFormattedName: media, subject: volumeLabel, sectorsWrittenLBA: 0, bytesWritten: 0,
+                mediaFormattedName: media, subject: volumeLabel, sectorsWritten: 0, bytesWritten: 0,
                 averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice
             )
             completionReport = report
@@ -109,7 +109,7 @@ extension DriveController {
             volumeLabel: volumeLabel,
             itemCount: stagedFiles.count,
             totalBytes: stagedFiles.reduce(0) { $0 + $1.byteSize },
-            totalLBA: max(1, stagedFiles.reduce(0) { $0 + $1.sectorsLBA }),
+            totalSectors: max(1, stagedFiles.reduce(0) { $0 + $1.dataSectorCount }),
             requestedSpeedLabel: requestedSpeedLabel,
             simulationMode: simulationMode,
             verifyDisc: verifyDisc,
@@ -244,14 +244,14 @@ extension DriveController {
             for: context.driveKey,
             driveName: context.driveName,
             eventTitle: eventLabel,
-            totalSectorsLBA: context.totalLBA,
+            totalSectors: context.totalSectors,
             laserText: context.laserText,
             strategyText: context.strategyText
         )
         // The speed asked for, as a multiple of 1x (0 for the drive's maximum), for the phase scope.
         let requestedKBs = Self.requestedSpeedKBs(from: context.requestedSpeedLabel)
         driveTelemetry[context.driveKey]?.targetSpeedX = requestedKBs < 65535 ? Double(requestedKBs) / context.speedDivisor : 0
-        totalTargetSectorsLBA = context.totalLBA
+        totalTargetSectors = context.totalSectors
         laserWavelengthText = context.laserText
         writeStrategyText = context.strategyText
         activeJobPhase = context.simulationMode ? "Simulating Burn (Laser Test Only)..." : "Calibrating Laser & Writing to \(context.mediaType)..."
@@ -310,7 +310,7 @@ extension DriveController {
                 summary: context.simulationMode
                     ? "Completed a full laser simulation pass on \(context.driveName). Because Simulation Mode was enabled, no sectors were permanently written."
                     : "Successfully wrote and closed '\(context.volumeLabel)' (\(context.itemCount) items) onto \(context.mediaType) using \(context.driveName).",
-                sectors: context.totalLBA,
+                sectors: context.totalSectors,
                 bytes: context.totalBytes,
                 advice: advice
             ))
@@ -356,7 +356,7 @@ extension DriveController {
         currentSpeedX = speedX
         if speedX > peakSpeedX { peakSpeedX = speedX }
         currentSpindleRPM = 0
-        currentSectorLBA = Int64(Double(context.totalLBA) * clampedPct)
+        currentSectorLBA = Int64(Double(context.totalSectors) * clampedPct)
         activeTrackNumber = (bStatus[DRStatusCurrentTrackKey] as? NSNumber)?.intValue ?? 1
         elapsedSeconds = max(1, Int(Date().timeIntervalSince(jobStartTime)))
         driveBufferFillPercent = 0.0
@@ -382,7 +382,7 @@ extension DriveController {
         dTel.averageSpeedX = averageSpeedX
         dTel.currentSpindleRPM = currentSpindleRPM
         dTel.currentSectorLBA = currentSectorLBA
-        dTel.totalSectorsLBA = context.totalLBA
+        dTel.totalSectors = context.totalSectors
         dTel.bufferFillPercent = driveBufferFillPercent
         dTel.laserWavelengthText = laserWavelengthText
         dTel.writeStrategyText = writeStrategyText

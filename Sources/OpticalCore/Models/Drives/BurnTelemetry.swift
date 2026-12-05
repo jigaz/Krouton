@@ -101,7 +101,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
     /// The sector being written, when known.
     public var currentSectorLBA: Int64
     /// Sectors the job writes.
-    public var totalSectorsLBA: Int64
+    public var totalSectors: Int64
     /// The drive's buffer fill, in percent; 0 while DiscRecording doesn't report it.
     public var bufferFillPercent: Double
     /// The laser wavelength for the medium, for display (derived from the media type).
@@ -128,7 +128,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
         targetSpeedX: Double? = nil,
         currentSpindleRPM: Int = 0,
         currentSectorLBA: Int64 = 0,
-        totalSectorsLBA: Int64 = 359_847,
+        totalSectors: Int64 = 359_847,
         bufferFillPercent: Double = 98.0,
         laserWavelengthText: String = "780 nm IR",
         writeStrategyText: String = "P-CAV",
@@ -149,7 +149,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
         self.targetSpeedX = targetSpeedX
         self.currentSpindleRPM = currentSpindleRPM
         self.currentSectorLBA = currentSectorLBA
-        self.totalSectorsLBA = totalSectorsLBA
+        self.totalSectors = totalSectors
         self.bufferFillPercent = bufferFillPercent
         self.laserWavelengthText = laserWavelengthText
         self.writeStrategyText = writeStrategyText
@@ -241,7 +241,7 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
     /// What the report is about: the disc's volume label for a burn, the file written for an
     /// image or a conversion, or the operation ("Erase Operation") for an erase.
     public let subject: String
-    public let sectorsWrittenLBA: Int64
+    public let sectorsWritten: Int64
     public let bytesWritten: Int64
     public let averageSpeedText: String
     public let peakSpeedText: String
@@ -262,7 +262,7 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         firmwareRevision: String,
         mediaFormattedName: String,
         subject: String,
-        sectorsWrittenLBA: Int64,
+        sectorsWritten: Int64,
         bytesWritten: Int64,
         averageSpeedText: String,
         peakSpeedText: String,
@@ -278,7 +278,7 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         self.firmwareRevision = firmwareRevision
         self.mediaFormattedName = mediaFormattedName
         self.subject = subject
-        self.sectorsWrittenLBA = sectorsWrittenLBA
+        self.sectorsWritten = sectorsWritten
         self.bytesWritten = bytesWritten
         self.averageSpeedText = averageSpeedText
         self.peakSpeedText = peakSpeedText

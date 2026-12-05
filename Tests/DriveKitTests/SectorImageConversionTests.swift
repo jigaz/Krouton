@@ -37,7 +37,7 @@ final class SectorImageConversionTests: XCTestCase {
         let result = convert(iso)
         XCTAssertTrue(result.report.isSuccess)
         XCTAssertEqual(result.outputURL?.lastPathComponent, "disc.cue")
-        XCTAssertEqual(result.report.sectorsWrittenLBA, 3)
+        XCTAssertEqual(result.report.sectorsWritten, 3)
         XCTAssertEqual(result.report.bytesWritten, 3 * 2352)
 
         let bin = try Data(contentsOf: folder.appendingPathComponent("disc.bin"))
@@ -101,7 +101,7 @@ final class SectorImageConversionTests: XCTestCase {
         let back = convert(folder.appendingPathComponent("trip.cue"))
         XCTAssertTrue(back.report.isSuccess)
         XCTAssertEqual(back.outputURL?.lastPathComponent, "trip_Converted.iso")
-        XCTAssertEqual(back.report.sectorsWrittenLBA, 3)
+        XCTAssertEqual(back.report.sectorsWritten, 3)
 
         let restored = try Data(contentsOf: folder.appendingPathComponent("trip_Converted.iso"))
         XCTAssertEqual(restored.count, 3 * 2048)

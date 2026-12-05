@@ -166,9 +166,9 @@ extension VerifyHarness {
     self.runSuite("13. VideoKit DVD-9 -> DVD-5 Menu-Preserving Shrink, .IFO Relinking & Layer-Break Removal") { h in
     // Simulate a 7.85 GB Dual-Layer DVD-9 (450 MB interactive motion menus + 3 main feature cells across Layer 0 & Layer 1)
     let dvd9Cells = [
-        DVD9CellDescriptor(cellID: 1, originalStartSectorLBA: 0,         originalSectorCountLBA: 1_200_000, hadDualLayerBreakPause: false),
-        DVD9CellDescriptor(cellID: 2, originalStartSectorLBA: 1_200_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: true), // Layer 0 -> Layer 1 break cell!
-        DVD9CellDescriptor(cellID: 3, originalStartSectorLBA: 2_300_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: false)
+        DVD9CellDescriptor(cellID: 1, originalStartSectorLBA: 0,         originalSectorCount: 1_200_000, hadDualLayerBreakPause: false),
+        DVD9CellDescriptor(cellID: 2, originalStartSectorLBA: 1_200_000, originalSectorCount: 1_100_000, hadDualLayerBreakPause: true), // Layer 0 -> Layer 1 break cell!
+        DVD9CellDescriptor(cellID: 3, originalStartSectorLBA: 2_300_000, originalSectorCount: 1_100_000, hadDualLayerBreakPause: false)
     ]
     let blueprint = VideoDiscPlanner.buildDVD9ToDVD5MenuShrinkBlueprint(
         ifoTableBytes: 65_536,

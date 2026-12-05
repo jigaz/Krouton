@@ -251,7 +251,7 @@ extension StateStore {
             for: stagedFiles,
             capacityUnits: max(1, medium.maxDataSectors2048),
             currentDiscCount: plan.discs.count
-        ) { max(1, $0.sectorsLBA) }
+        ) { max(1, $0.dataSectorCount) }
     }
 
     /// Reorders staged files to use fewer discs as one undoable edit, clearing manual breaks.

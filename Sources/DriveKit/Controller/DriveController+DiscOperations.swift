@@ -57,7 +57,7 @@ extension DriveController {
         let isFloated = driveTelemetry[targetID]?.isFloatingWindowOpen ?? false
         let isPinned = keepPinnedAfterSweep || (driveTelemetry[targetID]?.isManuallyPinnedInline ?? false)
         let mediaType = resolved?.mediaType ?? "None"
-        let totalSectors: Int64 = max(0, resolved?.freeSectorsLBA ?? 0)
+        let totalSectors: Int64 = max(0, resolved?.freeSectors ?? 0)
         let laserStr = mediaType.contains("BD") ? "405 nm Violet" : (mediaType.contains("DVD") ? "650 nm Red" : (mediaType.contains("CD") ? "780 nm IR" : "—"))
 
         driveTelemetry[targetID] = DrivePhaseScopeTelemetry(
@@ -75,7 +75,7 @@ extension DriveController {
             targetSpeedX: nil,
             currentSpindleRPM: 0,
             currentSectorLBA: 0,
-            totalSectorsLBA: totalSectors,
+            totalSectors: totalSectors,
             bufferFillPercent: 0.0,
             laserWavelengthText: laserStr,
             writeStrategyText: "—",
@@ -161,7 +161,7 @@ extension DriveController {
         let fm = FileManager.default
         let tempRoot = fm.temporaryDirectory.appendingPathComponent("KroutonStage_\(UUID().uuidString)")
         let totalBytes = stagedFiles.reduce(0) { $0 + $1.byteSize }
-        let totalLBA = stagedFiles.reduce(0) { $0 + $1.sectorsLBA }
+        let totalSectors = stagedFiles.reduce(0) { $0 + $1.dataSectorCount }
 
         do {
             // Copy off the main actor; duplicate names and missing files come back as a message.
@@ -217,7 +217,7 @@ extension DriveController {
                     firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                     mediaFormattedName: isISO ? "ISO9660 / Joliet / UDF / HFS+ Hybrid" : (compressImage ? "Compressed UDZO .dmg" : "Read/Write UDRW .dmg"),
                     subject: volumeLabel,
-                    sectorsWrittenLBA: totalLBA,
+                    sectorsWritten: totalSectors,
                     bytesWritten: totalBytes,
                     averageSpeedText: "—",
                     peakSpeedText: "—",
@@ -237,7 +237,7 @@ extension DriveController {
                     firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                     mediaFormattedName: "Virtual Image",
                     subject: volumeLabel,
-                    sectorsWrittenLBA: 0,
+                    sectorsWritten: 0,
                     bytesWritten: 0,
                     averageSpeedText: "—",
                     peakSpeedText: "—",
@@ -259,7 +259,7 @@ extension DriveController {
                 firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                 mediaFormattedName: "Virtual Image",
                 subject: volumeLabel,
-                sectorsWrittenLBA: 0,
+                sectorsWritten: 0,
                 bytesWritten: 0,
                 averageSpeedText: "—",
                 peakSpeedText: "—",
@@ -284,7 +284,7 @@ extension DriveController {
             firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
             mediaFormattedName: "Virtual Image",
             subject: volumeLabel,
-            sectorsWrittenLBA: 0,
+            sectorsWritten: 0,
             bytesWritten: 0,
             averageSpeedText: "—",
             peakSpeedText: "—",

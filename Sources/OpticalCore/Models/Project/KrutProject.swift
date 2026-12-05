@@ -20,7 +20,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
     /// The volume label.
     public var volumeLabel: String
     public var sectorSizeBytes: Int
-    public var totalSectorsLBA: Int64
+    public var totalSectors: Int64
     public var expectedPayloadBytes: Int64
     /// Lowercase hex SHA-256 of the image, when one was built.
     public var payloadSHA256Hex: String
@@ -38,7 +38,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
         formatID: String = "data-hybrid",
         volumeLabel: String = "KROUTON_DISC",
         sectorSizeBytes: Int = 2048,
-        totalSectorsLBA: Int64 = 0,
+        totalSectors: Int64 = 0,
         expectedPayloadBytes: Int64 = 0,
         payloadSHA256Hex: String = "",
         writeMethod: String = "DAO / SAO Sector-Exact",
@@ -50,7 +50,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
         self.formatID = formatID
         self.volumeLabel = volumeLabel
         self.sectorSizeBytes = sectorSizeBytes
-        self.totalSectorsLBA = totalSectorsLBA
+        self.totalSectors = totalSectors
         self.expectedPayloadBytes = expectedPayloadBytes
         self.payloadSHA256Hex = payloadSHA256Hex
         self.writeMethod = writeMethod
@@ -64,7 +64,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
         case formatID = "format_id"
         case volumeLabel = "volume_title"
         case sectorSizeBytes = "sector_size_bytes"
-        case totalSectorsLBA = "total_sectors_lba"
+        case totalSectors = "total_sectors_lba"
         case expectedPayloadBytes = "expected_payload_bytes"
         case payloadSHA256Hex = "payload_sha256_hex"
         case writeMethod = "write_method"

@@ -214,7 +214,7 @@ extension StateStore {
     func refusalReport(_ summary: String, title: String = "Nothing Was Written", ok: Bool = false) -> BurnSessionReport {
         BurnSessionReport(
             isSuccess: ok, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
-            mediaFormattedName: "—", subject: discVolumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
+            mediaFormattedName: "—", subject: discVolumeTitle, sectorsWritten: 0, bytesWritten: 0,
             averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00",
             diagnosticAdvice: "See Help › Krouton User Manual for what each format can do today."
         )

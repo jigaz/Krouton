@@ -88,7 +88,7 @@ enum CLIRunner {
                         "mediaType": d.mediaType,
                         "isMediaPresent": d.isMediaPresent,
                         "isMediaBlank": d.isMediaBlank,
-                        "freeSectorsLBA": d.freeSectorsLBA,
+                        "freeSectorsLBA": d.freeSectors,
                         "freeBytes": d.freeBytes,
                         "mediaManufacturer": d.mediaManufacturer
                     ]
@@ -102,7 +102,7 @@ enum CLIRunner {
                 return (0, "No optical drives detected.")
             }
             let lines = drives.map { d in
-                "\(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)) — \(d.statusBadgeText) • Free: \(d.freeSectorsLBA) LBA • MID: \(d.mediaManufacturer)"
+                "\(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)) — \(d.statusBadgeText) • Free: \(d.freeSectors) LBA • MID: \(d.mediaManufacturer)"
             }
             return (0, lines.joined(separator: "\n"))
 

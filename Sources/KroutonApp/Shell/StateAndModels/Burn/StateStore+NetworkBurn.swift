@@ -177,7 +177,7 @@ extension StateStore {
             firmwareRevision: server.isEmpty ? "-" : server,
             mediaFormattedName: networkDiscDescription,
             subject: discVolumeTitle,
-            sectorsWrittenLBA: ok ? bytes / 2048 : 0,
+            sectorsWritten: ok ? bytes / 2048 : 0,
             bytesWritten: ok ? bytes : 0,
             averageSpeedText: "-",
             peakSpeedText: "-",

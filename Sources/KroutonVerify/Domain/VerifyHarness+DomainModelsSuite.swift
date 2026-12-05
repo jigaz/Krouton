@@ -45,7 +45,7 @@ extension VerifyHarness {
         formatID: "dvd-video",
         volumeLabel: "KROUTON_DVD9",
         sectorSizeBytes: 2048,
-        totalSectorsLBA: 4_173_824,
+        totalSectors: 4_173_824,
         expectedPayloadBytes: 8_547_991_552,
         payloadSHA256Hex: String(repeating: "a", count: 64),
         dualLayerBreakSectorLBA: 2_086_912,
