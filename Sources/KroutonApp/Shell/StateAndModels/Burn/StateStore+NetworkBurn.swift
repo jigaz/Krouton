@@ -28,7 +28,7 @@ extension StateStore {
                                                           server: "", drive: "", bytes: 0, started: started)
             return
         }
-        if activeFormatSpec().formatID == .dvdVideo, SpoolRemoteNodeClient.shared.serverWelcome?.buildsDiscsFromFolders != false {
+        if activeFormatSpec().formatID == .dvdVideo, SpoolServerClient.shared.serverWelcome?.buildsDiscsFromFolders != false {
             await runNetworkFolderBurn(target, driveController: driveController, started: started)
             return
         }
@@ -76,7 +76,7 @@ extension StateStore {
         // A Krouton Server card shows no speed, so the server's drive burns at its own maximum.
         let options = SpoolBurnOptions(speed: 0,
                                        verify: target.verifyAfterBurn, simulate: target.simulationMode, eject: true)
-        let outcome: SpoolRemoteBurnOutcome = await SpoolRemoteNodeClient.shared.burnImage(
+        let outcome: SpoolRemoteBurnOutcome = await SpoolServerClient.shared.burnImage(
             at: image, label: discVolumeTitle, serverID: target.hardwareOrPath, driveID: target.targetDriveID,
             needs: networkDiscFamilies,
             options: options, telemetry: driveController, telemetryKey: telemetryKey
@@ -101,8 +101,8 @@ extension StateStore {
 
     /// The disc families the active format takes, so a server drive that can't write them is
     /// refused before the upload; nil when the format takes any disc.
-    var networkDiscFamilies: SpoolNodeCapabilities? {
-        SpoolNodeCapabilities.families(of: SpanningDiscMedium.allowedMedia(forFormatID: activeFormatSpec().id))
+    var networkDiscFamilies: SpoolServerCapabilities? {
+        SpoolServerCapabilities.families(of: SpanningDiscMedium.allowedMedia(forFormatID: activeFormatSpec().id))
     }
 
     /// Copies the deck into a temporary folder and sends that folder for the server to master.
@@ -125,7 +125,7 @@ extension StateStore {
         // A Krouton Server card shows no speed, so the server's drive burns at its own maximum.
         let options = SpoolBurnOptions(speed: 0,
                                        verify: target.verifyAfterBurn, simulate: target.simulationMode, eject: true)
-        let outcome = await SpoolRemoteNodeClient.shared.burnFolder(
+        let outcome = await SpoolServerClient.shared.burnFolder(
             at: tree, label: discVolumeTitle, serverID: target.hardwareOrPath, driveID: target.targetDriveID,
             needs: networkDiscFamilies,
             options: options, telemetry: driveController, telemetryKey: "network-spool-drive"

@@ -7,22 +7,22 @@ import Security
 
 /// What a server says it can do, from its Bonjour `caps` hint. Unauthenticated, and not yet checked
 /// before sending a job (open question #9).
-public struct SpoolNodeCapabilities: OptionSet, Sendable, Hashable {
+public struct SpoolServerCapabilities: OptionSet, Sendable, Hashable {
     public let rawValue: UInt32
     public init(rawValue: UInt32) { self.rawValue = rawValue }
 
     /// Has a drive that writes CDs.
-    public static let writesCD = SpoolNodeCapabilities(rawValue: 1 << 0)
+    public static let writesCD = SpoolServerCapabilities(rawValue: 1 << 0)
     /// Has a drive that writes DVDs.
-    public static let writesDVD = SpoolNodeCapabilities(rawValue: 1 << 1)
+    public static let writesDVD = SpoolServerCapabilities(rawValue: 1 << 1)
     /// Has a drive that writes Blu-ray discs.
-    public static let writesBD = SpoolNodeCapabilities(rawValue: 1 << 2)
+    public static let writesBD = SpoolServerCapabilities(rawValue: 1 << 2)
     // periphery:ignore - mirrors krsp's RESCUE_READS bit, so the two sides list the same capabilities.
     /// Can read damaged discs for rescue.
-    public static let rescueReads = SpoolNodeCapabilities(rawValue: 1 << 3)
+    public static let rescueReads = SpoolServerCapabilities(rawValue: 1 << 3)
     // periphery:ignore - mirrors krsp's ROLLING_SPOOL bit.
     /// Burns while an upload is still arriving. This client always uploads first.
-    public static let rollingSpool = SpoolNodeCapabilities(rawValue: 1 << 4)
+    public static let rollingSpool = SpoolServerCapabilities(rawValue: 1 << 4)
 }
 
 /// Reading the TXT record Krouton Server advertises over Bonjour.
@@ -38,9 +38,9 @@ enum SpoolBonjour {
 
     /// Reads the unauthenticated hints a server advertises. Used to label browse results and
     /// match them to paired servers, never to decide trust: the TLS key pin does that.
-    static func hints(from txt: NWTXTRecord) -> (nodeID: String?, protocolVersion: Int?, capabilities: SpoolNodeCapabilities) {
+    static func hints(from txt: NWTXTRecord) -> (nodeID: String?, protocolVersion: Int?, capabilities: SpoolServerCapabilities) {
         let caps = txt[TXTKey.capabilities].flatMap { UInt32($0, radix: 16) } ?? 0
-        return (txt[TXTKey.nodeID], txt[TXTKey.protocolVersion].flatMap { Int($0) }, SpoolNodeCapabilities(rawValue: caps))
+        return (txt[TXTKey.nodeID], txt[TXTKey.protocolVersion].flatMap { Int($0) }, SpoolServerCapabilities(rawValue: caps))
     }
 }
 

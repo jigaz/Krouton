@@ -277,7 +277,7 @@ public final class DriveController: DriveTelemetryStore {
                     interconnect: interconnect,
                     bsdDeviceNode: bsdNode,
                     capabilitiesSummary: capSummary,
-                    isNetworkNode: false,
+                    isOnServer: false,
                     hostName: "Local \(interconnect)",
                     mediaState: humanState,
                     mediaType: mType,

@@ -5,7 +5,7 @@ import OpticalCore
 // MARK: - Session Events, Drives & Jobs
 
 @MainActor
-extension SpoolRemoteNodeClient {
+extension SpoolServerClient {
     static let appName = "Krouton"
 
     func handle(_ event: SpoolServerConnection.Event, connection: SpoolServerConnection, server: SpoolPairedServer,
@@ -36,10 +36,10 @@ extension SpoolRemoteNodeClient {
             guard session?.phase == .awaitingAuth,
                   key == SpoolHex.decode(server.identityKey),
                   let pinned = try? Curve25519.Signing.PublicKey(rawRepresentation: key),
-                  SpoolSessionProof.verify(signature, exporter: connection.exporter, role: "node", pinnedKey: pinned) else {
+                  SpoolSessionProof.verify(signature, exporter: connection.exporter, role: SpoolPairing.serverRole, pinnedKey: pinned) else {
                 throw SpoolServerConnection.Failure.untrustedServer
             }
-            let proof = try SpoolSessionProof.sign(exporter: connection.exporter, role: "workstation", identity: signing)
+            let proof = try SpoolSessionProof.sign(exporter: connection.exporter, role: SpoolPairing.clientRole, identity: signing)
             try await connection.send([
                 .auth(identityKey: signing.publicKey.rawRepresentation, signature: proof),
                 .hello(app: Self.appName, deviceName: deviceName)

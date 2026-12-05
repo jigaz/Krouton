@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 struct DestinationCardView: View {
     var store: StateStore
     var driveController: DriveController
-    var spoolClient: SpoolRemoteNodeClient = .shared
+    var spoolClient: SpoolServerClient = .shared
     let item: DestinationCard
     @Environment(\.kroutonLayout) var windowLayout
     var isRightQueueCompact: Bool { windowLayout.queue == .narrow }

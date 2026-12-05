@@ -70,7 +70,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
     /// The media the drive can write, for display.
     public let capabilitiesSummary: String
     /// True for a drive on a Krouton Server.
-    public let isNetworkNode: Bool
+    public let isOnServer: Bool
     /// The computer the drive is attached to.
     public let hostName: String
     /// One line about the disc, for display ("Blank DVD+R Ready").
@@ -123,7 +123,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         interconnect: String = "USB",
         bsdDeviceNode: String = "/dev/rdisk",
         capabilitiesSummary: String = "DVD±R DL • CD-R/RW • CD-TEXT",
-        isNetworkNode: Bool = false,
+        isOnServer: Bool = false,
         hostName: String = "Local Mac",
         mediaState: String = "Slot Empty",
         mediaType: String = "No Disc",
@@ -154,7 +154,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         self.interconnect = interconnect
         self.bsdDeviceNode = bsdDeviceNode
         self.capabilitiesSummary = capabilitiesSummary
-        self.isNetworkNode = isNetworkNode
+        self.isOnServer = isOnServer
         self.hostName = hostName
         self.mediaState = mediaState
         self.mediaType = mediaType
@@ -181,7 +181,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
 
     /// Vendor and model, plus the host for a network drive.
     public var displayName: String {
-        isNetworkNode ? "\(vendor) \(product) (\(hostName))" : "\(vendor) \(product)"
+        isOnServer ? "\(vendor) \(product) (\(hostName))" : "\(vendor) \(product)"
     }
 
     /// A short status for drive lists, such as "Blank DVD-R (4.70 GB)".

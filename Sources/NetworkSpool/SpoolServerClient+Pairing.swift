@@ -6,7 +6,7 @@ import OpticalCore
 // MARK: - Pairing With a Krouton Server
 
 @MainActor
-extension SpoolRemoteNodeClient {
+extension SpoolServerClient {
     /// Pairs with the server at `host` (or Bonjour instance `bonjourName`). The operator must have
     /// run `krouton-server pair` there. Shows `pairingPrompt` with the 6-digit code until the person
     /// at this Mac answers `confirmPairingCode(_:)`; the operator confirms the same code on the server.

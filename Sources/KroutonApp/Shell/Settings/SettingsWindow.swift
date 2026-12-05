@@ -92,7 +92,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
 struct SettingsWindowView: View {
     var store: StateStore
     var driveController: DriveController
-    var spoolClient: SpoolRemoteNodeClient = .shared
+    var spoolClient: SpoolServerClient = .shared
     @State var isShowingSpoolFileExporter: Bool = false
     @State var spoolExportDocument: PlainTextFileDocument = PlainTextFileDocument(text: "")
     @State var spoolExportDefaultFilename: String = "Krouton Burn Server Log.txt"

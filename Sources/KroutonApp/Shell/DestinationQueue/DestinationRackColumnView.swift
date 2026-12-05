@@ -195,7 +195,7 @@ struct KroutonQueueJobProgressView: View {
 struct ServerDriveSectionView: View {
     var store: StateStore
     var driveController: DriveController
-    var spoolClient: SpoolRemoteNodeClient = .shared
+    var spoolClient: SpoolServerClient = .shared
 
     let item: DestinationCard
     let activeCardDriveID: String
@@ -231,8 +231,8 @@ struct ServerDriveSectionView: View {
                             Task { await spoolClient.refreshRemoteDrives(serverID: newID) }
                         }
                     )) {
-                        ForEach(spoolClient.discoveredNodes) { node in
-                            Text(verbatim: node.name).tag(node.id)
+                        ForEach(spoolClient.burnableServers) { server in
+                            Text(verbatim: server.name).tag(server.id)
                         }
                     }
                     .labelsHidden()

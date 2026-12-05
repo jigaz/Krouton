@@ -50,7 +50,7 @@ A record of the networking entries and a few others, settled before the list too
 form. Nothing in this section is parsed.
 
 - **Networking (34 entries): resolved.** The app talks to Krouton Server (`krouton-server/`,
-  Rust) over KRSP. The client-side types are wired in: `SpoolRemoteNodeClient`,
+  Rust) over KRSP. The client-side types are wired in: `SpoolServerClient`,
   `SpoolServerConnection`, `SpoolTLS`, `NWSpoolChannel`, pairing, session proof, the upload
   sender, Bonjour hints, endpoint policy and `SpoolTelemetrySanitizer`. The node-side types
   (`DriveLeaseTable`, `SpoolExtentStore`, `SpoolStagingReceiver`, `SpoolTelemetryConflator`)

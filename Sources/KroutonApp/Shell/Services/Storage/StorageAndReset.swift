@@ -159,7 +159,7 @@ enum StorageAndReset {
     /// Forgets every paired Krouton Server on this Mac. The servers keep their record of this
     /// Mac until it is unpaired there (`krouton-server unpair`).
     static func forgetAllServers() async {
-        let client = SpoolRemoteNodeClient.shared
+        let client = SpoolServerClient.shared
         for server in client.pairedServers { await client.forgetServer(server.nodeID) }
         // Also clears what the client couldn't load (a keychain that was locked at launch).
         SpoolPairedServerStore.removeAll()
