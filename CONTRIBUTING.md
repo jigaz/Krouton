@@ -27,6 +27,7 @@ Every change must pass these with zero warnings and zero failures. The package b
 swift test && swift run krouton-verify
 python3 Scripts/build-manual.py --check
 python3 Scripts/extract-strings.py --check
+python3 Scripts/check-spelling.py --check
 ```
 
 Changes under `krouton-server/` or `Vectors/` must also pass:
@@ -81,6 +82,8 @@ CI runs all of this on every pull request to `main`. `ci.yml` builds, tests and 
 9. **Shared vectors (Suites 29 and 36).** KRSP frames, control messages, folder bundles and UDF images must match the files in `Vectors/` byte for byte, on both the Swift and the Rust side.
 
 Swift 6 strict concurrency is on everywhere. `@unchecked Sendable` and `nonisolated(unsafe)` are banned (Suite 1); find a design the compiler can check. Write interface text as SwiftUI literals or `KroutonL10n.tr("…")`, then run `python3 Scripts/extract-strings.py`.
+
+Write US English everywhere: identifiers, comments, docs, the manual and interface text (color, center, behavior, gray, license, catalog, analyze, -ize, "canceled"). Apple's own names keep Apple's spelling (`isCancelled`, `CancellationError`). `python3 Scripts/check-spelling.py --check` lists British spellings and `--fix` corrects them; a spelling that is saved or on the wire (a Codable key, a raw value, a KRSP string) stays as it is, with an entry and its reason in `Scripts/spelling-allow.txt`.
 
 ## 6. Testing without a burner
 
