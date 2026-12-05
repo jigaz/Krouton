@@ -1,5 +1,3 @@
-// MARK: - backend/probe.rs
-
 //! What a drive can write and what is in its tray, as far as the platform's tools say. The
 //! server sends it with each drive (`DriveInfo`) and checks it before a burn, so an image that
 //! cannot go on a drive is refused before the laser starts instead of failing in the tool.

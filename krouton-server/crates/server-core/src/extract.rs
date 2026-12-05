@@ -1,5 +1,3 @@
-// MARK: - extract.rs
-
 //! Unpacks an uploaded KRSP bundle (`krsp::bundle`) into a folder for the mastering tool.
 //!
 //! The bundle reader already refuses links, absolute paths, `..` and names a disc cannot hold;

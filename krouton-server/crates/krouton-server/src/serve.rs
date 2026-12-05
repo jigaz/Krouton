@@ -12,7 +12,7 @@ use std::time::Duration;
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(60);
-/// The app pings every 20 s; three missed pings close the connection.
+/// The app pings every 20 s (`SpoolRemoteNodeClient`); three missed pings close the connection.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(70);
 
 pub struct Listener {

@@ -1,5 +1,3 @@
-// MARK: - control.rs
-
 //! KRSP v1 control channel: `Control` (kind 8) frames carry one UTF-8 JSON object whose `"type"`
 //! field names the message. `Telemetry` (kind 7) frames carry a `SpoolTelemetryPacket` object.
 //! Field names are camelCase so Swift's default `Codable` maps them without `CodingKeys`.

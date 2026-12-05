@@ -1,5 +1,3 @@
-// MARK: - backend/mod.rs
-
 //! Burn backends: one per platform, each driving the burn tool the OS already ships or that a
 //! package manager installs in one line. Using the native tools (rather than raw SCSI) keeps the
 //! server free of `unsafe` and drivers, and they handle the per-drive quirks.

@@ -1,6 +1,5 @@
-// MARK: - disc/iso.rs
-
-//! The ISO 9660 side of a bridge disc (ECMA-119), and its Joliet supplement: names, directory
+//! The ISO 9660 side of a bridge disc (one that holds ISO 9660 and UDF over the same file
+//! contents; ECMA-119), and its Joliet supplement: names, directory
 //! extents, path tables and volume descriptors. File contents are shared with UDF, so only the
 //! directories here take space of their own.
 

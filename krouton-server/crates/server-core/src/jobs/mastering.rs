@@ -1,5 +1,3 @@
-// MARK: - jobs/mastering.rs
-
 //! The mastering worker: one thread that turns uploaded folders (`files` jobs) into disc images,
 //! one job at a time, then hands them to their drive's queue.
 //!

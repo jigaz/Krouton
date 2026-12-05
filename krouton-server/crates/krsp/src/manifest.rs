@@ -1,5 +1,3 @@
-// MARK: - manifest.rs
-
 //! Content-addressed transfer manifest, committed-extent bitmap and the 44-byte commit journal.
 //! Byte-for-byte identical to `SpoolTransferManifest.swift`.
 //!
@@ -104,13 +102,14 @@ impl TransferManifest {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Manifest offer (contract v1.1 proposal)
+// Manifest offer (kind 10)
 // ---------------------------------------------------------------------------------------------
 
-/// How the node learns the leaf digests. KRSP v1 never sends them: `BitmapQuery` carries only the
-/// root, so a v1 node cannot verify a single extent. Proposed encoding (kind 10):
-/// `extent_index` = sectors per extent, `first_lba` = total sectors, `sector_size` = sector size,
-/// `digest` = Merkle root, payload = the leaves concatenated (≤ 262,144 leaves = 1 TiB at 4 MiB).
+/// How the server learns the leaf digests: the client sends this frame after `submit` and before
+/// any extent (`BitmapQuery` carries only the root, which cannot verify a single extent).
+/// Encoding: `extent_index` = sectors per extent, `first_lba` = total sectors, `sector_size` =
+/// sector size, `digest` = Merkle root, payload = the leaves concatenated (≤ 262,144 leaves =
+/// 1 TiB at 4 MiB). Swift: `SpoolTransferManifest.encodeManifestOffer`.
 #[derive(Debug)]
 pub struct ManifestOffer;
 

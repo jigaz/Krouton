@@ -1,5 +1,3 @@
-// MARK: - frame.rs
-
 //! KRSP v1 framing: a fixed 64-byte big-endian header followed by `payload_length` bytes.
 //! Byte-for-byte identical to `SpoolWireFrame.swift`; `Vectors/krsp-golden-v1.txt` pins it.
 //!
@@ -31,8 +29,8 @@ pub enum FrameKind {
     Telemetry = 7,
     Control = 8,
     ManifestMismatch = 9,
-    /// Contract v1.1 proposal (not yet in the Swift client): carries the manifest's leaf digests
-    /// so a node can verify extents. See `manifest::ManifestOffer`.
+    /// The manifest's leaf digests, sent after `submit` and before any extent, so the server can
+    /// verify each extent as it arrives. See `manifest::ManifestOffer`.
     ManifestOffer = 10,
 }
 

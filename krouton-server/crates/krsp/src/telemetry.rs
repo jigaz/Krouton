@@ -1,7 +1,11 @@
 //! Burn progress samples, sent in `Telemetry` (kind 7) frames (see [`TelemetrySample::to_frame`]).
 //!
+//! The server's drive workers send a [`TelemetrySample`] while a job burns. The Rust field names
+//! differ from the wire keys in two places: `phase` is sent as `state` and the frame's job id as
+//! `batchId` (the Swift `SpoolTelemetryPacket` names).
+//!
 //! [`TelemetryConflator`] keeps the newest sample per drive between sends and never lets a late
-//! progress sample overwrite a terminal state. Nothing in the server uses it yet.
+//! progress sample overwrite a terminal state. Nothing in the server uses the conflator yet.
 
 use crate::frame::{Frame, FrameHeader, FrameKind};
 use crate::json::Value;

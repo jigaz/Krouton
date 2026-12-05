@@ -17,7 +17,7 @@
 //! | Folders | [`bundle`] (the tar subset a client uses to send a folder) |
 //! | Trust | [`identity`] (node ID, key pins, session proofs), [`pairing`] (commit-then-reveal code comparison), [`endpoint`] (which source addresses may connect) |
 //! | Helpers | [`sha256`] (portable SHA-256), [`hkdf`] (HMAC, HKDF, constant-time compare), [`telemetry`] (burn progress samples and their frame) |
-//! | Not used by the server yet | [`lease`] (fenced drive leases) |
+//! | Not used by the server yet | [`lease`] (fenced drive leases), `telemetry::TelemetryConflator` |
 //!
 //! `server-core` drives these state machines over real files and connections. Signatures and key
 //! agreement are left to the `krouton-server` binary, which has `ring`.

@@ -1,5 +1,3 @@
-// MARK: - disc/tree.rs
-
 //! The folder to master, read once into memory: every directory and file in breadth-first
 //! order with names sorted, which kind of disc it is (data, DVD-Video or Blu-ray), and the order
 //! file contents are laid out on the disc.

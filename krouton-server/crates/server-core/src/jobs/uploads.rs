@@ -1,5 +1,3 @@
-// MARK: - jobs/uploads.rs
-
 //! Who may write a job's staging files: one connection at a time, and the newest one wins.
 //!
 //! `begin_upload` hands the connection an [`UploadHandle`]. The staged files live in a shared

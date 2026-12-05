@@ -1,5 +1,3 @@
-// MARK: - disc/mod.rs
-
 //! Krouton Server's own disc mastering: builds an ISO 9660 / Joliet / UDF image from a folder
 //! with no outside tool, the same bytes on every platform.
 //!

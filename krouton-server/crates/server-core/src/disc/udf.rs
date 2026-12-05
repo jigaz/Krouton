@@ -1,5 +1,3 @@
-// MARK: - disc/udf.rs
-
 //! UDF descriptors (ECMA-167 3rd edition as profiled by OSTA UDF 1.02, 2.01 and 2.50): the
 //! volume recognition sequence, anchor, volume descriptor sequence, integrity descriptor, file
 //! set descriptor, (extended) file entries and file identifier descriptors.

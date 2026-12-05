@@ -1,4 +1,5 @@
-//! Test helpers shared by unit and integration tests.
+//! Test helpers shared by unit and integration tests. Public (and hidden from the docs) only so
+//! that the integration tests and the `krouton-server` crate's tests can use them.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};

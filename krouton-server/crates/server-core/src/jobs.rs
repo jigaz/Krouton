@@ -109,7 +109,8 @@ impl JobManager {
 
     // MARK: Workers
 
-    /// Spawns one worker per drive plus a janitor that prunes old uploads hourly.
+    /// Spawns one worker per drive, the mastering worker for `files` jobs, and a janitor that
+    /// prunes old uploads hourly.
     pub fn start_workers(self: &Arc<Self>) {
         for drive in self.drives.clone() {
             let me = Arc::clone(self);

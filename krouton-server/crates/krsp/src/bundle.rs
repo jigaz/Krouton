@@ -1,5 +1,3 @@
-// MARK: - bundle.rs
-
 //! KRSP bundle v1: how a client sends a folder (rather than a finished disc image) for the
 //! server to master. A bundle is a strict subset of the POSIX ustar/pax tar format, so `tar -tvf`
 //! can list one, but the reader accepts nothing it does not need:

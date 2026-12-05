@@ -1,8 +1,7 @@
-// MARK: - pipeline.rs
-
 //! Sans-I/O extent pipeline: the node-side receiver and the workstation-side sender as pure state
-//! machines (bytes in, frames out). Same rules as `SpoolExtentPipeline.swift`; the tests
-//! drive both through a deterministic faulty link.
+//! machines (bytes in, frames out). The sender follows the same rules as the app's
+//! `SpoolUploadSender.swift`; the receiver exists only here. The tests drive both through a
+//! deterministic faulty link.
 
 use crate::frame::{Frame, FrameDecoder, FrameHeader, FrameKind, WireError};
 use crate::manifest::{ExtentBitmap, TransferManifest, leaf_digest};

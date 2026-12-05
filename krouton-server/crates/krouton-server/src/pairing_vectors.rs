@@ -1,5 +1,3 @@
-// MARK: - pairing_vectors.rs
-
 //! `Vectors/krsp-pairing-v1.txt`: pairing end to end with fixed keys, so the app (Swift,
 //! `krouton-verify` Suite 29) and the server agree on the transcript, the code, the pairing key
 //! and both identity signatures. It lives in this crate because the signatures need Ed25519

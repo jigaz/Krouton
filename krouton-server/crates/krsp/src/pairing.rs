@@ -1,5 +1,3 @@
-// MARK: - pairing.rs
-
 //! First-time pairing (`SpoolPairing.swift`): commit-then-reveal numeric comparison.
 //!
 //! The server (responder) commits to its hello before seeing the app's, so a man in the middle

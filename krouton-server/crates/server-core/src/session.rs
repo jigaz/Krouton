@@ -1,5 +1,3 @@
-// MARK: - session.rs
-
 //! One connection's protocol state machine, independent of sockets and TLS.
 //!
 //! The transport (TLS in the binary, plain TCP in tests) supplies the peer's certificate pin

@@ -1,5 +1,3 @@
-// MARK: - disc/tests.rs
-
 //! Builds images for data, DVD-Video and Blu-ray folders and reads them back with a small,
 //! independent UDF and ISO 9660 reader that checks every descriptor's tag, checksum, CRC and
 //! recorded location. CI also mounts the same images with Linux's, macOS's and Windows's own

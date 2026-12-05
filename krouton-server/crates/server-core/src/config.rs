@@ -1,5 +1,3 @@
-// MARK: - config.rs
-
 //! `server.conf`: one `key = value` per line, `#` starts a comment. Unknown keys are errors (a
 //! typo should not silently fall back to a default on a box that burns discs unattended).
 //!

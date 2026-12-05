@@ -1,5 +1,3 @@
-// MARK: - store.rs
-
 //! Durable, resumable staging of one uploaded image.
 //!
 //! Layout of `<spool>/<job>/`:
