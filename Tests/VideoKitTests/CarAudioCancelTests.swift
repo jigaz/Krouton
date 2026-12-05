@@ -43,7 +43,7 @@ final class CarAudioCancelTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: disc.path), [])
     }
 
-    func testCancelledBeforeAFileStopsTheCopies() throws {
+    func testCanceledBeforeAFileStopsTheCopies() throws {
         var options = CarAudioOptions()
         options.profile = .passthrough
         let disc = folder.appendingPathComponent("Disc", isDirectory: true)

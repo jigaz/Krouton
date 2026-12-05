@@ -43,6 +43,6 @@ extension VerifyHarness {
         let ranges = [SpoolCIDR("203.0.113.0/24"), SpoolCIDR("0.0.0.0/0")].compactMap { $0 }
         let studio = SpoolEndpointPolicy(trustedRanges: ranges)
         h.check(studio.trustedRanges.count == 1 && studio.evaluate(host: "203.0.113.40") == .allowedLiteral(.trustedStudioRange),
-                "An explicit studio range must be honoured and a /0 'trust everything' range dropped")
+                "An explicit studio range must be honored and a /0 'trust everything' range dropped")
     }
 }

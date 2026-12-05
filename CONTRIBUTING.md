@@ -68,7 +68,7 @@ CI runs all of this on every pull request to `main`. `ci.yml` builds, tests and 
 
 ## 5. Rules `krouton-verify` enforces
 
-`krouton-verify` reads the source tree and runs the domain checks. The rules you are most likely to meet, with the suite that checks each:
+`krouton-verify` reads the source tree and runs the domain checks; `Sources/KroutonVerify/VerifyHarness+SuiteList.swift` numbers every suite and says where it lives. The rules you are most likely to meet, with the suite that checks each:
 
 1. **Module boundaries (Suites 1 and 31).** Modules import only what [ARCHITECTURE.md](ARCHITECTURE.md) allows. `OpticalCore`, `AudioKit`, `LabelKit`, `RescueKit`, `Persistence` and `NetworkSpool` must also build for iPadOS: no `AppKit`, `IOKit`, `DiscRecording`, `Process` or other macOS-only symbols outside `#if os(macOS)`.
 2. **Pure SwiftUI in `Features/` and `Shell/` (Suite 2).** No `import AppKit`, `NSColor`, `NSView`, `NSImage`, `NSViewRepresentable`, `NSWorkspace`, `NSPasteboard` or runtime AppKit lookups. The one exception is `Shell/App/AppKitBridge.swift`, for what SwiftUI can't do yet; see [`dev-notes/pure-swiftui-shell.md`](dev-notes/pure-swiftui-shell.md).
