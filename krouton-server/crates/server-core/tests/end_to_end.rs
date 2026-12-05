@@ -21,10 +21,7 @@ use krsp::frame::FrameKind;
 use krsp::identity::{CLIENT_ROLE, session_proof_message};
 use krsp::manifest::{ManifestOffer, TransferManifest};
 use krsp::pipeline::UploadSender;
-use server_core::{Peer, PlainTransport, Session, serve_connection, spawn_reader};
-use std::net::{TcpListener, TcpStream};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // MARK: - Tests
 
@@ -419,6 +416,11 @@ fn folder_jobs_are_mastered_then_burned() {
 #[cfg(target_os = "linux")]
 #[test]
 fn an_idle_connection_sleeps_until_it_times_out() {
+    use server_core::{Peer, PlainTransport, Session, serve_connection, spawn_reader};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::Arc;
+    use std::time::Instant;
+
     fn voluntary_switches() -> u64 {
         let status = std::fs::read_to_string("/proc/thread-self/status").unwrap();
         let line = status.lines().find(|l| l.starts_with("voluntary_ctxt_switches:")).unwrap();
