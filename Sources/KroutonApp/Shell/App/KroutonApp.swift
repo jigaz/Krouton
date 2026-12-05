@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The app's scenes: the main window, Settings, the Phase Scope window (one per drive), the
 /// Track Montage Editor, the user manual and the menu bar item. `WindowRouter.shared`
-/// owns the state store and the drive bank they all share. Started by `KroutonEntryPoint` when
+/// owns the state store and the drive controller they all share. Started by `KroutonEntryPoint` when
 /// Krouton isn't run as a command-line tool.
 struct KroutonApp: App {
     // periphery:ignore - the adaptor installs the delegate; nothing reads the property.

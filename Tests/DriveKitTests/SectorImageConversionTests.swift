@@ -4,7 +4,7 @@ import XCTest
 @testable import DriveKit
 
 /// `DriveController.convertSectorImage`: .iso to Mode 1 .bin/.cue and back, on files in a
-/// temporary folder. No drive and no bank state are involved.
+/// temporary folder. No drive and no drive controller state are involved.
 final class SectorImageConversionTests: XCTestCase {
     private var folder: URL!
 

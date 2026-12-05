@@ -8,7 +8,7 @@ import OpticalCore
 extension StateStore {
     /// A Disc Image File card under Duplicate Disc or Rescue: the same sector copy as Duplicate
     /// Disc in the workspace (`RescueController`, the rescue engine), into the card's path as an
-    /// .iso with its .iso.map beside it. The bank shows it as busy, and Abort stops the copy
+    /// .iso with its .iso.map beside it. The drive controller shows it as busy, and Abort stops the copy
     /// after the current read; starting the card again with the same path carries on.
     func copyDiscSectors(for target: DestinationCard, driveController: DriveController, drive: OpticalDriveInfo?) async {
         guard !rescue.isRunning else {
@@ -22,12 +22,12 @@ extension StateStore {
         rescue.imageName = destination.name
         // Rescue keeps the passes chosen in its workspace; Duplicate Disc reads once, as there.
         if selectedCopyTaskID != .rescueDisc { rescue.retryPasses = 1 }
-        let abortCount = driveController.beginBankWork("Copying every sector to \(rescue.imageURL.lastPathComponent)...")
+        let abortCount = driveController.beginDriveWork("Copying every sector to \(rescue.imageURL.lastPathComponent)...")
         let stopOnAbort = driveController.addAbortHandler { [weak self] in self?.rescue.stop() }
         let run = rescue.start(driveID: drive?.id, driveController: driveController)
         await run?.value
         driveController.removeAbortHandler(stopOnAbort)
-        driveController.endBankWork(since: abortCount)
+        driveController.endDriveWork(since: abortCount)
         let copied = rescue.lastRunCopiedEverySector
         driveController.completionReport = refusalReport(
             rescue.status,

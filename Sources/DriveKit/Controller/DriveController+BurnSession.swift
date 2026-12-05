@@ -124,7 +124,7 @@ extension DriveController {
 
         device.acquireMediaReservation()
         activeBurnSession = session
-        isExecutingQueue = true
+        isBusy = true
         jobStartTime = Date()
         elapsedSeconds = 0
         peakSpeedX = 0.0
@@ -405,7 +405,7 @@ extension DriveController {
             try? FileManager.default.removeItem(at: stageURL)
         }
 
-        isExecutingQueue = bankIsHeld
+        isBusy = drivesAreHeld
         if var dTel = driveTelemetry[session.context.driveKey] {
             dTel.isActive = false
             driveTelemetry[session.context.driveKey] = dTel
@@ -420,8 +420,8 @@ extension DriveController {
 
     /// Asks the drive to stop. The session stays open until the drive confirms (or the
     /// grace period runs out), so the reservation and staged files are not pulled out
-    /// from under a drive that is still writing. With no burn, an erase or other bank work keeps
-    /// the bank busy until it ends. Called by `abortActiveBurn`.
+    /// from under a drive that is still writing. With no burn, an erase or other drive work keeps
+    /// the drive controller busy until it ends. Called by `abortActiveBurn`.
     func stopActiveOperation() {
         guard let session = activeBurnSession else {
             if let eraseSession = activeEraseSession {
@@ -429,16 +429,16 @@ extension DriveController {
                 activeJobDetail = "An erase cannot be interrupted. Waiting for \(eraseSession.driveName) to finish."
                 return
             }
-            if bankWorkCount > 0 {
+            if driveWorkCount > 0 {
                 // `abortActiveBurn` has already stopped what can stop part-way (`hdiutil`, an
-                // image being built). A conversion or a rip stops at its next step; the bank stays
+                // image being built). A conversion or a rip stops at its next step; the drive controller stays
                 // busy until the work ends.
                 activeJobPhase = "Stopping — Waiting for the Current Step to Finish..."
                 activeJobDetail = "Nothing more starts after it."
                 return
             }
             burnMonitorTimer?.invalidate()
-            isExecutingQueue = false
+            isBusy = false
             activeJobPhase = "Operation Aborted by User"
             return
         }

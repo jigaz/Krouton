@@ -47,12 +47,12 @@ enum StorageAndReset {
         return newest
     }
 
-    /// True while something may be writing into the caches or work folders. The drive bank's
-    /// `isExecutingQueue` also covers a burn whose image is still being built in the staging
+    /// True while something may be writing into the caches or work folders. The drive controller's
+    /// `isBusy` also covers a burn whose image is still being built in the staging
     /// cache (`beginPreparingBurn`), before the coordinator counts it as burning.
     static func isBusy(_ store: StateStore) -> Bool {
         let coordinator = BurnCoordinator.shared
-        return WindowRouter.shared.driveController.isExecutingQueue
+        return WindowRouter.shared.driveController.isBusy
             || coordinator.isQueueBurning || coordinator.isSetRunning || BurnSetController.shared.isBusy
             || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
     }

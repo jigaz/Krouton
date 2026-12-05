@@ -8,7 +8,7 @@ import OpticalCore
 
 extension StateStore {
     /// Burns the deck on a local drive. Audio CDs are rendered from the editor's project and
-    /// Blu-ray video becomes a UDF 2.50 image first; everything else goes to the drive bank as
+    /// Blu-ray video becomes a UDF 2.50 image first; everything else goes to the drive controller as
     /// staged. `BurnCoordinator` runs the burn and decides what follows: the card's next
     /// pool ticket or copy and, with Auto-Load on, waiting for the next blank.
     func runPhysicalBurn(
@@ -46,7 +46,7 @@ extension StateStore {
             driveController.completionReport = refusalReport(problem.message, title: "Can't Burn This Disc Yet")
             return
         }
-        // Building an image can take many minutes; the bank shows it as busy, and Abort cancels the
+        // Building an image can take many minutes; the drive controller shows it as busy, and Abort cancels the
         // build part-way (hdiutil is stopped, Krouton's writers stop between megabytes).
         let abortCount = driveController.beginPreparingBurn(disc.total > 1
             ? "Preparing \(disc.volumeLabel) (Disc \(disc.number) of \(disc.total))..."
@@ -78,7 +78,7 @@ extension StateStore {
                 prepared.removeTemporaryFolder()
             }
         }
-        // The drives weren't polled while the bank was busy; the blank may have been swapped.
+        // The drives weren't polled while the drive controller was busy; the blank may have been swapped.
         driveController.refreshDrives()
         let filesToBurn = prepared.files
         let audioDisc = prepared.audioDisc
@@ -106,7 +106,7 @@ extension StateStore {
             audioDisc: audioDisc,
             isoLevel1: activeBurnSupport != nil && activeFormatSpec().formatID == .dataRetroISO)
         burnStarted = true
-        let report = await BurnCoordinator.shared.burnOnThisMac(request, bank: driveController)
+        let report = await BurnCoordinator.shared.burnOnThisMac(request, driveController: driveController)
         let step = withBurnPool { pool in
             BurnCoordinator.stepAfterBurn(
                 of: target, copiesToBurn: target.copiesToBurn, succeeded: report.isSuccess, pool: &pool,
@@ -150,7 +150,7 @@ extension StateStore {
     /// Claims the card's pool ticket when its drive holds a disc it can write (a blank, or, for a
     /// burn a person started, a rewritable disc it may erase). Returns whether the card holds a
     /// claim, or nil, having said why, when the other burners took the tickets that were left.
-    /// With no usable disc nothing is claimed, and the bank says what's wrong as before.
+    /// With no usable disc nothing is claimed, and the drive controller says what's wrong as before.
     private func claimPoolTicket(
         for target: DestinationCard, isAutoLoadedCopy: Bool, driveController: DriveController
     ) -> Bool? {
@@ -209,7 +209,7 @@ extension StateStore {
 
     /// What a local burn writes, built from `disc` (the deck, or one disc of a split deck): the
     /// files (or one image), or an audio CD's rendered tracks. Blu-ray video becomes a UDF 2.50
-    /// image first. On failure it says why in the bank's report, removes what it made and
+    /// image first. On failure it says why in the drive controller's report, removes what it made and
     /// returns nil.
     private func preparePhysicalBurn(_ disc: PlannedBurnDisc, driveController: DriveController) async -> PreparedPhysicalBurn? {
         var prepared: PreparedPhysicalBurn
@@ -236,7 +236,7 @@ extension StateStore {
                 return nil
             }
         }
-        // Blu-ray video becomes a UDF 2.50 image first; the drive bank then burns that image.
+        // Blu-ray video becomes a UDF 2.50 image first; the drive controller then burns that image.
         if activeBurnSupport == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
             do {
                 let image = try await buildBluRayImage(root: root)

@@ -48,7 +48,7 @@ public struct MountedDiscVolume: Identifiable, Hashable, Sendable {
     }
 }
 
-/// One drive and the disc in it, as the drive bank last saw them.
+/// One drive and the disc in it, as the drive controller last saw them.
 ///
 /// Several descriptive fields (`mediaManufacturer`, `bookStandard`, `dyeChemistry`,
 /// `laserWavelengthNA`, `sectorBlockSize`, `copyProtectionStatus`) are filled in by

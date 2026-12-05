@@ -31,7 +31,7 @@ struct KroutonBurnActivity: Codable, Hashable, Sendable {   // ActivityKit's Con
 // Attributes (fixed for the activity): volume label, destination kind, started-at.
 ```
 
-`LiveStatus.items` already gathers this from `DriveController` (`isExecutingQueue`, `activeJobPhase`, `activeJobProgress`, `activeJobDetail`), `store.rescue`, `store.avchd` and `store.depotDownloadProgress`. It moves to OpticalCore (portable, iOS-buildable) when plan A or B starts.
+`LiveStatus.items` already gathers this from `DriveController` (`isBusy`, `activeJobPhase`, `activeJobProgress`, `activeJobDetail`), `store.rescue`, `store.avchd` and `store.depotDownloadProgress`. It moves to OpticalCore (portable, iOS-buildable) when plan A or B starts.
 
 Send updates on phase changes and every 5 percentage points, not on every progress tick. Between updates the UI uses `expectedEnd` (`ProgressView(timerInterval:)`, `Text(timerInterval:)`) so it keeps moving.
 

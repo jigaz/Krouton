@@ -19,7 +19,7 @@ extension DriveController {
     /// Converts a raw .bin (or the .bin beside a .cue) to an .iso by keeping each sector's 2,048
     /// bytes of user data, or an .iso to a Mode 1 .bin/.cue. Writes next to the source and
     /// reports the result as a burn report. It reads and writes the whole image, so it runs off
-    /// the main actor while the bank shows it as busy.
+    /// the main actor while the drive controller shows it as busy.
     ///
     /// Limits today: a .bin whose size isn't a whole number of 2,352-byte sectors is copied
     /// unchanged; every sector is treated as data (Mode 1 or Mode 2 Form 1), so audio tracks
@@ -32,7 +32,7 @@ extension DriveController {
         let lower = sourceURL.lastPathComponent.lowercased()
         let isBinToIso = lower.hasSuffix(".bin") || lower.hasSuffix(".cue")
 
-        let abortCount = beginBankWork(isBinToIso
+        let abortCount = beginDriveWork(isBinToIso
             ? "Converting Raw 2,352 B/s .BIN to 2,048 B/s .ISO..." : "Wrapping 2,048 B/s .ISO into 2,352 B/s .BIN + .CUE...")
         let cancellation = ImageBuildCancellation()
         let abortToken = addAbortHandler { cancellation.cancel() }
@@ -43,7 +43,7 @@ extension DriveController {
             Self.convertSectorImage(sourceURL: sourceURL, startTime: startTime, isCancelled: { cancellation.isCancelled })
         }.value
         removeAbortHandler(abortToken)
-        endBankWork(since: abortCount)
+        endDriveWork(since: abortCount)
         if result.outputURL != nil {
             activeJobProgress = 1.0
             activeJobPhase = isBinToIso ? "Converted .BIN to .ISO Successfully" : "Generated .BIN + .CUE Pair Successfully"
@@ -52,7 +52,7 @@ extension DriveController {
         return result
     }
 
-    /// The conversion itself, with no bank state: safe to run on any thread. `isCancelled` is
+    /// The conversion itself, with no drive controller state: safe to run on any thread. `isCancelled` is
     /// checked between chunks; once it says so, the partial file is deleted.
     nonisolated static func convertSectorImage(
         sourceURL: URL, startTime: Date, isCancelled: () -> Bool = { false }

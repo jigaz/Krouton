@@ -31,7 +31,7 @@ extension StateStore {
                 advice: KroutonL10n.tr("Nothing was written."), since: started)
             return
         }
-        let abortCount = driveController.beginBankWork(total > 1
+        let abortCount = driveController.beginDriveWork(total > 1
             ? String(format: KroutonL10n.tr("Saving %lld disc images..."), Int64(total))
             : String(format: KroutonL10n.tr("Preparing %@ for the Image..."), discVolumeTitle))
         var written: [SavedImageFile] = []
@@ -72,7 +72,7 @@ extension StateStore {
                 break discs
             }
         }
-        driveController.endBankWork(since: abortCount)
+        driveController.endDriveWork(since: abortCount)
         driveController.completionReport = imageSetReport(outcome, total: total, written: written, since: started)
     }
 

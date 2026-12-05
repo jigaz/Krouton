@@ -42,13 +42,13 @@ public final class BurnCoordinator {
 
     // MARK: - Multi-Disc Sets
 
-    /// Claims the drives for a set. Returns why not when the queue is burning, or when the drive
-    /// bank is busy with something else (an erase, a rip, a sector copy).
-    public func beginSet(title: String, driveBankIsBusy: Bool) -> String? {
+    /// Claims the drives for a set. Returns why not when the queue is burning, or when the drives
+    /// are busy with something else (an erase, a rip, a sector copy).
+    public func beginSet(title: String, drivesAreBusy: Bool) -> String? {
         if isQueueBurning {
             return "A burn from the destination queue is still running. Wait for it to finish, or abort it, then burn the set."
         }
-        if driveBankIsBusy {
+        if drivesAreBusy {
             return "A drive is busy erasing, ripping or copying a disc. Wait for it to finish, then burn the set."
         }
         if let runningSetTitle {
@@ -65,36 +65,36 @@ public final class BurnCoordinator {
 
     // MARK: - Queue Burns
 
-    /// Burns on a drive of this Mac through the drive bank, and returns its report. Refused,
+    /// Burns on a drive of this Mac through the drive controller, and returns its report. Refused,
     /// with a report saying so, while a multi-disc set has the drives.
-    public func burnOnThisMac(_ request: LocalBurnRequest, bank: DriveController) async -> BurnSessionReport {
+    public func burnOnThisMac(_ request: LocalBurnRequest, driveController: DriveController) async -> BurnSessionReport {
         if let runningSetTitle {
             let report = Self.refusal(
                 title: "Burners in Use",
                 summary: "The multi-disc set \(runningSetTitle) is burning on this Mac's drives.",
                 advice: "Wait for the set to finish, or stop it, before burning from the queue.",
                 volume: request.volumeLabel)
-            bank.completionReport = report
+            driveController.completionReport = report
             return report
         }
-        let key = request.driveID ?? bank.selectedDrive?.id ?? ""
+        let key = request.driveID ?? driveController.selectedDrive?.id ?? ""
         queueBurnsInFlight.insert(key)
         defer { queueBurnsInFlight.remove(key) }
         // Recorded before the drive is touched; a simulated burn writes nothing, so it isn't.
-        let entry = Self.journalEntry(for: request, bank: bank)
+        let entry = Self.journalEntry(for: request, driveController: driveController)
         let journal = request.simulationMode ? nil : self.journal
-        let abortsBefore = bank.abortRequestCount
+        let abortsBefore = driveController.abortRequestCount
         if let journal { await journal.queueBurnStarted(entry) }
-        let report = await burnThroughBank(request, bank: bank)
+        let report = await burnWithDriveController(request, driveController: driveController)
         if let journal {
-            await journal.queueBurnEnded(entry, outcome: Self.outcome(of: report, abortRequested: bank.abortRequestCount != abortsBefore))
+            await journal.queueBurnEnded(entry, outcome: Self.outcome(of: report, abortRequested: driveController.abortRequestCount != abortsBefore))
         }
         return report
     }
 
-    private func burnThroughBank(_ request: LocalBurnRequest, bank: DriveController) async -> BurnSessionReport {
+    private func burnWithDriveController(_ request: LocalBurnRequest, driveController: DriveController) async -> BurnSessionReport {
         await withCheckedContinuation { (continuation: CheckedContinuation<BurnSessionReport, Never>) in
-            bank.startPhysicalDataBurn(
+            driveController.startPhysicalDataBurn(
                 driveID: request.driveID,
                 stagedFiles: request.stagedFiles,
                 volumeLabel: request.volumeLabel,
@@ -113,9 +113,9 @@ public final class BurnCoordinator {
 
     // MARK: - Journal
 
-    /// What the journal records for a queue burn: the drive and disc as the bank last saw them.
-    static func journalEntry(for request: LocalBurnRequest, bank: DriveController) -> QueueBurnJournalEntry {
-        let drive = request.driveID.flatMap { id in bank.availableDrives.first { $0.id == id } } ?? bank.selectedDrive
+    /// What the journal records for a queue burn: the drive and disc as the drive controller last saw them.
+    static func journalEntry(for request: LocalBurnRequest, driveController: DriveController) -> QueueBurnJournalEntry {
+        let drive = request.driveID.flatMap { id in driveController.availableDrives.first { $0.id == id } } ?? driveController.selectedDrive
         return QueueBurnJournalEntry(
             id: UUID(), startedAt: Date(), driveName: drive?.displayName ?? "Optical Drive",
             mediaDescription: drive?.mediaType ?? "Unknown disc", isRewritable: drive?.isMediaErasable ?? false,

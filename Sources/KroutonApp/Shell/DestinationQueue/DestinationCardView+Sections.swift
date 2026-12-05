@@ -31,7 +31,7 @@ extension DestinationCardView {
         let isFloatingOpen = scopeTel?.isFloatingWindowOpen ?? false
         let isInlineVisible = ((scopeTel?.isActive ?? false) || (scopeTel?.isManuallyPinnedInline ?? false)) && !isFloatingOpen
 
-        let isDriveBusy = driveController.isExecutingQueue || (scopeTel?.isActive == true)
+        let isDriveBusy = driveController.isBusy || (scopeTel?.isActive == true)
         let canEject = (cardDrive?.isMediaPresent == true) && !isDriveBusy
         HStack(spacing: 5) {
                 if let discNum = item.spannedDiscNumber {

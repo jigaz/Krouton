@@ -236,20 +236,20 @@ final class BurnCoordinatorTests: XCTestCase {
         XCTAssertEqual(pool.cards[0].completedCopies, 0)
     }
 
-    @MainActor func testASetCantStartWhileTheDriveBankIsBusy() {
+    @MainActor func testASetCantStartWhileTheDrivesAreBusy() {
         let coordinator = BurnCoordinator()
-        XCTAssertFalse(coordinator.beginSet(title: "Photos", driveBankIsBusy: true) == nil)
+        XCTAssertFalse(coordinator.beginSet(title: "Photos", drivesAreBusy: true) == nil)
         XCTAssertFalse(coordinator.isSetRunning)
     }
 
     @MainActor func testOnlyOneSetAtATime() {
         let coordinator = BurnCoordinator()
-        XCTAssertTrue(coordinator.beginSet(title: "Photos", driveBankIsBusy: false) == nil)
+        XCTAssertTrue(coordinator.beginSet(title: "Photos", drivesAreBusy: false) == nil)
         XCTAssertTrue(coordinator.isSetRunning)
-        XCTAssertFalse(coordinator.beginSet(title: "Music", driveBankIsBusy: false) == nil)
+        XCTAssertFalse(coordinator.beginSet(title: "Music", drivesAreBusy: false) == nil)
         coordinator.endSet()
         XCTAssertFalse(coordinator.isSetRunning)
-        XCTAssertTrue(coordinator.beginSet(title: "Music", driveBankIsBusy: false) == nil)
+        XCTAssertTrue(coordinator.beginSet(title: "Music", drivesAreBusy: false) == nil)
     }
 
     func testTheJournalTellsAnAbortFromAFailure() {

@@ -6,7 +6,7 @@ import SwiftUI
 // MARK: - Phase Scope Window
 
 /// The Phase Scope in its own window (Window › Phase Scope Window): one drive's write speed,
-/// spindle speed and buffer fill over the course of a burn, drawn from the drive bank's
+/// spindle speed and buffer fill over the course of a burn, drawn from the drive controller's
 /// telemetry. The small inline version on a destination card is `MiniPhaseScopeView`.
 struct FloatingPhaseScopeView: View {
     let driveID: String

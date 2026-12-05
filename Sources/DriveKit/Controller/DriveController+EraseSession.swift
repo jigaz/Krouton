@@ -106,7 +106,7 @@ extension DriveController {
             firmware: fwRev, mediaType: mType, fullErase: fullErase, completion: onCompletion
         )
         activeEraseSession = session
-        isExecutingQueue = true
+        isBusy = true
         jobStartTime = Date()
         elapsedSeconds = 0
 
@@ -222,7 +222,7 @@ extension DriveController {
         eraseMonitorTimer?.invalidate()
         eraseMonitorTimer = nil
         session.device.releaseMediaReservation()
-        isExecutingQueue = bankIsHeld
+        isBusy = drivesAreHeld
         if var dTel = driveTelemetry[session.driveKey] {
             dTel.isActive = false
             driveTelemetry[session.driveKey] = dTel

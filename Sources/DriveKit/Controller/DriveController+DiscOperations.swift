@@ -148,8 +148,8 @@ extension DriveController {
         outputPathString: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
-        // The bank stays busy until hdiutil ends; Abort stops it (SIGTERM, then SIGKILL).
-        holdBankWork()
+        // The drive controller stays busy until hdiutil ends; Abort stops it (SIGTERM, then SIGKILL).
+        holdDriveWork()
         let cancellation = ImageBuildCancellation()
         let abortToken = addAbortHandler { cancellation.cancel() }
         defer { removeAbortHandler(abortToken) }
@@ -196,7 +196,7 @@ extension DriveController {
                     try? fm.removeItem(atPath: partial)
                 }
                 Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
-                releaseBankWork()
+                releaseDriveWork()
                 return imageAbortedReport(volumeLabel: volumeLabel, outputPath: expandedPath)
             }
 
@@ -207,7 +207,7 @@ extension DriveController {
                 activeJobProgress = 1.0
                 activeJobPhase = "Disc Image Created Successfully"
                 activeJobDetail = expandedPath
-                releaseBankWork()
+                releaseDriveWork()
                 /* Acoustic cue handled by KroutonApp UI layer */
                 let report = BurnSessionReport(
                     isSuccess: true,
@@ -227,7 +227,7 @@ extension DriveController {
                 self.completionReport = report
                 return report
             } else {
-                releaseBankWork()
+                releaseDriveWork()
                 activeJobPhase = "Image Creation Failed (Code \(status))"
                 let report = BurnSessionReport(
                     isSuccess: false,
@@ -249,7 +249,7 @@ extension DriveController {
             }
         } catch {
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
-            releaseBankWork()
+            releaseDriveWork()
             activeJobPhase = "Error: \(error.localizedDescription)"
             let report = BurnSessionReport(
                 isSuccess: false,

@@ -304,7 +304,7 @@ public struct SavedImageFile: Hashable, Sendable {
     public var name: String { url.lastPathComponent }
 }
 
-/// Something that holds live drive telemetry keyed by drive ID (the drive bank).
+/// Something that holds live drive telemetry keyed by drive ID (the drive controller).
 @MainActor
 public protocol DriveTelemetryStore: AnyObject, Sendable {
     /// Telemetry per drive ID.

@@ -51,9 +51,9 @@ struct KroutonListOpticalDrivesIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let bank = DriveController()
-        bank.refreshDrives()
-        let drives = bank.availableDrives
+        let driveController = DriveController()
+        driveController.refreshDrives()
+        let drives = driveController.availableDrives
         if drives.isEmpty {
             let msg = "No optical drives detected. Connect a USB/Thunderbolt optical burner or check cable power."
             return .result(value: msg, dialog: IntentDialog(stringLiteral: msg))

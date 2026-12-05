@@ -99,7 +99,7 @@ struct DiscImageInspectorWorkspaceView: View {
                             .buttonStyle(.borderedProminent).tint(store.activeAccent).controlSize(.small)
 
                             Button(KroutonL10n.tr("Mount")) {
-                                // hdiutil attach runs off the main actor, as bank work Abort can stop.
+                                // hdiutil attach runs off the main actor, as drive work Abort can stop.
                                 let imageURL = inspectionReport?.resolvedBinURL ?? entry.url
                                 imageActionStatusBanner = "Mounting \(entry.name)..."
                                 Task { imageActionStatusBanner = await store.mountImageInFinder(imageURL) }

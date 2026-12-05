@@ -42,7 +42,7 @@ extension StateStore {
             if kind == .networkBurner, !["iso", "cdr", "gcm"].contains(ext) {
                 return "Krouton Server burns .iso images. Burn this .\(ext) image on a drive connected to this Mac."
             }
-            // Recognised-but-unburnable images (.cdi, .wbfs…) are refused by the drive bank with their own advice.
+            // Recognized-but-unburnable images (.cdi, .wbfs…) are refused by the drive controller with their own advice.
             let known = ext == "gcm" || DriveController.burnableImageExtensions.contains(ext)
                 || DriveController.unburnableImageExtensions[ext] != nil
             return known ? nil : "Krouton can't burn a .\(ext) file as a disc image. Add an .iso, .cue/.bin, .dmg, .cdr or .toc."
@@ -120,7 +120,7 @@ extension StateStore {
         return task
     }
 
-    /// What the drive bank burns for the rendered tracks, with the album details of `disc` (one
+    /// What the drive controller burns for the rendered tracks, with the album details of `disc` (one
     /// disc of a split project) or of the editor's project.
     func audioBurnDisc(_ rendered: [RenderedAudioTrack], disc: AudioProject? = nil,
                        volumeLabel: String? = nil) -> AudioBurnDisc {

@@ -72,7 +72,7 @@ enum LiveStatus {
         /// Reads the stores. Called from views and the widget, so the reads are tracked.
         @MainActor
         init(store: StateStore, driveController: DriveController) {
-            if driveController.isExecutingQueue {
+            if driveController.isBusy {
                 burn = Burn(phase: driveController.activeJobPhase, detail: driveController.activeJobDetail,
                             progress: driveController.activeJobProgress)
             }
@@ -92,7 +92,7 @@ enum LiveStatus {
 
     /// Whether anything `items` would list is running, reading only the running flags.
     static func isAnythingRunning(store: StateStore, driveController: DriveController) -> Bool {
-        driveController.isExecutingQueue || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
+        driveController.isBusy || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
     }
 
     static func items(store: StateStore, driveController: DriveController) -> [Item] {

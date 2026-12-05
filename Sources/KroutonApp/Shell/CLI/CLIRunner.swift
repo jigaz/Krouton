@@ -75,9 +75,9 @@ enum CLIRunner {
             return (0, (["ID                  TECHNICAL FORMAT                        LASER & SIZES"] + lines).joined(separator: "\n"))
 
         case "drives":
-            let bank = DriveController()
-            bank.refreshDrives()
-            let drives = bank.availableDrives
+            let driveController = DriveController()
+            driveController.refreshDrives()
+            let drives = driveController.availableDrives
             if wantsJSON {
                 let items = drives.map { d -> [String: Any] in
                     [

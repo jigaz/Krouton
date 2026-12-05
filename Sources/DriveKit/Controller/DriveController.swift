@@ -28,20 +28,20 @@ public final class DriveController: DriveTelemetryStore {
     public var hardwareStatusLog: String = "Scanning IOKit / DiscRecording bus..."
 
     /// True while a job runs, or a burn is being prepared; polling pauses meanwhile.
-    public var isExecutingQueue: Bool = false
+    public var isBusy: Bool = false
     /// How many times Abort was chosen (`abortActiveBurn`); see `beginPreparingBurn`.
     public internal(set) var abortRequestCount = 0
-    /// Work holding the bank that Abort can't stop at once (`beginBankWork`): an image being
+    /// Work holding the drives that Abort can't stop at once (`beginDriveWork`): an image being
     /// built, a sector image converted, tracks ripped.
-    var bankWorkCount = 0
-    /// What Abort calls to stop bank work part-way (`cancelOnAbort`): a running `hdiutil`, or
+    var driveWorkCount = 0
+    /// What Abort calls to stop drive work part-way (`cancelOnAbort`): a running `hdiutil`, or
     /// the task building a disc image.
     var abortHandlers: [UUID: @MainActor () -> Void] = [:]
-    /// Per drive, `abortRequestCount` when an Auto-Load copy started waiting for the bank.
+    /// Per drive, `abortRequestCount` when an Auto-Load copy started waiting for the drives.
     var batchWaitAbortCounts: [String: Int] = [:]
     /// The drives with an Auto-Load multi-copy run in progress: from the first copy's end until the
     /// last copy ends or the run is cancelled, including while a copy waits for a blank or for
-    /// the bank. Run All doesn't give these drives to another card (`isInCopyRun`).
+    /// the drive controller. Run All doesn't give these drives to another card (`isInCopyRun`).
     public internal(set) var copyRunDriveIDs: Set<String> = []
     /// Per drive, what to call when its multi-copy run ends without its next copy starting.
     var batchCancelHandlers: [String: @MainActor () -> Void] = [:]
