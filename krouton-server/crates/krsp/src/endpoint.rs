@@ -3,7 +3,7 @@
 //! Address policy for incoming and outgoing spool connections (`SpoolEndpointPolicy.swift`).
 //!
 //! The daemon applies `evaluate` to `TcpStream::peer_addr()` BEFORE the TLS handshake. It is
-//! defence in depth: the real boundary is mutual TLS with pinned keys.
+//! defense in depth: the real boundary is mutual TLS with pinned keys.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 

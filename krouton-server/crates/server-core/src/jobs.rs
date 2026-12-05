@@ -10,7 +10,7 @@
 //!   (`jobs/mastering.rs`) between the upload and the drive queue.
 //! * One connection at a time writes a job's upload; a newer connection of the same Mac that
 //!   resumes it takes it over (`jobs/uploads.rs`).
-//! * Finished images are deleted right away; failed, cancelled and abandoned ones are kept for
+//! * Finished images are deleted right away; failed, canceled and abandoned ones are kept for
 //!   `keep_incomplete_hours` so the app can retry or resume without uploading again.
 
 use crate::backend::{Backend, BurnRequest, Drive, DriveProbe, Progress, Stage};
@@ -343,10 +343,10 @@ impl JobManager {
             Some(reason) => Err(reason),
             None => self.backend.burn(&request, &mut on_progress),
         };
-        let cancelled = cancel.load(Ordering::SeqCst);
+        let canceled = cancel.load(Ordering::SeqCst);
         let (state, fraction, message, phase) = match &outcome {
             Ok(()) => (JobState::Done, Some(1.0), "Done".to_owned(), TelemetryPhase::BurnCompleted),
-            Err(_) if cancelled => (JobState::Cancelled, None, "Cancelled".to_owned(), TelemetryPhase::Cancelled),
+            Err(_) if canceled => (JobState::Canceled, None, "Canceled".to_owned(), TelemetryPhase::Canceled),
             Err(e) => (JobState::Failed, None, e.clone(), TelemetryPhase::BurnFailed),
         };
         crate::log(&format!("burn {} on {}: {}", job.id, drive.id, message));
@@ -415,7 +415,7 @@ impl JobManager {
             .lock()
             .jobs
             .get(job_id)
-            .is_some_and(|j| !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Cancelled));
+            .is_some_and(|j| !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Canceled));
         if moved_on {
             // The old connection finished the upload just before it was taken over.
             return Err(SubmitError::AlreadySubmitted);
@@ -480,7 +480,7 @@ impl JobManager {
                 // Never reveal that someone else's job exists.
                 return Err(SubmitError::UnknownJob);
             }
-            let retryable = matches!(job_state, JobState::Receiving | JobState::Failed | JobState::Cancelled);
+            let retryable = matches!(job_state, JobState::Receiving | JobState::Failed | JobState::Canceled);
             if !same_id || !retryable || state.busy_dirs.contains_key(&key) {
                 return Err(SubmitError::AlreadySubmitted);
             }
@@ -497,7 +497,7 @@ impl JobManager {
     #[must_use]
     pub fn holds_upload(&self, owner: &str, job_id: &str, manifest: &krsp::manifest::TransferManifest) -> bool {
         let moved_on = self.lock().jobs.get(job_id).is_some_and(|j| {
-            j.owner == owner && !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Cancelled)
+            j.owner == owner && !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Canceled)
         });
         moved_on && crate::store::load_manifest(&self.job_dir(job_id)).is_ok_and(|stored| stored == *manifest)
     }
@@ -511,8 +511,8 @@ impl JobManager {
     }
 
     /// Called once the last extent is durable: seals the upload and queues the burn (or, for a
-    /// folder, the mastering step). Only a job still receiving moves on: one cancelled while its
-    /// last extent was being written stays cancelled, and one already queued is not queued again.
+    /// folder, the mastering step). Only a job still receiving moves on: one canceled while its
+    /// last extent was being written stays canceled, and one already queued is not queued again.
     /// Refused with [`UploadError::TakenOver`] if a newer connection holds the upload. The handle
     /// holds nothing afterwards.
     pub fn finish_upload(&self, handle: &UploadHandle) -> Result<(), UploadError> {
@@ -576,7 +576,7 @@ impl JobManager {
         let state = self.lock();
         let Some(job) = state.jobs.get(job_id).filter(|j| j.owner == owner) else { return false };
         if let (JobState::Mastering, Some(flag)) = (job.state, state.cancels.get(job_id)) {
-            // The mastering worker has it: it stops and marks the job cancelled.
+            // The mastering worker has it: it stops and marks the job canceled.
             flag.store(true, Ordering::SeqCst);
             return true;
         }
@@ -593,9 +593,9 @@ impl JobManager {
                 self.update(
                     job_id,
                     |j| {
-                        j.state = JobState::Cancelled;
+                        j.state = JobState::Canceled;
                         j.fraction = None;
-                        j.message = "Cancelled".into();
+                        j.message = "Canceled".into();
                     },
                     true,
                 );
@@ -860,9 +860,7 @@ impl JobManager {
                 .values()
                 .filter(|j| match j.state {
                     JobState::Done => now.saturating_sub(j.updated) > 24 * 3600,
-                    JobState::Failed | JobState::Cancelled | JobState::Receiving => {
-                        now.saturating_sub(j.updated) > keep
-                    }
+                    JobState::Failed | JobState::Canceled | JobState::Receiving => now.saturating_sub(j.updated) > keep,
                     _ => false,
                 })
                 .filter(|j| !state.busy_dirs.contains_key(&dir_key(&j.id)))

@@ -13,7 +13,7 @@ pub enum TelemetryPhase {
     VerifyingSectors,
     BurnCompleted,
     BurnFailed,
-    Cancelled,
+    Canceled,
 }
 
 impl TelemetryPhase {
@@ -27,13 +27,14 @@ impl TelemetryPhase {
             Self::VerifyingSectors => "VERIFYING_SECTORS",
             Self::BurnCompleted => "BURN_COMPLETED",
             Self::BurnFailed => "BURN_FAILED",
-            Self::Cancelled => "CANCELLED",
+            // KRSP v1 shipped with this spelling; the wire keeps it.
+            Self::Canceled => "CANCELLED",
         }
     }
 
     #[must_use]
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::BurnCompleted | Self::BurnFailed | Self::Cancelled)
+        matches!(self, Self::BurnCompleted | Self::BurnFailed | Self::Canceled)
     }
 }
 

@@ -46,7 +46,7 @@ const ALIGN: u64 = 32;
 /// volume. Returns the file systems written.
 ///
 /// # Errors
-/// A message for the user, or `Cancelled`. The partial image is removed.
+/// A message for the user, or `Canceled`. The partial image is removed.
 pub fn master(
     request: &MasterRequest<'_>,
     now: u64,
@@ -232,7 +232,7 @@ impl Image<'_> {
 /// Writes the image for an already-scanned tree.
 ///
 /// # Errors
-/// A message for the user, or `Cancelled`.
+/// A message for the user, or `Canceled`.
 pub fn build(
     tree: &Tree,
     output: &Path,
@@ -441,7 +441,7 @@ fn copy_contents(
         let mut left = node.size();
         while left > 0 {
             if cancel.load(Ordering::SeqCst) {
-                return Err("Cancelled".into());
+                return Err("Canceled".into());
             }
             let got = copy_some(&mut source, &mut image.file, left.min(COPY_CHUNK), &mut buffer)
                 .map_err(|e| format!("Could not copy {} into the image: {e}", tree.path_of(i)))?;

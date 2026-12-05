@@ -45,7 +45,7 @@ pub struct MasterRequest<'a> {
     pub label: &'a str,
     /// The size of the largest file in `tree`: at [`ISO_FILE_LIMIT`] or more the image is UDF only.
     pub largest_file: u64,
-    /// Set when the job is cancelled; the run stops and returns `Cancelled`.
+    /// Set when the job is canceled; the run stops and returns `Canceled`.
     pub cancel: &'a AtomicBool,
 }
 
@@ -124,7 +124,7 @@ pub fn hdiutil_master(
 /// sector 16, in a few progress steps.
 ///
 /// # Errors
-/// Disk errors, or `Cancelled`.
+/// Disk errors, or `Canceled`.
 pub fn simulate_master(
     request: &MasterRequest<'_>,
     progress: &mut dyn FnMut(Option<f64>),
@@ -136,7 +136,7 @@ pub fn simulate_master(
     let mut out = File::create(request.output).map_err(|e| format!("Could not create the image: {e}"))?;
     for step in 1..=4u32 {
         if request.cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled".into());
+            return Err("Canceled".into());
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
         progress(Some(f64::from(step) / 4.0));
@@ -198,11 +198,11 @@ impl ToolOutput {
 /// Turns a tool's exit into a result, checking that the image really exists and is non-empty.
 ///
 /// # Errors
-/// `Cancelled`, the tool's error lines, or a missing image.
+/// `Canceled`, the tool's error lines, or a missing image.
 pub fn finish(request: &MasterRequest<'_>, code: Option<i32>, errors: Vec<String>, tool: &str) -> Result<(), String> {
     if request.cancel.load(Ordering::SeqCst) {
         let _ = fs::remove_file(request.output);
-        return Err("Cancelled".into());
+        return Err("Canceled".into());
     }
     if code != Some(0) {
         let _ = fs::remove_file(request.output);
@@ -310,8 +310,8 @@ pub(crate) mod tests {
         assert!(image.len() > 5000 + 16 * 2048);
         assert_eq!(&image[16 * 2048 + 1..16 * 2048 + 6], b"CD001");
         assert_eq!(steps, 4);
-        let cancelled = AtomicBool::new(true);
-        request.cancel = &cancelled;
-        assert_eq!(simulate_master(&request, &mut |_| {}), Err("Cancelled".into()));
+        let canceled = AtomicBool::new(true);
+        request.cancel = &canceled;
+        assert_eq!(simulate_master(&request, &mut |_| {}), Err("Canceled".into()));
     }
 }

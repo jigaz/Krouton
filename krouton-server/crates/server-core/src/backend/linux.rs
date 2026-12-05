@@ -103,7 +103,7 @@ impl Backend for LinuxBackend {
         })
         .map_err(|e| format!("Could not run {}: {e}. Install it with `sudo apt install xorriso`.", self.xorriso))?;
         if request.cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled during the write; the disc is probably unusable".into());
+            return Err("Canceled during the write; the disc is probably unusable".into());
         }
         if code != Some(0) {
             return Err(format!(
