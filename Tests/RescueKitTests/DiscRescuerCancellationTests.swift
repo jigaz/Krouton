@@ -44,7 +44,7 @@ final class DiscRescuerCancellationTests: XCTestCase {
 
         do {
             _ = try await rescuer.run { map in sink.record(map) }
-            XCTFail("A cancelled rescue must throw")
+            XCTFail("A canceled rescue must throw")
         } catch is CancellationError {
             // Expected.
         }

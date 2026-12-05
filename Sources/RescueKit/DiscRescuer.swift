@@ -90,7 +90,7 @@ public struct DiscRescuer: Sendable {
 
     /// Runs (or resumes) the rescue and returns the finished map.
     ///
-    /// Stops early by throwing: `CancellationError` when the task is cancelled, or
+    /// Stops early by throwing: `CancellationError` when the task is canceled, or
     /// `SectorReadError.driveFailed` when the drive stops answering. Every sector copied so far is
     /// already in the sink, and the last map passed to `progress` says how far it got: keep that
     /// map (for example as a mapfile) to resume later.
