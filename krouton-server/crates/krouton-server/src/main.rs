@@ -91,70 +91,6 @@ fn print_help(home: &Path) {
     );
 }
 
-// MARK: - Options
-
-/// Removes `name` and its value from `args`. `Ok(None)` if the option is absent; an error if it
-/// is given without a value, so `pair --minutes` cannot silently fall back to the default.
-fn take_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
-    let Some(i) = args.iter().position(|a| a == name) else { return Ok(None) };
-    args.remove(i);
-    if i < args.len() && !args[i].starts_with("--") {
-        Ok(Some(args.remove(i)))
-    } else {
-        Err(format!("{name} needs a value"))
-    }
-}
-
-/// Fails on anything a command did not take, so a mistyped option is not silently ignored.
-fn reject_extra_arguments(args: &[String]) -> Result<(), String> {
-    match args.first() {
-        None => Ok(()),
-        Some(extra) => Err(format!("Unexpected argument `{extra}`. Run `krouton-server help`.")),
-    }
-}
-
-/// How long `pair` keeps the window open: 1 to 60 minutes, default 5.
-fn parse_pairing_minutes(value: Option<&str>) -> Result<u64, String> {
-    let Some(value) = value else { return Ok(5) };
-    match value.parse::<u64>() {
-        Ok(minutes @ 1..=60) => Ok(minutes),
-        _ => Err(format!("--minutes must be a whole number from 1 to 60, not `{value}`")),
-    }
-}
-
-fn default_home() -> PathBuf {
-    default_home_from(|name| std::env::var_os(name))
-}
-
-/// The home directory when `--home` is not given: `$KROUTON_SERVER_HOME`, else the platform's
-/// service directory. `var` reads an environment variable (a parameter so tests need not set
-/// the process environment).
-fn default_home_from(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
-    if let Some(dir) = var("KROUTON_SERVER_HOME").filter(|d| !d.is_empty()) {
-        return PathBuf::from(dir);
-    }
-    if cfg!(target_os = "macos") {
-        let home = var("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
-        home.join("Library/Application Support/Krouton Server")
-    } else if cfg!(windows) {
-        var("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from).join("Krouton Server")
-    } else {
-        PathBuf::from("/var/lib/krouton-server")
-    }
-}
-
-fn load_config(home: &Path) -> Result<Config, String> {
-    match std::fs::read_to_string(home.join(CONFIG_FILE)) {
-        Ok(text) => Config::parse(&text, home),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::defaults(home)),
-        Err(e) => Err(format!("Could not read {}: {e}", home.join(CONFIG_FILE).display())),
-    }
-}
-
-fn hex_groups(bytes: &[u8]) -> String {
-    krsp::hex(bytes).as_bytes().chunks(8).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" ")
-}
-
 // MARK: - init
 
 fn init(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
@@ -386,6 +322,70 @@ fn check(home: &Path) -> Result<(), String> {
         }
         Err(format!("{} problem(s) found", problems.len()))
     }
+}
+
+// MARK: - Options
+
+/// Removes `name` and its value from `args`. `Ok(None)` if the option is absent; an error if it
+/// is given without a value, so `pair --minutes` cannot silently fall back to the default.
+fn take_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
+    let Some(i) = args.iter().position(|a| a == name) else { return Ok(None) };
+    args.remove(i);
+    if i < args.len() && !args[i].starts_with("--") {
+        Ok(Some(args.remove(i)))
+    } else {
+        Err(format!("{name} needs a value"))
+    }
+}
+
+/// Fails on anything a command did not take, so a mistyped option is not silently ignored.
+fn reject_extra_arguments(args: &[String]) -> Result<(), String> {
+    match args.first() {
+        None => Ok(()),
+        Some(extra) => Err(format!("Unexpected argument `{extra}`. Run `krouton-server help`.")),
+    }
+}
+
+/// How long `pair` keeps the window open: 1 to 60 minutes, default 5.
+fn parse_pairing_minutes(value: Option<&str>) -> Result<u64, String> {
+    let Some(value) = value else { return Ok(5) };
+    match value.parse::<u64>() {
+        Ok(minutes @ 1..=60) => Ok(minutes),
+        _ => Err(format!("--minutes must be a whole number from 1 to 60, not `{value}`")),
+    }
+}
+
+fn default_home() -> PathBuf {
+    default_home_from(|name| std::env::var_os(name))
+}
+
+/// The home directory when `--home` is not given: `$KROUTON_SERVER_HOME`, else the platform's
+/// service directory. `var` reads an environment variable (a parameter so tests need not set
+/// the process environment).
+fn default_home_from(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
+    if let Some(dir) = var("KROUTON_SERVER_HOME").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    if cfg!(target_os = "macos") {
+        let home = var("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
+        home.join("Library/Application Support/Krouton Server")
+    } else if cfg!(windows) {
+        var("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from).join("Krouton Server")
+    } else {
+        PathBuf::from("/var/lib/krouton-server")
+    }
+}
+
+fn load_config(home: &Path) -> Result<Config, String> {
+    match std::fs::read_to_string(home.join(CONFIG_FILE)) {
+        Ok(text) => Config::parse(&text, home),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::defaults(home)),
+        Err(e) => Err(format!("Could not read {}: {e}", home.join(CONFIG_FILE).display())),
+    }
+}
+
+fn hex_groups(bytes: &[u8]) -> String {
+    krsp::hex(bytes).as_bytes().chunks(8).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

@@ -510,106 +510,6 @@ fn job_value(j: &JobInfo) -> Value {
 
 // MARK: - Decode
 
-/// Longest string field accepted from a peer (names, labels, messages).
-pub const MAX_TEXT: usize = 256;
-
-fn string_field(v: &Value, key: &'static str) -> Result<String, ControlError> {
-    v.get(key)
-        .and_then(Value::as_str)
-        .filter(|s| s.chars().count() <= MAX_TEXT)
-        .map(str::to_owned)
-        .ok_or(ControlError::MissingField(key))
-}
-
-/// Job and drive identifiers: 1…64 chars of `[A-Za-z0-9._-]`, so they are safe as file names on
-/// every server platform. A leading or trailing dot is refused (Windows drops a trailing one, so
-/// `a.` and `a` would be one directory), and so are Windows device names
-/// ([`crate::bundle::is_windows_device_name`]: `CON`, `NUL`, `COM1`, `LPT1`…), with or without an
-/// extension and in any case: `NUL.iso` opens the null device there.
-///
-/// Identifiers are compared exactly, but two that differ only in case name one directory on
-/// APFS and NTFS: the job manager refuses a job id that matches another case-insensitively.
-#[must_use]
-pub fn is_safe_identifier(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 64
-        && !s.starts_with('.')
-        && !s.ends_with('.')
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-        && !crate::bundle::is_windows_device_name(s)
-}
-
-fn identifier_field(v: &Value, key: &'static str) -> Result<String, ControlError> {
-    let s = string_field(v, key)?;
-    if is_safe_identifier(&s) { Ok(s) } else { Err(ControlError::MissingField(key)) }
-}
-
-fn bool_field(v: &Value, key: &'static str) -> Result<bool, ControlError> {
-    v.get(key).and_then(Value::as_bool).ok_or(ControlError::MissingField(key))
-}
-
-fn u64_field(v: &Value, key: &'static str) -> Result<u64, ControlError> {
-    v.get(key).and_then(Value::as_u64).ok_or(ControlError::MissingField(key))
-}
-
-fn u32_field(v: &Value, key: &'static str) -> Result<u32, ControlError> {
-    u32::try_from(u64_field(v, key)?).map_err(|_| ControlError::MissingField(key))
-}
-
-fn hex_field<const N: usize>(v: &Value, key: &'static str) -> Result<[u8; N], ControlError> {
-    v.get(key)
-        .and_then(Value::as_str)
-        .and_then(unhex)
-        .and_then(|b| <[u8; N]>::try_from(b).ok())
-        .ok_or(ControlError::MissingField(key))
-}
-
-/// An optional field: absent is `None`, present but invalid is an error.
-fn optional_field<T>(
-    v: &Value,
-    key: &'static str,
-    read: fn(&Value, &'static str) -> Result<T, ControlError>,
-) -> Result<Option<T>, ControlError> {
-    if v.get(key).is_none() { Ok(None) } else { read(v, key).map(Some) }
-}
-
-fn drive_from(v: &Value) -> Result<DriveInfo, ControlError> {
-    Ok(DriveInfo {
-        id: identifier_field(v, "id")?,
-        name: string_field(v, "name")?,
-        media: MediaState::from_wire(&string_field(v, "media")?),
-        queued_jobs: u32_field(v, "queue")?,
-        busy: bool_field(v, "busy")?,
-        writes: v
-            .get("writes")
-            .and_then(Value::as_u64)
-            .and_then(|w| u32::try_from(w).ok())
-            .map(|w| w & crate::identity::caps::WRITES_ANY),
-        disc: v.get("disc").and_then(Value::as_str).filter(|s| s.chars().count() <= MAX_TEXT).map(str::to_owned),
-        free_bytes: v.get("freeBytes").and_then(Value::as_u64),
-    })
-}
-
-fn job_from(v: &Value) -> Result<JobInfo, ControlError> {
-    Ok(JobInfo {
-        job: identifier_field(v, "job")?,
-        drive: identifier_field(v, "drive")?,
-        label: string_field(v, "label")?,
-        state: JobState::from_wire(&string_field(v, "state")?).ok_or(ControlError::MissingField("state"))?,
-        fraction: v.get("fraction").and_then(Value::as_f64).filter(|f| f.is_finite()).map(|f| f.clamp(0.0, 1.0)),
-        queue_ahead: u32_field(v, "queueAhead")?,
-        message: string_field(v, "message")?,
-    })
-}
-
-fn list_field<T>(
-    v: &Value,
-    key: &'static str,
-    each: fn(&Value) -> Result<T, ControlError>,
-) -> Result<Vec<T>, ControlError> {
-    v.get(key).and_then(Value::as_array).ok_or(ControlError::MissingField(key))?.iter().map(each).collect()
-}
-
 impl Control {
     pub fn from_value(v: &Value) -> Result<Self, ControlError> {
         let kind = v.get("type").and_then(Value::as_str).ok_or(ControlError::MissingField("type"))?;
@@ -686,6 +586,110 @@ impl Control {
         }
         Self::from_value(&json::parse(&frame.payload).map_err(ControlError::Json)?)
     }
+}
+
+// Field readers and the nested-object decoders: a missing or invalid field is `MissingField(key)`.
+
+fn string_field(v: &Value, key: &'static str) -> Result<String, ControlError> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| s.chars().count() <= MAX_TEXT)
+        .map(str::to_owned)
+        .ok_or(ControlError::MissingField(key))
+}
+
+fn identifier_field(v: &Value, key: &'static str) -> Result<String, ControlError> {
+    let s = string_field(v, key)?;
+    if is_safe_identifier(&s) { Ok(s) } else { Err(ControlError::MissingField(key)) }
+}
+
+fn bool_field(v: &Value, key: &'static str) -> Result<bool, ControlError> {
+    v.get(key).and_then(Value::as_bool).ok_or(ControlError::MissingField(key))
+}
+
+fn u64_field(v: &Value, key: &'static str) -> Result<u64, ControlError> {
+    v.get(key).and_then(Value::as_u64).ok_or(ControlError::MissingField(key))
+}
+
+fn u32_field(v: &Value, key: &'static str) -> Result<u32, ControlError> {
+    u32::try_from(u64_field(v, key)?).map_err(|_| ControlError::MissingField(key))
+}
+
+fn hex_field<const N: usize>(v: &Value, key: &'static str) -> Result<[u8; N], ControlError> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(unhex)
+        .and_then(|b| <[u8; N]>::try_from(b).ok())
+        .ok_or(ControlError::MissingField(key))
+}
+
+/// An optional field: absent is `None`, present but invalid is an error.
+fn optional_field<T>(
+    v: &Value,
+    key: &'static str,
+    read: fn(&Value, &'static str) -> Result<T, ControlError>,
+) -> Result<Option<T>, ControlError> {
+    if v.get(key).is_none() { Ok(None) } else { read(v, key).map(Some) }
+}
+
+fn drive_from(v: &Value) -> Result<DriveInfo, ControlError> {
+    Ok(DriveInfo {
+        id: identifier_field(v, "id")?,
+        name: string_field(v, "name")?,
+        media: MediaState::from_wire(&string_field(v, "media")?),
+        queued_jobs: u32_field(v, "queue")?,
+        busy: bool_field(v, "busy")?,
+        writes: v
+            .get("writes")
+            .and_then(Value::as_u64)
+            .and_then(|w| u32::try_from(w).ok())
+            .map(|w| w & crate::identity::caps::WRITES_ANY),
+        disc: v.get("disc").and_then(Value::as_str).filter(|s| s.chars().count() <= MAX_TEXT).map(str::to_owned),
+        free_bytes: v.get("freeBytes").and_then(Value::as_u64),
+    })
+}
+
+fn job_from(v: &Value) -> Result<JobInfo, ControlError> {
+    Ok(JobInfo {
+        job: identifier_field(v, "job")?,
+        drive: identifier_field(v, "drive")?,
+        label: string_field(v, "label")?,
+        state: JobState::from_wire(&string_field(v, "state")?).ok_or(ControlError::MissingField("state"))?,
+        fraction: v.get("fraction").and_then(Value::as_f64).filter(|f| f.is_finite()).map(|f| f.clamp(0.0, 1.0)),
+        queue_ahead: u32_field(v, "queueAhead")?,
+        message: string_field(v, "message")?,
+    })
+}
+
+fn list_field<T>(
+    v: &Value,
+    key: &'static str,
+    each: fn(&Value) -> Result<T, ControlError>,
+) -> Result<Vec<T>, ControlError> {
+    v.get(key).and_then(Value::as_array).ok_or(ControlError::MissingField(key))?.iter().map(each).collect()
+}
+
+// MARK: - Limits and Identifiers
+
+/// Longest string field accepted from a peer (names, labels, messages).
+pub const MAX_TEXT: usize = 256;
+
+/// Job and drive identifiers: 1…64 chars of `[A-Za-z0-9._-]`, so they are safe as file names on
+/// every server platform. A leading or trailing dot is refused (Windows drops a trailing one, so
+/// `a.` and `a` would be one directory), and so are Windows device names
+/// ([`crate::bundle::is_windows_device_name`]: `CON`, `NUL`, `COM1`, `LPT1`…), with or without an
+/// extension and in any case: `NUL.iso` opens the null device there.
+///
+/// Identifiers are compared exactly, but two that differ only in case name one directory on
+/// APFS and NTFS: the job manager refuses a job id that matches another case-insensitively.
+#[must_use]
+pub fn is_safe_identifier(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && !s.starts_with('.')
+        && !s.ends_with('.')
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        && !crate::bundle::is_windows_device_name(s)
 }
 
 #[cfg(test)]

@@ -21,19 +21,6 @@ use crate::store::StagedImage;
 use krsp::manifest::ExtentBitmap;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
-/// The staged files of one upload, shared between the connection writing them and the job
-/// manager (which can empty it to hand the upload to a newer connection).
-#[derive(Debug)]
-pub(super) struct UploadSlot {
-    staged: Mutex<Option<StagedImage>>,
-}
-
-impl UploadSlot {
-    pub(super) fn lock(&self) -> MutexGuard<'_, Option<StagedImage>> {
-        self.staged.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-}
-
 /// Why a write through an [`UploadHandle`] was refused.
 #[derive(Debug)]
 pub enum UploadError {
@@ -105,7 +92,27 @@ impl UploadHandle {
     }
 }
 
+/// The staged files of one upload, shared between the connection writing them and the job
+/// manager (which can empty it to hand the upload to a newer connection).
+#[derive(Debug)]
+pub(super) struct UploadSlot {
+    staged: Mutex<Option<StagedImage>>,
+}
+
+impl UploadSlot {
+    pub(super) fn lock(&self) -> MutexGuard<'_, Option<StagedImage>> {
+        self.staged.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
 impl JobManager {
+    /// Whether some connection still holds the upload of `job_id`.
+    #[must_use]
+    pub fn has_active_uploader(&self, job_id: &str) -> bool {
+        let slot = self.lock().uploads.get(&dir_key(job_id)).and_then(Weak::upgrade);
+        slot.is_some_and(|s| s.lock().is_some())
+    }
+
     /// Empties the slot of whichever connection holds `job_id` now, if any, waiting for a write in
     /// progress to finish. Call with the job directory reserved and without the state lock.
     pub(super) fn take_over_upload(&self, previous: Option<Weak<UploadSlot>>, job_id: &str) {
@@ -121,12 +128,5 @@ impl JobManager {
         let mut state = self.lock();
         state.uploads.retain(|_, weak| weak.strong_count() > 0);
         state.uploads.insert(dir_key(handle.job()), Arc::downgrade(handle.slot()));
-    }
-
-    /// Whether some connection still holds the upload of `job_id`.
-    #[must_use]
-    pub fn has_active_uploader(&self, job_id: &str) -> bool {
-        let slot = self.lock().uploads.get(&dir_key(job_id)).and_then(Weak::upgrade);
-        slot.is_some_and(|s| s.lock().is_some())
     }
 }
