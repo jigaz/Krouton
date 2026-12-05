@@ -11,7 +11,7 @@ import OpticalCore
 ///   writes data discs, disc images, audio CDs, CD-Extra and DiscJuggler images, with copies
 ///   and a pool of burner cards (`BurnPool`).
 /// - **A multi-disc set**: frozen disc images on every connected burner at once through
-///   `BurnSetScheduler`, journalled so a set can be resumed.
+///   `BurnSetScheduler`, journaled so a set can be resumed.
 ///
 /// The coordinator makes sure only one of them has the drives at a time (each used to start
 /// whatever the other was doing), runs the queue's burns, and decides what follows a burn: the

@@ -4,12 +4,12 @@ import os
 // MARK: - Stopping an Image Tool
 
 /// Lets another task stop a running image tool (`hdiutil`, or anything else run through
-/// `ImageToolProcess`). Safe to cancel before, during or after the run. Cancelling sends the
+/// `ImageToolProcess`). Safe to cancel before, during or after the run. Canceling sends the
 /// tool SIGTERM, then SIGKILL if it is still running `killGrace` seconds later.
 public final class ImageBuildCancellation: Sendable {
     private struct State {
         var process: Process?
-        var cancelled = false
+        var canceled = false
     }
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
     /// Seconds between SIGTERM and SIGKILL.
@@ -17,7 +17,7 @@ public final class ImageBuildCancellation: Sendable {
     /// The signal sent first: SIGTERM. Tests pass 0 (no signal) to see SIGKILL do the job.
     let firstSignal: Int32
 
-    /// A token that isn't cancelled.
+    /// A token that isn't canceled.
     public convenience init(killGrace: TimeInterval = 3) {
         self.init(killGrace: killGrace, firstSignal: SIGTERM)
     }
@@ -29,13 +29,13 @@ public final class ImageBuildCancellation: Sendable {
 
     /// True once `cancel()` was called.
     public var isCancelled: Bool {
-        state.withLockUnchecked { $0.cancelled }
+        state.withLockUnchecked { $0.canceled }
     }
 
     /// Stops the running tool, or the next one to start.
     public func cancel() {
         let proc: Process? = state.withLockUnchecked { st in
-            st.cancelled = true
+            st.canceled = true
             return st.process
         }
         if let proc { stop(proc) }
@@ -53,7 +53,7 @@ public final class ImageBuildCancellation: Sendable {
     fileprivate func attach(_ running: Process) -> Bool {
         state.withLockUnchecked { st in
             st.process = running
-            return !st.cancelled
+            return !st.canceled
         }
     }
 
@@ -81,7 +81,7 @@ public enum ImageToolProcess {
     /// Runs the tool and blocks until it exits. Standard input and output are discarded; standard
     /// error goes to `standardError` when given. Call it off the main actor.
     /// - Returns: the tool's exit status.
-    /// - Throws: `CancellationError` when `cancellation` was cancelled before or while the tool
+    /// - Throws: `CancellationError` when `cancellation` was canceled before or while the tool
     ///   ran (the caller removes what the tool left behind), or what `Process.run` throws.
     /// The tool runs at `qualityOfService`: `.userInitiated` by default, since someone is waiting
     /// for the image; it is set on the process so the tool doesn't fall to the default class.
@@ -109,7 +109,7 @@ public enum ImageToolProcess {
         return process.terminationStatus
     }
 
-    /// `run` on a background thread. Cancelling `cancellation`, or the calling task, stops the tool.
+    /// `run` on a background thread. Canceling `cancellation`, or the calling task, stops the tool.
     public static func runInBackground(
         executableURL: URL,
         arguments: [String],
@@ -144,7 +144,7 @@ public enum ImageToolProcess {
     /// when `captureStandardOutput`). Each pipe is drained on its own thread while the tool runs,
     /// so a tool that prints more than a pipe holds (64 KB) never stalls waiting for us to read.
     /// Call it off the main actor.
-    /// - Throws: `CancellationError` when `cancellation` was cancelled before or while the tool
+    /// - Throws: `CancellationError` when `cancellation` was canceled before or while the tool
     ///   ran (SIGTERM, then SIGKILL, as `run`), or what `Process.run` throws.
     public static func runCapturing(
         executableURL: URL,

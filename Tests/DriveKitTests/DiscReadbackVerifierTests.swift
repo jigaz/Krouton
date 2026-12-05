@@ -100,6 +100,6 @@ final class DiscReadbackVerifierTests: XCTestCase {
                 byteCount: Int64(pair.payload.count), isCancelled: { true }
             )
         }
-        XCTAssertTrue(result == .cancelledByUser)
+        XCTAssertTrue(result == .canceledByUser)
     }
 }

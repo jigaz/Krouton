@@ -3,7 +3,7 @@ import Foundation
 /// Collects results for `krouton-verify` and for the XCTest bridge in `Tests/KroutonVerifyTests`.
 ///
 /// Two kinds of result are counted separately so the summary means what it says:
-///   - `check`: a behaviour assertion. Code ran and produced this value.
+///   - `check`: a behavior assertion. Code ran and produced this value.
 ///   - `lint`: a source-text rule (file size, banned symbol, required directory). No code ran.
 struct VerifyHarness {
     var passed = 0

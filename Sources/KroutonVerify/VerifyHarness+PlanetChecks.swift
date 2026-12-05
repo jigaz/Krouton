@@ -5,7 +5,7 @@ import OpticalCore
 
 // MARK: - VerifyHarness — Panorama Planet and Print Finishing (Suite 15)
 
-/// The planet traces each disc pixel back to the photo: the centre to its bottom row, the
+/// The planet traces each disc pixel back to the photo: the center to its bottom row, the
 /// horizon radius to its horizon, the rim towards its top; a tunnel the other way round.
 extension VerifyHarness {
 static func verifyPanoramaPlanet(_ h: inout VerifyHarness) {
@@ -17,9 +17,9 @@ static func verifyPanoramaPlanet(_ h: inout VerifyHarness) {
     let horizon = PlanetProjection.photoPoint(t: 0.5, turns: 0.25, settings: s)
     let rim = PlanetProjection.photoPoint(t: 1, turns: 0.5, settings: s)
     h.check(abs(center.v - 1) < 1e-9 && abs(horizon.v - 0.5) < 1e-9 && abs(rim.v) < 1e-9 && abs(horizon.u - 0.25) < 1e-9,
-            "Polar planet: centre = photo bottom, horizon radius = photo horizon, rim = photo top, angle = column")
+            "Polar planet: center = photo bottom, horizon radius = photo horizon, rim = photo top, angle = column")
     s.orientation = .tunnel
-    h.check(abs(PlanetProjection.photoPoint(t: 0, turns: 0, settings: s).v) < 1e-9, "Tunnel: the centre is the photo's top")
+    h.check(abs(PlanetProjection.photoPoint(t: 0, turns: 0, settings: s).v) < 1e-9, "Tunnel: the center is the photo's top")
     s.orientation = .planet
     s.projection = .stereographic
     s.horizonRadius = 0.4
@@ -55,7 +55,7 @@ static func verifyPanoramaPlanet(_ h: inout VerifyHarness) {
         h.check(middle.1 > 150 && middle.2 < 60 && edge.2 > 150 && edge.1 < 60,
                 "Rendered planet: grass in the middle of the disc, sky at the rim")
         let light = LabelGeometry.applyInk(to: disc, density: 0.5, blackLift: 0)
-        h.check(pixel(light, 50, 52).0 > 110, "Ink density 50% moves every colour half way to white")
+        h.check(pixel(light, 50, 52).0 > 110, "Ink density 50% moves every color half way to white")
         let bled = LabelGeometry.addBleed(to: disc, outerMM: 120, innerMM: 18, bleedOuterMM: 1.2, bleedInnerMM: 0.5)
         h.check(bled.width == 102 && bled.height == 102, "A 1.2 mm bleed widens a 120 mm, 100-pixel label by 1 pixel a side")
     } else {

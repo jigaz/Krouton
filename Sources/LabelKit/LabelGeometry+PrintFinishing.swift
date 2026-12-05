@@ -21,7 +21,7 @@ extension LabelGeometry {
         return finishingContext.withLockUnchecked { $0.createCGImage(adjusted, from: rect) } ?? image
     }
 
-    /// Lightens the artwork for the disc surface: `density` below 1 moves every colour towards
+    /// Lightens the artwork for the disc surface: `density` below 1 moves every color towards
     /// the white disc, and `blackLift` raises the darkest tones most (a curve, so mid-tones and
     /// highlights barely move) so large dark areas don't flood the coating.
     public static func applyInk(to image: CGImage, density: Double, blackLift: Double) -> CGImage {
@@ -50,7 +50,7 @@ extension LabelGeometry {
         return makeImage(pixels, width: w, height: h) ?? image
     }
 
-    /// Carries the artwork past the rim and into the hub so a print a little off centre leaves no
+    /// Carries the artwork past the rim and into the hub so a print a little off center leaves no
     /// white edge: the image is drawn once enlarged (filling the outer bleed with what is at the
     /// rim) and once reduced (filling the inner bleed with what is at the hub's edge), then
     /// itself on top. The result is wider by the outer bleed on each side, at the same scale.
@@ -100,7 +100,7 @@ extension LabelGeometry {
 
     /// A one-page PDF of thin rings and crosshairs at 1:1, to print on a spare disc (or paper in
     /// the tray) and read how far the printer is off: the rings are 1 mm apart near the rim and
-    /// the hub, and the crosshair marks the centre the tray offset should hit.
+    /// the hub, and the crosshair marks the center the tray offset should hit.
     public static func alignmentTestPDF(outerMM: Double, innerMM: Double, offsetXMM: Double, offsetYMM: Double) -> Data? {
         guard let data = CFDataCreateMutable(nil, 0), let consumer = CGDataConsumer(data: data) else { return nil }
         var media = CGRect(x: 0, y: 0, width: 612, height: 792)

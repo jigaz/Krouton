@@ -9,10 +9,12 @@ import Foundation
 /// Where a job on the server stands.
 public enum SpoolJobState: String, Sendable, Equatable, CaseIterable {
     /// `mastering`: a folder upload is being unpacked and built into a disc image on the server.
-    case receiving, mastering, queued, burning, verifying, done, failed, cancelled
+    case receiving, mastering, queued, burning, verifying, done, failed
+    /// On the wire as "cancelled", the spelling KRSP v1 shipped with.
+    case canceled = "cancelled"
 
-    /// True for done, failed and cancelled.
-    public var isTerminal: Bool { self == .done || self == .failed || self == .cancelled }
+    /// True for done, failed and canceled.
+    public var isTerminal: Bool { self == .done || self == .failed || self == .canceled }
 }
 
 /// The disc in a server drive.

@@ -51,7 +51,7 @@ final class StreamingFileIOTests: XCTestCase {
         XCTAssertNil(try StreamingFileIO.copy(from: source, to: destination, hashing: false).sha256Hex)
     }
 
-    func testCancelledHashStops() throws {
+    func testCanceledHashStops() throws {
         let url = try write(pattern(10), "c.bin")
         XCTAssertThrowsError(try StreamingFileIO.sha256(ofFileAt: url, isCancelled: { true })) {
             XCTAssertTrue($0 is CancellationError)

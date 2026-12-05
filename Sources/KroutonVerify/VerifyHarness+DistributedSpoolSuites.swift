@@ -199,7 +199,7 @@ extension VerifyHarness {
         let dropped = runSpoolLoopback(image: image, senderManifest: manifest, receiverManifest: manifest,
                                        faults: .init(dropBytes: gap..<(gap + 10)))
         h.check(dropped.sender.phase == .complete && dropped.staged == image && dropped.reconnects == 1,
-                "Missing bytes must desynchronise framing, force a reconnect, and still finish byte-identical")
+                "Missing bytes must desynchronize framing, force a reconnect, and still finish byte-identical")
 
         var other = image
         other[0] ^= 0xFF

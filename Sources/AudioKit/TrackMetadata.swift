@@ -50,7 +50,7 @@ struct TrackMetadata: Codable, Sendable, Equatable {
     }
 }
 
-// MARK: - Filename guess (a suggestion, labelled as one)
+// MARK: - Filename guess (a suggestion, labeled as one)
 
 /// Suggests a title and performer from a file name.
 enum FilenameTitleGuess {
@@ -83,7 +83,7 @@ enum FilenameTitleGuess {
         while words.count > 1, let last = words.last, trailingClutter.contains(last.lowercased()) {
             words.removeLast()
         }
-        // Keep the user's capitalisation. Only fix names that are entirely one case.
+        // Keep the user's capitalization. Only fix names that are entirely one case.
         var title = words.joined(separator: " ")
         if title == title.lowercased() || title == title.uppercased() { title = title.capitalized }
 

@@ -186,7 +186,7 @@ public actor SessionStore<Payload: Codable & Sendable> {
 
     /// Resolves references off the main actor, giving up on any that take too long
     /// (a sleeping NAS should not hang launch). A file-system call that is stuck
-    /// cannot be cancelled, so each lookup races a timer and the loser is ignored.
+    /// cannot be canceled, so each lookup races a timer and the loser is ignored.
     public nonisolated func resolve(_ references: [FileReference], timeoutPerFile: TimeInterval = 2) async -> [FileReference.Resolution] {
         await withTaskGroup(of: (Int, FileReference.Resolution).self) { group in
             for (index, reference) in references.enumerated() {

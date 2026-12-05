@@ -53,7 +53,7 @@ public enum UDFImageWriter {
     /// Writes the image of `folder` to `output`. `now` (Unix seconds) dates the volume. `leaveOut`
     /// drops a file or folder by its path from `folder` (as `BDMV/STREAM/.DS_Store`); by default
     /// everything goes in, which is what Krouton Server's writer does. `isCancelled` is checked
-    /// before each 4 MiB; by default it is the calling task's cancellation, so cancelling the
+    /// before each 4 MiB; by default it is the calling task's cancellation, so canceling the
     /// task stops the build, removes the partial image and throws `CancellationError`.
     public static func build(
         folder: URL,

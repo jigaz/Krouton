@@ -78,7 +78,7 @@ public struct AccurateRipReport: Sendable, Equatable {
 /// Programmer's notes: macOS reads audio CDs without offset correction, so a track's checksum
 /// is computed at every read offset within ±`offsetRange` samples and the offset where most
 /// tracks match the database wins: that is the drive's read offset. For each track the samples
-/// just outside it are taken from its neighbours (and are silence before the first track and
+/// just outside it are taken from its neighbors (and are silence before the first track and
 /// after the last), as a corrected rip would hold them. AccurateRip v1 sums each 32-bit stereo
 /// sample times its 1-based position, leaving out the first five frames of the first track and
 /// the last five of the last; that sum slides one sample in constant time, so all offsets cost

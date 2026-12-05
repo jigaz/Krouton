@@ -56,7 +56,7 @@ public struct AudioDiscPlan: Sendable, Equatable {
 }
 
 extension AudioTrack {
-    /// Exact once analysed; otherwise the header probe; otherwise unknown.
+    /// Exact once analyzed; otherwise the header probe; otherwise unknown.
     var plannedLength: ItemCost? {
         if let frameCount { return .exact(frameCount) }
         if let probedFrameCount { return .estimated(probedFrameCount) }

@@ -42,7 +42,7 @@ public struct AutoLabelComposition: Sendable {
     /// The harvested artwork, as PNG, and where it sits so its subject clears the hole; nil when
     /// no item had any.
     public let artwork: LabelArtworkPlacement?
-    /// The two colours taken from the artwork; nil without artwork.
+    /// The two colors taken from the artwork; nil without artwork.
     public let palette: (primary: RGBAColor, secondary: RGBAColor)?
 
     public init(titleText: String, subtitleText: String, rimBannerText: String, tracklistLines: [String],
@@ -170,7 +170,7 @@ public enum AutoLabelComposer {
         return (.zero, 1.0)
     }
 
-    /// The average colours of the artwork's top and bottom halves, as the label's two colours.
+    /// The average colors of the artwork's top and bottom halves, as the label's two colors.
     static func extractDominantColorPair(from image: CGImage) -> (primary: RGBAColor, secondary: RGBAColor)? {
         let w = 16, h = 16
         var pixels = [UInt8](repeating: 0, count: w * h * 4)

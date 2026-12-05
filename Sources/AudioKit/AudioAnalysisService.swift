@@ -38,7 +38,7 @@ public struct TrackAnalysis: Sendable {
     public let estimatedBPM: Double?
 }
 
-/// Why a file couldn't be analysed. The descriptions are for the user.
+/// Why a file couldn't be analyzed. The descriptions are for the user.
 enum AudioAnalysisError: LocalizedError {
     case empty(URL)
     case unreadable(URL, reason: String)
@@ -62,7 +62,7 @@ public actor AudioAnalysisService {
     private static let maxConcurrentDecodes = 4
     private static let maxCachedAnalyses = 64
 
-    /// A changed file (same path, new size or date) is analysed again.
+    /// A changed file (same path, new size or date) is analyzed again.
     private struct Key: Hashable {
         // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
         let path: String
@@ -214,7 +214,7 @@ public actor AudioAnalysisService {
         return FramePeaks(values: values)
     }
 
-    /// Embedded tags first; the file name only as a labelled last resort for the title.
+    /// Embedded tags first; the file name only as a labeled last resort for the title.
     private static func readTags(_ url: URL) async -> (title: String?, performer: String?, album: String?, isrc: String?) {
         let items = (try? await AVURLAsset(url: url).load(.metadata)) ?? []
 

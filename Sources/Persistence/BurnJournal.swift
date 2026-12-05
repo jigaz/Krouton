@@ -4,12 +4,14 @@ import Foundation
 
 /// One phase change of one burn, as a line of `burn-journal.jsonl`.
 public struct BurnJournalRecord: Codable, Sendable, Equatable {
-    /// The burn's phase. `succeeded`, `failed` and `cancelled` end a job.
+    /// The burn's phase. `succeeded`, `failed` and `canceled` end a job.
     public enum Phase: String, Codable, Sendable {
         case started, writingLeadIn, writingData, closing, verifying
-        case succeeded, failed, cancelled
+        case succeeded, failed
+        /// Saved as "cancelled", the spelling existing journals hold.
+        case canceled = "cancelled"
 
-        public var isTerminal: Bool { self == .succeeded || self == .failed || self == .cancelled }
+        public var isTerminal: Bool { self == .succeeded || self == .failed || self == .canceled }
     }
     /// The burn this record belongs to; every phase of one burn has the same ID.
     public var jobID: UUID

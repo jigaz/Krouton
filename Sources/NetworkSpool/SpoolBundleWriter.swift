@@ -168,7 +168,7 @@ public enum SpoolBundleError: Error, Equatable, LocalizedError {
     case unsupportedItem(String)
     case changedWhileReading(String)
     case empty
-    case cancelled
+    case canceled
 
     public var errorDescription: String? {
         switch self {
@@ -177,7 +177,7 @@ public enum SpoolBundleError: Error, Equatable, LocalizedError {
         case .unsupportedItem(let path): "“\(path)” is a link or a special file; only files and folders can be burned"
         case .changedWhileReading(let path): "“\(path)” changed while it was being read"
         case .empty: "The folder has no files to burn"
-        case .cancelled: "Cancelled"
+        case .canceled: "Canceled"
         }
     }
 }

@@ -28,13 +28,13 @@ public struct RenderedAudioTrack: Sendable, Equatable {
 public enum AudioRenderError: Error, LocalizedError, Sendable, Equatable {
     case blocked(String)
     case decodeFailed(String)
-    case cancelled
+    case canceled
 
     public var errorDescription: String? {
         switch self {
         case .blocked(let why): return why
         case .decodeFailed(let file): return "Krouton couldn't read the audio in \(file)."
-        case .cancelled: return "Cancelled."
+        case .canceled: return "Canceled."
         }
     }
 }
@@ -49,14 +49,14 @@ public enum AudioRenderError: Error, LocalizedError, Sendable, Equatable {
 /// Programmer's notes: the render walks the program a second at a time. Each track is streamed
 /// from its file only while that second touches it (`TrackFeed`, at most three open at once for
 /// back-to-back crossfades), so memory stays at a few buffers whatever the disc's length; mixing,
-/// gain and the 16-bit rounding are vectorised with Accelerate (`MixBuffers`). Positions are in
+/// gain and the 16-bit rounding are vectorized with Accelerate (`MixBuffers`). Positions are in
 /// samples (588 per frame); every cut is frame-aligned because the layout is.
 public enum AudioDiscRenderer {
     static let samplesPerFrame: Int64 = 588
     static let firstTrackPregap: Int64 = 150
 
     /// Renders every track of `project` into `directory`, one PCM file each, reporting progress
-    /// from 0 to 1. Throws `.blocked` while a track isn't analysed or the layout has a blocking
+    /// from 0 to 1. Throws `.blocked` while a track isn't analyzed or the layout has a blocking
     /// issue.
     public static func render(
         project: AudioProject,
@@ -66,7 +66,7 @@ public enum AudioDiscRenderer {
     ) throws -> [RenderedAudioTrack] {
         let (layout, issues) = project.layout()
         guard let layout else {
-            throw AudioRenderError.blocked("Some tracks are still being analysed. Wait for their lengths, then burn.")
+            throw AudioRenderError.blocked("Some tracks are still being analyzed. Wait for their lengths, then burn.")
         }
         try check(issues: issues, project: project)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -123,7 +123,7 @@ public enum AudioDiscRenderer {
             defer { try? out.close() }
             var s = from
             while s < to {
-                if isCancelled() { throw AudioRenderError.cancelled }
+                if isCancelled() { throw AudioRenderError.canceled }
                 let count = min(chunk, to - s)
                 buffers.clear(frames: Int(count))
                 for j in 0..<n where start[j] < s + count && start[j] + length[j] > s {
@@ -214,7 +214,7 @@ public enum AudioDiscRenderer {
             case .exceedsCapacity(let frames, let capacity):
                 throw AudioRenderError.blocked("The tracks run \(frames / 4500) minutes; the disc holds \(capacity / 4500).")
             case .notAnalyzed:
-                throw AudioRenderError.blocked("Some tracks are still being analysed. Wait for their lengths, then burn.")
+                throw AudioRenderError.blocked("Some tracks are still being analyzed. Wait for their lengths, then burn.")
             case .trackExceedsDiscCapacity, .overlapTrimmed, .automaticBreakSplitsContinuousRun:
                 continue
             }

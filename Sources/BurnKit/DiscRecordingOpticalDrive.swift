@@ -75,7 +75,7 @@ public actor DiscRecordingOpticalDrive: OpticalDrive {
             } onCancel: {
                 abort.request()
             }
-            if Task.isCancelled { throw BurnFailure.cancelledByUser }
+            if Task.isCancelled { throw BurnFailure.canceledByUser }
             return BlankMedia(mediaID: disc.mediaType, capacityBytes: disc.capacityBytes)
         } catch {
             throw Self.burnFailure(from: error)
@@ -113,7 +113,7 @@ public actor DiscRecordingOpticalDrive: OpticalDrive {
 
     private static func burnFailure(from error: any Error) -> BurnFailure {
         if let failure = error as? BurnFailure { return failure }
-        if error is CancellationError { return .cancelledByUser }
+        if error is CancellationError { return .canceledByUser }
         return .writeError(sense: error.localizedDescription)
     }
 }

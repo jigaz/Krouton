@@ -4,7 +4,7 @@ import XCTest
 import Foundation
 @testable import AudioKit
 
-// MARK: - Vectorised DSP Against the Scalar Code It Replaced
+// MARK: - Vectorized DSP Against the Scalar Code It Replaced
 
 final class AcceleratedDSPTests: XCTestCase {
     private var signals: [[Float]] {

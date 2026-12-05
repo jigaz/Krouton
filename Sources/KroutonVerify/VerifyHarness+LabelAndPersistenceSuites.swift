@@ -271,7 +271,7 @@ extension VerifyHarness {
         h.check(manualPlan.discs.flatMap(\.tracks).map(\.id) == manualProj.tracks.map(\.id),
                 "Concatenating AudioDiscPlan.discs tracks must give back project.tracks in exact order")
         h.check(manualPlan.isBurnable && !manualPlan.isProvisional,
-                "Fully analysed AudioDiscPlan with no oversize tracks must be burnable and non-provisional")
+                "Fully analyzed AudioDiscPlan with no oversize tracks must be burnable and non-provisional")
     }
 
     private static func verifySpanningSuite22PartB(_ h: inout VerifyHarness) throws {

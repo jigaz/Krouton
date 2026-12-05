@@ -200,7 +200,7 @@ public enum BurnSetStager {
     ///    into every disc directory and masters each disc into a mountable hybrid image with its own SHA-256.
     /// This runs `hdiutil` and blocks until it exits, so call it off the main actor.
     ///
-    /// Cancelling `cancellation` stops it part-way: between files and 4 MiB chunks while
+    /// Canceling `cancellation` stops it part-way: between files and 4 MiB chunks while
     /// copying and hashing, and `hdiutil` itself (SIGTERM, then SIGKILL after 3 s) while an
     /// image is built. It then throws `CancellationError`; the caller removes the set's folder.
     public static func freezeAndStageSet(
