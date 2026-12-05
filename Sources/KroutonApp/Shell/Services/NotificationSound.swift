@@ -30,7 +30,7 @@ struct NotificationSound: Hashable, Codable, Sendable {
         let cue: SoundCue
     }
 
-    /// Krouton's own voices, synthesised in memory or shaped from a system sound.
+    /// Krouton's own voices, synthesized in memory or shaped from a system sound.
     static let voices: [Voice] = [
         Voice(id: "toaster-ding", name: "Toaster Ding", symbol: "checkmark.seal.fill", cue: .success),
         Voice(id: "burnt-toast", name: "Burnt Toast", symbol: "exclamationmark.triangle.fill", cue: .warning),

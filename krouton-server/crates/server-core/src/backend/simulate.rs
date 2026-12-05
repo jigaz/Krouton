@@ -60,7 +60,7 @@ impl Backend for SimulatedBackend {
         progress(Progress::new(Stage::Preparing, Some(0.0), "Spinning up"));
         loop {
             if request.cancel.load(Ordering::SeqCst) {
-                return Err("Cancelled".into());
+                return Err("Canceled".into());
             }
             let f = (started.elapsed().as_secs_f64() / total.as_secs_f64()).min(1.0);
             let (stage, message) =

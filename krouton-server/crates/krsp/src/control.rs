@@ -49,7 +49,7 @@ pub enum JobState {
     Verifying,
     Done,
     Failed,
-    Cancelled,
+    Canceled,
 }
 
 impl JobState {
@@ -61,7 +61,7 @@ impl JobState {
         Self::Verifying,
         Self::Done,
         Self::Failed,
-        Self::Cancelled,
+        Self::Canceled,
     ];
 
     #[must_use]
@@ -74,7 +74,8 @@ impl JobState {
             Self::Verifying => "verifying",
             Self::Done => "done",
             Self::Failed => "failed",
-            Self::Cancelled => "cancelled",
+            // KRSP v1 shipped with this spelling; the wire and job.json keep it.
+            Self::Canceled => "cancelled",
         }
     }
 
@@ -85,7 +86,7 @@ impl JobState {
 
     #[must_use]
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Done | Self::Failed | Self::Cancelled)
+        matches!(self, Self::Done | Self::Failed | Self::Canceled)
     }
 }
 

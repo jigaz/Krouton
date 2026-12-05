@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarise outskirts' CSV (outskirts scan --format csv; Periphery's format) as Markdown, by module.
+"""Summarize outskirts' CSV (outskirts scan --format csv; Periphery's format) as Markdown, by module.
 
   python3 Scripts/unused-summary.py unused.csv >> "$GITHUB_STEP_SUMMARY"
 

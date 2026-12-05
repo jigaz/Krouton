@@ -12,7 +12,7 @@ changed lines cause:
   from Task.detached), data races, locks held while waiting on I/O or on another lock, lock
   order that can deadlock;
 - leaks: temporary files or folders no longer removed, handles or tasks never closed;
-- wrong behaviour: logic that no longer does what the surrounding code and comments say,
+- wrong behavior: logic that no longer does what the surrounding code and comments say,
   errors swallowed or reported as success;
 - these Krouton rules:
   - Files under Sources/KroutonApp/Features/ and Sources/KroutonApp/Shell/ are pure SwiftUI:

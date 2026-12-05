@@ -142,7 +142,7 @@ extension VerifyHarness {
             proj.update(trk.id) { $0.frameCount = 450; $0.transitionToNext = g }
         }
         let (layNoX, issuesNoX) = proj.layout()
-        h.check(issuesNoX.isEmpty && layNoX?.count == 3, "Analysed 3-track project must produce a clean layout")
+        h.check(issuesNoX.isEmpty && layNoX?.count == 3, "Analyzed 3-track project must produce a clean layout")
         if let lay = layNoX {
             for idx in 0..<lay.count {
                 if idx > 0 { h.check(lay[idx].audioStart >= lay[idx - 1].audioStart, "audioStart must be non-decreasing") }
@@ -174,7 +174,7 @@ extension VerifyHarness {
             h.check(abs(eqBound - sqrt(2.0)) < 0.03, "Full-scale on both sides with equal-power curves must give ~1.414 (+3.0 dB)")
         }
         let shortPeaks = FramePeaks(values: [Float](repeating: 0.8, count: 50))
-        h.check(SpliceOverlapMath.peakUpperBound(outgoingTail: shortPeaks, incomingHead: unityPeaks, spec: xSpec) == nil, "Overlap longer than analysed window must return nil, never a guess")
+        h.check(SpliceOverlapMath.peakUpperBound(outgoingTail: shortPeaks, incomingHead: unityPeaks, spec: xSpec) == nil, "Overlap longer than analyzed window must return nil, never a guess")
 
         // Verify AudioProject -> .CUE Compiler (Boundary N -> N+1 Pregap & Crossfade Splice Placement)
         var cueProj = AudioProject(albumTitle: "RUMOURS", albumPerformer: "FLEETWOOD MAC", upc: "0075992731324", writeCDText: true)

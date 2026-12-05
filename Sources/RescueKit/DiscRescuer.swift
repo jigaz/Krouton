@@ -88,7 +88,7 @@ public struct DiscRescuer: Sendable {
         self.plan = plan
     }
 
-    /// Runs (or resumes) the rescue. Stops early if the drive fails or the task is cancelled;
+    /// Runs (or resumes) the rescue. Stops early if the drive fails or the task is canceled;
     /// the returned map says how far it got either way.
     public func run(resuming previous: RescueMap? = nil, progress: Progress = { _ in }) async throws -> RescueMap {
         let sectors = try await source.sectorCount()

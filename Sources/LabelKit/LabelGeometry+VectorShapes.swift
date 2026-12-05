@@ -95,7 +95,7 @@ extension LabelGeometry {
         )
     }
 
-    /// A shape layer of `kind`, centred at (`centerX`, `centerY`) with `radius`, in label
+    /// A shape layer of `kind`, centered at (`centerX`, `centerY`) with `radius`, in label
     /// coordinates.
     public static func makeParametricVectorShape(
         kind: VectorShapeKind,

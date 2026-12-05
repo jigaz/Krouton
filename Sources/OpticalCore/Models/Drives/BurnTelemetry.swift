@@ -157,7 +157,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
         self.samples = samples
     }
 
-    /// Roughly where the laser is, in mm from the disc's centre: 24 mm at the start of the data
+    /// Roughly where the laser is, in mm from the disc's center: 24 mm at the start of the data
     /// area, 58 mm at the end.
     public var radialMillimeters: Double {
         24.0 + (34.0 * min(1.0, max(0.0, progressFraction)))

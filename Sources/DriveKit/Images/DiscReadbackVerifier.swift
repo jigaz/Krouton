@@ -15,7 +15,7 @@ enum DiscReadbackVerifier {
 
     /// Reads `byteCount` bytes from both `deviceURL` and `imageURL` once, in step.
     /// - Throws: `.verifyMismatch` with the first sector that differs or cannot be read;
-    ///   `.writeError` if the image no longer matches `expectedSHA256`; `.cancelledByUser`.
+    ///   `.writeError` if the image no longer matches `expectedSHA256`; `.canceledByUser`.
     static func verify(
         deviceURL: URL,
         imageURL: URL,
@@ -44,7 +44,7 @@ enum DiscReadbackVerifier {
         var offset: Int64 = 0
         let chunkBytes = sectorSize * sectorsPerRead
         while offset < byteCount {
-            if isCancelled() { throw BurnFailure.cancelledByUser }
+            if isCancelled() { throw BurnFailure.canceledByUser }
             let want = Int(min(Int64(chunkBytes), byteCount - offset))
             let sector = offset / Int64(sectorSize)
 

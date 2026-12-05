@@ -157,7 +157,7 @@ enum CaseTrackListParser {
         "cd 1", "cd 2", "cd1", "cd2", "ddd", "add", "aad", "dolby", "bonus track", "bonus tracks",
     ]
 
-    /// Copyright lines, credits, catalogue numbers, bar codes, paragraphs and stray marks.
+    /// Copyright lines, credits, catalog numbers, bar codes, paragraphs and stray marks.
     static func isNoise(_ body: String, line: String) -> Bool {
         let letters = body.filter(\.isLetter).count
         guard letters >= 2, body.count <= 90 else { return true }
@@ -243,7 +243,7 @@ enum CaseTrackListParser {
     // MARK: - Columns
 
     /// The order to read boxes in: column by column, left to right, each top down. Lines narrower
-    /// than half the photo form the columns (lines whose spans overlap share one, so a centred
+    /// than half the photo form the columns (lines whose spans overlap share one, so a centered
     /// list is one column); a wide line joins the one column it overlaps, or, when it spans
     /// several (a title across the top), is read before or after them by its height.
     static func readingOrder(_ boxes: [CGRect]) -> [Int] {

@@ -71,17 +71,17 @@ public final class PlanetSource: Sendable {
 // MARK: - Projection
 
 /// Wraps a panorama into the disc with polar coordinates. Every disc pixel is traced back to
-/// the photo: its angle round the centre picks the column, its distance from the centre the
+/// the photo: its angle round the center picks the column, its distance from the center the
 /// row, so the bottom of the photo meets in the middle and the top runs round the rim.
 public enum PlanetProjection {
     /// Where on the photo (as fractions of its width and height) the disc point at `t` lands:
-    /// `t` is 0 at the centre (or hub edge) and 1 at the rim, `turns` the angle (0 at 12 o'clock,
+    /// `t` is 0 at the center (or hub edge) and 1 at the rim, `turns` the angle (0 at 12 o'clock,
     /// clockwise, in whole turns). The width fraction is before the seam is applied.
     public static func photoPoint(t: Double, turns: Double, settings s: PlanetSettings) -> (u: Double, v: Double) {
         let h = min(0.98, max(0.02, s.horizonRadius))
         let hp = min(0.98, max(0.02, s.horizonInPhoto))
         let tc = max(0, t)
-        // `inner` runs 0→1 from the centre to the horizon, `outer` 0→1 from the horizon outwards.
+        // `inner` runs 0→1 from the center to the horizon, `outer` 0→1 from the horizon outwards.
         let inner: Double, outer: Double
         switch s.projection {
         case .polar:

@@ -24,11 +24,11 @@ extension VerifyHarness {
                 header: header([(0, ascii("RMCP01")), (0x18, [0x5D, 0x1C, 0x9E, 0xA3]), (0x20, ascii("Mario Kart Wii"))]),
                 fileExtension: "iso", byteSize: 4_699_979_776)
             h.lint(wii.platform == .wii && wii.region == "Europe" && wii.advice.contains("modchip"),
-                   "A Wii header must be recognised, with the modchip caveat")
+                   "A Wii header must be recognized, with the modchip caveat")
 
             let xbox = ConsoleDiscIdentifier.identify(header: header([(0x10000, ascii("MICROSOFT*XBOX*MEDIA"))]),
                                                             fileExtension: "iso", byteSize: 7_000_000_000)
-            h.lint(xbox.platform == .xbox && xbox.recommendedMedia == "DVD+R DL", "An XISO must be recognised and need a dual-layer blank")
+            h.lint(xbox.platform == .xbox && xbox.recommendedMedia == "DVD+R DL", "An XISO must be recognized and need a dual-layer blank")
 
             let ipBin = 16
             let dreamcastHeader = header([(ipBin, ascii("SEGA SEGAKATANA")), (ipBin + 0x40, ascii("T-8101N   ")),

@@ -133,7 +133,7 @@ struct SpliceControlsBar: View {
                     .frame(minWidth: 78, idealWidth: 96, maxWidth: 115)
 
                     Text(verbatim: String(format: "%+d%%", Int((spec.curveTension * 100).rounded())))
-                        .kroutonReadout(emphasised: true)
+                        .kroutonReadout(emphasized: true)
                         .frame(width: 36, alignment: .trailing)
                 }
             }
@@ -148,7 +148,7 @@ struct SpliceControlsBar: View {
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(isSlidingXFade ? Color.orange : .secondary)
                         Text("X-Fade")
-                            .kroutonReadout(emphasised: isSlidingXFade)
+                            .kroutonReadout(emphasized: isSlidingXFade)
                     }
 
                     Slider(
@@ -207,7 +207,7 @@ struct SpliceControlsBar: View {
                     .frame(minWidth: 110, idealWidth: 130, maxWidth: 155)
 
                     Text(verbatim: String(format: "%.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames))
-                        .kroutonReadout(emphasised: true)
+                        .kroutonReadout(emphasized: true)
                         .frame(minWidth: 74, alignment: .trailing)
                 }
             }

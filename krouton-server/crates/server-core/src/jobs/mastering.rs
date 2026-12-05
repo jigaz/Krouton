@@ -59,7 +59,7 @@ impl JobManager {
         let _ = std::fs::remove_file(dir.join(MASTER_TEMP));
         self.lock().cancels.remove(&job.id);
         if !self.lock().jobs.get(&job.id).is_some_and(|j| j.state == JobState::Mastering) {
-            return; // cancelled before the worker saw the flag
+            return; // canceled before the worker saw the flag
         }
         match outcome {
             Ok(systems) => {
@@ -80,14 +80,14 @@ impl JobManager {
                 self.wake.notify_all();
             }
             Err(message) => {
-                let cancelled = cancel.load(Ordering::SeqCst);
+                let canceled = cancel.load(Ordering::SeqCst);
                 crate::log(&format!("master {}: {message}", job.id));
                 self.update(
                     &job.id,
                     |j| {
-                        j.state = if cancelled { JobState::Cancelled } else { JobState::Failed };
+                        j.state = if canceled { JobState::Canceled } else { JobState::Failed };
                         j.fraction = None;
-                        j.message = if cancelled { "Cancelled".into() } else { message };
+                        j.message = if canceled { "Canceled".into() } else { message };
                     },
                     true,
                 );

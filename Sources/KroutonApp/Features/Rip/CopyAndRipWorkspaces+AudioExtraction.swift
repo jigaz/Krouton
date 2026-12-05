@@ -203,7 +203,7 @@ extension CopyAndRipWorkspaceView {
                             tokens: namingTokens, number: trk.trackNumber,
                             artist: trk.performer.isEmpty ? albPerf : trk.performer,
                             album: albTitle, title: trk.title.isEmpty ? "Track" : trk.title, year: year),
-                        shouldCancel: { token.isCancelled || token.cancelledTracks.contains(trk.trackNumber) }
+                        shouldCancel: { token.isCancelled || token.canceledTracks.contains(trk.trackNumber) }
                     ) { trackFrac, bytesDone in
                         let overall = (Double(idx) + trackFrac) / totalTracks
                         let mbDone = Double(bytesDone) / (1024.0 * 1024.0)
@@ -237,7 +237,7 @@ extension CopyAndRipWorkspaceView {
                 } catch {
                     let isCancelledErr = (error as NSError).code == -999
                     if isCancelledErr { cancelCount += 1 } else { errCount += 1 }
-                    logLines.append("Track \(trk.trackNumber) \(isCancelledErr ? "CANCELLED" : "ERROR"): \(error.localizedDescription)")
+                    logLines.append("Track \(trk.trackNumber) \(isCancelledErr ? "CANCELED" : "ERROR"): \(error.localizedDescription)")
                     DispatchQueue.main.async {
                         if let rowIdx = audioRipTracks.firstIndex(where: { $0.num == trk.trackNumber }) {
                             audioRipTracks[rowIdx].arStatus = isCancelledErr ? "Canceled" : "Read Error"

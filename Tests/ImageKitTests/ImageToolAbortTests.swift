@@ -6,7 +6,7 @@ import Foundation
 
 /// Abort reaches the tools that run outside a burn's image build: `runCapturing` (hdiutil
 /// convert and attach), `convertDiskImageWithHdiutil`'s partial output and par2's recovery files.
-/// None needs hdiutil or par2: a cancelled token stops the tool before it starts, and
+/// None needs hdiutil or par2: a canceled token stops the tool before it starts, and
 /// `/bin/sleep` stands in for a tool that runs long.
 final class ImageToolAbortTests: XCTestCase {
     private static let sleepURL = URL(fileURLWithPath: "/bin/sleep")
@@ -17,7 +17,7 @@ final class ImageToolAbortTests: XCTestCase {
         return folder
     }
 
-    func testCancellingACapturedRunStopsTheTool() async throws {
+    func testCancelingACapturedRunStopsTheTool() async throws {
         let token = ImageBuildCancellation()
         let started = Date()
         let run = Task.detached {
@@ -31,13 +31,13 @@ final class ImageToolAbortTests: XCTestCase {
         token.cancel()
         do {
             _ = try await run.value
-            XCTFail("A cancelled tool must throw CancellationError")
+            XCTFail("A canceled tool must throw CancellationError")
         } catch is CancellationError {}
         XCTAssertLessThan(Date().timeIntervalSince(started), 15)
         XCTAssertNil(token.runningProcessIdentifier)
     }
 
-    func testACapturedRunCancelledBeforeStartNeverRuns() {
+    func testACapturedRunCanceledBeforeStartNeverRuns() {
         let token = ImageBuildCancellation()
         token.cancel()
         XCTAssertThrowsError(try ImageToolProcess.runCapturing(
@@ -89,7 +89,7 @@ final class ImageToolAbortTests: XCTestCase {
         }
         let token = ImageBuildCancellation()
         token.cancel()
-        // Any executable will do: a cancelled token stops it before it starts.
+        // Any executable will do: a canceled token stops it before it starts.
         XCTAssertThrowsError(try ParityRecoveryWriter.addRecovery(
             to: folder, percent: 10, par2: Self.sleepURL, cancellation: token)) {
             XCTAssertTrue($0 is CancellationError)

@@ -170,11 +170,11 @@ extension RedBookAudioWorkspaceView {
             // 5. Editable CD-TEXT Track Performer & ISO 3901 ISRC
             trackPerformerAndISRCFields(track: track, isISRCInvalid: isISRCInvalid)
 
-            // 6. Analysed Red Book Length (MM:SS:FF)
+            // 6. Analyzed Red Book Length (MM:SS:FF)
             Group {
                 if let frames = track.frameCount {
                     Text(verbatim: audioLengthText(frames: frames))
-                        .kroutonReadout(emphasised: true)
+                        .kroutonReadout(emphasized: true)
                 } else if case .failed? = state {
                     Text("Unreadable").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.red)
                 } else {

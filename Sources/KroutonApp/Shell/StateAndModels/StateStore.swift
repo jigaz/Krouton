@@ -172,7 +172,7 @@ final class StateStore {
     @ObservationIgnored var mountedAudioCDVolumeKey: [String]?
     @ObservationIgnored var mountedAudioCDScan: Task<Void, Never>?
 
-    // MARK: - Colour Scheme and Accent
+    // MARK: - Color Scheme and Accent
     func refreshOpticalDrives() { WindowRouter.shared.driveController.refreshDrives() }
     func ejectActiveOpticalDisc() { WindowRouter.shared.driveController.ejectDrive(id: WindowRouter.shared.driveController.availableDrives.first?.id) }
 

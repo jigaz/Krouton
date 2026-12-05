@@ -71,7 +71,7 @@ extension DriveController {
                     if !blankNowPresent { // disc pulled or swapped during the countdown
                         st.isWaitingForBlankDisc = true
                         st.countdownSecondsRemaining = nil
-                        st.statusMessage = "Countdown Cancelled — Insert Blank Disc #\(nextCopy) to Auto-Start"
+                        st.statusMessage = "Countdown Canceled — Insert Blank Disc #\(nextCopy) to Auto-Start"
                         self.batchStates[key] = st
                         self.batchWaitAbortCounts.removeValue(forKey: key)
                     } else if remaining <= 1 {
@@ -142,7 +142,7 @@ extension DriveController {
         let resolved = driveForID(driveID)
         let key = resolved?.id ?? driveID
         endBatchRun(key)
-        hardwareStatusLog = "[Duplication Station] Cancelled multi-copy batch on \(resolved?.displayName ?? driveID)."
+        hardwareStatusLog = "[Duplication Station] Canceled multi-copy batch on \(resolved?.displayName ?? driveID)."
     }
 
     // MARK: - Waiting for the Bank

@@ -58,7 +58,7 @@ public protocol OpticalDrive: Sendable {
     var maxWriteSpeedX: Double { get }
     /// Waits for a blank that satisfies the request, prompting through the UI.
     /// Throws `BurnFailure.mediaRejected` if the user supplies something unusable,
-    /// `.cancelledByUser` if they dismiss the prompt.
+    /// `.canceledByUser` if they dismiss the prompt.
     func waitForBlank(_ request: BlankRequest) async throws(BurnFailure) -> BlankMedia
     /// Writes the image, reporting each phase.
     func write(image: URL, onPhase: @Sendable (BurnPhase) async -> Void) async throws(BurnFailure)
@@ -119,7 +119,7 @@ public actor BurnSetScheduler {
     }
 
     /// Burns every disc that still needs it, or only `discs` when retrying.
-    /// Cancelling the calling task stops each drive at its next safe point.
+    /// Canceling the calling task stops each drive at its next safe point.
     @discardableResult
     public func run(only discs: Set<Int>? = nil) async -> BurnSetProgress {
         guard !isRunning else { return progress } // one run at a time per set
@@ -168,7 +168,7 @@ public actor BurnSetScheduler {
             // A drive that vanished cannot take another disc. The remaining discs
             // stay in the queue for the other drives, or for a later resume.
             // Likewise if the user dismissed the blank-disc prompt on this drive.
-            if outcome == .driveDisconnected || outcome == .cancelledByUser { return }
+            if outcome == .driveDisconnected || outcome == .canceledByUser { return }
         }
     }
 
@@ -215,7 +215,7 @@ public actor BurnSetScheduler {
             return nil
         } catch {
             let failure = (error as? BurnFailure) ?? .writeError(sense: error.localizedDescription)
-            // Only an attempt that reached the disc is journalled as failed. A
+            // Only an attempt that reached the disc is journaled as failed. A
             // refused blank or a dismissed prompt spoiled nothing.
             if started {
                 try? await record(.attemptFailed(set: setID, disc: disc.index, attempt: attempt,

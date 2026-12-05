@@ -158,7 +158,7 @@ public actor BurnPowerAndBandwidthArbiter {
 
     private var now: Duration { ContinuousClock.now - origin }
 
-    /// Waits until this drive may spin up. Returns at once when the task is cancelled.
+    /// Waits until this drive may spin up. Returns at once when the task is canceled.
     public func acquireSpinUp(for drive: DriveID) async {
         await withTaskCancellationHandler {
             await withCheckedContinuation { (resume: CheckedContinuation<Void, Never>) in

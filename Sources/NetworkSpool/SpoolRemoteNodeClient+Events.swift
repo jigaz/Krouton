@@ -109,7 +109,7 @@ extension SpoolRemoteNodeClient {
             return "\(job.label): \(job.message)\(pct)"
         case .done: return "\(job.label): burned and verified"
         case .failed: return "\(job.label) failed: \(job.message)"
-        case .cancelled: return "\(job.label): cancelled"
+        case .canceled: return "\(job.label): canceled"
         }
     }
 
@@ -143,14 +143,14 @@ extension SpoolRemoteNodeClient {
         var tel = target.store.driveTelemetry[target.key]
             ?? DrivePhaseScopeTelemetry(id: target.key, driveName: remoteDrives.first { $0.id == packet.driveId }?.name ?? "Krouton Server")
         let speed = packet.effectiveSpeedX.isFinite ? max(0, packet.effectiveSpeedX) : 0
-        tel.isActive = !(clean.state == .burnCompleted || clean.state == .burnFailed || clean.state == .cancelled)
+        tel.isActive = !(clean.state == .burnCompleted || clean.state == .burnFailed || clean.state == .canceled)
         tel.phaseTitle = switch clean.state {
         case .preheating: "Spinning up"
         case .burningProgress: String(format: "Writing (%.0f%%)", clean.fraction * 100)
         case .verifyingSectors: String(format: "Verifying (%.0f%%)", clean.fraction * 100)
         case .burnCompleted: "Burned and verified"
         case .burnFailed: "Burn failed"
-        case .cancelled: "Cancelled"
+        case .canceled: "Canceled"
         case .idle: "Waiting"
         }
         tel.progressFraction = clean.fraction

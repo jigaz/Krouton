@@ -25,7 +25,7 @@ harness.runVerifyLabelAndPersistenceSuites()
 harness.runVerifyIntegrationReachabilitySuite()
 harness.runVerifySpooldGoldenVectorSuite()
 
-print("\n🎯 SUMMARY: \(harness.passed) behaviour assertions and \(harness.lintPassed) source-rule checks passed, \(harness.failed) failed.")
+print("\n🎯 SUMMARY: \(harness.passed) behavior assertions and \(harness.lintPassed) source-rule checks passed, \(harness.failed) failed.")
 if harness.failed > 0 {
     exit(1)
 }

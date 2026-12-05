@@ -483,7 +483,7 @@ fn the_same_folder_gives_the_same_image() {
 }
 
 #[test]
-fn cancelling_removes_the_partial_image() {
+fn canceling_removes_the_partial_image() {
     let tmp = TempDir::new("udf-cancel");
     let tree = tmp.path().join("tree");
     fs::create_dir_all(&tree).unwrap();
@@ -491,7 +491,7 @@ fn cancelling_removes_the_partial_image() {
     let out = tmp.path().join("x.iso");
     let request =
         MasterRequest { tree: &tree, output: &out, label: "x", largest_file: 0, cancel: &AtomicBool::new(true) };
-    assert_eq!(master(&request, NOW, &mut |_| {}), Err("Cancelled".into()));
+    assert_eq!(master(&request, NOW, &mut |_| {}), Err("Canceled".into()));
     assert!(!out.exists());
 }
 

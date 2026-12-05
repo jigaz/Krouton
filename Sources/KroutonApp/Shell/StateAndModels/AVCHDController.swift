@@ -19,7 +19,7 @@ final class AVCHDController {
     var lastImage: URL?
 
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private let cancelled = OSAllocatedUnfairLock(initialState: false)
+    @ObservationIgnored private let canceled = OSAllocatedUnfairLock(initialState: false)
 
     var capacityBytes: Int64 { dualLayer ? 8_500_000_000 : 4_700_000_000 }
 
@@ -35,10 +35,10 @@ final class AVCHDController {
         guard !isRunning else { return }
         isRunning = true
         fraction = 0
-        cancelled.withLock { $0 = false }
+        canceled.withLock { $0 = false }
         let capacity = capacityBytes
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "HD Video" : label
-        let flag = cancelled
+        let flag = canceled
         task = Task { @MainActor in
             defer {
                 self.isRunning = false
@@ -58,7 +58,7 @@ final class AVCHDController {
                 self.lastImage = image
                 self.status = "\(image.lastPathComponent) is ready in Movies › Krouton. It's open in Burn Disc Image: put in a blank DVD and burn."
                 onImage(image)
-            case .failure(let error as AVCHDError) where error == .cancelled:
+            case .failure(let error as AVCHDError) where error == .canceled:
                 self.status = "Stopped. Nothing was kept."
             case .failure(let error):
                 self.status = error.localizedDescription
@@ -67,7 +67,7 @@ final class AVCHDController {
     }
 
     func stop() {
-        cancelled.withLock { $0 = true }
+        canceled.withLock { $0 = true }
         status = "Stopping…"
     }
 
@@ -97,7 +97,7 @@ final class AVCHDController {
             }
             return .success(image)
         } catch is CancellationError {
-            return .failure(AVCHDError.cancelled)
+            return .failure(AVCHDError.canceled)
         } catch {
             return .failure(error)
         }

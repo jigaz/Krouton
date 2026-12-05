@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Scalar References
 
 /// The plain-loop versions of the DSP that AudioKit now does with Accelerate, kept exactly as
-/// they were before the change, so the tests can show the vectorised code gives the same answers.
+/// they were before the change, so the tests can show the vectorized code gives the same answers.
 enum ScalarDSPReference {
     /// `PeakPyramid.init(mono:)` before vDSP: (minima, maxima) per level.
     static func pyramid(_ mono: [Float]) -> [(minima: [Float], maxima: [Float])] {

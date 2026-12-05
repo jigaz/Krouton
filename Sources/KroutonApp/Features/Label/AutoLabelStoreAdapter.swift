@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Puts everything `AutoLabelComposer` makes on the label, as one step Undo takes back: the
 /// title (tidied on this Mac when it's a raw volume or file name), the artwork framed clear of
-/// the hole as the background, the colours taken from it, the track list and the rim line.
+/// the hole as the background, the colors taken from it, the track list and the rim line.
 @MainActor
 enum AutoLabelStoreAdapter {
     /// What Auto-Label set, for the line it shows afterwards.

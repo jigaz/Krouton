@@ -52,7 +52,7 @@ final class ThumbnailCache {
         let key = Key(url: url, maxPixelSize: maxPixelSize)
         if let entry = cache.object(forKey: key.cacheName) { return entry.image }
         let bitmap = await Self.decode(url, maxPixelSize: maxPixelSize)
-        // A cancelled load (the cell scrolled away) caches nothing, so it's tried again later.
+        // A canceled load (the cell scrolled away) caches nothing, so it's tried again later.
         guard !Task.isCancelled else { return nil }
         let image = bitmap?.makeImage()
         cache.setObject(Entry(image), forKey: key.cacheName, cost: bitmap?.pixels.count ?? 64)

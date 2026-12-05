@@ -33,7 +33,7 @@ public enum VectorBackgroundStyle: String, Codable, CaseIterable, Identifiable, 
 
 /// Cover artwork on the label: the picture, as PNG, and where it sits. It fills the disc, is
 /// scaled by `scale`, and is moved by `offsetX`/`offsetY` (fractions of the disc's diameter,
-/// positive is right and up) so its subject clears the centre hole.
+/// positive is right and up) so its subject clears the center hole.
 public struct LabelArtworkPlacement: Codable, Hashable, Sendable {
     public var pngData: Data
     public var offsetX: Double
@@ -118,7 +118,7 @@ public enum VectorShapeKind: String, Codable, CaseIterable, Identifiable, Sendab
     public var id: String { rawValue }
 }
 
-/// A point on the label in disc radii from the centre: (0, 0) is the centre, -1 and 1 the edges,
+/// A point on the label in disc radii from the center: (0, 0) is the center, -1 and 1 the edges,
 /// and y grows downwards.
 public struct LabelPoint: Codable, Hashable, Sendable {
     public var nx: Double

@@ -30,7 +30,7 @@ line numbers drift as the phases land.
 Each phase is one or more PRs. A later phase starts from `main` after the earlier one merged, so
 renames don't fight file moves.
 
-0. **Fixes.** The real bugs: a cancelled rescue's partial result (`DiscRescuer.run`), suites 28, 29,
+0. **Fixes.** The real bugs: a canceled rescue's partial result (`DiscRescuer.run`), suites 28, 29,
    37 and 38 missing from `swift test`, the two ways of picking a format behaving differently, the
    always-same icon in the telemetry popovers, the raw UserDefaults key in `BurnSetSheetView`, dead
    code (dead `@State`s, `ToolEvent`, the unused second boot classification). Rust's `COM0`

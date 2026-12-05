@@ -42,7 +42,7 @@ extension StateStore {
             if kind == .networkBurner, !["iso", "cdr", "gcm"].contains(ext) {
                 return "Krouton Server burns .iso images. Burn this .\(ext) image on a drive connected to this Mac."
             }
-            // Recognised-but-unburnable images (.cdi, .wbfs…) are refused by the drive bank with their own advice.
+            // Recognized-but-unburnable images (.cdi, .wbfs…) are refused by the drive bank with their own advice.
             let known = ext == "gcm" || DriveController.burnableImageExtensions.contains(ext)
                 || DriveController.unburnableImageExtensions[ext] != nil
             return known ? nil : "Krouton can't burn a .\(ext) file as a disc image. Add an .iso, .cue/.bin, .dmg, .cdr or .toc."
@@ -85,7 +85,7 @@ extension StateStore {
 
     /// Renders the Audio CD editor's project, or `disc` (one disc of a split project), off the
     /// main actor into a new temporary folder the caller removes. Throws the renderer's own
-    /// explanation when the project can't be a single CD (tracks unanalysed, too long, too
+    /// explanation when the project can't be a single CD (tracks unanalyzed, too long, too
     /// short, more than 99).
     func renderAudioTracks(_ disc: AudioProject? = nil) async throws -> (tracks: [RenderedAudioTrack], folder: URL) {
         let project = disc ?? audioController.project

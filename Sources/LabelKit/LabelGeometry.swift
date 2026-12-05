@@ -55,7 +55,7 @@ public struct LabelGeometry {
     /// The module version krouton-verify checks.
     public static let version = "0.1.0-alpha.1"
 
-    /// Places each character of `text` evenly along an arc of `arcSpanRadians` centred on
+    /// Places each character of `text` evenly along an arc of `arcSpanRadians` centered on
     /// `centerAngleRadians` (the top by default), with the rotation that keeps it tangent.
     public static func computePolarArcGlyphLayout(
         text: String,
