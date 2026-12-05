@@ -3,6 +3,8 @@
 //! [`TelemetryConflator`] keeps the newest sample per drive between sends and never lets a late
 //! progress sample overwrite a terminal state. Nothing in the server uses it yet.
 
+use crate::frame::{Frame, FrameHeader, FrameKind};
+use crate::json::Value;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,5 +78,50 @@ impl TelemetryConflator {
         let pending = order.iter().filter_map(|id| self.latest.remove(id)).collect();
         self.latest = HashMap::new();
         pending
+    }
+}
+
+/// Encodes a live burn sample as the Swift `SpoolTelemetryPacket` JSON (default `Codable` keys).
+#[must_use]
+pub fn telemetry_frame(job: &str, sample: &TelemetrySample, eta_seconds: Option<u64>) -> Frame {
+    let value = Value::object([
+        ("batchId", job.into()),
+        ("driveId", sample.drive_id.as_str().into()),
+        ("state", sample.phase.wire_name().into()),
+        ("fraction", sample.fraction.into()),
+        ("currentLba", sample.current_lba.into()),
+        ("totalLba", sample.total_lba.into()),
+        ("effectiveSpeedX", sample.effective_speed_x.into()),
+        ("fifoFill", sample.fifo_fill.into()),
+        ("driveBufferFill", sample.drive_buffer_fill.into()),
+        ("c2Errors", 0u32.into()),
+        ("etaSeconds", eta_seconds.unwrap_or(0).into()),
+    ]);
+    Frame::new(FrameHeader::new(FrameKind::Telemetry), value.to_json().into_bytes())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn telemetry_matches_swift_packet_keys() {
+        let sample = TelemetrySample {
+            drive_id: "drive-1".into(),
+            phase: TelemetryPhase::BurningProgress,
+            fraction: 0.5,
+            current_lba: 10,
+            total_lba: 20,
+            effective_speed_x: 8.0,
+            fifo_fill: 1.0,
+            drive_buffer_fill: 0.75,
+        };
+        let frame = telemetry_frame("J", &sample, Some(30));
+        assert_eq!(frame.header.kind, FrameKind::Telemetry);
+        assert_eq!(
+            String::from_utf8(frame.payload).unwrap(),
+            r#"{"batchId":"J","driveId":"drive-1","state":"BURNING_PROGRESS","fraction":0.5,"currentLba":10,"totalLba":20,"effectiveSpeedX":8,"fifoFill":1,"driveBufferFill":0.75,"c2Errors":0,"etaSeconds":30}"#
+        );
     }
 }

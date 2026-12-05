@@ -2,7 +2,7 @@
 //! `<tls-key-pin hex> <ed25519 identity hex> <paired-at unix seconds> <device name>`.
 //! To revoke a Mac, delete its line (or run `krouton-server unpair <name>`) and restart.
 
-use krsp::pairing::ct_eq;
+use krsp::hkdf::ct_eq;
 use krsp::{hex, unhex};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

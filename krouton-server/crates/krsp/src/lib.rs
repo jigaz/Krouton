@@ -16,7 +16,7 @@
 //! | Uploads | [`manifest`] (content-addressed extents, Merkle root, commit journal), [`pipeline`] (the receiver and sender state machines) |
 //! | Folders | [`bundle`] (the tar subset a client uses to send a folder) |
 //! | Trust | [`identity`] (node ID, key pins, session proofs), [`pairing`] (commit-then-reveal code comparison), [`endpoint`] (which source addresses may connect) |
-//! | Helpers | [`sha256`] (portable SHA-256), [`telemetry`] (burn progress samples) |
+//! | Helpers | [`sha256`] (portable SHA-256), [`hkdf`] (HMAC, HKDF, constant-time compare), [`telemetry`] (burn progress samples and their frame) |
 //! | Not used by the server yet | [`lease`] (fenced drive leases) |
 //!
 //! `server-core` drives these state machines over real files and connections. Signatures and key
@@ -33,6 +33,7 @@ pub mod bundle;
 pub mod control;
 pub mod endpoint;
 pub mod frame;
+pub mod hkdf;
 pub mod identity;
 pub mod json;
 pub mod lease;

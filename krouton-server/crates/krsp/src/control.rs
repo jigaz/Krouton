@@ -32,6 +32,9 @@
 
 use crate::frame::{Frame, FrameHeader, FrameKind};
 use crate::json::{self, JsonError, Value};
+use crate::pairing::PAIRING_HELLO_LEN;
+/// Kept here for callers that still name it through `control`.
+pub use crate::telemetry::telemetry_frame;
 use crate::{hex, unhex};
 
 // MARK: - Shared Types
@@ -247,9 +250,6 @@ impl ErrorCode {
 }
 
 // MARK: - Messages
-
-/// Length of an encoded `SpoolPairingHello`: Ed25519 identity ‖ X25519 ephemeral ‖ 16-byte nonce.
-pub const PAIRING_HELLO_LEN: usize = 80;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Control {
@@ -684,27 +684,6 @@ impl Control {
     }
 }
 
-// MARK: - Telemetry (kind 7)
-
-/// Encodes a live burn sample as the Swift `SpoolTelemetryPacket` JSON (default `Codable` keys).
-#[must_use]
-pub fn telemetry_frame(job: &str, sample: &crate::telemetry::TelemetrySample, eta_seconds: Option<u64>) -> Frame {
-    let value = Value::object([
-        ("batchId", job.into()),
-        ("driveId", sample.drive_id.as_str().into()),
-        ("state", sample.phase.wire_name().into()),
-        ("fraction", sample.fraction.into()),
-        ("currentLba", sample.current_lba.into()),
-        ("totalLba", sample.total_lba.into()),
-        ("effectiveSpeedX", sample.effective_speed_x.into()),
-        ("fifoFill", sample.fifo_fill.into()),
-        ("driveBufferFill", sample.drive_buffer_fill.into()),
-        ("c2Errors", 0u32.into()),
-        ("etaSeconds", eta_seconds.unwrap_or(0).into()),
-    ]);
-    Frame::new(FrameHeader::new(FrameKind::Telemetry), value.to_json().into_bytes())
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -835,25 +814,5 @@ mod tests {
         assert_eq!(Control::from_value(&v), Err(ControlError::UnknownType("nope".into())));
         let v = Value::object([("type", "auth".into()), ("identityKey", "00".into()), ("signature", "00".into())]);
         assert!(Control::from_value(&v).is_err());
-    }
-
-    #[test]
-    fn telemetry_matches_swift_packet_keys() {
-        let sample = crate::telemetry::TelemetrySample {
-            drive_id: "drive-1".into(),
-            phase: crate::telemetry::TelemetryPhase::BurningProgress,
-            fraction: 0.5,
-            current_lba: 10,
-            total_lba: 20,
-            effective_speed_x: 8.0,
-            fifo_fill: 1.0,
-            drive_buffer_fill: 0.75,
-        };
-        let frame = telemetry_frame("J", &sample, Some(30));
-        assert_eq!(frame.header.kind, FrameKind::Telemetry);
-        assert_eq!(
-            String::from_utf8(frame.payload).unwrap(),
-            r#"{"batchId":"J","driveId":"drive-1","state":"BURNING_PROGRESS","fraction":0.5,"currentLba":10,"totalLba":20,"effectiveSpeedX":8,"fifoFill":1,"driveBufferFill":0.75,"c2Errors":0,"etaSeconds":30}"#
-        );
     }
 }
