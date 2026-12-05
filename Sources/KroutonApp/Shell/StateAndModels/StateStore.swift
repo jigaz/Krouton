@@ -12,8 +12,8 @@ import VideoKit
 /// every setting the interface shows. There is one, owned by `WindowRouter.shared`
 /// and passed to the views.
 ///
-/// Most feature state lives in sub-stores held as `let` properties (`appearance`, `label`,
-/// `depot`, `rip`, `rescue`, `avchd`), so a view that reads one of them is only redrawn when
+/// Most feature state lives in sub-stores held as `let` properties (`appearance`, `depot`,
+/// `label`, `labelWorkspace`, `rip`, `rescue`, `avchd`, `preparedBurnCache`, `formatChooser`), so a view that reads one of them is only redrawn when
 /// that sub-store changes. `@dynamicMemberLookup` lets callers write `store.appLanguage`
 /// for `store.appearance.appLanguage` (see `StateStore+SubStoreForwarding.swift`).
 /// The work itself (staging, burning, exports, the queue) is in the `StateStore+*.swift`
@@ -23,11 +23,11 @@ import VideoKit
 @dynamicMemberLookup
 final class StateStore {
     // MARK: - Sub-Stores
-    let labelWorkspaceSubStore = LabelWorkspaceStore()
-
     let appearance = AppearancePreferences()
     let depot = DepotCatalog()
     let label = LabelDocument()
+    /// The label designer's undo history and transient state (the document itself is `label`).
+    let labelWorkspace = LabelWorkspaceStore()
     let rip = RipSettings()
     let rescue = RescueController()
     let avchd = AVCHDController()

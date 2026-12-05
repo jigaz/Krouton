@@ -92,7 +92,7 @@ public final class LabelArtwork: Sendable {
     }
 
     /// Where the picture goes in a square `side` wide: scaled to fill it, times `scale`,
-    /// centred, then moved by the offset (fractions of `side`; positive y is up, as Core
+    /// centered, then moved by the offset (fractions of `side`; positive y is up, as Core
     /// Graphics and Vision count).
     static func fillRect(imageWidth: Int, imageHeight: Int, side: Double, placement: LabelArtworkPlacement) -> CGRect {
         let fill = max(side / Double(max(1, imageWidth)), side / Double(max(1, imageHeight))) * max(0.1, placement.scale)

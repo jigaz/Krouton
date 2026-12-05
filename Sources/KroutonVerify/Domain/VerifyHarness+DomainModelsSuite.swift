@@ -79,7 +79,7 @@ extension VerifyHarness {
         let ang = Double(i) * (2.0 * Double.pi / 24.0)
         return LabelPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
     }
-    let snappedCircle = LabelGeometry.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
+    let snappedCircle = LabelGeometry.shapeLayer(fromStroke: roughCirclePts, snapsToGeometry: true)
     h.check(snappedCircle.kind == .circle && snappedCircle.isClosed && snappedCircle.points.count == 36, "Freehand circular stroke must auto-snap to 36-vertex vector circle")
     embeddedLabel.vectorShapeLayers = [snappedCircle]
     embeddedLabel.backgroundStyle = .linearGradient
@@ -88,10 +88,10 @@ extension VerifyHarness {
     h.check(lblDecoded == embeddedLabel && lblDecoded.vectorShapeLayers.count == 1, "EmbeddedLabelSpec round-trip with editable vector shapes & gradient")
 
     // Verify Metal GPU Kaleidoscope Workspace, 360° Tiny Planet Globe & 8x Polar Mandala Symmetry
-    let sym8 = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: snappedCircle, symmetryCount: 8)
+    let sym8 = LabelGeometry.symmetryCopies(baseShape: snappedCircle, symmetryCount: 8)
     h.check(sym8.count == 8 && sym8[0].points.count == 36, "8x Polar Symmetry must generate 8 radially rotated vector shapes")
 
-    let kalImg = LabelGeometry.renderGPUKaleidoscopeCGImage(
+    let kalImg = LabelGeometry.kaleidoscopeImage(
         style: .gpuKaleidoscope,
         seedPattern: .neonLaserPrism,
         primaryColor: RGBAColor(r: 0.12, g: 0.25, b: 0.85),
@@ -105,7 +105,7 @@ extension VerifyHarness {
     verifyPanoramaPlanet(&h)
 
     // Verify Apple Pages Shape Palette (`capsule`, `arrow`, `diamond`) & Arrange Transform Engine
-    let arrowShape = LabelGeometry.makeParametricVectorShape(kind: .arrow)
+    let arrowShape = LabelGeometry.makeShape(kind: .arrow)
     let scaledRotatedArrow = LabelGeometry.transformVectorShape(arrowShape, scaleFactor: 1.25, rotateDegrees: 45.0, flipHorizontal: true)
     h.check(scaledRotatedArrow.points.count == arrowShape.points.count && scaledRotatedArrow.points != arrowShape.points, "Pages Arrange transform must scale, rotate & flip vector shape")
 

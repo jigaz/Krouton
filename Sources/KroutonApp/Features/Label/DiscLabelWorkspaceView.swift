@@ -1,0 +1,222 @@
+import LabelKit
+import OpticalCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - Disc Label Workspace
+
+/// The Label workspace: the tool rail, the disc canvas at true size, and the chosen tool's
+/// inspector. Its document is `store.label` (`LabelDocument`); undo is in
+/// `store.labelWorkspace`.
+struct DiscLabelWorkspaceView: View {
+    var store: StateStore
+    @State var activeTool: LabelTool = .background
+    @State var newPresetName: String = ""
+    /// The workspace's width, measured; below 760 pt the inspector narrows to 236 pt.
+    @State var labelWorkspaceWidth: CGFloat = 1000
+
+    init(store: StateStore) {
+        self.store = store
+    }
+
+    var safePresetIndex: Int {
+        min(max(0, store.selectedLabelPresetIndex), max(0, store.labelPresets.count - 1))
+    }
+
+    var activePreset: DiscLabelGeometry {
+        if let override = store.labelWorkspace.workingGeometryOverride { return override }
+        guard !store.labelPresets.isEmpty else {
+            return DiscLabelGeometry(
+                name: "Standard 120mm Disc",
+                outerDiameterMM: 120.0,
+                innerDiameterMM: 18.0,
+                offsetXMM: 0.0,
+                offsetYMM: 0.0
+            )
+        }
+        return store.labelPresets[safePresetIndex]
+    }
+
+    var selectedTextIndex: Int? {
+        guard let id = store.labelSelectedTextID else {
+            return store.labelTextElements.isEmpty ? nil : 0
+        }
+        return store.labelTextElements.firstIndex(where: { $0.id == id })
+    }
+
+    var activeGeometryBinding: Binding<DiscLabelGeometry> {
+        Binding(
+            get: {
+                if let override = store.labelWorkspace.workingGeometryOverride { return override }
+                guard !store.labelPresets.isEmpty else {
+                    return DiscLabelGeometry(
+                        name: "Standard 120mm Disc",
+                        outerDiameterMM: 120.0,
+                        innerDiameterMM: 18.0,
+                        offsetXMM: 0.0,
+                        offsetYMM: 0.0
+                    )
+                }
+                let idx = min(max(0, store.selectedLabelPresetIndex), store.labelPresets.count - 1)
+                return store.labelPresets[idx]
+            },
+            set: { store.labelWorkspace.workingGeometryOverride = $0 }
+        )
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            headerBar(preset: activePreset)
+            Divider()
+
+            HStack(spacing: 0) {
+                // The tool rail, one button per tool
+                toolRail()
+
+                Divider()
+
+                // The pasteboard with the disc canvas, and the zoom and grid bar below it
+                VStack(spacing: 0) {
+                    GeometryReader { geo in
+                        ZStack {
+                            Color(red: 0.11, green: 0.12, blue: 0.14)
+
+                            let baseDim = min(max(160, min(geo.size.width - 48, geo.size.height - 48)), 420)
+                            DiscLabelArtworkCanvas(
+                                preset: activePreset,
+                                isExportMode: false,
+                                diameterPoints: baseDim * CGFloat(store.labelCanvasZoom),
+                                backgroundStyle: store.labelBackgroundStyle,
+                                bgPrimaryColor: store.labelBgPrimaryColor,
+                                bgSecondaryColor: store.labelBgSecondaryColor,
+                                gradientMidpoint: store.labelGradientMidpoint,
+                                gradientAngle: store.labelGradientAngle,
+                                gpuSeedPattern: store.labelGPUSeedPattern,
+                                kaleidoscopeFacets: store.labelKaleidoscopeFacets,
+                                kaleidoscopeRig: store.labelKaleidoscopeRig,
+                                chamberTumble: store.labelChamberTumble,
+                                planet: store.labelPlanet,
+                                planetSource: store.labelPlanetPreviewSource,
+                                artwork: store.labelArtwork,
+                                inkDensityPreview: store.labelPreviewInkDensity ? store.labelPrint.inkDensity : 1.0,
+                                bgAdjustments: store.labelBgAdjustments,
+                                vectorShapes: store.labelVectorShapes,
+                                textElements: store.labelTextElements,
+                                selectedTextID: store.labelSelectedTextID,
+                                showAlignmentGrid: store.labelShowAlignmentGrid,
+                                onSelectOrDragText: { targetID, newRadiusMM, newAngleDeg in
+                                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                                    if let idx = store.labelTextElements.firstIndex(where: { $0.id == targetID }) {
+                                        store.labelSelectedTextID = targetID
+                                        if store.labelTextElements.indices.contains(idx) { store.labelTextElements[idx].radiusMM = newRadiusMM }
+                                        if store.labelTextElements.indices.contains(idx) { store.labelTextElements[idx].angleDegrees = newAngleDeg }
+                                        activeTool = .text
+                                    }
+                                },
+                                onDragVectorShape: (activeTool == .shapes || store.labelTextElements.isEmpty) ? { shapeID, nx, ny in
+                                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                                    if let idx = store.labelVectorShapes.firstIndex(where: { $0.id == shapeID }),
+                                       store.labelVectorShapes.indices.contains(idx) {
+                                        store.labelVectorShapes[idx] = LabelGeometry.recenterVectorShape(
+                                            store.labelVectorShapes[idx],
+                                            toNormalizedX: nx,
+                                            normalizedY: ny
+                                        )
+                                        activeTool = .shapes
+                                    }
+                                } : nil,
+                                onCommitFreehandStroke: (activeTool == .shapes && store.labelWorkspace.isFreehandDrawMode) ? { pts in
+                                    store.labelWorkspace.recordUndoSnapshot(from: store)
+                                    let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
+                                    let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.95)
+                                    let recognized = LabelGeometry.shapeLayer(
+                                        fromStroke: pts,
+                                        snapsToGeometry: store.labelWorkspace.autoSnapFreehandShapes,
+                                        strokeColor: stroke
+                                    )
+                                    store.labelVectorShapes.append(recognized)
+                                    showTransientBanner("Added \(recognized.name)")
+                                } : nil
+                            )
+                            .contextMenu {
+                                Button(KroutonL10n.tr("Add Curved Text Layer")) { addCurvedText() }.keyboardShortcut("l", modifiers: [.command, .shift])
+                                Button(store.labelShowAlignmentGrid ? "Hide 10mm Alignment Grid" : "Show 10mm Alignment Grid") { store.labelShowAlignmentGrid.toggle() }.keyboardShortcut("'", modifiers: .command)
+                                Button(KroutonL10n.tr("Actual Size (100%)")) { store.labelCanvasZoom = 1.0 }.keyboardShortcut("0", modifiers: [.command, .option])
+                                Divider()
+                                Button(KroutonL10n.tr("Delete Selected Text Layer"), role: .destructive) { deleteSelectedText() }.keyboardShortcut(.delete, modifiers: .command).disabled(store.labelSelectedTextID == nil)
+                            }
+                            .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
+                        }
+                    }
+
+                    // A zoomed-in disc stays on its pasteboard instead of drawing over the rail
+                    // and the inspector.
+                    .clipped()
+
+                    Divider()
+                    canvasBar(preset: activePreset)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                Divider()
+
+                // The inspector: the controls of the active tool only
+                ScrollView {
+                    toolInspector()
+                        .padding(14)
+                }
+                .frame(width: labelWorkspaceWidth < 760 ? 236 : 296)
+                .background(Color.primary.opacity(0.03))
+            }
+        }
+        // A narrow workspace gives the inspector less, so the canvas keeps room for its bar.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWorkspaceWidth = $0 }
+        // Auto Label's model loads while the editor is open and a title needs tidying, and goes
+        // when the editor closes.
+        .onAppear {
+            LabelSuggester.editorDidOpen(currentTitle: store.discVolumeTitle.isEmpty ? store.labelDiscTitle : store.discVolumeTitle)
+        }
+        // The cached background renders (up to about 60 MB at the largest zoom) go too; coming
+        // back renders the current one again.
+        .onDisappear {
+            LabelSuggester.editorDidClose()
+            LabelGeometry.purgeRenderCaches()
+        }
+    }
+
+    // MARK: - Tool Inspector
+
+    @ViewBuilder
+    func toolInspector() -> some View {
+        switch activeTool {
+        case .background:
+            backgroundToolInspector()
+        case .adjust:
+            adjustmentsToolInspector()
+        case .text:
+            textToolInspector()
+        case .shapes:
+            shapesAndBadgesToolInspector()
+        case .planet:
+            planetToolInspector()
+        case .discSize:
+            discSizeOverrideInspector()
+        case .print:
+            printToolInspector()
+        case .select:
+            selectOverviewInspector()
+        }
+    }
+
+    // MARK: - Status Banner
+
+    func showTransientBanner(_ message: String) {
+        store.labelWorkspace.transientStatusBanner = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if store.labelWorkspace.transientStatusBanner == message {
+                store.labelWorkspace.transientStatusBanner = ""
+            }
+        }
+    }
+}
