@@ -1,166 +1,162 @@
 import AudioKit
-import BurnKit
 import CoreImage
-import CryptoKit
-import DriveKit
 import Foundation
-import ImageKit
 import LabelKit
-import NetworkSpool
 import OpticalCore
-import Persistence
-import RescueKit
-import VideoKit
 
-// MARK: - VerifyHarness — DomainModelsSuite
+// MARK: - VerifyHarness — Suite 15: Mastering and Extraction Domain Models
 
 extension VerifyHarness {
     mutating func runVerifyMasteringDomainModelsSuite() {
         self.runSuite("15. Mastering & Extraction Domain Models (TOC, Video Titles, Track Montage & Config Round-Trip)") { h in
-            try Self.verifyMasteringDomainPartA(&h)
-            try Self.verifyMasteringDomainPartB(&h)
+            try Self.verifyExtractionLabelAndCanvasModels(&h)
+            try Self.verifyAudioProjectLayoutAndEditing(&h)
         }
     }
 
-    private static func verifyMasteringDomainPartA(_ h: inout VerifyHarness) throws {
-    h.check(RipTrackItem.defaultRedBookTOC.isEmpty, "Default Red Book TOC must be empty (no fake tracks)")
-    h.check(RipTrackItem.musicBrainzMatchedTOC.isEmpty, "MusicBrainz fallback TOC must be empty")
-    h.check(VideoExtractTitleItem.defaultVideoTitles.isEmpty, "Default Video Titles must be empty")
-    let sampleTrack = RipTrackItem(num: 1, title: "Track 01", performer: "", duration: "04:34:23", arStatus: "Ready")
-    h.check(sampleTrack.id == 1, "Track ID must match track number")
+    // MARK: - Extraction, Label and Canvas Models
 
-    let consoleCfg = ConsoleMasteringConfig()
-    let data = try JSONEncoder().encode(consoleCfg)
-    let decoded = try JSONDecoder().decode(ConsoleMasteringConfig.self, from: data)
-    h.check(decoded == consoleCfg, "ConsoleMasteringConfig Codable round-trip must match")
+    private static func verifyExtractionLabelAndCanvasModels(_ h: inout VerifyHarness) throws {
+        h.check(RipTrackItem.defaultRedBookTOC.isEmpty, "Default Red Book TOC must be empty (no fake tracks)")
+        h.check(RipTrackItem.musicBrainzMatchedTOC.isEmpty, "MusicBrainz fallback TOC must be empty")
+        h.check(VideoExtractTitleItem.defaultVideoTitles.isEmpty, "Default Video Titles must be empty")
+        let sampleTrack = RipTrackItem(num: 1, title: "Track 01", performer: "", duration: "04:34:23", arStatus: "Ready")
+        h.check(sampleTrack.id == 1, "Track ID must match track number")
 
-    // Verify krouton.app Web Endpoints, Unified KrutCoreSpec Wire Ticket, Cross-FS Guard & ChaCha20-Poly1305
-    h.check(WebEndpoints.homeURLString == "https://krouton.app", "Home URL must be https://krouton.app")
-    h.check(KrutSecurity.isSafeRelativePath("Audio/Track01.wav"), "Relative child path must be allowed")
-    h.check(!KrutSecurity.isSafeRelativePath("../../etc/passwd"), "Path traversal '..' must be blocked")
-    let winPath = KrutSecurity.normalizeCrossFilesystemPath("Subfolder\\Track_01.flac")
-    h.check(winPath == "Subfolder/Track_01.flac", "Windows backslash path must normalize to POSIX forward slash")
+        let consoleCfg = ConsoleMasteringConfig()
+        let data = try JSONEncoder().encode(consoleCfg)
+        let decoded = try JSONDecoder().decode(ConsoleMasteringConfig.self, from: data)
+        h.check(decoded == consoleCfg, "ConsoleMasteringConfig Codable round-trip must match")
 
-    let coreSpec = KrutCoreSpec(
-        formatID: "dvd-video",
-        volumeTitle: "KROUTON_DVD9",
-        sectorSizeBytes: 2048,
-        totalSectorsLBA: 4_173_824,
-        expectedPayloadBytes: 8_547_991_552,
-        payloadSHA256Hex: String(repeating: "a", count: 64),
-        dualLayerBreakSectorLBA: 2_086_912,
-        ephemeralAutoPurgeOnComplete: true
-    )
-    let coreData = try JSONEncoder().encode(coreSpec)
-    let coreDecoded = try JSONDecoder().decode(KrutCoreSpec.self, from: coreData)
-    h.check(coreDecoded == coreSpec && coreDecoded.ephemeralAutoPurgeOnComplete, "KrutCoreSpec wire round-trip & ephemeral auto-purge")
+        // Verify krouton.app Web Endpoints, Unified KrutCoreSpec Wire Ticket, Cross-FS Guard & ChaCha20-Poly1305
+        h.check(WebEndpoints.homeURLString == "https://krouton.app", "Home URL must be https://krouton.app")
+        h.check(KrutSecurity.isSafeRelativePath("Audio/Track01.wav"), "Relative child path must be allowed")
+        h.check(!KrutSecurity.isSafeRelativePath("../../etc/passwd"), "Path traversal '..' must be blocked")
+        let winPath = KrutSecurity.normalizeCrossFilesystemPath("Subfolder\\Track_01.flac")
+        h.check(winPath == "Subfolder/Track_01.flac", "Windows backslash path must normalize to POSIX forward slash")
 
-    let sampleKrut = Data("{\"schemaVersion\":\"1.0\",\"discVolumeTitle\":\"KROUTON_VAULT\"}".utf8)
-    let salt = Data("krouton-2026-krut-salt-32bytes!!".utf8)
-    let sealed = try KrutSecurity.sealKrutPayload(sampleKrut, passphrase: "correct-horse-battery", salt: salt)
-    h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "correct-horse-battery", salt: salt) == sampleKrut, "ChaCha20-Poly1305 decrypt")
-    h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "wrong-pass", salt: salt) == nil, "ChaCha20-Poly1305 wrong password reject")
+        let coreSpec = KrutCoreSpec(
+            formatID: "dvd-video",
+            volumeTitle: "KROUTON_DVD9",
+            sectorSizeBytes: 2048,
+            totalSectorsLBA: 4_173_824,
+            expectedPayloadBytes: 8_547_991_552,
+            payloadSHA256Hex: String(repeating: "a", count: 64),
+            dualLayerBreakSectorLBA: 2_086_912,
+            ephemeralAutoPurgeOnComplete: true
+        )
+        let coreData = try JSONEncoder().encode(coreSpec)
+        let coreDecoded = try JSONDecoder().decode(KrutCoreSpec.self, from: coreData)
+        h.check(coreDecoded == coreSpec && coreDecoded.ephemeralAutoPurgeOnComplete, "KrutCoreSpec wire round-trip & ephemeral auto-purge")
 
-    // Verify First-Class EmbeddedLabelSpec & Freehand Drawn Stroke -> Crisp Vector Circle Recognition
-    var embeddedLabel = EmbeddedLabelSpec(
-        primaryArcTitle: "DARK SIDE OF THE MOON",
-        bottomSubtitle: "50TH ANNIVERSARY RED BOOK MASTER",
-        performer: "Pink Floyd",
-        mcnCatalogBarcode: "5099902894521",
-        templateStyleRaw: "Concentric Workspace Rings",
-        trayPresetName: "Epson ET-8550 Full Hub (120mm / 18mm)",
-        outerDiameterMM: 120.0,
-        innerDiameterMM: 18.0,
-        offsetXMM: -0.4,
-        offsetYMM: 0.2,
-        stampedTracklistLines: ["01. Speak to Me", "02. Breathe (In the Air)", "03. Time"]
-    )
-    let roughCirclePts = (0..<24).map { i -> LabelPoint in
-        let ang = Double(i) * (2.0 * Double.pi / 24.0)
-        return LabelPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
-    }
-    let snappedCircle = LabelGeometry.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
-    h.check(snappedCircle.kind == .circle && snappedCircle.isClosed && snappedCircle.points.count == 36, "Freehand circular stroke must auto-snap to 36-vertex vector circle")
-    embeddedLabel.vectorShapeLayers = [snappedCircle]
-    embeddedLabel.backgroundStyle = .linearGradient
-    let lblData = try JSONEncoder().encode(embeddedLabel)
-    let lblDecoded = try JSONDecoder().decode(EmbeddedLabelSpec.self, from: lblData)
-    h.check(lblDecoded == embeddedLabel && lblDecoded.vectorShapeLayers.count == 1, "EmbeddedLabelSpec round-trip with editable vector shapes & gradient")
+        let sampleKrut = Data("{\"schemaVersion\":\"1.0\",\"discVolumeTitle\":\"KROUTON_VAULT\"}".utf8)
+        let salt = Data("krouton-2026-krut-salt-32bytes!!".utf8)
+        let sealed = try KrutSecurity.sealKrutPayload(sampleKrut, passphrase: "correct-horse-battery", salt: salt)
+        h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "correct-horse-battery", salt: salt) == sampleKrut, "ChaCha20-Poly1305 decrypt")
+        h.check(KrutSecurity.openKrutPayload(sealed, passphrase: "wrong-pass", salt: salt) == nil, "ChaCha20-Poly1305 wrong password reject")
 
-    // Verify Metal GPU Kaleidoscope Workspace, 360° Tiny Planet Globe & 8x Polar Mandala Symmetry
-    let sym8 = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: snappedCircle, symmetryCount: 8)
-    h.check(sym8.count == 8 && sym8[0].points.count == 36, "8x Polar Symmetry must generate 8 radially rotated vector shapes")
-
-    let kalImg = LabelGeometry.renderGPUKaleidoscopeCGImage(
-        style: .gpuKaleidoscope,
-        seedPattern: .neonLaserPrism,
-        primaryColor: RGBAColor(r: 0.12, g: 0.25, b: 0.85),
-        secondaryColor: RGBAColor(r: 0.95, g: 0.30, b: 0.65),
-        angleDegrees: 45.0,
-        facetCount: 10,
-        dimensionPixels: 256
-    )
-    h.check(kalImg != nil && kalImg!.width == 256 && kalImg!.height == 256, "Metal GPU Kaleidoscope shader must render valid 256x256 CGImage")
-
-    verifyPanoramaPlanet(&h)
-
-    // Verify Apple Pages Shape Palette (`capsule`, `arrow`, `diamond`) & Arrange Transform Engine
-    let arrowShape = LabelGeometry.makeParametricVectorShape(kind: .arrow)
-    let scaledRotatedArrow = LabelGeometry.transformVectorShape(arrowShape, scaleFactor: 1.25, rotateDegrees: 45.0, flipHorizontal: true)
-    h.check(scaledRotatedArrow.points.count == arrowShape.points.count && scaledRotatedArrow.points != arrowShape.points, "Pages Arrange transform must scale, rotate & flip vector shape")
-
-        // Streaming decode to CD audio (RedBookSampleStream, through StereoPCM.window)
-        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonPhaseAVerify", isDirectory: true)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        let toneURL = tempDir.appendingPathComponent("Test440Hz.wav")
-        try RedBookAudio.synthesizeTestToneWAV(at: toneURL, durationSeconds: 0.15)
-        let head = try StereoPCM.window(of: toneURL, seconds: 1.0, fromEnd: false)
-        let tail = try StereoPCM.window(of: toneURL, seconds: 0.05, fromEnd: true)
-        h.check(head.frameCount == 6_615 && head.left.contains { abs($0) > 0.3 },
-                "Core Audio streams the whole 0.15 s tone as 44.1 kHz stereo, not silence")
-        h.check(tail.frameCount == 2_205 && tail.right == Array(head.right.suffix(2_205)),
-                "A window from the end of a file reads the same samples as the head read")
-
-        // Phase B Verification: 32-Step Value-Type Undo/Redo Engine & Galette Sub-Store
-        var snapA = EmbeddedLabelSpec()
-        snapA.topArcRadiusMM = 44.0
-        var snapB = snapA
-        snapB.topArcRadiusMM = 51.5
-        h.check(snapA != snapB && snapB.topArcRadiusMM == 51.5, "Label Workspace state snapshots must distinguish geometry mutations for Undo/Redo")
-
-        // Verify AudioProject Layout & UserEdited Invariants
-        var proj = AudioProject()
-        let u1 = URL(fileURLWithPath: "/tmp/track01.wav")
-        let u2 = URL(fileURLWithPath: "/tmp/track02.wav")
-        let u3 = URL(fileURLWithPath: "/tmp/track03.wav")
-        let added = proj.append([u1, u2, u3])
-        h.check(added.count == 3 && proj.tracks.count == 3, "AudioProject.append must add 3 distinct tracks")
-        for trk in proj.tracks {
-            var g = TrackTransitionSpec()
-            g.overlapSeconds = 0
-            g.preGapSeconds = 2.0
-            proj.update(trk.id) { $0.frameCount = 450; $0.transitionToNext = g }
+        // Verify First-Class EmbeddedLabelSpec & Freehand Drawn Stroke -> Crisp Vector Circle Recognition
+        var embeddedLabel = EmbeddedLabelSpec(
+            primaryArcTitle: "DARK SIDE OF THE MOON",
+            bottomSubtitle: "50TH ANNIVERSARY RED BOOK MASTER",
+            performer: "Pink Floyd",
+            mcnCatalogBarcode: "5099902894521",
+            templateStyleRaw: "Concentric Workspace Rings",
+            trayPresetName: "Epson ET-8550 Full Hub (120mm / 18mm)",
+            outerDiameterMM: 120.0,
+            innerDiameterMM: 18.0,
+            offsetXMM: -0.4,
+            offsetYMM: 0.2,
+            stampedTracklistLines: ["01. Speak to Me", "02. Breathe (In the Air)", "03. Time"]
+        )
+        let roughCirclePts = (0..<24).map { i -> LabelPoint in
+            let ang = Double(i) * (2.0 * Double.pi / 24.0)
+            return LabelPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
         }
-        let (layNoX, issuesNoX) = proj.layout()
-        h.check(issuesNoX.isEmpty && layNoX?.count == 3, "Analysed 3-track project must produce a clean layout")
-        if let lay = layNoX {
-            for idx in 0..<lay.count {
-                if idx > 0 { h.check(lay[idx].audioStart >= lay[idx - 1].audioStart, "audioStart must be non-decreasing") }
-                if let i00 = lay[idx].index00 { h.check(i00 <= lay[idx].index01, "index00 <= index01 where index00 exists") }
+        let snappedCircle = LabelGeometry.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
+        h.check(snappedCircle.kind == .circle && snappedCircle.isClosed && snappedCircle.points.count == 36, "Freehand circular stroke must auto-snap to 36-vertex vector circle")
+        embeddedLabel.vectorShapeLayers = [snappedCircle]
+        embeddedLabel.backgroundStyle = .linearGradient
+        let lblData = try JSONEncoder().encode(embeddedLabel)
+        let lblDecoded = try JSONDecoder().decode(EmbeddedLabelSpec.self, from: lblData)
+        h.check(lblDecoded == embeddedLabel && lblDecoded.vectorShapeLayers.count == 1, "EmbeddedLabelSpec round-trip with editable vector shapes & gradient")
+
+        // Verify Metal GPU Kaleidoscope Workspace, 360° Tiny Planet Globe & 8x Polar Mandala Symmetry
+        let sym8 = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: snappedCircle, symmetryCount: 8)
+        h.check(sym8.count == 8 && sym8[0].points.count == 36, "8x Polar Symmetry must generate 8 radially rotated vector shapes")
+
+        let kalImg = LabelGeometry.renderGPUKaleidoscopeCGImage(
+            style: .gpuKaleidoscope,
+            seedPattern: .neonLaserPrism,
+            primaryColor: RGBAColor(r: 0.12, g: 0.25, b: 0.85),
+            secondaryColor: RGBAColor(r: 0.95, g: 0.30, b: 0.65),
+            angleDegrees: 45.0,
+            facetCount: 10,
+            dimensionPixels: 256
+        )
+        h.check(kalImg != nil && kalImg!.width == 256 && kalImg!.height == 256, "Metal GPU Kaleidoscope shader must render valid 256x256 CGImage")
+
+        verifyPanoramaPlanet(&h)
+
+        // Verify Apple Pages Shape Palette (`capsule`, `arrow`, `diamond`) & Arrange Transform Engine
+        let arrowShape = LabelGeometry.makeParametricVectorShape(kind: .arrow)
+        let scaledRotatedArrow = LabelGeometry.transformVectorShape(arrowShape, scaleFactor: 1.25, rotateDegrees: 45.0, flipHorizontal: true)
+        h.check(scaledRotatedArrow.points.count == arrowShape.points.count && scaledRotatedArrow.points != arrowShape.points, "Pages Arrange transform must scale, rotate & flip vector shape")
+
+            // Streaming decode to CD audio (RedBookSampleStream, through StereoPCM.window)
+            let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonPhaseAVerify", isDirectory: true)
+            try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            let toneURL = tempDir.appendingPathComponent("Test440Hz.wav")
+            try RedBookAudio.synthesizeTestToneWAV(at: toneURL, durationSeconds: 0.15)
+            let head = try StereoPCM.window(of: toneURL, seconds: 1.0, fromEnd: false)
+            let tail = try StereoPCM.window(of: toneURL, seconds: 0.05, fromEnd: true)
+            h.check(head.frameCount == 6_615 && head.left.contains { abs($0) > 0.3 },
+                    "Core Audio streams the whole 0.15 s tone as 44.1 kHz stereo, not silence")
+            h.check(tail.frameCount == 2_205 && tail.right == Array(head.right.suffix(2_205)),
+                    "A window from the end of a file reads the same samples as the head read")
+
+            // Phase B Verification: 32-Step Value-Type Undo/Redo Engine & Galette Sub-Store
+            var snapA = EmbeddedLabelSpec()
+            snapA.topArcRadiusMM = 44.0
+            var snapB = snapA
+            snapB.topArcRadiusMM = 51.5
+            h.check(snapA != snapB && snapB.topArcRadiusMM == 51.5, "Label Workspace state snapshots must distinguish geometry mutations for Undo/Redo")
+
+            // Verify AudioProject Layout & UserEdited Invariants
+            var proj = AudioProject()
+            let u1 = URL(fileURLWithPath: "/tmp/track01.wav")
+            let u2 = URL(fileURLWithPath: "/tmp/track02.wav")
+            let u3 = URL(fileURLWithPath: "/tmp/track03.wav")
+            let added = proj.append([u1, u2, u3])
+            h.check(added.count == 3 && proj.tracks.count == 3, "AudioProject.append must add 3 distinct tracks")
+            for trk in proj.tracks {
+                var g = TrackTransitionSpec()
+                g.overlapSeconds = 0
+                g.preGapSeconds = 2.0
+                proj.update(trk.id) { $0.frameCount = 450; $0.transitionToNext = g }
             }
-            h.check(proj.totalFrames == (450 * 3 + 150 * 2), "With no crossfades, totalFrames must equal sum(frameCount) + sum(gaps)")
-        }
-        let id1 = proj.tracks[0].id, id2 = proj.tracks[1].id
-        proj.update(id1) { $0.title = "Custom Typed Title"; $0.userEdited.insert(.title) }
-        proj.update(id1) { $0.applyScanned(title: "Scanned Tag Title", performer: "Scanned Artist", isrc: "USABC2600001") }
-        h.check(proj.track(id1)?.title == "Custom Typed Title", "applyScanned must never overwrite a field listed in userEdited")
-        h.check(proj.track(id1)?.performer == "Scanned Artist" && proj.track(id1)?.isrc == "USABC2600001", "applyScanned must populate unedited fields and valid ISRC")
-        let snapTrack2 = proj.track(id2)
-        proj.move(id1, by: 1)
-        h.check(proj.track(id2) == snapTrack2, "move must never mutate any other track's fields")
+            let (layNoX, issuesNoX) = proj.layout()
+            h.check(issuesNoX.isEmpty && layNoX?.count == 3, "Analysed 3-track project must produce a clean layout")
+            if let lay = layNoX {
+                for idx in 0..<lay.count {
+                    if idx > 0 { h.check(lay[idx].audioStart >= lay[idx - 1].audioStart, "audioStart must be non-decreasing") }
+                    if let i00 = lay[idx].index00 { h.check(i00 <= lay[idx].index01, "index00 <= index01 where index00 exists") }
+                }
+                h.check(proj.totalFrames == (450 * 3 + 150 * 2), "With no crossfades, totalFrames must equal sum(frameCount) + sum(gaps)")
+            }
+            let id1 = proj.tracks[0].id, id2 = proj.tracks[1].id
+            proj.update(id1) { $0.title = "Custom Typed Title"; $0.userEdited.insert(.title) }
+            proj.update(id1) { $0.applyScanned(title: "Scanned Tag Title", performer: "Scanned Artist", isrc: "USABC2600001") }
+            h.check(proj.track(id1)?.title == "Custom Typed Title", "applyScanned must never overwrite a field listed in userEdited")
+            h.check(proj.track(id1)?.performer == "Scanned Artist" && proj.track(id1)?.isrc == "USABC2600001", "applyScanned must populate unedited fields and valid ISRC")
+            let snapTrack2 = proj.track(id2)
+            proj.move(id1, by: 1)
+            h.check(proj.track(id2) == snapTrack2, "move must never mutate any other track's fields")
     }
 
-    private static func verifyMasteringDomainPartB(_ h: inout VerifyHarness) throws {
+    // MARK: - Audio Project Layout and Editing
+
+    private static func verifyAudioProjectLayoutAndEditing(_ h: inout VerifyHarness) throws {
         // Verify SpliceOverlapMath Invariants
         var xSpec = TrackTransitionSpec()
         xSpec.overlapSeconds = 2.0
@@ -295,7 +291,6 @@ extension VerifyHarness {
         h.check(assignedCount == 2 && batchProj.track(idC)?.isrc == "USKRO2600010" && batchProj.track(idB)?.isrc == "USKRO2600011",
                 "assignSequentialISRCs must assign incrementing ISO 3901 ISRCs in disc order to selected tracks")
 
-
         // Verify On-Demand Mid-Curve Handles (Hidden by default -> Click to Spawn -> Drag -> Double-Click to Remove)
         var midSpec = TrackTransitionSpec(overlapSeconds: 6.0, preGapSeconds: 0.0)
         h.check(midSpec.fadeOutMidTrim == nil && midSpec.fadeInMidTrim == nil,
@@ -330,7 +325,6 @@ extension VerifyHarness {
         } else {
             h.check(false, "Expected SpliceDragSession to latch .fadeOutMidHandle")
         }
-
 
         h.check(subCueText.contains("  TRACK 02 AUDIO\n    TITLE \"Finale\"\n    PERFORMER \"KROUTON ENSEMBLE\"\n    INDEX 01 00:12:00\n    INDEX 02"),
                 "Right-of-INDEX-01 subIndexRatio (0.75) must cross into TRACK 02 as TRACK 02 INDEX 02")

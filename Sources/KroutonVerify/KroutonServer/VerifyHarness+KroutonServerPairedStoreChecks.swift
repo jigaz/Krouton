@@ -3,12 +3,12 @@ import NetworkSpool
 import Security
 import os
 
-// MARK: - VerifyHarness — Suite 27 (continued): Paired Servers in the Keychain
+// MARK: - VerifyHarness — Suite 27 (Krouton Server Client): Paired Servers in the Keychain
 
 extension VerifyHarness {
     /// `SpoolPairedServerStore` with an in-memory vault standing in for the keychain item, which
     /// can be "locked": a list loaded while it couldn't be read never replaces the stored one.
-    static func verifyPairedServerStore(_ h: inout VerifyHarness) {
+    static func verifyKroutonServerPairedStore(_ h: inout VerifyHarness) {
         let state = OSAllocatedUnfairLock<(item: Data?, locked: Bool)>(
             initialState: (pairedServerJSON(nodeID: "cms3qugcq4mrn2xcapyo7q6ita", name: "Basement Burner"), false))
         let vault = SpoolPairedServerStore.Vault(

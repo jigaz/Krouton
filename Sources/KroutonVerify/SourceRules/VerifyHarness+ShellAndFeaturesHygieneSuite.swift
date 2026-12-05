@@ -1,97 +1,15 @@
-import AudioKit
-import BurnKit
-import CoreImage
-import CryptoKit
-import DriveKit
 import Foundation
-import ImageKit
-import LabelKit
-import NetworkSpool
 import OpticalCore
-import Persistence
-import RescueKit
-import VideoKit
 
-// MARK: - VerifyHarness — Architecture, Hygiene & Catalog Suites
+// MARK: - VerifyHarness — Suite 2: Shell and Features Hygiene
 
 extension VerifyHarness {
-    mutating func runVerifyArchitectureAndShellSuites() {
+    mutating func runVerifyShellAndFeaturesHygieneSuite() {
         let fm = FileManager.default
-        let rootURL = VerifyHarness.repositoryRoot
-        let sourcesURL = rootURL.appendingPathComponent("Sources")
+        let rootURL = Self.repositoryRoot
+        let sourcesURL = Self.sourcesURL
+        let allSwiftFiles = Self.allSwiftSourceFiles()
 
-        var allSwiftFiles: [URL] = []
-        if let enumerator = fm.enumerator(at: sourcesURL, includingPropertiesForKeys: nil) {
-            for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
-                allSwiftFiles.append(fileURL)
-            }
-        }
-        allSwiftFiles.sort { $0.path < $1.path }
-        self.lint(allSwiftFiles.count > 50, "Source tree not found under \(sourcesURL.path)")
-
-        // -------------------------------------------------------------------------
-        // SUITE 1: 11-Target Clean Modular Architecture, DriveKit Hardware Isolation & Zero Banned Symbols
-        // -------------------------------------------------------------------------
-        self.runSuite("1. 11-Target Clean Modular Architecture, DriveKit Hardware Isolation & Zero Banned Symbols") { h in
-            h.check(KroutonDomainIdentity.domainName == "krouton.app", "Canonical domain must be krouton.app")
-            h.check(KroutonDomainIdentity.reverseDNSPrefix == "app.krouton", "Reverse-DNS prefix must be app.krouton")
-            h.check(KroutonDomainIdentity.Module.allCases.count == 11, "KroutonDomainIdentity.Module must enumerate all 11 targets")
-            h.check(KroutonDomainIdentity.Module.driveKit.subsystem == "app.krouton.drivekit", "DriveKit subsystem must be app.krouton.drivekit")
-
-            let packageSwiftURL = rootURL.appendingPathComponent("Package.swift")
-            let packageSwiftText = (try? String(contentsOf: packageSwiftURL, encoding: .utf8)) ?? ""
-            h.lint(packageSwiftText.contains(".swiftLanguageMode(.v6)") && packageSwiftText.contains("-warnings-as-errors"), "Package.swift must enforce .swiftLanguageMode(.v6) and -warnings-as-errors")
-            let targetDeclCount = packageSwiftText.components(separatedBy: "Target(").count - 1 + (packageSwiftText.components(separatedBy: ".target(").count - 1)
-            let settingsUsageCount = packageSwiftText.components(separatedBy: "swiftSettings: strictSwiftSettings").count - 1
-            h.lint(targetDeclCount == 24 && settingsUsageCount == 24, "All 24 targets in Package.swift must adopt strictSwiftSettings")
-
-            let culinaryTypeRegex = try! NSRegularExpression(
-                pattern: #"\b(?:struct|enum|class|actor|protocol|typealias)\s+[A-Za-z0-9_]*(?:Toaster|Toast|Loaf|AudioCube|Cube|Recipe|Bakery|Pantry|Crustini|Krustini|Crust|Slice|Dough|Oven|Marmalade|Tartine|Galette|Krumb|Crumb|Baguette|Brioche)[A-Za-z0-9_]*"#,
-                options: [.caseInsensitive]
-            )
-            var culinaryTypeViolations: [String] = []
-            for fileURL in allSwiftFiles where !fileURL.path.contains("/KroutonVerify/") {
-                let content = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
-                for line in content.components(separatedBy: .newlines) {
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    if trimmed.hasPrefix("//") { continue }
-                    let range = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
-                    if culinaryTypeRegex.firstMatch(in: trimmed, options: [], range: range) != nil {
-                        culinaryTypeViolations.append("\(fileURL.lastPathComponent): \(trimmed)")
-                    }
-                }
-            }
-            h.lint(culinaryTypeViolations.isEmpty, "Zero culinary type declarations allowed across Sources/: \(culinaryTypeViolations.joined(separator: ", "))")
-
-            for mod in KroutonDomainIdentity.Module.allCases {
-                let modDir = sourcesURL.appendingPathComponent(mod.rawValue)
-                h.lint(fm.fileExists(atPath: modDir.path), "Expected functional module target directory: Sources/\(mod.rawValue)")
-            }
-
-            let bannedTokens = ["NS" + "Alert", "NS" + "Panel", "NS" + "Window", "NS" + "ViewRepresentable", "WK" + "WebView", "/Users/" + "used", "/usr/bin/" + "pbcopy", "/usr/bin/" + "open", "LSOpen" + "CFURLRef", "@unchecked" + " Sendable", "nonisolated" + "(unsafe)"]
-            for fileURL in allSwiftFiles where !fileURL.path.contains("/KroutonVerify/") {
-                let src = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
-                let relPath = fileURL.path.replacingOccurrences(of: rootURL.path + "/", with: "")
-                for token in bannedTokens {
-                    h.lint(!src.contains(token), "\(relPath) must not reference banned AppKit/WebKit symbol \(token)")
-                }
-                if !relPath.hasPrefix("Sources/DriveKit/") {
-                    let importsDiscRecording = src.range(of: #"^(?:@preconcurrency\s+)?import\s+DiscRecording\b"#, options: .regularExpression) != nil
-                    let importsIOKit = src.range(of: #"^import\s+IOKit\b"#, options: .regularExpression) != nil
-                    h.lint(!importsDiscRecording, "\(relPath) must not import DiscRecording outside Sources/DriveKit/")
-                    h.lint(!importsIOKit, "\(relPath) must not import IOKit outside Sources/DriveKit/")
-                }
-            }
-        }
-
-        self.runSuite2ModularHygiene(allSwiftFiles: allSwiftFiles, rootURL: rootURL, sourcesURL: sourcesURL, fm: fm)
-        self.runSuite3CatalogRouting()
-    }
-
-    private mutating func runSuite2ModularHygiene(allSwiftFiles: [URL], rootURL: URL, sourcesURL: URL, fm: FileManager) {
-        // -------------------------------------------------------------------------
-        // SUITE 2: Dynamic Cluster Discovery, 400/500-LOC Ceilings, +Role Pairing & Member-Order Hygiene
-        // -------------------------------------------------------------------------
         self.runSuite("2. Shell/ & Features/ Modularization, 400/500-LOC File Ceilings, +Role Extension Naming & 200-LOC Function Gate") { h in
             let shellURL = sourcesURL.appendingPathComponent("KroutonApp/Shell")
             let featuresURL = sourcesURL.appendingPathComponent("KroutonApp/Features")
@@ -242,88 +160,47 @@ extension VerifyHarness {
                 }
             }
 
-            for fileURL in allSwiftFiles {
-                let relPath = fileURL.path.replacingOccurrences(of: VerifyHarness.repositoryRoot.path + "/", with: "")
-                let src = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
-                let lines = src.components(separatedBy: .newlines)
-
-                // 9. Typed Preferences Gate (zero raw UserDefaults.standard or krouton.pref.* outside AppearancePreferences)
-                if relPath.hasPrefix("Sources/KroutonApp/")
-                    && relPath != "Sources/KroutonApp/Shell/StateAndModels/Preferences/AppearancePreferences.swift"
-                    && relPath != "Sources/KroutonApp/Shell/Services/Sound/NotificationPoster.swift"
-                    && relPath != "Sources/KroutonApp/Shell/Services/System/OSDesktopBridge.swift" {
-                    let hasRawDefaults = lines.contains { $0.contains("UserDefaults.standard") || $0.contains("krouton.pref.") }
-                    h.lint(!hasRawDefaults, "\(relPath) must route preferences through typed Defaults")
-                }
-
-                // 11. Modern @Observable Gate (zero legacy ObservableObject / @Published / @ObservedObject / @StateObject regressions)
-                if relPath.hasPrefix("Sources/") && !relPath.hasPrefix("Sources/KroutonVerify/") {
-                    let hasLegacyObs = lines.contains { line in
-                        let trimmed = line.trimmingCharacters(in: .whitespaces)
-                        guard !trimmed.hasPrefix("//") else { return false }
-                        return trimmed.contains("ObservableObject")
-                            || trimmed.contains("@Published")
-                            || trimmed.contains("@ObservedObject")
-                            || trimmed.contains("@StateObject")
-                    }
-                    h.lint(!hasLegacyObs, "\(relPath) must use Swift @Observable instead of legacy ObservableObject/@Published/@ObservedObject")
-                }
-
-                // 10. Boundary check: UI target must delegate ISO-9660 synthesis to ImageKit
-                if relPath == "Sources/KroutonApp/Shell/StateAndModels/Depot/StateStore+InternetArchive.swift" {
-                    h.lint(!src.contains("Primary Volume Descriptor"), "StateStore+InternetArchive must delegate raw ISO synthesis to ImageKit")
-                }
-            }
+            Self.verifyPreferenceObservationAndBoundaryRules(&h, allSwiftFiles: allSwiftFiles)
 
             Self.verifyDynamicMenuAndShortcutContracts(&h, allSwiftFiles: allSwiftFiles, clusterSourceByPrefix: clusterSourceByPrefix)
         }
     }
 
-    private mutating func runSuite3CatalogRouting() {
-    self.runSuite("3. Functional Kit Modules & Type-Safe Optical Workflow Catalog Routing") { h in
-    h.check(RedBookAudio.version == "0.1.0-alpha.1", "AudioKit version")
-    h.check(VideoDiscPlanner.version == "0.1.0-alpha.1", "VideoKit version")
-    h.check(HybridImagePlanner.version == "0.1.0-alpha.1", "ImageKit Hybrid Planner version")
-    h.check(DiscImageClassifier.version == "0.1.0-alpha.1", "ImageKit Depot version")
-    h.check(LabelGeometry.version == "0.1.0-alpha.1", "LabelKit version")
-    let autoTrack = TrackAutoIdentifier.identifyTrack(url: URL(fileURLWithPath: "/tmp/01 - Solar Echoes.wav"), trackNumber: 1, fallbackPerformer: "Krouton Studio")
-    h.check(!autoTrack.title.isEmpty && !autoTrack.performer.isEmpty, "TrackAutoIdentifier must parse track metadata conservatively")
-    let pyramid = PeakPyramid(mono: [Float](repeating: 0.42, count: 1176))
-    h.check(!pyramid.levels.isEmpty && pyramid.levels[0].maxima.count == 2, "PeakPyramid must compute 588-sample Red Book frame peaks")
-    h.check(SpoolHostCheck.isAllowedLANEndpoint("http://192.168.1.50:7420") && !SpoolHostCheck.isAllowedLANEndpoint("https://example.com:7420"), "SpoolHostCheck must enforce RFC-1918 / mDNS LAN boundary")
+    /// Rules 9 to 11 of Suite 2: preferences go through typed `Defaults`, no legacy `ObservableObject`,
+    /// and the app hands ISO synthesis to ImageKit.
+    private static func verifyPreferenceObservationAndBoundaryRules(_ h: inout VerifyHarness, allSwiftFiles: [URL]) {
+        for fileURL in allSwiftFiles {
+            let relPath = fileURL.path.replacingOccurrences(of: VerifyHarness.repositoryRoot.path + "/", with: "")
+            let src = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
+            let lines = src.components(separatedBy: .newlines)
 
-    let formats = OpticalWorkflowCatalog.defaultFormats
-    h.check(formats.count == 29, "Expected 29 canonical optical recipes, found \(formats.count)")
+            // 9. Typed Preferences Gate (zero raw UserDefaults.standard or krouton.pref.* outside AppearancePreferences)
+            if relPath.hasPrefix("Sources/KroutonApp/")
+                && relPath != "Sources/KroutonApp/Shell/StateAndModels/Preferences/AppearancePreferences.swift"
+                && relPath != "Sources/KroutonApp/Shell/Services/Sound/NotificationPoster.swift"
+                && relPath != "Sources/KroutonApp/Shell/Services/System/OSDesktopBridge.swift" {
+                let hasRawDefaults = lines.contains { $0.contains("UserDefaults.standard") || $0.contains("krouton.pref.") }
+                h.lint(!hasRawDefaults, "\(relPath) must route preferences through typed Defaults")
+            }
 
-    for spec in formats {
-        h.check(spec.formatID != nil, "Recipe '\(spec.id)' must map to a valid FormatID enum case")
-        h.check(!spec.exactShortDisplayName.isEmpty, "Recipe '\(spec.id)' must have a non-empty exactShortDisplayName")
+            // 11. Modern @Observable Gate (zero legacy ObservableObject / @Published / @ObservedObject / @StateObject regressions)
+            if relPath.hasPrefix("Sources/") && !relPath.hasPrefix("Sources/KroutonVerify/") {
+                let hasLegacyObs = lines.contains { line in
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    guard !trimmed.hasPrefix("//") else { return false }
+                    return trimmed.contains("ObservableObject")
+                        || trimmed.contains("@Published")
+                        || trimmed.contains("@ObservedObject")
+                        || trimmed.contains("@StateObject")
+                }
+                h.lint(!hasLegacyObs, "\(relPath) must use Swift @Observable instead of legacy ObservableObject/@Published/@ObservedObject")
+            }
 
-        if spec.filterGroup == .console {
-            h.check(spec.workspaceKind == .retroConsole, "Console format '\(spec.id)' must route to .retroConsole workspace")
-            h.check(!spec.allowedFileExtensions.isEmpty, "Console format '\(spec.id)' must restrict allowedFileExtensions")
-            h.check(!spec.allowsDirectorySelection, "Console format '\(spec.id)' must disallow directory selection")
+            // 10. Boundary check: UI target must delegate ISO-9660 synthesis to ImageKit
+            if relPath == "Sources/KroutonApp/Shell/StateAndModels/Depot/StateStore+InternetArchive.swift" {
+                h.lint(!src.contains("Primary Volume Descriptor"), "StateStore+InternetArchive must delegate raw ISO synthesis to ImageKit")
+            }
         }
-        if spec.filterGroup == .video {
-            h.check(spec.workspaceKind == .videoAuthoring, "Video format '\(spec.id)' must route to .videoAuthoring workspace")
-            h.check(!spec.allowedFileExtensions.contains("iso"), "Video authoring format '\(spec.id)' must never allow .iso images")
-        }
-    }
-
-    // Verify per-console specialized extensions
-    let wii = formats.first { $0.id == FormatID.consoleWii.rawValue }!
-    h.check(wii.allowedFileExtensions.contains("rvz") && wii.allowedFileExtensions.contains("wbfs"), "Wii must allow .rvz and .wbfs")
-    h.check(!wii.allowedFileExtensions.contains("ccd"), "Wii must not allow PS1 .ccd")
-
-    let ps1 = formats.first { $0.id == FormatID.consolePS1.rawValue }!
-    h.check(ps1.allowedFileExtensions.contains("cue") && ps1.allowedFileExtensions.contains("ccd"), "PS1 must allow .cue and .ccd")
-    h.check(!ps1.allowedFileExtensions.contains("wbfs"), "PS1 must not allow Wii .wbfs")
-
-    // Verify Copy Task IDs
-    h.check(CopyTaskID.allCases.count == 4, "Expected 4 canonical CopyTaskID cases")
-    h.check(FormatID.cdDA.usesRawCueBinImage && FormatID.consolePS1.usesRawCueBinImage && !FormatID.dvdVideo.usesRawCueBinImage, "FormatID.usesRawCueBinImage must classify raw .cue/.bin formats")
-    h.check(FormatID.dataAppleAPFS.usesAppleDiskImage && FormatID.macos9HFS.usesAppleDiskImage && !FormatID.dataHybrid.usesAppleDiskImage, "FormatID.usesAppleDiskImage must classify Apple .dmg formats")
-    }
     }
 
     private static func verifyDynamicMenuAndShortcutContracts(

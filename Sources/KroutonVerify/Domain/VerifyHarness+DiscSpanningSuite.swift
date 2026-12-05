@@ -1,188 +1,20 @@
 import AudioKit
 import BurnKit
-import CoreImage
-import CryptoKit
-import DriveKit
 import Foundation
 import ImageKit
-import LabelKit
-import NetworkSpool
 import OpticalCore
-import Persistence
-import RescueKit
-import VideoKit
 
-// MARK: - VerifyHarness — SpliceLabelPersistenceAndSpanningSuites
+// MARK: - VerifyHarness — Suite 22: Disc Spanning, Repacker and Burn Set
 
 extension VerifyHarness {
-    mutating func runVerifyLabelAndPersistenceSuites() {
-        runVerifyLabelAndSessionSuitesPart()
-        runVerifyMultiDiscSpanningSuitePart()
-    }
-
-    private mutating func runVerifyLabelAndSessionSuitesPart() {
-    self.runSuite("19. AudioKit Splice Overlap Math, Equal-Power Crossfade & CD-Text CRC-16") { h in
-        let gainMid = RedBookAudio.equalPowerCrossfadeGains(progress: 0.5)
-        let powerSum = gainMid.fadeOut * gainMid.fadeOut + gainMid.fadeIn * gainMid.fadeIn
-        h.check(abs(powerSum - 1.0) < 1e-6, "Equal-power crossfade midpoint must preserve unity acoustic power (sin^2 + cos^2 == 1.0)")
-
-        let crc = RedBookAudio.computeCDTextInvertedCRC16([0x80, 0x00, 0x01, 0x00, 0x4B, 0x52, 0x4F, 0x55, 0x54, 0x4F, 0x4E, 0x00, 0x00, 0x00, 0x00, 0x00])
-        h.check(crc != 0, "18-byte Sony/Philips Red Book CD-Text pack CRC-16-CCITT must compute non-zero checksum")
-    }
-
-    self.runSuite("20. LabelKit Polar 300-DPI Geometry, Photo Adjustments & 1:1 Vector PDF Print Sheet") { h in
-        let dim120 = DiscHubGeometry.fullFace120mmHub22mm.canvasPixelDimension(dpi: 300.0)
-        h.check(dim120 == 1417, "120mm disc at 300 DPI must equal 1417 pixels")
-        let glyphs = LabelGeometry.computePolarArcGlyphLayout(
-            text: "KROUTON ARCHIVAL EDITION",
-            centerX: 180.0,
-            centerY: 180.0,
-            radiusPoints: 136.0
-        )
-        h.check(glyphs.count == "KROUTON ARCHIVAL EDITION".count,
-                "LabelGeometry.layoutPolarArcText must position one polar glyph per character")
-    }
-
-    self.runSuite("21. Persistence SessionStore, RunLock Crash Recovery, L10n Catalog & @dynamicMemberLookup") { h in
-        Self.verifyPersistenceL10nAndDynamicMemberSuite(&h)
-    }
-
-    }
-
-
-    private static func verifyPersistenceL10nAndDynamicMemberSuite(_ h: inout VerifyHarness) {
-        let tmpDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("KroutonPersistVerify_\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: tmpDir) }
-        if let res1 = try? RunLock.acquire(in: tmpDir) {
-            h.check(res1.verdict == .clean, "First RunLock acquisition on clean directory must return .clean verdict")
-            res1.lock?.markRunning()
-            res1.lock?.markStable()
-            res1.lock?.markCleanExit()
-        } else {
-            h.check(false, "RunLock.acquire must succeed in temporary directory")
-        }
-        if let res2 = try? RunLock.acquire(in: tmpDir) {
-            h.check(res2.verdict == .clean, "Acquiring RunLock after markCleanExit() must return .clean verdict")
-            res2.lock?.markCleanExit()
-        }
-
-        // FileReference bookmark resolution (.found when present, .missing when deleted)
-        let bookmarkFile = tmpDir.appendingPathComponent("staged_track.wav")
-        try? Data("RIFF_WAVE".utf8).write(to: bookmarkFile)
-        let fileRef = FileReference(url: bookmarkFile)
-        if case .found(let resolvedURL) = fileRef.resolve() {
-            h.check(resolvedURL.resolvingSymlinksInPath() == bookmarkFile.resolvingSymlinksInPath(), "FileReference must resolve .found for existing file")
-        } else {
-            h.check(false, "FileReference must resolve .found for existing file")
-        }
-        try? FileManager.default.removeItem(at: bookmarkFile)
-        h.check(fileRef.resolve() == .missing(lastKnownPath: bookmarkFile.path), "FileReference must return .missing when file is removed")
-
-        // RestoreDecision matrix
-        h.check(restoreDecision(verdict: .clean, hasSnapshot: true, rememberSession: true) == .restoreSilently, "Clean launch with snapshot must restoreSilently")
-        h.check(restoreDecision(verdict: .anotherInstanceRunning, hasSnapshot: true, rememberSession: true) == .startFresh, "Secondary instance must startFresh")
-
-        // Localizable.xcstrings: a String Catalog with English as the source and the first
-        // translations in place (Scripts/extract-strings.py --check keeps it complete).
-        struct StringCatalog: Decodable {
-            struct Entry: Decodable { let localizations: [String: [String: [String: String]]]? }
-            let sourceLanguage: String
-            let strings: [String: Entry]
-        }
-        let catalogURL = VerifyHarness.repositoryRoot
-            .appendingPathComponent("Sources/KroutonApp/Resources/Localizable.xcstrings")
-        let catalog = (try? Data(contentsOf: catalogURL)).flatMap { try? JSONDecoder().decode(StringCatalog.self, from: $0) }
-        h.check(catalog?.sourceLanguage == "en" && (catalog?.strings.count ?? 0) >= 600,
-                "Localizable.xcstrings must be a String Catalog in English holding the interface strings")
-        let crossfade = catalog?.strings["2.5s X-Fade"]?.localizations
-        h.check(crossfade?["zh-Hans"]?["stringUnit"]?["value"]?.isEmpty == false && crossfade?["pt-BR"] != nil,
-                "The catalog must keep the existing translations (zh-Hans, pt-BR and the rest)")
-
-        // @dynamicMemberLookup persistence side-effect & isHydratingPreferences suppression verification
-        @dynamicMemberLookup
-        final class SubStoreRoutingHarness {
-            struct Appearance {
-                var enableSecondaryAccentUITints = true
-                var tintWindowWithWallpaper = true
-                var appLanguage = "en"
-                var rememberLastTaskOnLaunch = true
-            }
-            struct Label { var selectedLabelTemplate = "minimal" }
-            var appearance = Appearance()
-            var label = Label()
-            var isHydratingPreferences = false
-            var activeISOCode = "en"
-            var persistedKeys: [String: String] = [:]
-
-            subscript<T>(dynamicMember keyPath: WritableKeyPath<Appearance, T>) -> T {
-                get { appearance[keyPath: keyPath] }
-                set {
-                    let old = appearance
-                    appearance[keyPath: keyPath] = newValue
-                    if appearance.enableSecondaryAccentUITints != old.enableSecondaryAccentUITints {
-                        appearance.tintWindowWithWallpaper = appearance.enableSecondaryAccentUITints
-                        if !isHydratingPreferences { persistedKeys["krouton.pref.harmonyEnabled"] = "\(appearance.enableSecondaryAccentUITints)" }
-                    }
-                    if appearance.appLanguage != old.appLanguage {
-                        activeISOCode = appearance.appLanguage
-                        if !isHydratingPreferences { persistedKeys["krouton.pref.appLanguage"] = appearance.appLanguage }
-                    }
-                    if !isHydratingPreferences, appearance.rememberLastTaskOnLaunch != old.rememberLastTaskOnLaunch {
-                        persistedKeys["krouton.pref.rememberLastTask"] = "\(appearance.rememberLastTaskOnLaunch)"
-                    }
-                }
-            }
-            subscript<T>(dynamicMember keyPath: WritableKeyPath<Label, T>) -> T {
-                get { label[keyPath: keyPath] }
-                set {
-                    let oldTpl = label.selectedLabelTemplate
-                    label[keyPath: keyPath] = newValue
-                    if label.selectedLabelTemplate != oldTpl && !isHydratingPreferences {
-                        persistedKeys["krouton.pref.labelTemplate"] = label.selectedLabelTemplate
-                    }
-                }
-            }
-        }
-
-        let router = SubStoreRoutingHarness()
-        router.isHydratingPreferences = true
-        router.enableSecondaryAccentUITints = false
-        router.selectedLabelTemplate = "archival"
-        h.check(!router.tintWindowWithWallpaper && router.persistedKeys.isEmpty, "Hydrating mutations via @dynamicMemberLookup must sync derived fields without writing to UserDefaults")
-
-        router.isHydratingPreferences = false
-        router.enableSecondaryAccentUITints = true
-        router.appLanguage = "ja"
-        router.rememberLastTaskOnLaunch = false
-        router.selectedLabelTemplate = "vinyl"
-        h.check(router.tintWindowWithWallpaper && router.activeISOCode == "ja", "@dynamicMemberLookup mutation must update tintWindowWithWallpaper and activeISOCode")
-        h.check(router.persistedKeys["krouton.pref.harmonyEnabled"] == "true"
-                && router.persistedKeys["krouton.pref.appLanguage"] == "ja"
-                && router.persistedKeys["krouton.pref.rememberLastTask"] == "false"
-                && router.persistedKeys["krouton.pref.labelTemplate"] == "vinyl",
-                "@dynamicMemberLookup mutations must persist harmonyEnabled, appLanguage, rememberLastTask, and labelTemplate")
-
-        let forwardingURL = VerifyHarness.repositoryRoot
-            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/StateStore+SubStoreForwarding.swift")
-        let forwardingSrc = (try? String(contentsOf: forwardingURL, encoding: .utf8)) ?? ""
-        h.lint(forwardingSrc.contains("WritableKeyPath<AppearancePreferences, T>")
-               && forwardingSrc.contains("WritableKeyPath<LabelDocument, T>")
-               && forwardingSrc.contains("WritableKeyPath<DepotCatalog, T>")
-               && forwardingSrc.contains("WritableKeyPath<RipSettings, T>"),
-               "StateStore+SubStoreForwarding.swift must route all 4 sub-stores via @dynamicMemberLookup key-path subscripts")
-
-        Self.checkSavedDestinationKinds(&h)
-    }
-
-    private mutating func runVerifyMultiDiscSpanningSuitePart() {
-    self.runSuite("22. Multi-Disc Spanning (DiscPlanner, AudioDiscPlan, DiscRepacker, SpanManifest & BurnSet)") { h in
-             try Self.verifySpanningSuite22PartA(&h)
-             try Self.verifySpanningSuite22PartB(&h)
+    mutating func runVerifyDiscSpanningSuite() {
+        self.runSuite("22. Multi-Disc Spanning (DiscPlanner, AudioDiscPlan, DiscRepacker, SpanManifest & BurnSet)") { h in
+            try Self.verifyAudioDiscPlansAndVolumeLabels(&h)
+            try Self.verifyRepackerBurnSetAndFinderLayout(&h)
         }
     }
 
-    private static func verifySpanningSuite22PartA(_ h: inout VerifyHarness) throws {
+    private static func verifyAudioDiscPlansAndVolumeLabels(_ h: inout VerifyHarness) throws {
         // 1. AudioDiscPlan: Auto-Spawn Disc 2 at Capacity, Per-Disc Track Numbering,
         //    Crossfade Suppression Across Physical Disc Breaks, and Persistent Disc 2 Metadata Memory
         var spanProj = AudioProject(albumTitle: "LIVE AT THE FILLMORE", albumPerformer: "THE KROUTONS")
@@ -274,7 +106,7 @@ extension VerifyHarness {
                 "Fully analysed AudioDiscPlan with no oversize tracks must be burnable and non-provisional")
     }
 
-    private static func verifySpanningSuite22PartB(_ h: inout VerifyHarness) throws {
+    private static func verifyRepackerBurnSetAndFinderLayout(_ h: inout VerifyHarness) throws {
         // 4. Provisional plan invariant: unmeasured track holds everything on 1 provisional disc with nil layout
         var provProj = AudioProject(albumTitle: "PROVISIONAL SET", albumPerformer: "ARTIST")
         let _ = provProj.append([URL(fileURLWithPath: "/tmp/p1.wav"), URL(fileURLWithPath: "/tmp/p2.wav")])

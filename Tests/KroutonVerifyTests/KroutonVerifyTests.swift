@@ -13,7 +13,7 @@ public func XCTFail(_ msg: String = "", file: StaticString = #file, line: UInt =
 
 /// Runs the `krouton-verify` suites under `swift test`, so one command covers everything: it walks
 /// `VerifyHarness.allSuites`, the same list `main.swift` runs. Each failed check becomes its own
-/// XCTest failure, prefixed with the suites it came from.
+/// XCTest failure, prefixed with the suite it came from.
 final class KroutonVerifyTests: XCTestCase {
     func testEverySuite() {
         for suite in VerifyHarness.allSuites {
@@ -21,10 +21,14 @@ final class KroutonVerifyTests: XCTestCase {
             harness.printsProgress = false
             suite.run(&harness)
             for failure in harness.failures {
-                XCTFail("Suites \(suite.name): \(failure)")
+                XCTFail("Suite \(suite.number) \(suite.title): \(failure)")
             }
-            XCTAssertGreaterThan(harness.passed + harness.lintPassed, 0, "Suites \(suite.name) ran no checks")
+            XCTAssertGreaterThan(harness.passed + harness.lintPassed, 0, "Suite \(suite.number) \(suite.title) ran no checks")
         }
+    }
+
+    func testSuiteListIsNumberedInOrderWithoutGaps() {
+        XCTAssertEqual(VerifyHarness.allSuites.map(\.number), Array(1...VerifyHarness.allSuites.count))
     }
 
     // MARK: - The function-length scanner itself

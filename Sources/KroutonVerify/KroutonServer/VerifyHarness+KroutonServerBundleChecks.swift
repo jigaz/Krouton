@@ -1,7 +1,7 @@
 import Foundation
 import NetworkSpool
 
-// MARK: - VerifyHarness — Suite 27 (continued): Folder Bundles for Server-Side Mastering
+// MARK: - VerifyHarness — Suite 27 (Krouton Server Client): Folder Bundles for Server-Side Mastering
 
 extension VerifyHarness {
     /// A folder sent to Krouton Server must reach it exactly as the Rust reader expects:
