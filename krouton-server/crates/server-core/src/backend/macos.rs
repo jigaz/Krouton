@@ -18,13 +18,13 @@ const DRUTIL: &str = "/usr/bin/drutil";
 #[derive(Debug)]
 pub struct MacBackend {
     hdiutil: String,
-    explicit: Vec<String>,
+    only_drives: Vec<String>,
 }
 
 impl MacBackend {
     #[must_use]
-    pub fn new(hdiutil: String, explicit: Vec<String>) -> Self {
-        Self { hdiutil, explicit }
+    pub fn new(hdiutil: String, only_drives: Vec<String>) -> Self {
+        Self { hdiutil, only_drives }
     }
 
     fn burn_device_paths(&self) -> Vec<String> {
@@ -49,8 +49,11 @@ impl Backend for MacBackend {
         let listed = run_captured(cmd).map(|(_, text)| parse_drutil_list(&text)).unwrap_or_default();
         // hdiutil only needs `-device` when there is more than one burner; it then wants the
         // IOService path, which `hdiutil burn -list` prints in the same registry order.
-        let paths =
-            if self.explicit.is_empty() && listed.len() > 1 { self.burn_device_paths() } else { self.explicit.clone() };
+        let paths = if self.only_drives.is_empty() && listed.len() > 1 {
+            self.burn_device_paths()
+        } else {
+            self.only_drives.clone()
+        };
         listed
             .into_iter()
             .enumerate()

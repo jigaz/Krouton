@@ -138,13 +138,13 @@ public static class KroutonImage {
 pub struct WindowsBackend {
     powershell: String,
     state_dir: PathBuf,
-    explicit: Vec<String>,
+    only_drives: Vec<String>,
 }
 
 impl WindowsBackend {
     #[must_use]
-    pub fn new(powershell: String, state_dir: PathBuf, explicit: Vec<String>) -> Self {
-        Self { powershell, state_dir, explicit }
+    pub fn new(powershell: String, state_dir: PathBuf, only_drives: Vec<String>) -> Self {
+        Self { powershell, state_dir, only_drives }
     }
 
     fn script(&self) -> Result<PathBuf, String> {
@@ -248,10 +248,10 @@ impl Backend for WindowsBackend {
             .and_then(|cmd| run_captured(cmd).ok())
             .map(|(_, text)| parse_drive_lines(&text))
             .unwrap_or_default();
-        if self.explicit.is_empty() {
+        if self.only_drives.is_empty() {
             return found;
         }
-        found.into_iter().filter(|d| self.explicit.iter().any(|e| e.eq_ignore_ascii_case(&d.device))).collect()
+        found.into_iter().filter(|d| self.only_drives.iter().any(|e| e.eq_ignore_ascii_case(&d.device))).collect()
     }
 
     fn media(&self, drive: &Drive) -> MediaState {

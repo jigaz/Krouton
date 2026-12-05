@@ -15,19 +15,19 @@ use std::sync::atomic::Ordering;
 #[derive(Debug)]
 pub struct LinuxBackend {
     xorriso: String,
-    explicit: Vec<String>,
+    only_drives: Vec<String>,
     sysfs: PathBuf,
 }
 
 impl LinuxBackend {
     #[must_use]
-    pub fn new(xorriso: String, explicit: Vec<String>) -> Self {
-        Self { xorriso, explicit, sysfs: PathBuf::from("/sys/block") }
+    pub fn new(xorriso: String, only_drives: Vec<String>) -> Self {
+        Self { xorriso, only_drives, sysfs: PathBuf::from("/sys/block") }
     }
 
     #[cfg(test)]
     fn with_sysfs(sysfs: PathBuf) -> Self {
-        Self { xorriso: "xorriso".into(), explicit: Vec::new(), sysfs }
+        Self { xorriso: "xorriso".into(), only_drives: Vec::new(), sysfs }
     }
 }
 
@@ -37,9 +37,9 @@ impl Backend for LinuxBackend {
     }
 
     fn discover(&self) -> Vec<Drive> {
-        if !self.explicit.is_empty() {
+        if !self.only_drives.is_empty() {
             return self
-                .explicit
+                .only_drives
                 .iter()
                 .map(|dev| {
                     let id =
