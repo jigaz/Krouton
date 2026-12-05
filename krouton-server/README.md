@@ -109,7 +109,7 @@ are errors, so a typo cannot silently fall back to a default. Restart the servic
 
 * **Uploads resume.** The image travels as content-addressed extents (2048 sectors each,
   checked against a Merkle manifest). If the Wi-Fi drops, or either side restarts, only the
-  missing extents are sent again. Every extent is on disk and journalled before it is
+  missing extents are sent again. Every extent is on disk and journaled before it is
   acknowledged, so a power cut can never cause a corrupt extent to be burned.
 * **Queues per drive.** Several Macs can share a server. Each drive burns its jobs in order, and
   every Mac sees its own jobs' positions in the queue.
@@ -179,7 +179,7 @@ client knows before sending a folder. Burning on Linux still needs `xorriso`.
   replaced.
 * **Local networks only by default.** Connections from public addresses are refused before TLS.
   VPN and Tailscale ranges can be opted in.
-* **Isolation.** A job can only be seen, watched or cancelled by the Mac that submitted it. Other
+* **Isolation.** A job can only be seen, watched or canceled by the Mac that submitted it. Other
   Macs get "unknown job" and cannot tell whether it exists.
 * **Hardened input.** Frames are capped at 8 MiB, JSON at 256 KiB with bounded nesting, and
   identifiers are restricted to `[A-Za-z0-9._-]`. Log lines escape control characters. Burn
