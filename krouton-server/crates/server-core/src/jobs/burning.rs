@@ -101,10 +101,10 @@ impl JobManager {
             Some(reason) => Err(reason),
             None => self.backend.burn(&request, &mut on_progress),
         };
-        let cancelled = cancel.load(Ordering::SeqCst);
+        let canceled = cancel.load(Ordering::SeqCst);
         let (state, fraction, message, phase) = match &outcome {
             Ok(()) => (JobState::Done, Some(1.0), "Done".to_owned(), TelemetryPhase::BurnCompleted),
-            Err(_) if cancelled => (JobState::Cancelled, None, "Cancelled".to_owned(), TelemetryPhase::Cancelled),
+            Err(_) if canceled => (JobState::Canceled, None, "Canceled".to_owned(), TelemetryPhase::Canceled),
             Err(e) => (JobState::Failed, None, e.clone(), TelemetryPhase::BurnFailed),
         };
         crate::log(&format!("burn {} on {}: {}", job.id, drive.id, message));

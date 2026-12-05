@@ -10,7 +10,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 /// Runs `command`, streaming stdout and stderr lines to `on_line`, killing the child if `cancel`
-/// is set. Returns the exit code (`None` if killed by a signal or cancelled).
+/// is set. Returns the exit code (`None` if killed by a signal or canceled).
 pub fn run_streaming(
     mut command: Command,
     cancel: &AtomicBool,
@@ -138,7 +138,7 @@ impl ToolOutput {
 /// Turns a tool's exit into a result, checking that the image really exists and is non-empty.
 ///
 /// # Errors
-/// `Cancelled`, the tool's error lines, or a missing image.
+/// `Canceled`, the tool's error lines, or a missing image.
 pub fn check_tool_result(
     request: &MasterRequest<'_>,
     code: Option<i32>,
@@ -147,7 +147,7 @@ pub fn check_tool_result(
 ) -> Result<(), String> {
     if request.cancel.load(Ordering::SeqCst) {
         let _ = fs::remove_file(request.output);
-        return Err("Cancelled".into());
+        return Err("Canceled".into());
     }
     if code != Some(0) {
         let _ = fs::remove_file(request.output);

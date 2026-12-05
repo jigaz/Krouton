@@ -58,7 +58,7 @@ pub struct MasterRequest<'a> {
     pub label: &'a str,
     /// The size of the largest file in `tree`: at [`ISO_FILE_LIMIT`] or more the image is UDF only.
     pub largest_file: u64,
-    /// Set when the job is cancelled; the run stops and returns `Cancelled`.
+    /// Set when the job is canceled; the run stops and returns `Canceled`.
     pub cancel: &'a AtomicBool,
 }
 

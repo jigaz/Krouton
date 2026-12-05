@@ -8,7 +8,7 @@
 //!   (`jobs/mastering.rs`) between the upload and the drive queue.
 //! * One connection at a time writes a job's upload; a newer connection of the same Mac that
 //!   resumes it takes it over (`jobs/uploads.rs`).
-//! * Finished images are deleted right away; failed, cancelled and abandoned ones are kept for
+//! * Finished images are deleted right away; failed, canceled and abandoned ones are kept for
 //!   `keep_incomplete_hours` so the app can retry or resume without uploading again.
 
 use crate::backend::{Backend, Drive};
@@ -156,7 +156,7 @@ impl JobManager {
                 .values()
                 .filter(|j| match j.state {
                     JobState::Done => now.saturating_sub(j.updated_at) > 24 * 3600,
-                    JobState::Failed | JobState::Cancelled | JobState::Receiving => {
+                    JobState::Failed | JobState::Canceled | JobState::Receiving => {
                         now.saturating_sub(j.updated_at) > keep
                     }
                     _ => false,

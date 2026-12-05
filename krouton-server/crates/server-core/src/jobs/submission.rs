@@ -69,7 +69,7 @@ impl JobManager {
             .lock()
             .jobs
             .get(job_id)
-            .is_some_and(|j| !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Cancelled));
+            .is_some_and(|j| !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Canceled));
         if moved_on {
             // The old connection finished the upload just before it was taken over.
             return Err(SubmitError::AlreadySubmitted);
@@ -134,7 +134,7 @@ impl JobManager {
                 // Never reveal that someone else's job exists.
                 return Err(SubmitError::UnknownJob);
             }
-            let retryable = matches!(job_state, JobState::Receiving | JobState::Failed | JobState::Cancelled);
+            let retryable = matches!(job_state, JobState::Receiving | JobState::Failed | JobState::Canceled);
             if !same_id || !retryable || state.busy_dirs.contains_key(&key) {
                 return Err(SubmitError::AlreadySubmitted);
             }
@@ -151,7 +151,7 @@ impl JobManager {
     #[must_use]
     pub fn has_complete_upload(&self, owner: &str, job_id: &str, manifest: &krsp::manifest::TransferManifest) -> bool {
         let moved_on = self.lock().jobs.get(job_id).is_some_and(|j| {
-            j.owner == owner && !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Cancelled)
+            j.owner == owner && !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Canceled)
         });
         moved_on && crate::store::load_manifest(&self.job_dir(job_id)).is_ok_and(|stored| stored == *manifest)
     }
@@ -165,8 +165,8 @@ impl JobManager {
     }
 
     /// Called once the last extent is durable: seals the upload and queues the burn (or, for a
-    /// folder, the mastering step). Only a job still receiving moves on: one cancelled while its
-    /// last extent was being written stays cancelled, and one already queued is not queued again.
+    /// folder, the mastering step). Only a job still receiving moves on: one canceled while its
+    /// last extent was being written stays canceled, and one already queued is not queued again.
     /// Refused with [`UploadError::TakenOver`] if a newer connection holds the upload. The handle
     /// holds nothing afterwards.
     pub fn finish_upload(&self, handle: &UploadHandle) -> Result<(), UploadError> {

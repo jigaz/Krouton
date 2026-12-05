@@ -250,7 +250,7 @@ fn pair_signed_by(h: &Harness, identity: [u8; 32], signer: [u8; 32], pin: [u8; 3
         Control::PairHello { hello, signature } => (PairingHello::decode(&hello), signature.expect("server signs")),
         _ => unreachable!(),
     };
-    assert_eq!(commitment(&theirs), server_commit, "server must honour its commitment");
+    assert_eq!(commitment(&theirs), server_commit, "server must honor its commitment");
     assert_eq!(theirs.identity_key, NODE_KEY);
     let transcript = transcript_salt(&exporter, &mine, &theirs);
     assert_eq!(
@@ -543,7 +543,7 @@ fn resubmitting_a_failed_job_reuses_the_staged_image() {
     c.expect_control("accepted", |m| matches!(m, Control::Accepted { .. }));
     upload(&mut c, &image, &manifest, None);
     c.send_control(Control::Cancel { job: "retry-1".into() });
-    c.expect_control("cancelled", |m| matches!(m, Control::Job(j) if j.state.is_terminal()));
+    c.expect_control("canceled", |m| matches!(m, Control::Job(j) if j.state.is_terminal()));
 
     // The same job again: accepted at once, the sender completes from the bitmap alone, and it burns.
     let submit = Control::Submit {

@@ -281,7 +281,7 @@ impl FrameDecoder {
         }
     }
 
-    /// Returns every complete frame. An error means the stream can no longer be re-synchronised:
+    /// Returns every complete frame. An error means the stream can no longer be re-synchronized:
     /// drop the connection and resume from the node's bitmap.
     pub fn push(&mut self, mut bytes: &[u8]) -> Result<Vec<Frame>, WireError> {
         let mut frames = Vec::new();

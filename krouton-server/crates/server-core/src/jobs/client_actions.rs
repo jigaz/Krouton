@@ -1,4 +1,4 @@
-//! What a client may ask about its own jobs: their state, the list, and cancelling one.
+//! What a client may ask about its own jobs: their state, the list, and canceling one.
 
 use super::{Job, JobManager};
 use krsp::control::{JobInfo, JobState};
@@ -25,7 +25,7 @@ impl JobManager {
         let state = self.lock();
         let Some(job) = state.jobs.get(job_id).filter(|j| j.owner == owner) else { return false };
         if let (JobState::Mastering, Some(flag)) = (job.state, state.cancels.get(job_id)) {
-            // The mastering worker has it: it stops and marks the job cancelled.
+            // The mastering worker has it: it stops and marks the job canceled.
             flag.store(true, Ordering::SeqCst);
             return true;
         }
@@ -42,9 +42,9 @@ impl JobManager {
                 self.update(
                     job_id,
                     |j| {
-                        j.state = JobState::Cancelled;
+                        j.state = JobState::Canceled;
                         j.fraction = None;
-                        j.message = "Cancelled".into();
+                        j.message = "Canceled".into();
                     },
                     true,
                 );

@@ -288,7 +288,7 @@ impl Backend for WindowsBackend {
         })
         .map_err(|e| format!("Could not run PowerShell: {e}"))?;
         if request.cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled during the write; the disc is probably unusable".into());
+            return Err("Canceled during the write; the disc is probably unusable".into());
         }
         if code != Some(0) {
             return Err(error.unwrap_or_else(|| "IMAPI2 burn failed".into()));

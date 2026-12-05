@@ -79,7 +79,7 @@ fn a_submission_without_space_creates_nothing() {
 /// A cancel that lands while the last extent is being written (the upload's session commits it,
 /// then calls `finish_upload`) must not be undone by queuing the burn.
 #[test]
-fn finishing_an_upload_does_not_revive_a_cancelled_job() {
+fn finishing_an_upload_does_not_revive_a_canceled_job() {
     let tmp = TempDir::new("jobs-cancel");
     let mut config = Config::defaults(tmp.path());
     config.backend = BackendKind::Simulate;
@@ -106,7 +106,7 @@ fn finishing_an_upload_does_not_revive_a_cancelled_job() {
     }
     assert!(jobs.cancel("mac", "j1"));
     jobs.finish_upload(&staged).unwrap();
-    assert_eq!(jobs.job_info("mac", "j1").unwrap().state, JobState::Cancelled);
+    assert_eq!(jobs.job_info("mac", "j1").unwrap().state, JobState::Canceled);
 }
 
 // MARK: - Upload takeover (newest connection wins)

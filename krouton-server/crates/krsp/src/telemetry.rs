@@ -19,7 +19,8 @@ pub enum TelemetryPhase {
     VerifyingSectors,
     BurnCompleted,
     BurnFailed,
-    Cancelled,
+    /// Sent as `"CANCELLED"`: the wire string keeps its original spelling.
+    Canceled,
 }
 
 impl TelemetryPhase {
@@ -33,13 +34,13 @@ impl TelemetryPhase {
             Self::VerifyingSectors => "VERIFYING_SECTORS",
             Self::BurnCompleted => "BURN_COMPLETED",
             Self::BurnFailed => "BURN_FAILED",
-            Self::Cancelled => "CANCELLED",
+            Self::Canceled => "CANCELLED",
         }
     }
 
     #[must_use]
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::BurnCompleted | Self::BurnFailed | Self::Cancelled)
+        matches!(self, Self::BurnCompleted | Self::BurnFailed | Self::Canceled)
     }
 }
 

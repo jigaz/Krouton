@@ -64,7 +64,7 @@ impl Backend for SimulatedBackend {
         progress(Progress::new(Stage::Preparing, Some(0.0), "Spinning up"));
         loop {
             if request.cancel.load(Ordering::SeqCst) {
-                return Err("Cancelled".into());
+                return Err("Canceled".into());
             }
             let f = (started.elapsed().as_secs_f64() / total.as_secs_f64()).min(1.0);
             let (stage, message) =
@@ -106,7 +106,7 @@ impl Backend for SimulatedBackend {
 /// sector 16, in a few progress steps.
 ///
 /// # Errors
-/// Disk errors, or `Cancelled`.
+/// Disk errors, or `Canceled`.
 pub fn simulate_master(
     request: &MasterRequest<'_>,
     progress: &mut dyn FnMut(Option<f64>),
@@ -118,7 +118,7 @@ pub fn simulate_master(
     let mut out = File::create(request.output).map_err(|e| format!("Could not create the image: {e}"))?;
     for step in 1..=4u32 {
         if request.cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled".into());
+            return Err("Canceled".into());
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
         progress(Some(f64::from(step) / 4.0));
@@ -176,8 +176,8 @@ mod tests {
         assert!(image.len() > 5000 + 16 * 2048);
         assert_eq!(&image[16 * 2048 + 1..16 * 2048 + 6], b"CD001");
         assert_eq!(steps, 4);
-        let cancelled = AtomicBool::new(true);
-        request.cancel = &cancelled;
-        assert_eq!(simulate_master(&request, &mut |_| {}), Err("Cancelled".into()));
+        let canceled = AtomicBool::new(true);
+        request.cancel = &canceled;
+        assert_eq!(simulate_master(&request, &mut |_| {}), Err("Canceled".into()));
     }
 }

@@ -48,7 +48,8 @@ pub enum JobState {
     Verifying,
     Done,
     Failed,
-    Cancelled,
+    /// Sent as `"cancelled"`: the wire string keeps its original spelling.
+    Canceled,
 }
 
 impl JobState {
@@ -60,7 +61,7 @@ impl JobState {
         Self::Verifying,
         Self::Done,
         Self::Failed,
-        Self::Cancelled,
+        Self::Canceled,
     ];
 
     #[must_use]
@@ -73,7 +74,7 @@ impl JobState {
             Self::Verifying => "verifying",
             Self::Done => "done",
             Self::Failed => "failed",
-            Self::Cancelled => "cancelled",
+            Self::Canceled => "cancelled",
         }
     }
 
@@ -84,7 +85,7 @@ impl JobState {
 
     #[must_use]
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Done | Self::Failed | Self::Cancelled)
+        matches!(self, Self::Done | Self::Failed | Self::Canceled)
     }
 }
 

@@ -30,7 +30,7 @@ pub fn verify_readback(
             Err(_) => std::thread::sleep(Duration::from_secs(2)),
         }
         if cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled".into());
+            return Err("Canceled".into());
         }
     }
     let mut disc = disc.ok_or_else(|| "Could not open the drive to verify".to_string())?;
@@ -41,7 +41,7 @@ pub fn verify_readback(
     let mut last_report = 0u64;
     while done < image_bytes {
         if cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled".into());
+            return Err("Canceled".into());
         }
         let want = usize::try_from((image_bytes - done).min(CHUNK as u64)).unwrap_or(CHUNK);
         let (Some(da), Some(db)) = (a.get_mut(..want), b.get_mut(..want)) else { break };

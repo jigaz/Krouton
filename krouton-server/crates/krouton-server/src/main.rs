@@ -440,7 +440,7 @@ mod cli_tests {
     }
 
     #[test]
-    fn default_home_honours_krouton_server_home() {
+    fn default_home_honors_krouton_server_home() {
         let env = |pairs: &'static [(&'static str, &'static str)]| {
             move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| OsString::from(v))
         };
