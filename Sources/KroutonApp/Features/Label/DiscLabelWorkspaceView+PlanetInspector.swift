@@ -42,9 +42,9 @@ extension DiscLabelWorkspaceView {
             }
         }
         .onChange(of: store.labelPlanet) { _, _ in
-            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+            store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
         }
-        .fileImporter(isPresented: Bindable(store.labelWorkspaceSubStore).isChoosingPlanetPhoto,
+        .fileImporter(isPresented: Bindable(store.labelWorkspace).isChoosingPlanetPhoto,
                       allowedContentTypes: [.image]) { result in
             guard case .success(let url) = result else { return }
             if let problem = store.loadPlanetPhoto(url) {
@@ -72,7 +72,7 @@ extension DiscLabelWorkspaceView {
                 .overlay { planetFramingOverlay(planet) }
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .contextMenu {
-                    Button(KroutonL10n.tr("Choose Another Panorama…")) { store.labelWorkspaceSubStore.isChoosingPlanetPhoto = true }
+                    Button(KroutonL10n.tr("Choose Another Panorama…")) { store.labelWorkspace.isChoosingPlanetPhoto = true }
                     Button(KroutonL10n.tr("Level Horizon (Middle of the Photo)")) { store.labelPlanet.horizonInPhoto = 0.5 }
                     Button(KroutonL10n.tr("Clear Crops")) {
                         store.labelPlanet.cropTop = 0
@@ -85,7 +85,7 @@ extension DiscLabelWorkspaceView {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer()
-                    Button(KroutonL10n.tr("Change…")) { store.labelWorkspaceSubStore.isChoosingPlanetPhoto = true }
+                    Button(KroutonL10n.tr("Change…")) { store.labelWorkspace.isChoosingPlanetPhoto = true }
                         .controlSize(.mini)
                 }
                 .font(.caption2)
@@ -96,7 +96,7 @@ extension DiscLabelWorkspaceView {
             }
         } else {
             Button {
-                store.labelWorkspaceSubStore.isChoosingPlanetPhoto = true
+                store.labelWorkspace.isChoosingPlanetPhoto = true
             } label: {
                 Label("Choose a Panorama…", systemImage: "photo.on.rectangle.angled")
                     .frame(maxWidth: .infinity)

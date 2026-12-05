@@ -36,7 +36,7 @@ deleting a type whose plan offers "wire it in" as the first choice.
 These need a device or a listening test before they are wired in.
 
 - `ConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Console/ConsoleMasteringConfig.swift)
-- `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
+- `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/DiscHubGeometry.swift)
 - `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/Analysis/TrackAutoIdentifier.swift)
 - `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/Analysis/TrackAutoIdentifier.swift)
 - `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/Crossfade/PeakPyramid.swift)

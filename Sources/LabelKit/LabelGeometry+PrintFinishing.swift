@@ -17,7 +17,7 @@ extension LabelGeometry {
     public static func applyAdjustments(to image: CGImage, _ adjustments: BackgroundAdjustments) -> CGImage {
         guard !adjustments.isIdentity else { return image }
         let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        let adjusted = applyApplePhotosAdjustments(to: CIImage(cgImage: image), adjustments: adjustments, extentRect: rect)
+        let adjusted = applyAdjustments(to: CIImage(cgImage: image), adjustments: adjustments, extentRect: rect)
         return finishingContext.withLockUnchecked { $0.createCGImage(adjusted, from: rect) } ?? image
     }
 
@@ -47,7 +47,7 @@ extension LabelGeometry {
             pixels[i + 1] = table[Int(pixels[i + 1])]
             pixels[i + 2] = table[Int(pixels[i + 2])]
         }
-        return makeImage(pixels, width: w, height: h) ?? image
+        return cgImage(rgbaPixels: pixels, width: w, height: h) ?? image
     }
 
     /// Carries the artwork past the rim and into the hub so a print a little off centre leaves no
@@ -89,7 +89,7 @@ extension LabelGeometry {
         return ctx.makeImage() ?? image
     }
 
-    static func makeImage(_ pixels: [UInt8], width: Int, height: Int) -> CGImage? {
+    static func cgImage(rgbaPixels pixels: [UInt8], width: Int, height: Int) -> CGImage? {
         guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
                        space: sRGBColorSpace, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),

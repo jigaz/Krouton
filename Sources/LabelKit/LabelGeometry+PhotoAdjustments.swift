@@ -11,7 +11,7 @@ extension LabelGeometry {
     /// Applies blur, brightness, contrast, hue and saturation with Core Image. The blur radius
     /// scales with the image size, so the preview (360 pt) and a 300 dpi export (1,417 px) look
     /// the same.
-    static func applyApplePhotosAdjustments(
+    static func applyAdjustments(
         to inputImage: CIImage,
         adjustments: BackgroundAdjustments,
         extentRect: CGRect

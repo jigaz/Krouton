@@ -8,12 +8,12 @@ import Vision
 extension LabelGeometry {
     // MARK: - Freehand Shape Recognition
 
-    /// Turns a freehand stroke into a shape layer: with `autoSnapGeometry`, a closed stroke close
+    /// Turns a freehand stroke into a shape layer: with `snapsToGeometry`, a closed stroke close
     /// to round becomes a circle (or a hub ring), one with 4 to 6 corners a rectangle, otherwise a
     /// simplified polygon; an open stroke becomes a smoothed curve.
-    public static func recognizeAndVectorizeDrawnStroke(
-        rawPoints: [LabelPoint],
-        autoSnapGeometry: Bool = true,
+    public static func shapeLayer(
+        fromStroke rawPoints: [LabelPoint],
+        snapsToGeometry: Bool = true,
         strokeColor: RGBAColor = RGBAColor(r: 0.25, g: 0.88, b: 0.96, a: 1.0)
     ) -> VectorShapeLayer {
         guard rawPoints.count >= 3 else {
@@ -35,7 +35,7 @@ extension LabelGeometry {
         let closureDist = hypot(lastPt.nx - firstPt.nx, lastPt.ny - firstPt.ny)
         let isClosedStroke = (closureDist < diag * 0.32) && rawPoints.count >= 8
 
-        if autoSnapGeometry && isClosedStroke {
+        if snapsToGeometry && isClosedStroke {
             let avgR = (width + height) * 0.25
             let radialErrors = rawPoints.map { abs(hypot($0.nx - cx, $0.ny - cy) - avgR) / max(0.01, avgR) }
             let meanRadialError = radialErrors.reduce(0.0, +) / Double(radialErrors.count)
@@ -57,7 +57,7 @@ extension LabelGeometry {
                 )
             }
 
-            let simplified = simplifyPointsRDP(rawPoints, epsilon: diag * 0.065)
+            let simplified = simplifiedPath(rawPoints, epsilon: diag * 0.065)
             if simplified.count >= 4 && simplified.count <= 6 {
                 let rectPts = [
                     LabelPoint(nx: minX, ny: minY),
@@ -85,7 +85,7 @@ extension LabelGeometry {
             )
         }
 
-        let smoothed = simplifyPointsRDP(rawPoints, epsilon: max(0.008, diag * 0.025))
+        let smoothed = simplifiedPath(rawPoints, epsilon: max(0.008, diag * 0.025))
         return VectorShapeLayer(
             name: "Freehand Vector Curve",
             kind: .smoothBezier,
@@ -97,7 +97,7 @@ extension LabelGeometry {
 
     /// A shape layer of `kind`, centred at (`centerX`, `centerY`) with `radius`, in label
     /// coordinates.
-    public static func makeParametricVectorShape(
+    public static func makeShape(
         kind: VectorShapeKind,
         centerX: Double = 0.0,
         centerY: Double = -0.42,
@@ -281,7 +281,7 @@ extension LabelGeometry {
 
     /// Up to 12 outline layers traced from the image's top-level contours with Vision
     /// (`VNDetectContoursRequest`), in label coordinates.
-    public static func traceImageContoursWithVision(
+    public static func contourLayers(
         cgImage: CGImage,
         contrastAdjustment: Float = 2.0,
         epsilon: Float = 0.012,
@@ -323,7 +323,7 @@ extension LabelGeometry {
         return layers
     }
 
-    static func simplifyPointsRDP(_ points: [LabelPoint], epsilon: Double) -> [LabelPoint] {
+    static func simplifiedPath(_ points: [LabelPoint], epsilon: Double) -> [LabelPoint] {
         guard points.count > 2 else { return points }
         var maxDist = 0.0
         var index = 0
@@ -338,8 +338,8 @@ extension LabelGeometry {
             }
         }
         if maxDist > epsilon {
-            let left = simplifyPointsRDP(Array(points[0...index]), epsilon: epsilon)
-            let right = simplifyPointsRDP(Array(points[index..<points.count]), epsilon: epsilon)
+            let left = simplifiedPath(Array(points[0...index]), epsilon: epsilon)
+            let right = simplifiedPath(Array(points[index..<points.count]), epsilon: epsilon)
             return Array(left.dropLast()) + right
         } else {
             return [first, last]
@@ -355,7 +355,7 @@ extension LabelGeometry {
     }
 
     /// Replicates a drawn vector shape N times radially around the (0,0) spindle center
-    public static func replicateShapeWithPolarSymmetry(
+    public static func symmetryCopies(
         baseShape: VectorShapeLayer,
         symmetryCount: Int
     ) -> [VectorShapeLayer] {

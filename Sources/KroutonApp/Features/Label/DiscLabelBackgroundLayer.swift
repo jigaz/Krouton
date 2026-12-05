@@ -41,7 +41,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
         switch request.kind {
         case .vector:
             vectorFill
-        case .planet, .optical, .artwork:
+        case .planet, .kaleidoscope, .artwork:
             bitmapFill
                 .task(id: request) { await renderOffMainActor() }
         }
@@ -108,7 +108,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
             Circle()
                 .fill(bgPrimaryColor)
         case .radialGradient:
-            let midColor = DiscLabelArtworkCanvas.blendColors(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
+            let midColor = DiscLabelArtworkCanvas.blendedColor(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
             Circle()
                 .fill(
                     RadialGradient(
@@ -123,7 +123,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
                     )
                 )
         case .linearGradient:
-            let midColor = DiscLabelArtworkCanvas.blendColors(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
+            let midColor = DiscLabelArtworkCanvas.blendedColor(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
             Circle()
                 .fill(
                     LinearGradient(

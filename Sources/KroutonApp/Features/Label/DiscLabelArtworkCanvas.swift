@@ -263,10 +263,10 @@ struct DiscLabelArtworkCanvas: View {
     var artworkLayerStack: some View {
         ZStack {
             ForEach(vectorShapes) { shape in
-                renderVectorShapeView(shape)
+                vectorShapeView(shape)
             }
             if freehandDraftPoints.count >= 2 {
-                renderVectorShapeView(VectorShapeLayer(
+                vectorShapeView(VectorShapeLayer(
                     name: "Draft", kind: .smoothBezier, points: freehandDraftPoints,
                     strokeWidthPoints: 2.2, isClosed: false,
                     strokeColor: RGBAColor(r: 0.25, g: 0.92, b: 1.0, a: 0.95)
@@ -274,7 +274,7 @@ struct DiscLabelArtworkCanvas: View {
             }
             ForEach(textElements) { item in
                 if !item.text.isEmpty {
-                    renderTextElementView(item)
+                    textElementView(item)
                 }
             }
         }

@@ -8,24 +8,24 @@ import SwiftUI
 extension DiscLabelWorkspaceView {
     // MARK: - Text Layers
 
-    func addDefaultCurvedTextLayer() {
-        store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+    func addCurvedText() {
+        store.labelWorkspace.recordUndoSnapshot(from: store)
         let item = LabelTextElement(text: store.discVolumeTitle.isEmpty ? "DISC TITLE" : store.discVolumeTitle, isCurvedArc: true, radiusMM: 44.0, angleDegrees: 0.0, fontSizePoints: 16.0)
         store.labelTextElements.append(item); store.labelSelectedTextID = item.id
     }
 
-    func deleteSelectedLabelTextLayer() {
+    func deleteSelectedText() {
         guard let id = store.labelSelectedTextID, let idx = store.labelTextElements.firstIndex(where: { $0.id == id }) else { return }
-        store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+        store.labelWorkspace.recordUndoSnapshot(from: store)
         store.labelTextElements.remove(at: idx); store.labelSelectedTextID = store.labelTextElements.last?.id
     }
 
     // MARK: - Contour Tracing and Track List
 
-    func traceActiveGPUPatternContoursWithVision() {
+    func traceContours() {
         let (r1, g1, b1, a1) = ColorMath.extractSRGB(store.labelBgPrimaryColor)
         let (r2, g2, b2, a2) = ColorMath.extractSRGB(store.labelBgSecondaryColor)
-        let seedCI = LabelGeometry.makeGPUSeedCIImage(
+        let seedCI = LabelGeometry.makeKaleidoscopeSeed(
             pattern: store.labelGPUSeedPattern,
             primaryColor: RGBAColor(r: Double(r1), g: Double(g1), b: Double(b1), a: Double(a1)),
             secondaryColor: RGBAColor(r: Double(r2), g: Double(g2), b: Double(b2), a: Double(a2)),
@@ -35,26 +35,26 @@ extension DiscLabelWorkspaceView {
         guard let cgImg = ciCtx.createCGImage(seedCI, from: CGRect(x: 0, y: 0, width: 256, height: 256)) else { return }
         let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
         let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.88)
-        let traced = LabelGeometry.traceImageContoursWithVision(cgImage: cgImg, strokeColor: stroke)
+        let traced = LabelGeometry.contourLayers(cgImage: cgImg, strokeColor: stroke)
         guard !traced.isEmpty else {
             showTransientBanner("No High-Contrast Contours Found in Current Pattern")
             return
         }
-        store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+        store.labelWorkspace.recordUndoSnapshot(from: store)
         store.labelVectorShapes.append(contentsOf: traced.prefix(6))
         showTransientBanner("Traced \(min(6, traced.count)) Vision Vector Contours onto Disc")
     }
 
     // MARK: - Stamping the Track List or File List
 
-    func stampProjectTracklistOrManifestOnDisc() {
+    func stampTrackOrFileList() {
         Task { @MainActor in
-            let summary = await AutoLabelStoreAdapter.generateAndApply(to: store)
+            let summary = await AutoLabelStoreAdapter.applyAutoLabel(to: store)
             showTransientBanner(summary)
         }
     }
 
-    func safeTextElementBinding<T: Equatable>(
+    func textBinding<T: Equatable>(
         _ index: Int,
         _ keyPath: WritableKeyPath<LabelTextElement, T>,
         default defaultValue: T
@@ -67,7 +67,7 @@ extension DiscLabelWorkspaceView {
             set: { newValue in
                 guard store.labelTextElements.indices.contains(index) else { return }
                 if store.labelTextElements[index][keyPath: keyPath] != newValue {
-                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                     store.labelTextElements[index][keyPath: keyPath] = newValue
                 }
             }

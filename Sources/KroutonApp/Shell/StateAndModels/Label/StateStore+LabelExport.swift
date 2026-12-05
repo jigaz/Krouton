@@ -11,7 +11,7 @@ extension StateStore {
     @MainActor
     var activeLabelGeometry: DiscLabelGeometry {
         let idx = min(max(0, self.selectedLabelPresetIndex), max(0, self.labelPresets.count - 1))
-        return self.labelWorkspaceSubStore.workingGeometryOverride ?? (self.labelPresets.isEmpty
+        return self.labelWorkspace.workingGeometryOverride ?? (self.labelPresets.isEmpty
             ? DiscLabelGeometry(name: "Standard 120mm Disc", outerDiameterMM: 120, innerDiameterMM: 18, offsetXMM: 0, offsetYMM: 0)
             : self.labelPresets[idx])
     }
@@ -107,6 +107,6 @@ extension StateStore {
     @MainActor
     func executeLabelDestinationExport(_ card: DestinationCard) {
         let folder = card.labelExportFolderURL
-        self.labelWorkspaceSubStore.transientStatusBanner = exportDiscLabel(card.kind == .discPrinter ? .pngAndPDF : .pdf, to: folder)
+        self.labelWorkspace.transientStatusBanner = exportDiscLabel(card.kind == .discPrinter ? .pngAndPDF : .pdf, to: folder)
     }
 }

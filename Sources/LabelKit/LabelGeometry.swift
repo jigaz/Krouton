@@ -16,7 +16,7 @@ public enum LabelGeometry {
 
     /// Places each character of `text` evenly along an arc of `arcSpanRadians` centred on
     /// `centerAngleRadians` (the top by default), with the rotation that keeps it tangent.
-    public static func computePolarArcGlyphLayout(
+    public static func polarArcGlyphLayout(
         text: String,
         centerX: Double,
         centerY: Double,

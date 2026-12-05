@@ -70,10 +70,10 @@ extension DiscLabelWorkspaceView {
                                 .font(.caption2.bold())
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 5) {
-                                workspaceSwatchButton(KroutonL10n.tr("Paper"), c1: .white, c2: Color(red: 0.88, green: 0.93, blue: 0.98))
-                                workspaceSwatchButton(KroutonL10n.tr("Ocean"), c1: Color(red: 0.78, green: 0.96, blue: 0.99), c2: Color(red: 0.16, green: 0.56, blue: 0.92))
-                                workspaceSwatchButton(KroutonL10n.tr("Sunset"), c1: Color(red: 0.99, green: 0.92, blue: 0.76), c2: Color(red: 0.94, green: 0.38, blue: 0.52))
-                                workspaceSwatchButton(KroutonL10n.tr("Mint"), c1: Color(red: 0.86, green: 0.98, blue: 0.91), c2: Color(red: 0.18, green: 0.78, blue: 0.58))
+                                colorPairSwatch(KroutonL10n.tr("Paper"), primary: .white, secondary: Color(red: 0.88, green: 0.93, blue: 0.98))
+                                colorPairSwatch(KroutonL10n.tr("Ocean"), primary: Color(red: 0.78, green: 0.96, blue: 0.99), secondary: Color(red: 0.16, green: 0.56, blue: 0.92))
+                                colorPairSwatch(KroutonL10n.tr("Sunset"), primary: Color(red: 0.99, green: 0.92, blue: 0.76), secondary: Color(red: 0.94, green: 0.38, blue: 0.52))
+                                colorPairSwatch(KroutonL10n.tr("Mint"), primary: Color(red: 0.86, green: 0.98, blue: 0.91), secondary: Color(red: 0.18, green: 0.78, blue: 0.58))
                             }
                         }
 
@@ -198,14 +198,14 @@ extension DiscLabelWorkspaceView {
 
     // MARK: - Swatches
 
-    func workspaceSwatchButton(_ label: String, c1: Color, c2: Color) -> some View {
+    func colorPairSwatch(_ label: String, primary: Color, secondary: Color) -> some View {
         Button {
-            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-            store.labelBgPrimaryColor = c1
-            store.labelBgSecondaryColor = c2
+            store.labelWorkspace.recordUndoSnapshot(from: store)
+            store.labelBgPrimaryColor = primary
+            store.labelBgSecondaryColor = secondary
         } label: {
             HStack(spacing: 4) {
-                Circle().fill(LinearGradient(colors: [c1, c2], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 10, height: 10)
+                Circle().fill(LinearGradient(colors: [primary, secondary], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 10, height: 10)
                 Text(verbatim: label).font(.system(size: 10, weight: .semibold))
             }
             .padding(.horizontal, 7).padding(.vertical, 4)

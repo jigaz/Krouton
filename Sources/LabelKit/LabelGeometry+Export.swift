@@ -11,7 +11,7 @@ extension LabelGeometry {
     static let pointsPerMillimeter: CGFloat = 72.0 / 25.4
 
     /// The image as PNG data that records `dpi` (300 by default) in its metadata.
-    static func encodeCGImageToPNGData(_ cgImage: CGImage, dpi: Double = 300.0) -> Data? {
+    static func pngData(of cgImage: CGImage, dpi: Double = 300.0) -> Data? {
         guard let mutableData = CFDataCreateMutable(nil, 0),
               let dest = CGImageDestinationCreateWithData(
                   mutableData,
@@ -32,7 +32,7 @@ extension LabelGeometry {
 
     /// A US Letter (215.9 × 279.4 mm) PDF with the label at 1:1 scale, clipped to the rim and the
     /// hub hole, moved by the tray offsets, with crop marks.
-    static func renderCalibratedPrintSheetPDFData(
+    static func printSheetPDF(
         discCGImage: CGImage,
         presetName: String,
         outerDiameterMM: Double,
@@ -163,13 +163,13 @@ extension LabelGeometry {
         var writtenPNG: URL? = nil
         var writtenPDF: URL? = nil
 
-        if exportPNG, let pngData = encodeCGImageToPNGData(discCGImage, dpi: dpi) {
+        if exportPNG, let png = pngData(of: discCGImage, dpi: dpi) {
             let url = outDir.appendingPathComponent("\(baseName)_\(Int(dpi))DPI_Label.png")
-            if (try? pngData.write(to: url, options: Data.WritingOptions.atomic)) != nil {
+            if (try? png.write(to: url, options: Data.WritingOptions.atomic)) != nil {
                 writtenPNG = url
             }
         }
-        if exportPDF, let pdfData = renderCalibratedPrintSheetPDFData(
+        if exportPDF, let pdfData = printSheetPDF(
             discCGImage: discCGImage,
             presetName: presetName,
             outerDiameterMM: outerDiameterMM,

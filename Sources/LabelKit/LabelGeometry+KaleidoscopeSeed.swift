@@ -10,12 +10,12 @@ import os
 extension LabelGeometry {
     /// `CIContext` is not `Sendable` in the macOS 26 SDK, so the shared context lives behind a lock
     /// (the same pattern `HybridImageBuilder` uses); renders through it are serialized.
-    private static let sharedMetalCIContext = OSAllocatedUnfairLock(uncheckedState:
+    private static let seedContext = OSAllocatedUnfairLock(uncheckedState:
         CIContext(options: [.useSoftwareRenderer: false, .workingColorSpace: LabelGeometry.sRGBColorSpace, .outputColorSpace: LabelGeometry.sRGBColorSpace])
     )
 
     /// The seed image a kaleidoscope pattern starts from, in the two colors given.
-    public static func makeGPUSeedCIImage(
+    public static func makeKaleidoscopeSeed(
         pattern: GPUSeedPattern,
         primaryColor: RGBAColor,
         secondaryColor: RGBAColor,
@@ -89,7 +89,7 @@ extension LabelGeometry {
     }
 
     /// Renders the GPU kaleidoscope from a seed pattern.
-    public static func renderGPUKaleidoscopeCGImage(
+    public static func kaleidoscopeImage(
         style: VectorBackgroundStyle,
         seedPattern: GPUSeedPattern,
         primaryColor: RGBAColor,
@@ -103,7 +103,7 @@ extension LabelGeometry {
         let center = CGPoint(x: dim * 0.5, y: dim * 0.5)
         let angleRad = Float(angleDegrees * Double.pi / 180.0)
 
-        let seed = makeGPUSeedCIImage(
+        let seed = makeKaleidoscopeSeed(
             pattern: seedPattern,
             primaryColor: primaryColor,
             secondaryColor: secondaryColor,
@@ -123,6 +123,6 @@ extension LabelGeometry {
             }
         }
 
-        return sharedMetalCIContext.withLockUnchecked { $0.createCGImage(outputCI, from: rect) }
+        return seedContext.withLockUnchecked { $0.createCGImage(outputCI, from: rect) }
     }
 }

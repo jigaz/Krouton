@@ -15,7 +15,7 @@ extension DiscLabelWorkspaceView {
                 Spacer()
                 if !store.labelVectorShapes.isEmpty {
                     Button(KroutonL10n.tr("Clear All")) {
-                        store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                        store.labelWorkspace.recordUndoSnapshot(from: store)
                         store.labelVectorShapes.removeAll()
                     }
                     .buttonStyle(.bordered)
@@ -68,22 +68,22 @@ extension DiscLabelWorkspaceView {
                     .foregroundStyle(.secondary)
 
                 Button {
-                    store.labelWorkspaceSubStore.isFreehandDrawMode.toggle()
+                    store.labelWorkspace.isFreehandDrawMode.toggle()
                 } label: {
                     Label(
-                        store.labelWorkspaceSubStore.isFreehandDrawMode ? "Drawing on Disc (Active)" : "Freehand Draw on Disc",
-                        systemImage: store.labelWorkspaceSubStore.isFreehandDrawMode ? "pencil.tip.crop.circle.badge.plus" : "pencil.and.outline"
+                        store.labelWorkspace.isFreehandDrawMode ? "Drawing on Disc (Active)" : "Freehand Draw on Disc",
+                        systemImage: store.labelWorkspace.isFreehandDrawMode ? "pencil.tip.crop.circle.badge.plus" : "pencil.and.outline"
                     )
                     .font(.caption.bold())
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(store.labelWorkspaceSubStore.isFreehandDrawMode ? store.activeAccent : Color.secondary.opacity(0.25))
+                .tint(store.labelWorkspace.isFreehandDrawMode ? store.activeAccent : Color.secondary.opacity(0.25))
                 .controlSize(.small)
 
                 Toggle(isOn: Binding(
-                    get: { store.labelWorkspaceSubStore.autoSnapFreehandShapes },
-                    set: { store.labelWorkspaceSubStore.autoSnapFreehandShapes = $0 }
+                    get: { store.labelWorkspace.autoSnapFreehandShapes },
+                    set: { store.labelWorkspace.autoSnapFreehandShapes = $0 }
                 )) {
                     Text("Auto-Snap Loops to Crisp Circles/Polygons")
                         .font(.caption2)
@@ -92,7 +92,7 @@ extension DiscLabelWorkspaceView {
                 .controlSize(.mini)
 
                 Button {
-                    traceActiveGPUPatternContoursWithVision()
+                    traceContours()
                 } label: {
                     Label("Trace GPU Pattern Contours (Vision)", systemImage: "viewfinder.rectangular")
                         .font(.caption.bold())
@@ -127,10 +127,10 @@ extension DiscLabelWorkspaceView {
 
     func shapeStampButton(_ title: String, icon: String, kind: VectorShapeKind, cy: Double, r: Double) -> some View {
         Button {
-            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+            store.labelWorkspace.recordUndoSnapshot(from: store)
             let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
             let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.92)
-            let shape = LabelGeometry.makeParametricVectorShape(
+            let shape = LabelGeometry.makeShape(
                 kind: kind,
                 centerX: 0.0,
                 centerY: cy,
@@ -159,10 +159,10 @@ extension DiscLabelWorkspaceView {
 
     func opticalBadgeButton(_ title: String, subtitle: String, badgeText: String, kind: VectorShapeKind) -> some View {
         Button {
-            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+            store.labelWorkspace.recordUndoSnapshot(from: store)
             let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
             let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.90)
-            let shape = LabelGeometry.makeParametricVectorShape(
+            let shape = LabelGeometry.makeShape(
                 kind: kind,
                 centerX: 0.0,
                 centerY: 0.50,
@@ -214,7 +214,7 @@ extension DiscLabelWorkspaceView {
                 guard store.labelVectorShapes.indices.contains(index) else { return }
                 let (r, g, b, a) = ColorMath.extractSRGB(newCol)
                 let nextRGBA = RGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
-                store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                 store.labelVectorShapes[index].strokeColor = nextRGBA
                 if store.labelVectorShapes[index].fillColor != nil {
                     store.labelVectorShapes[index].fillColor = RGBAColor(r: Double(r), g: Double(g), b: Double(b), a: 0.22)
@@ -225,7 +225,7 @@ extension DiscLabelWorkspaceView {
             get: { store.labelVectorShapes.indices.contains(index) ? store.labelVectorShapes[index].strokeWidthPoints : layer.strokeWidthPoints },
             set: { newW in
                 guard store.labelVectorShapes.indices.contains(index) else { return }
-                store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                 store.labelVectorShapes[index].strokeWidthPoints = newW
             }
         )
@@ -241,9 +241,9 @@ extension DiscLabelWorkspaceView {
                 Spacer()
                 Button(KroutonL10n.tr("4× Ring")) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
-                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                    store.labelWorkspace.recordUndoSnapshot(from: store)
                     let base = store.labelVectorShapes[index]
-                    let ring = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: base, symmetryCount: 4)
+                    let ring = LabelGeometry.symmetryCopies(baseShape: base, symmetryCount: 4)
                     store.labelVectorShapes.append(contentsOf: ring.dropFirst())
                 }
                 .buttonStyle(.bordered)
@@ -252,7 +252,7 @@ extension DiscLabelWorkspaceView {
 
                 Button(role: .destructive) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
-                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                    store.labelWorkspace.recordUndoSnapshot(from: store)
                     store.labelVectorShapes.remove(at: index)
                 } label: {
                     Image(systemName: "trash").font(.caption2)
@@ -270,17 +270,17 @@ extension DiscLabelWorkspaceView {
                 Slider(value: widthBinding, in: 1.0...8.0)
                 Button(KroutonL10n.tr("-Scale")) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
-                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                    store.labelWorkspace.recordUndoSnapshot(from: store)
                     store.labelVectorShapes[index] = LabelGeometry.transformVectorShape(store.labelVectorShapes[index], scaleFactor: 0.88)
                 }.buttonStyle(.bordered).controlSize(.mini)
                 Button(KroutonL10n.tr("+Scale")) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
-                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                    store.labelWorkspace.recordUndoSnapshot(from: store)
                     store.labelVectorShapes[index] = LabelGeometry.transformVectorShape(store.labelVectorShapes[index], scaleFactor: 1.14)
                 }.buttonStyle(.bordered).controlSize(.mini)
                 Button(KroutonL10n.tr("Rot 15°")) {
                     guard store.labelVectorShapes.indices.contains(index) else { return }
-                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                    store.labelWorkspace.recordUndoSnapshot(from: store)
                     store.labelVectorShapes[index] = LabelGeometry.transformVectorShape(store.labelVectorShapes[index], rotateDegrees: 15.0)
                 }.buttonStyle(.bordered).controlSize(.mini)
             }

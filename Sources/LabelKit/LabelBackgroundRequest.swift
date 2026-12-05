@@ -12,7 +12,7 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
         /// A Panorama Planet bitmap (`PlanetProjection`).
         case planet
         /// A Core Image bitmap: the kaleidoscope, or a gradient with adjustments.
-        case optical
+        case kaleidoscope
         /// Cover artwork filling the disc (`LabelArtwork`).
         case artwork
         /// SwiftUI fills and gradients, drawn by the view itself.
@@ -84,16 +84,16 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
     public var kind: Kind {
         if style == .tinyPlanetGlobe { return .planet }
         if style == .coverArtwork { return .artwork }
-        if (!adjustments.isIdentity && style != .templateDefault) || style == .gpuKaleidoscope { return .optical }
+        if (!adjustments.isIdentity && style != .templateDefault) || style == .gpuKaleidoscope { return .kaleidoscope }
         return .vector
     }
 
     /// The planet's (and the artwork's) square size: the canvas's size for print, about twice it
     /// on screen.
-    var planetPixels: Int { Int(isExport ? diameterPoints : min(1_400, diameterPoints * 2)) }
+    var bitmapPixels: Int { Int(isExport ? diameterPoints : min(1_400, diameterPoints * 2)) }
 
     /// The Core Image render's square size: the canvas's for print, 1.4 times it on screen.
-    var opticalPixels: Int { Int(max(300, min(1417, diameterPoints * (isExport ? 1.0 : 1.4)))) }
+    var kaleidoscopePixels: Int { Int(max(300, min(1417, diameterPoints * (isExport ? 1.0 : 1.4)))) }
 
     // MARK: - Rendering
 
@@ -105,15 +105,15 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
             return nil
         case .planet:
             guard let planetSource else { return nil }
-            return PlanetProjection.render(planetSource, settings: planet, pixels: planetPixels, hubRatio: hubRatio,
+            return PlanetProjection.render(planetSource, settings: planet, pixels: bitmapPixels, hubRatio: hubRatio,
                                            adjustments: adjustments)
         case .artwork:
-            return artwork?.render(pixels: planetPixels, adjustments: adjustments)
-        case .optical:
-            return LabelGeometry.renderOpticalPlaygroundCGImage(
+            return artwork?.render(pixels: bitmapPixels, adjustments: adjustments)
+        case .kaleidoscope:
+            return LabelGeometry.kaleidoscopeBackground(
                 style: style, seedPattern: seedPattern, mirrorRig: mirrorRig, chamberTumble: chamberTumble,
                 backdropLightness: backdropLightness, primaryColor: primaryColor, secondaryColor: secondaryColor,
-                angleDegrees: angleDegrees, facetCount: facetCount, bgAdjustments: adjustments, dimensionPixels: opticalPixels)
+                angleDegrees: angleDegrees, facetCount: facetCount, adjustments: adjustments, dimensionPixels: kaleidoscopePixels)
         }
     }
 
@@ -124,16 +124,16 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
             return nil
         case .planet:
             guard let planetSource else { return nil }
-            return PlanetProjection.cachedRender(planetSource, settings: planet, pixels: planetPixels, hubRatio: hubRatio,
+            return PlanetProjection.cachedRender(planetSource, settings: planet, pixels: bitmapPixels, hubRatio: hubRatio,
                                                  adjustments: adjustments)
         case .artwork:
-            return artwork?.cachedRender(pixels: planetPixels, adjustments: adjustments)
-        case .optical:
-            let key = LabelGeometry.opticalRenderKey(
+            return artwork?.cachedRender(pixels: bitmapPixels, adjustments: adjustments)
+        case .kaleidoscope:
+            let key = LabelGeometry.kaleidoscopeRenderKey(
                 style: style, seedPattern: seedPattern, mirrorRig: mirrorRig, chamberTumble: chamberTumble,
                 backdropLightness: backdropLightness, primaryColor: primaryColor, secondaryColor: secondaryColor,
-                angleDegrees: angleDegrees, facetCount: facetCount, bgAdjustments: adjustments, dimensionPixels: opticalPixels)
-            return LabelGeometry.opticalRenderCache.image(for: key)
+                angleDegrees: angleDegrees, facetCount: facetCount, adjustments: adjustments, dimensionPixels: kaleidoscopePixels)
+            return LabelGeometry.kaleidoscopeRenderCache.image(for: key)
         }
     }
 }

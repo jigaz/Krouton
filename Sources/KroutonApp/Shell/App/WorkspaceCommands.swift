@@ -50,7 +50,7 @@ struct WorkspaceCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(KroutonL10n.tr("New Blank Project")) {
                 wm.store.clearStagedFiles()
-                wm.store.labelWorkspaceSubStore.recordUndoSnapshot(from: wm.store)
+                wm.store.labelWorkspace.recordUndoSnapshot(from: wm.store)
                 wm.store.labelTextElements.removeAll()
                 wm.store.labelVectorShapes.removeAll()
                 wm.store.labelBackgroundStyle = .templateDefault

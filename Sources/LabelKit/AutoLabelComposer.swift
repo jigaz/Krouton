@@ -78,11 +78,11 @@ public enum AutoLabelComposer {
 
         var artwork: LabelArtworkPlacement? = nil
         var palette: (primary: RGBAColor, secondary: RGBAColor)? = nil
-        if let image = await harvestBestArtwork(from: items.compactMap(\.url)), let png = encodePNG(image) {
-            let placement = computeCenterHoleSafePlacement(for: image)
+        if let image = await firstArtwork(in: items.compactMap(\.url)), let png = encodePNG(image) {
+            let placement = placementClearOfHole(for: image)
             artwork = LabelArtworkPlacement(pngData: png, offsetX: Double(placement.offset.width),
                                             offsetY: Double(placement.offset.height), scale: placement.scale)
-            palette = extractDominantColorPair(from: image)
+            palette = averageColorsOfHalves(of: image)
         }
         return AutoLabelComposition(titleText: resolvedTitle, subtitleText: resolvedArtist, rimBannerText: rim,
                                     tracklistLines: lines, artwork: artwork, palette: palette)
@@ -110,7 +110,7 @@ public enum AutoLabelComposer {
     /// The first artwork found: an item that is itself a picture, a track's embedded artwork, or
     /// a cover.jpg (or folder.jpg, front.jpg…) next to an item. At most `artworkMaxPixel` on its
     /// longer side, the right way up.
-    static func harvestBestArtwork(from urls: [URL]) async -> CGImage? {
+    static func firstArtwork(in urls: [URL]) async -> CGImage? {
         for url in urls {
             let ext = url.pathExtension.lowercased()
             if ["jpg", "jpeg", "png", "heic", "tiff", "webp"].contains(ext),
@@ -149,7 +149,7 @@ public enum AutoLabelComposer {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
-    static func computeCenterHoleSafePlacement(for image: CGImage) -> (offset: CGSize, scale: Double) {
+    static func placementClearOfHole(for image: CGImage) -> (offset: CGSize, scale: Double) {
         let handler = VNImageRequestHandler(cgImage: image, options: [:])
         let req = VNGenerateAttentionBasedSaliencyImageRequest()
         try? handler.perform([req])
@@ -171,7 +171,7 @@ public enum AutoLabelComposer {
     }
 
     /// The average colours of the artwork's top and bottom halves, as the label's two colours.
-    static func extractDominantColorPair(from image: CGImage) -> (primary: RGBAColor, secondary: RGBAColor)? {
+    static func averageColorsOfHalves(of image: CGImage) -> (primary: RGBAColor, secondary: RGBAColor)? {
         let w = 16, h = 16
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
         guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
