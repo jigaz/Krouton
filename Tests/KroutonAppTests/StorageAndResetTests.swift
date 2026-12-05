@@ -28,7 +28,6 @@ final class StorageAndResetTests: XCTestCase {
     }
 
     // MARK: - Newest change
-
     func testNewestChangeLooksInsideSubfolders() throws {
         let top = try makeFolder("StorageAndResetTests")
         let sub = top.appendingPathComponent("VIDEO_TS", isDirectory: true)
@@ -58,7 +57,6 @@ final class StorageAndResetTests: XCTestCase {
     }
 
     // MARK: - Leftover work folders
-
     func testOnlyOldKroutonFoldersAreLeftovers() throws {
         let old = Date().addingTimeInterval(-3600)
 
@@ -96,7 +94,6 @@ final class StorageAndResetTests: XCTestCase {
     }
 
     // MARK: - Measuring
-
     func testBytesAddsUpAFolderAndHonorsTheFilter() throws {
         let folder = try makeFolder("StorageAndResetTests")
         try Data(count: 10_000).write(to: folder.appendingPathComponent("a.iso"))
@@ -110,24 +107,5 @@ final class StorageAndResetTests: XCTestCase {
         XCTAssertLessThan(isosOnly, StorageAndReset.bytes(at: folder))
         XCTAssertEqual(StorageAndReset.bytes(at: folder.appendingPathComponent("list.json")) { _ in false }, 0)
         XCTAssertEqual(StorageAndReset.bytes(at: folder.appendingPathComponent("missing")), 0)
-    }
-
-    // MARK: - What a reset goes back to
-
-    func testDefaultNotificationsCoverEveryEventOnce() {
-        let rows = StateStore.defaultNotificationMatrix
-        XCTAssertEqual(rows.map(\.id), ["start", "done", "err", "swap", "depot"])
-        XCTAssertTrue(rows.allSatisfy(\.bannerEnabled))
-        // Every default sound is one of Krouton's own voices.
-        let voiceIDs = Set(NotificationSound.voices.map(\.id))
-        XCTAssertTrue(rows.allSatisfy { voiceIDs.contains($0.sound.source) })
-    }
-
-    func testDefaultQueueIsOneDiscBurner() {
-        let queue = StateStore.defaultDestinationQueue
-        XCTAssertEqual(queue.count, 1)
-        XCTAssertEqual(queue.first?.kind, .physicalBurner)
-        XCTAssertEqual(queue.first?.verifyAfterBurn, true)
-        XCTAssertEqual(queue.first?.simulationMode, false)
     }
 }

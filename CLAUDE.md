@@ -5,7 +5,7 @@ This file provides canonical architectural context, build/verification commands,
 ## 1. Essential Commands
 - **Build All Targets:** `swift build`
 - **Run Unit Tests:** `swift test`
-- **Run Deterministic Verification Harness:** `swift run krouton-verify`
+- **Run Deterministic Verification Harness:** `swift run krouton-verify` (the numbered list of its 40 suites is `Sources/KroutonVerify/VerifyHarness+SuiteList.swift`)
 - **Krouton Server (Rust):** `cd krouton-server && cargo test --workspace && cargo clippy --workspace --all-targets`
 - **Launch macOS App:** `swift run Krouton`
 - **Xcode project (widget extension, App Intents):** `brew install xcodegen && cd XcodeHost && xcodegen generate`, then open `XcodeHost/Krouton.xcodeproj` (generated; not committed). CI's `xcode-app` job builds it.
@@ -53,7 +53,7 @@ All code written or proposed for Krouton is automatically linted by **Suite 1, S
 - **Canonical Section Headers:**
   - Any Swift file **> 120 LOC** MUST include canonical `// MARK: -` section headers.
 - **Role-Based Extension Naming:**
-  - Multi-file extensions of a type `Foo` MUST be named `Foo+Role.swift` (e.g., `VerifyHarness+ArchitectureSuites.swift`), and `Foo.swift` must sit in the same folder or a parent folder inside the same target (`DriveController+*.swift` stay beside `DriveController.swift` in `DriveKit/Controller/`).
+  - Multi-file extensions of a type `Foo` MUST be named `Foo+Role.swift` (e.g., `VerifyHarness+ShellInjectionSuite.swift`), and `Foo.swift` must sit in the same folder or a parent folder inside the same target (`DriveController+*.swift` stay beside `DriveController.swift` in `DriveKit/Controller/`).
 - **Zero Shell-Injection Gate (Suite 18):**
   - Never invoke shells (`/bin/sh`, `/bin/bash`, `/bin/zsh`, `popen`, `system`) or subprocess networking (`curl`, `rsync`, `nc`, `ssh`).
   - Direct `Process` execution with an explicit executable URL and argument array (e.g., `/usr/bin/hdiutil`, `ffmpeg`) is permitted only in the imaging/transcoding layers.
@@ -67,6 +67,6 @@ All code written or proposed for Krouton is automatically linted by **Suite 1, S
 - **Swift 6 Strict Concurrency & Observation:**
   - All cross-isolation models must conform to `Sendable`.
   - UI state uses `@Observable` with leaf-granular sub-stores (`let` child store + `ReferenceWritableKeyPath`, Suite 24).
-  - Workspace and rack views in `Features/` and `Shell/NavigationAndRack/` provide right-click `.contextMenu`s; `krouton-verify` Suite 3 requires at least 6 such view clusters, so do not remove them.
+  - Workspace and rack views in `Features/`, `Shell/DestinationQueue/` and `Shell/Workspace/` provide right-click `.contextMenu`s; `krouton-verify` Suite 3 requires at least 6 such view clusters, so do not remove them.
 
 ---

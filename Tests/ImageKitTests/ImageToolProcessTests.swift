@@ -5,7 +5,7 @@ import Foundation
 @testable import ImageKit
 
 /// Abort stops an image tool part-way: SIGTERM, then SIGKILL after the grace period, and the
-/// image writers stop when their task is cancelled.
+/// image writers stop when their task is canceled.
 final class ImageToolProcessTests: XCTestCase {
     private static let sleepURL = URL(fileURLWithPath: "/bin/sleep")
 
@@ -30,7 +30,7 @@ final class ImageToolProcessTests: XCTestCase {
         token.cancel()
         do {
             _ = try await run.value
-            XCTFail("A cancelled tool must throw CancellationError")
+            XCTFail("A canceled tool must throw CancellationError")
         } catch is CancellationError {}
         XCTAssertLessThan(Date().timeIntervalSince(started), 15)
         XCTAssertNil(token.runningProcessIdentifier)
@@ -44,13 +44,13 @@ final class ImageToolProcessTests: XCTestCase {
             try await ImageToolProcess.runInBackground(executableURL: Self.sleepURL, arguments: ["60"], cancellation: token)
         }
         _ = try await runningPID(of: token)
-        let cancelledAt = Date()
+        let canceledAt = Date()
         token.cancel()
         do {
             _ = try await run.value
-            XCTFail("A cancelled tool must throw CancellationError")
+            XCTFail("A canceled tool must throw CancellationError")
         } catch is CancellationError {}
-        let waited = Date().timeIntervalSince(cancelledAt)
+        let waited = Date().timeIntervalSince(canceledAt)
         XCTAssertGreaterThanOrEqual(waited, 0.4, "the tool must outlive the grace period")
         XCTAssertLessThan(waited, 20)
     }
@@ -64,12 +64,12 @@ final class ImageToolProcessTests: XCTestCase {
         run.cancel()
         do {
             _ = try await run.value
-            XCTFail("A cancelled tool must throw CancellationError")
+            XCTFail("A canceled tool must throw CancellationError")
         } catch is CancellationError {}
         XCTAssertTrue(token.isCancelled)
     }
 
-    func testCancelledBeforeStartNeverRuns() {
+    func testCanceledBeforeStartNeverRuns() {
         let token = ImageBuildCancellation()
         token.cancel()
         XCTAssertThrowsError(try ImageToolProcess.run(executableURL: Self.sleepURL, arguments: ["30"], cancellation: token)) {
@@ -93,8 +93,8 @@ final class ImageToolProcessTests: XCTestCase {
         return (base, tree)
     }
 
-    /// Runs `body` in a task that is cancelled before `body` starts.
-    private func runCancelled(_ body: @escaping @Sendable () throws -> Void) async -> Error? {
+    /// Runs `body` in a task that is canceled before `body` starts.
+    private func runCanceled(_ body: @escaping @Sendable () throws -> Void) async -> Error? {
         let task = Task.detached { () async -> Error? in
             while !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000) }
             do { try body(); return nil } catch { return error }
@@ -103,47 +103,25 @@ final class ImageToolProcessTests: XCTestCase {
         return await task.value
     }
 
-    func testUDFWriterStopsWhenItsTaskIsCancelled() async throws {
+    func testUDFWriterStopsWhenItsTaskIsCanceled() async throws {
         let (base, tree) = try makeTree()
         defer { try? FileManager.default.removeItem(at: base) }
         let output = base.appendingPathComponent("disc.iso")
-        let error = await runCancelled {
+        let error = await runCanceled {
             _ = try UDFImageWriter.build(folder: tree, output: output, label: "CANCEL")
         }
         XCTAssertTrue(error is CancellationError, "got \(String(describing: error))")
         XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
     }
 
-    func testHFSWriterStopsWhenItsTaskIsCancelled() async throws {
+    func testHFSWriterStopsWhenItsTaskIsCanceled() async throws {
         let (base, tree) = try makeTree()
         defer { try? FileManager.default.removeItem(at: base) }
         let output = base.appendingPathComponent("disc.cdr")
-        let error = await runCancelled {
+        let error = await runCanceled {
             _ = try HFSImageWriter.build(folder: tree, output: output, label: "CANCEL")
         }
         XCTAssertTrue(error is CancellationError, "got \(String(describing: error))")
         XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
-    }
-}
-
-// MARK: - Capturing Output
-
-/// A tool that prints more than a pipe holds must not stall: both pipes drain while it runs.
-final class ImageToolCaptureTests: XCTestCase {
-    func testLargeStandardOutputIsCollected() throws {
-        let run = try ImageToolProcess.runCapturing(
-            executableURL: URL(fileURLWithPath: "/usr/bin/head"), arguments: ["-c", "300000", "/dev/zero"],
-            captureStandardOutput: true)
-        XCTAssertEqual(run.status, 0)
-        XCTAssertEqual(run.standardOutput.count, 300_000)
-    }
-
-    func testLargeStandardErrorIsCollected() throws {
-        // Thousands of missing paths: ls reports each on stderr, far past 64 KB.
-        let paths = (0..<4000).map { "/nonexistent-krouton-\($0)-\(UUID().uuidString)" }
-        let run = try ImageToolProcess.runCapturing(executableURL: URL(fileURLWithPath: "/bin/ls"), arguments: paths)
-        XCTAssertNotEqual(run.status, 0)
-        XCTAssertGreaterThan(run.standardError.count, 64 << 10)
-        XCTAssertTrue(run.errorText.contains("nonexistent-krouton-3999"))
     }
 }

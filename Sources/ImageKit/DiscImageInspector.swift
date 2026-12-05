@@ -14,8 +14,6 @@ public struct DiscImageInspectionReport: Sendable, Equatable {
     public let byteSize: Int64
     /// File systems, boot format and suggested blank.
     public let classification: DiscImageClassification
-    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
-    let bootClassification: DiscImageBootClassification
     /// The cue sheet's tracks, when there is one.
     public let cueTracks: [DiscImageCueTrack]
     /// The .bin a .cue names, when it was found.
@@ -65,14 +63,12 @@ public enum DiscImageInspector {
             byteSize: fileSize,
             signatureSampleASCII: asciiSample
         )
-        let bootClass = DiscImageClassifier.classifyBootableImage(headerBytes: headerData)
 
         return DiscImageInspectionReport(
             fileURL: url,
             fileName: url.lastPathComponent,
             byteSize: fileSize,
             classification: classification,
-            bootClassification: bootClass,
             cueTracks: cueTracks,
             resolvedBinURL: resolvedBinURL
         )

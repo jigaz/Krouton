@@ -11,38 +11,25 @@ public func XCTFail(_ msg: String = "", file: StaticString = #file, line: UInt =
 #endif
 @testable import KroutonVerify
 
-/// Runs the `krouton-verify` suites under `swift test`, so one command covers everything.
-/// Each failed check in a suite becomes its own XCTest failure with the suite's message.
+/// Runs the `krouton-verify` suites under `swift test`, so one command covers everything: it walks
+/// `VerifyHarness.allSuites`, the same list `main.swift` runs. Each failed check becomes its own
+/// XCTest failure, prefixed with the suite it came from.
 final class KroutonVerifyTests: XCTestCase {
-    private func runSuites(
-        _ suites: (inout VerifyHarness) -> Void,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        var harness = VerifyHarness()
-        harness.printsProgress = false
-        suites(&harness)
-        for failure in harness.failures {
-            XCTFail(failure, file: file, line: line)
+    func testEverySuite() {
+        for suite in VerifyHarness.allSuites {
+            var harness = VerifyHarness()
+            harness.printsProgress = false
+            suite.run(&harness)
+            for failure in harness.failures {
+                XCTFail("Suite \(suite.number) \(suite.title): \(failure)")
+            }
+            XCTAssertGreaterThan(harness.passed + harness.lintPassed, 0, "Suite \(suite.number) \(suite.title) ran no checks")
         }
-        XCTAssertGreaterThan(harness.passed + harness.lintPassed, 0, "The suites ran no checks", file: file, line: line)
     }
 
-    func testArchitectureAndShellSuites() { runSuites { $0.runVerifyArchitectureAndShellSuites() } }
-    func testImageAndSectorSuites() { runSuites { $0.runVerifyImageAndSectorSuites() } }
-    func testAudioAndVideoSuites() { runSuites { $0.runVerifyAudioAndVideoSuites() } }
-    func testMasteringDomainModelsSuite() { runSuites { $0.runVerifyMasteringDomainModelsSuite() } }
-    func testHardwareAndBurnSuites() { runSuites { $0.runVerifyHardwareAndBurnSuites() } }
-    func testBurnSetSchedulerSuite() { runSuites { $0.runVerifyBurnSetSchedulerSuite() } }
-    func testPortableCoreSuite() { runSuites { $0.runVerifyPortableCoreSuite() } }
-    func testDirectDriveSuite() { runSuites { $0.runVerifyDirectDriveSuite() } }
-    func testPublishedFormatsSuite() { runSuites { $0.runVerifyPublishedFormatsSuite() } }
-    func testRescueSuite() { runSuites { $0.runVerifyRescueSuite() } }
-    func testConsoleDiscSuite() { runSuites { $0.runVerifyConsoleDiscSuite() } }
-    func testAVCHDSuite() { runSuites { $0.runVerifyAVCHDSuite() } }
-    func testLabelAndPersistenceSuites() { runSuites { $0.runVerifyLabelAndPersistenceSuites() } }
-    func testWindowLayoutSuite() { runSuites { $0.runVerifyWindowLayoutSuite() } }
-    func testBurnCoordinatorSuite() { runSuites { $0.runVerifyBurnCoordinatorSuite() } }
+    func testSuiteListIsNumberedInOrderWithoutGaps() {
+        XCTAssertEqual(VerifyHarness.allSuites.map(\.number), Array(1...VerifyHarness.allSuites.count))
+    }
 
     // MARK: - The function-length scanner itself
 

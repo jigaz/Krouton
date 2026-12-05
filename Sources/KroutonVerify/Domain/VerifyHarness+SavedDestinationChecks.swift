@@ -6,9 +6,9 @@ extension VerifyHarness {
     /// Sessions and projects save a destination card's kind as `DestinationKind`'s raw value.
     /// Those are short identifiers ("physical-burner", "label-pdf"), never the titles the cards
     /// show, so a title can change without changing what is saved.
-    static func checkSavedDestinationKinds(_ h: inout VerifyHarness) {
+    static func verifySavedDestinationKinds(_ h: inout VerifyHarness) {
         let modelsURL = VerifyHarness.repositoryRoot
-            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/DestinationCard.swift")
+            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/Destinations/DestinationCard.swift")
         let modelsSrc = (try? String(contentsOf: modelsURL, encoding: .utf8)) ?? ""
         let body = modelsSrc.components(separatedBy: "enum DestinationKind").dropFirst().first?
             .components(separatedBy: "var id: String").first ?? ""

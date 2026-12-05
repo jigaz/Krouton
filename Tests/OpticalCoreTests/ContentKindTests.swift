@@ -5,7 +5,8 @@ import Foundation
 import OpticalCore
 
 /// Pins which kind of content each format takes, so the content follows you between formats of
-/// one kind and each kind keeps its own list (`ContentKind`).
+/// one kind and each kind keeps its own list (`ContentKind`). The deck that keeps the lists is
+/// tested in `KroutonAppTests/ContentKindDeckTests.swift`.
 final class ContentKindTests: XCTestCase {
     func testTheAudioFormatsShareOneKind() {
         for format in [FormatID.cdDA, .mp3CD, .cdExtra, .dtsCD, .dvdAudio] {

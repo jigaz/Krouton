@@ -37,5 +37,5 @@ We kept the exception rather than drop the features, because some of them protec
 1. **Check one feature at a time.** For each new macOS SDK, check the SwiftUI release notes and that year's "What's new in SwiftUI" for each row above.
 2. **Move what SwiftUI can do.** When SwiftUI covers a row without losing behaviour, move it out of `AppKitBridge.swift`, delete the AppKit code, and update the table here. The quit protection must never be lost silently.
 3. **Ask before changing behaviour.** If going SwiftUI-only means changing behaviour (copy buttons becoming ⌘C, number-only badges, opening the folder instead of selecting the file), propose it to the project owner first.
-4. **Bridge emptied:** delete the file and remove its exception from Suite 2 (`VerifyHarness+ArchitectureSuites.swift`) and from `CLAUDE.md`.
+4. **Bridge emptied:** delete the file and remove its exception from Suite 2 (`VerifyHarness+ShellAndFeaturesHygieneSuite.swift`) and from `CLAUDE.md`.
 5. **Don't grow the bridge** unless SwiftUI genuinely can't do the job, and never get around the gate with runtime lookups.

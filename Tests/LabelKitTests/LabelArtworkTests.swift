@@ -42,9 +42,9 @@ final class LabelArtworkTests: XCTestCase {
         XCTAssertNil(LabelArtwork(placement: LabelArtworkPlacement(pngData: Data("not a picture".utf8))))
     }
 
-    func testArtworkFillsTheDiscCentredThenMovesAsPlaced() {
-        let centred = LabelArtwork.fillRect(imageWidth: 40, imageHeight: 20, side: 100, placement: LabelArtworkPlacement(pngData: Data()))
-        XCTAssertEqual(centred, CGRect(x: -50, y: 0, width: 200, height: 100))
+    func testArtworkFillsTheDiscCenteredThenMovesAsPlaced() {
+        let centered = LabelArtwork.fillRect(imageWidth: 40, imageHeight: 20, side: 100, placement: LabelArtworkPlacement(pngData: Data()))
+        XCTAssertEqual(centered, CGRect(x: -50, y: 0, width: 200, height: 100))
         let moved = LabelArtwork.fillRect(imageWidth: 40, imageHeight: 20, side: 100,
                                           placement: LabelArtworkPlacement(pngData: Data(), offsetY: 0.14, scale: 1.08))
         XCTAssertEqual(moved.width, 216, accuracy: 0.001)

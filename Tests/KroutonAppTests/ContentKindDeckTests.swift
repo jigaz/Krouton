@@ -6,7 +6,7 @@ import XCTest
 
 /// Switching formats keeps each kind's list and puts it back (`StateStore+ContentKinds.swift`).
 /// The store never saves a session here (`isHydratingPreferences`), and the files are made in the
-/// temporary folder.
+/// temporary folder. Which kind each format has is tested in `OpticalCoreTests/ContentKindTests.swift`.
 @MainActor
 final class ContentKindDeckTests: XCTestCase {
     private var made: [URL] = []

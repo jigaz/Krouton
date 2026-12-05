@@ -67,7 +67,7 @@ form. Nothing in this section is parsed.
   which duplicated `hdiutil makehybrid`, the builder the app ships.
 
 Moved 2026-11-28: `AudioDiscWarning` was listed as unwired, but the audio workspace already
-shows its `breakSplitsContinuousRun` case (`AudioMasteringWorkspaces.swift`, through
+shows its `breakSplitsContinuousRun` case (`RedBookAudioWorkspaceView.swift`, through
 `AudioDiscPlan.warnings`). It is now in the API section below.
 
 ## Part of a used type's API
