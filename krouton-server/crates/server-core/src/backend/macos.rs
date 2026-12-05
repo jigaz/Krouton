@@ -4,9 +4,12 @@
 //! server up as a LaunchAgent of the auto-login user rather than a system daemon.
 
 use super::probe::DriveProbe;
+use super::tool::{ToolOutput, finish};
 use super::{Backend, BurnRequest, Drive, Progress, Stage, run_capture, run_tool};
 use crate::config::BackendKind;
+use crate::disc::{ISO_FILE_LIMIT, ISO9660, JOLIET, MasterRequest, UDF, iso_volume_name, unicode_volume_name};
 use krsp::control::MediaState;
+use std::fs;
 use std::process::Command;
 use std::sync::atomic::Ordering;
 
@@ -146,7 +149,7 @@ impl Backend for MacBackend {
 
     fn file_systems(&self) -> Vec<&'static str> {
         if std::path::Path::new(&self.hdiutil).exists() {
-            vec![super::master::ISO9660, super::master::JOLIET, super::master::UDF]
+            vec![crate::disc::ISO9660, crate::disc::JOLIET, crate::disc::UDF]
         } else {
             Vec::new()
         }
@@ -160,7 +163,7 @@ impl Backend for MacBackend {
         if crate::disc::needs_builtin(request.tree) {
             return crate::disc::master(request, crate::time::unix_now(), progress);
         }
-        super::master::hdiutil_master(&self.hdiutil, request, progress)
+        hdiutil_master(&self.hdiutil, request, progress)
     }
 
     fn diagnose(&self) -> Vec<String> {
@@ -277,6 +280,40 @@ pub fn parse_drutil_status(text: &str) -> MediaState {
     }
 }
 
+/// Builds the image with `hdiutil makehybrid`: ISO 9660 + Joliet + UDF, or UDF only when a file
+/// is 4 GiB or larger. Returns the file systems it built. Progress is indeterminate.
+///
+/// # Errors
+/// A message for the user.
+pub fn hdiutil_master(
+    hdiutil: &str,
+    request: &MasterRequest<'_>,
+    progress: &mut dyn FnMut(Option<f64>),
+) -> Result<Vec<&'static str>, String> {
+    let _ = fs::remove_file(request.output);
+    let udf_only = request.largest_file >= ISO_FILE_LIMIT;
+    let mut cmd = Command::new(hdiutil);
+    // makehybrid refuses -puppetstrings and prints no progress, so the bar is indeterminate.
+    cmd.args(["makehybrid", "-udf"]);
+    cmd.arg("-udf-volume-name").arg(unicode_volume_name(request.label, 32));
+    if !udf_only {
+        cmd.args(["-iso", "-joliet"]);
+        cmd.arg("-iso-volume-name").arg(iso_volume_name(request.label));
+        cmd.arg("-joliet-volume-name").arg(unicode_volume_name(request.label, 16));
+    }
+    cmd.arg("-default-volume-name").arg(unicode_volume_name(request.label, 32));
+    cmd.arg("-o").arg(request.output);
+    cmd.arg(request.tree);
+    progress(None);
+    let mut errors = ToolOutput::default();
+    let code = run_tool(cmd, request.cancel, &mut |line| {
+        errors.note(line, line.contains("failed") || line.contains("rror"));
+    })
+    .map_err(|e| format!("Could not run {hdiutil}: {e}"))?;
+    finish(request, code, errors.into_messages(), "hdiutil makehybrid")?;
+    Ok(if udf_only { vec![UDF] } else { vec![ISO9660, JOLIET, UDF] })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -328,5 +365,13 @@ mod tests {
             parse_hdiutil_list("IOService:/AppleARMPE/arm-io/IODVDServices\n\tPIONEER BD-RW\n"),
             vec!["IOService:/AppleARMPE/arm-io/IODVDServices".to_string()]
         );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn hdiutil_builds_a_disc() {
+        super::super::master_tests::check_real_master(true, "hdiutil", &|r, p| {
+            hdiutil_master("/usr/bin/hdiutil", r, p)
+        });
     }
 }

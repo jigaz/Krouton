@@ -3,7 +3,8 @@
 //! packages (`apt install xorriso`). Drives are discovered from sysfs, so nothing else is needed.
 
 use super::probe::{self, DriveProbe};
-use super::{Backend, BurnRequest, Drive, Progress, Stage, first_percent, run_capture, run_tool, verify_readback};
+use super::tool::first_percent;
+use super::{Backend, BurnRequest, Drive, Progress, Stage, run_capture, run_tool, verify_readback};
 use crate::config::BackendKind;
 use krsp::control::MediaState;
 use std::path::{Path, PathBuf};
@@ -140,7 +141,7 @@ impl Backend for LinuxBackend {
 
     /// Built in (`disc`), so no tool is needed: ISO 9660 + Joliet + UDF.
     fn file_systems(&self) -> Vec<&'static str> {
-        vec![super::master::ISO9660, super::master::JOLIET, super::master::UDF]
+        vec![crate::disc::ISO9660, crate::disc::JOLIET, crate::disc::UDF]
     }
 
     fn master(
@@ -296,6 +297,14 @@ pub fn parse_progress_line(line: &str) -> Option<Progress> {
     p.buffer = percent_after("buf").unwrap_or(0.0);
     p.speed_x = speed;
     Some(p)
+}
+
+/// Whether `xorriso` runs at all.
+#[must_use]
+pub fn xorriso_available(xorriso: &str) -> bool {
+    let mut cmd = Command::new(xorriso);
+    cmd.arg("-version");
+    matches!(run_capture(cmd), Ok((Some(0), _)))
 }
 
 #[cfg(test)]

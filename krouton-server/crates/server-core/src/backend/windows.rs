@@ -7,8 +7,10 @@
 //! percentage afterwards.
 
 use super::probe::{self, DriveProbe};
-use super::{Backend, BurnRequest, Drive, Progress, Stage, master, run_capture, run_tool, verify_readback};
+use super::tool::{ToolOutput, finish};
+use super::{Backend, BurnRequest, Drive, Progress, Stage, run_capture, run_tool, verify_readback};
 use crate::config::BackendKind;
+use crate::disc;
 use krsp::control::MediaState;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -176,7 +178,7 @@ impl WindowsBackend {
 /// (never leading `-`, which PowerShell would read as a parameter name).
 #[must_use]
 pub fn imapi_volume_name(label: &str) -> String {
-    let name: String = master::unicode_volume_name(label, 15)
+    let name: String = disc::unicode_volume_name(label, 15)
         .chars()
         .map(|c| if c.is_alphanumeric() || c == ' ' || c == '_' || c == '-' { c } else { '_' })
         .collect();
@@ -314,7 +316,7 @@ impl Backend for WindowsBackend {
 
     fn file_systems(&self) -> Vec<&'static str> {
         // IMAPI2FS ships with every Windows 10/11 install.
-        vec![master::ISO9660, master::JOLIET, master::UDF]
+        vec![disc::ISO9660, disc::JOLIET, disc::UDF]
     }
 
     fn master(
@@ -328,12 +330,12 @@ impl Backend for WindowsBackend {
         let _ = std::fs::remove_file(request.output);
         // ISO 9660 and Joliet cannot hold a file of 4 GiB or more; IMAPI2FS then refuses the
         // whole image, so such folders get UDF 2.50 alone.
-        let udf_only = request.largest_file >= master::ISO_FILE_LIMIT;
+        let udf_only = request.largest_file >= disc::ISO_FILE_LIMIT;
         let mut cmd = self.command("master", None, Some(request.output))?;
         cmd.arg("-Tree").arg(request.tree);
         cmd.args(["-Label", &imapi_volume_name(request.label)]);
         cmd.args(["-FileSystems", if udf_only { "4" } else { "7" }]);
-        let mut errors = master::ToolOutput::default();
+        let mut errors = ToolOutput::default();
         let code = run_tool(cmd, request.cancel, &mut |line| {
             let line = line.trim();
             if let Some(p) = line.strip_prefix("PERCENT:") {
@@ -345,8 +347,8 @@ impl Backend for WindowsBackend {
             }
         })
         .map_err(|e| format!("Could not run PowerShell: {e}"))?;
-        master::finish(request, code, errors.into_messages(), "IMAPI2FS")?;
-        Ok(if udf_only { vec![master::UDF] } else { vec![master::ISO9660, master::JOLIET, master::UDF] })
+        finish(request, code, errors.into_messages(), "IMAPI2FS")?;
+        Ok(if udf_only { vec![disc::UDF] } else { vec![disc::ISO9660, disc::JOLIET, disc::UDF] })
     }
 
     fn diagnose(&self) -> Vec<String> {
@@ -405,7 +407,7 @@ mod tests {
     fn imapi2fs_builds_a_disc() {
         let tmp = crate::testutil::TempDir::new("imapi-state");
         let backend = WindowsBackend::new("powershell.exe".into(), tmp.path().to_path_buf(), Vec::new());
-        master::tests::check_real_master(true, "IMAPI2FS", &|r, p| backend.master(r, p));
+        super::super::master_tests::check_real_master(true, "IMAPI2FS", &|r, p| backend.master(r, p));
     }
 
     #[test]
