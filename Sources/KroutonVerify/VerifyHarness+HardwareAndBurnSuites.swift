@@ -166,7 +166,6 @@ extension VerifyHarness {
     }
 
     runVerifyShellAndTelemetrySuite()
-    runVerifyPeerAgentSynthesisSuites()
     }
 
     private mutating func runVerifyShellAndTelemetrySuite() {

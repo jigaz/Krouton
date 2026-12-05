@@ -88,8 +88,12 @@ public struct DiscRescuer: Sendable {
         self.plan = plan
     }
 
-    /// Runs (or resumes) the rescue. Stops early if the drive fails or the task is cancelled;
-    /// the returned map says how far it got either way.
+    /// Runs (or resumes) the rescue and returns the finished map.
+    ///
+    /// Stops early by throwing: `CancellationError` when the task is cancelled, or
+    /// `SectorReadError.driveFailed` when the drive stops answering. Every sector copied so far is
+    /// already in the sink, and the last map passed to `progress` says how far it got: keep that
+    /// map (for example as a mapfile) to resume later.
     public func run(resuming previous: RescueMap? = nil, progress: Progress = { _ in }) async throws -> RescueMap {
         let sectors = try await source.sectorCount()
         let total = sectors * Int64(DataSector.size)

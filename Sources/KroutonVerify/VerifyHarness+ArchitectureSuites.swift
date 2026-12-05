@@ -243,7 +243,6 @@ extension VerifyHarness {
                 // 9. Typed Preferences Gate (zero raw UserDefaults.standard or krouton.pref.* outside AppearancePreferences)
                 if relPath.hasPrefix("Sources/KroutonApp/")
                     && relPath != "Sources/KroutonApp/Shell/StateAndModels/AppearancePreferences.swift"
-                    && relPath != "Sources/KroutonApp/Shell/NavigationAndRack/BurnSetSheetView.swift"
                     && relPath != "Sources/KroutonApp/Shell/Services/NotificationPoster.swift"
                     && relPath != "Sources/KroutonApp/Shell/Services/OSDesktopBridge.swift" {
                     let hasRawDefaults = lines.contains { $0.contains("UserDefaults.standard") || $0.contains("krouton.pref.") }

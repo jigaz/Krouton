@@ -1,5 +1,4 @@
 import AudioKit
-import Combine
 import Foundation
 import ImageKit
 import OpticalCore
@@ -296,7 +295,7 @@ struct VideoBitratePopoverView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Image(systemName: "MenuCard" == "" ? "list.bullet.rectangle.fill" : "menubar.rectangle")
+                    Image(systemName: "menubar.rectangle")
                         .foregroundStyle(.cyan)
                     Text("MENUS, .IFO POINTERS AND THE LAYER BREAK: ESTIMATE")
                         .font(.system(size: 10, weight: .heavy, design: .monospaced))

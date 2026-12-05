@@ -131,7 +131,7 @@ public struct SpoolServerWelcome: Sendable, Equatable {
     /// Free staging space on the server.
     public let freeBytes: UInt64
     /// File systems the server builds from folders (`iso9660`, `joliet`, `rockridge`, `udf`);
-    /// empty when it only burns finished images. Absent from servers before 0.3.
+    /// empty when it only burns finished images. Required: a `welcome` without it does not decode.
     public let fileSystems: [String]
     /// Its drives.
     public let drives: [SpoolDriveInfo]
