@@ -49,7 +49,7 @@ enum CLIRunner {
             return (0, "krouton \(versionString) (macOS Optical Media Mastering Suite)")
 
         case "formats":
-            let specs = OpticalWorkflowCatalog.defaultFormats
+            let specs = FormatCatalog.all
             if wantsJSON {
                 let items = specs.map { s -> [String: Any] in
                     let media = SpanningDiscMedium.allowedMedia(forFormatID: s.id).map(\.rawValue)

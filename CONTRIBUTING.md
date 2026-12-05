@@ -44,7 +44,7 @@ CI runs all of this on every pull request to `main`. `ci.yml` builds, tests and 
 
 | Module | What it does |
 |---|---|
-| `OpticalCore` | Domain models, format recipes and the MMC command codec. Depends on nothing. |
+| `OpticalCore` | Domain models, the format catalog and the MMC command codec. Depends on nothing. |
 | `DriveKit` | Drive discovery and I/O through DiscRecording and IOKit. |
 | `BurnKit` | Multi-drive burn sets and APFS copy-on-write staging. |
 | `ImageKit` | ISO 9660, Joliet, UDF and HFS image writers, `.cue/.bin` parsing. |

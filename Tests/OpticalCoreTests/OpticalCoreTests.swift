@@ -43,9 +43,9 @@ final class OpticalCoreTests: XCTestCase {
 
 /// Format names describe only what Krouton writes: no Rock Ridge tree, no UDF 2.60 (the writer
 /// does 2.50), and no lifetime promises.
-final class WorkflowCatalogClaimsTests: XCTestCase {
+final class FormatCatalogClaimsTests: XCTestCase {
     func testDisplayTextClaimsNothingTheWritersDontDo() {
-        for spec in OpticalWorkflowCatalog.defaultFormats {
+        for spec in FormatCatalog.all {
             let text = "\(spec.technicalName) \(spec.colloquialName) \(spec.bookOrFileSystem)"
             XCTAssertFalse(text.contains("Rock Ridge"))
             XCTAssertFalse(text.contains("UDF 2.60"))

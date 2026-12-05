@@ -101,7 +101,7 @@ struct SettingsWindowView: View {
 
     // The Format Chooser pane's filter, sort and selected rows are in `store.formatChooser`, saved
     // as they change; the table saves its column order and widths itself.
-    @AppStorage(DefaultsKey.formatChooserColumns.rawValue) var columnCustomization: TableColumnCustomization<OpticalWorkflowSpec>
+    @AppStorage(DefaultsKey.formatChooserColumns.rawValue) var columnCustomization: TableColumnCustomization<FormatSpec>
 
     @State var newPresetName: String = "Custom Disc Tray Preset"
     @State var newOuterMM: Double = 120.0

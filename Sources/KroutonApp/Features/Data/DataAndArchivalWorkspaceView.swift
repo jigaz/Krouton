@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 struct DataAndArchivalWorkspaceView: View {
     var store: StateStore
-    let activeSpec: OpticalWorkflowSpec
+    let activeSpec: FormatSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 

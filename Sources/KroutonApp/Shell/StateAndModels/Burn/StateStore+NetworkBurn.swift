@@ -147,7 +147,7 @@ extension StateStore {
         let output = root.appendingPathComponent("disc.iso")
         let items = files.map { BurnStageItem(source: $0.url, name: $0.name) }
         if let stagingError = await BurnFolderStager.stage(items, into: tree) {
-            DiagnosticLog.masteringLogger.error("Network burn staging failed: \(stagingError, privacy: .public)")
+            DiagnosticLog.opticalLogger.error("Network burn staging failed: \(stagingError, privacy: .public)")
             try? FileManager.default.removeItem(at: root)
             return nil
         }
@@ -160,7 +160,7 @@ extension StateStore {
             try? FileManager.default.removeItem(at: tree)
             return built.url
         } catch {
-            DiagnosticLog.masteringLogger.error("Network burn mastering failed: \(error.localizedDescription, privacy: .public)")
+            DiagnosticLog.opticalLogger.error("Network burn mastering failed: \(error.localizedDescription, privacy: .public)")
             try? FileManager.default.removeItem(at: root)
             return nil
         }

@@ -14,7 +14,7 @@ import VideoKit
 
 struct HybridLBAMapPopoverView: View {
     var store: StateStore
-    let activeSpec: OpticalWorkflowSpec
+    let activeSpec: FormatSpec
 
     var body: some View {
         let plan = store.planLiveHybridDataLayout(

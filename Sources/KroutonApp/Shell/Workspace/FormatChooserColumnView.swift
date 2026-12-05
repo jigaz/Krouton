@@ -49,7 +49,7 @@ struct FormatChooserColumnView: View {
                                 id: fmt.id,
                                 category: .burn,
                                 title: fmt.technicalName,
-                                shortTitle: fmt.exactShortDisplayName,
+                                shortTitle: fmt.shortName,
                                 colloquial: fmt.colloquialName,
                                 badge: fmt.sourceSupport,
                                 sfSymbol: fmt.sfSymbol

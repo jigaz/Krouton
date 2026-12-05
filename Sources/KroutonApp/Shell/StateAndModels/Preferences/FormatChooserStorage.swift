@@ -14,7 +14,7 @@ struct FormatVisibilityOverrides: Codable, Equatable, Sendable {
     init() {}
 
     /// What differs between `formats` (as the owner left them) and the catalog's `defaults`.
-    init(formats: [OpticalWorkflowSpec], defaults: [OpticalWorkflowSpec]) {
+    init(formats: [FormatSpec], defaults: [FormatSpec]) {
         let defaultByID = Dictionary(defaults.map { ($0.id, $0.showInTaskChooser) }, uniquingKeysWith: { first, _ in first })
         for format in formats {
             guard let original = defaultByID[format.id], original != format.showInTaskChooser else { continue }
@@ -25,7 +25,7 @@ struct FormatVisibilityOverrides: Codable, Equatable, Sendable {
     }
 
     /// `defaults` with the owner's choices applied. An id the catalog no longer has is ignored.
-    func applied(to defaults: [OpticalWorkflowSpec]) -> [OpticalWorkflowSpec] {
+    func applied(to defaults: [FormatSpec]) -> [FormatSpec] {
         let shownIDs = Set(shown)
         let hiddenIDs = Set(hidden)
         return defaults.map { format in
@@ -40,13 +40,13 @@ struct FormatVisibilityOverrides: Codable, Equatable, Sendable {
 extension PreferenceStorage {
     /// The format list with the saved choices of which formats the Format Chooser shows.
     /// Nothing saved, or something unreadable, gives `defaults` as they are.
-    func formatVisibility(applyingTo defaults: [OpticalWorkflowSpec]) -> [OpticalWorkflowSpec] {
+    func formatVisibility(applyingTo defaults: [FormatSpec]) -> [FormatSpec] {
         guard let text = string(for: .formatChooserVisibility), let data = text.data(using: .utf8),
               let saved = try? JSONDecoder().decode(FormatVisibilityOverrides.self, from: data) else { return defaults }
         return saved.applied(to: defaults)
     }
 
-    func saveFormatVisibility(_ formats: [OpticalWorkflowSpec], defaults: [OpticalWorkflowSpec]) {
+    func saveFormatVisibility(_ formats: [FormatSpec], defaults: [FormatSpec]) {
         let overrides = FormatVisibilityOverrides(formats: formats, defaults: defaults)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -54,11 +54,11 @@ extension PreferenceStorage {
     }
 
     /// The filter chosen in the pane, `.all` when none is saved.
-    func formatChooserFilter() -> WorkflowFilterGroup {
-        string(for: .formatChooserFilter).flatMap(WorkflowFilterGroup.init(rawValue:)) ?? .all
+    func formatChooserFilter() -> FormatFilterGroup {
+        string(for: .formatChooserFilter).flatMap(FormatFilterGroup.init(rawValue:)) ?? .all
     }
 
-    func saveFormatChooserFilter(_ filter: WorkflowFilterGroup) {
+    func saveFormatChooserFilter(_ filter: FormatFilterGroup) {
         set(filter.rawValue, for: .formatChooserFilter)
     }
 
@@ -90,11 +90,11 @@ extension PreferenceStorage {
 // MARK: - Saved Choices in the App's Own Storage
 
 extension Defaults {
-    static func formatVisibility(applyingTo defaults: [OpticalWorkflowSpec]) -> [OpticalWorkflowSpec] {
+    static func formatVisibility(applyingTo defaults: [FormatSpec]) -> [FormatSpec] {
         PreferenceStorage.standard.formatVisibility(applyingTo: defaults)
     }
 
-    static func saveFormatVisibility(_ formats: [OpticalWorkflowSpec], defaults: [OpticalWorkflowSpec]) {
+    static func saveFormatVisibility(_ formats: [FormatSpec], defaults: [FormatSpec]) {
         PreferenceStorage.standard.saveFormatVisibility(formats, defaults: defaults)
     }
 }

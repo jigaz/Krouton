@@ -16,7 +16,7 @@ struct DestinationRackColumnView: View {
     var burnSet: BurnSetController = .shared
     @State private var showBurnSetSheet = false
 
-    /// Multi-disc sets are built from the staged file list, so they are offered for data workflows only.
+    /// Multi-disc sets are built from the staged file list, so they are offered for data formats only.
     private var offersMultiDiscSet: Bool {
         store.selectedCategory == .burn
             && store.discFormats.first(where: { $0.id == store.selectedTaskID })?.workspaceKind == .dataAndArchival

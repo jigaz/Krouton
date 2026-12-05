@@ -1,6 +1,6 @@
 # Removed formats
 
-Formats taken out of the catalogue (`OpticalWorkflowCatalog.swift`), with why, so nobody
+Formats taken out of the catalogue (`FormatCatalog.swift`), with why, so nobody
 re-adds them without knowing. Removed 2026-11-26 (commit 8a2afce), by decision of the owner.
 The format count went from 31 to 28 (Suite 4 checks it).
 

@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 struct VideoAuthoringWorkspaceView: View {
     var store: StateStore
-    let spec: OpticalWorkflowSpec
+    let spec: FormatSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -21,7 +21,7 @@ struct VideoAuthoringWorkspaceView: View {
 
     private var videoDeckHeaderTitle: String {
         if !store.showsExpertDetail {
-            return isVCDFormat ? KroutonL10n.tr("VIDEO CD (CAN'T BE BURNED YET)") : spec.exactShortDisplayName.uppercased()
+            return isVCDFormat ? KroutonL10n.tr("VIDEO CD (CAN'T BE BURNED YET)") : spec.shortName.uppercased()
         }
         if isVCDFormat { return KroutonL10n.tr("WHITE BOOK VCD / SVCD (MODE 2 FORM 2 • NOT BURNABLE YET)") }
         if spec.id == "bd-on-dvd" { return KroutonL10n.tr("AVCHD HIGH-DEFINITION ON RED-LASER DVD (UDF 2.50)") }

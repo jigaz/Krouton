@@ -24,7 +24,7 @@ This file provides canonical architectural context, build/verification commands,
 Krouton is a native macOS optical disc mastering, extraction, bad-sector rescue, and distributed burn-pool suite written in **Swift 6** (`swift-tools-version: 6.0`, macOS 14+), built and checked with **Xcode 27.2 / Swift 6.4** (CI selects it with `Scripts/ci-select-xcode.sh` on the `xcode-27` runner image):
 
 ### 11 Core Architectural Modules (`KroutonDomainIdentity.Module`, 24 SPM Targets in `Package.swift`)
-1. `OpticalCore` — Pure domain models, `KroutonDomainIdentity`, 29 optical format recipes, `BurnClaimLedger`, `SpanManifest`. Zero external dependencies.
+1. `OpticalCore` — Pure domain models, `KroutonDomainIdentity`, the format catalog (`FormatCatalog`, 29 formats), `BurnClaimLedger`, `SpanManifest`. Zero external dependencies.
 2. `DriveKit` — Optical hardware discovery & low-level I/O. **Strictly isolated:** never import UI or networking frameworks here.
 3. `BurnKit` — `BurnSetScheduler`, `BusArbitrationState`, `BurnPowerAndBandwidthArbiter`, APFS CoW staging.
 4. `ImageKit` — Hybrid ISO-9660 / Joliet / UDF / El Torito LBA planner (PVD LBA 16, El Torito LBA 17, UDF LBA 256), `.cue/.bin` parser, SHA-256 sector inspector, `UDFImageWriter` (UDF 2.50 for Blu-ray/AVCHD and large-file data; ISO 9660 + UDF 1.02 in player order for DVD-Video), `HFSImageWriter` (classic HFS for Mac OS 9).

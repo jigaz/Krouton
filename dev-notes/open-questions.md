@@ -250,7 +250,7 @@ without that Mac can still open a PR and let CI check it.
   - `String(format:)` readouts kept as they are: timecodes, frame counts, `%02d` track numbers, LBA lines, `%+d%%` curve tension, `KB/s` (Foundation has no unit for it) and `×` factors. Those with words now go through `tr`, but their decimals still use `.` in every language; moving each to `.formatted()` is the next step.
   - The manual's chapter titles come from the English Markdown manual and are shown as they are, until the manual itself is translated.
   - ~~`--check` looks at `Text` only~~ **done** (agent/text-unused): `Label`, `Button` and `Picker` with a `String` variable fail too, with the same rules and escape hatch; a labelled first argument (`Button(action:)`, `Picker(selection:)`) passes. Data goes through the app's `Label(verbatim:systemImage:)` and `Button(verbatim:role:action:)` (`Shell/Services/System/KroutonL10n.swift`). It flagged 25; four were English never looked up (the Background button showed `VectorBackgroundStyle`'s raw value, the planet presets, the burn server capsule's Refresh/Connect/Eject, the LBA jump buttons) and are translated now. `Toggle` isn't checked yet.
-  - Burn-format names from `OpticalWorkflowCatalog` are shown untranslated on purpose for now.
+  - Burn-format names from `FormatCatalog` are shown untranslated on purpose for now.
 - **Who decides:** Contributor for the code. Owner for which languages to commission, and who reviews them.
 
 ### 14. The shared workspace parameters

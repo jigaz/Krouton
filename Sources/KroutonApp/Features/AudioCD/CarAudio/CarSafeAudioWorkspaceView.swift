@@ -8,7 +8,7 @@ import VideoKit
 
 struct CarSafeAudioWorkspaceView: View {
     var store: StateStore
-    let spec: OpticalWorkflowSpec
+    let spec: FormatSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -19,7 +19,7 @@ struct CarSafeAudioWorkspaceView: View {
 
     /// The deck's title: the standards in Expert Mode, otherwise the format's name.
     private var deckTitle: String {
-        guard store.showsExpertDetail else { return spec.exactShortDisplayName.uppercased() }
+        guard store.showsExpertDetail else { return spec.shortName.uppercased() }
         return KroutonL10n.tr("CAR-SAFE ISO9660 + JOLIET AUDIO ENGINE (OEM HEAD-UNIT SAFE)")
     }
 

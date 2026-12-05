@@ -95,7 +95,7 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `FinderBackgroundKind` — `FinderLayoutBlueprint` · a property
 - `DecoderPath` — `MediaProbeResult` · a property
 - `HybridExtent` — `HybridLayoutPlan` · its extents
-- `MasteringWorkspaceKind` — `OpticalWorkflowSpec` · a property
+- `MasteringWorkspaceKind` — `FormatSpec` · a property
 - `PolarArcGlyphPlacement` — `LabelGeometry` · returned
 - `RawSectorMode` — `DiscImageCueTrack` · a property
 - `RippedTrackResult` — `MountedAudioCDReader` · returned
