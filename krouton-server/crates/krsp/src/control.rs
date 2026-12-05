@@ -1,5 +1,3 @@
-// MARK: - control.rs
-
 //! KRSP v1 control channel: `Control` (kind 8) frames carry one UTF-8 JSON object whose `"type"`
 //! field names the message. `Telemetry` (kind 7) frames carry a `SpoolTelemetryPacket` object.
 //! Field names are camelCase so Swift's default `Codable` maps them without `CodingKeys`.
@@ -32,6 +30,7 @@
 
 use crate::frame::{Frame, FrameHeader, FrameKind};
 use crate::json::{self, JsonError, Value};
+use crate::pairing::PairingHello;
 use crate::{hex, unhex};
 
 // MARK: - Shared Types
@@ -49,7 +48,8 @@ pub enum JobState {
     Verifying,
     Done,
     Failed,
-    Cancelled,
+    /// Sent as `"cancelled"`: the wire string keeps its original spelling.
+    Canceled,
 }
 
 impl JobState {
@@ -61,7 +61,7 @@ impl JobState {
         Self::Verifying,
         Self::Done,
         Self::Failed,
-        Self::Cancelled,
+        Self::Canceled,
     ];
 
     #[must_use]
@@ -74,7 +74,7 @@ impl JobState {
             Self::Verifying => "verifying",
             Self::Done => "done",
             Self::Failed => "failed",
-            Self::Cancelled => "cancelled",
+            Self::Canceled => "cancelled",
         }
     }
 
@@ -85,7 +85,7 @@ impl JobState {
 
     #[must_use]
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Done | Self::Failed | Self::Cancelled)
+        matches!(self, Self::Done | Self::Failed | Self::Canceled)
     }
 }
 
@@ -126,15 +126,16 @@ pub struct DriveInfo {
     pub id: String,
     pub name: String,
     pub media: MediaState,
-    /// Jobs queued or burning on this drive.
-    pub queue: u32,
+    /// Jobs queued or burning on this drive (wire key `queue`).
+    pub queued_jobs: u32,
     pub busy: bool,
     /// The disc families the drive writes, as `identity::caps::WRITES_*` bits; `None` (no key on
     /// the wire) when the server cannot tell.
     pub writes: Option<u32>,
     /// The disc in the tray, such as `DVD+R` or `BD-R`; `None` when there is none or it is unknown.
     pub disc: Option<String>,
-    /// Free space on that disc; `None` when unknown.
+    /// Free space on that disc; `None` when unknown. Not the spool's free space, which is
+    /// [`Control::Welcome`]'s `spool_free_bytes` (both are `freeBytes` on the wire).
     pub free_bytes: Option<u64>,
 }
 
@@ -169,7 +170,7 @@ impl Default for BurnOptions {
 
 /// What a `submit` uploads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Content {
+pub enum UploadContent {
     /// A finished 2048-byte-sector disc image (ISO/UDF), burned as is.
     #[default]
     Image,
@@ -177,7 +178,7 @@ pub enum Content {
     Files,
 }
 
-impl Content {
+impl UploadContent {
     #[must_use]
     pub fn wire_name(self) -> &'static str {
         match self {
@@ -248,9 +249,6 @@ impl ErrorCode {
 
 // MARK: - Messages
 
-/// Length of an encoded `SpoolPairingHello`: Ed25519 identity ‖ X25519 ephemeral ‖ 16-byte nonce.
-pub const PAIRING_HELLO_LEN: usize = 80;
-
 #[derive(Clone, Debug, PartialEq)]
 pub enum Control {
     // Both directions
@@ -280,7 +278,7 @@ pub enum Control {
         job: String,
         drive: String,
         label: String,
-        content: Content,
+        content: UploadContent,
         options: BurnOptions,
     },
     Watch {
@@ -298,7 +296,7 @@ pub enum Control {
     },
     /// Also server → client: the server's reveal carries its transcript signature.
     PairHello {
-        hello: [u8; PAIRING_HELLO_LEN],
+        hello: [u8; PairingHello::LEN],
         /// Ed25519 over `pairing::transcript_signature_message` (the server's; the app's hello has none,
         /// because it is sent before the transcript is complete).
         signature: Option<[u8; 64]>,
@@ -315,7 +313,8 @@ pub enum Control {
         node_id: String,
         version: String,
         max_image_bytes: u64,
-        free_bytes: u64,
+        /// Free space in the server's spool for uploads (wire key `freeBytes`).
+        spool_free_bytes: u64,
         /// File systems this server builds for `files` jobs (`iso9660`, `joliet`, `rockridge`,
         /// `udf`); empty when it cannot master folders.
         file_systems: Vec<String>,
@@ -366,7 +365,7 @@ impl std::error::Error for ControlError {}
 
 impl Control {
     #[must_use]
-    pub fn type_name(&self) -> &'static str {
+    pub fn wire_name(&self) -> &'static str {
         match self {
             Self::Auth { .. } => "auth",
             Self::Ping { .. } => "ping",
@@ -394,7 +393,7 @@ impl Control {
 
     #[must_use]
     pub fn to_value(&self) -> Value {
-        let mut fields: Vec<(String, Value)> = vec![("type".into(), self.type_name().into())];
+        let mut fields: Vec<(String, Value)> = vec![("type".into(), self.wire_name().into())];
         let mut put = |k: &str, v: Value| fields.push((k.to_owned(), v));
         match self {
             Self::Auth { identity_key, signature } => {
@@ -437,12 +436,20 @@ impl Control {
                     put("signature", hex(signature).into());
                 }
             }
-            Self::Welcome { server_name, node_id, version, max_image_bytes, free_bytes, file_systems, drives } => {
+            Self::Welcome {
+                server_name,
+                node_id,
+                version,
+                max_image_bytes,
+                spool_free_bytes,
+                file_systems,
+                drives,
+            } => {
                 put("serverName", server_name.as_str().into());
                 put("nodeId", node_id.as_str().into());
                 put("version", version.as_str().into());
                 put("maxImageBytes", (*max_image_bytes).into());
-                put("freeBytes", (*free_bytes).into());
+                put("freeBytes", (*spool_free_bytes).into());
                 put("fileSystems", file_systems.iter().map(|f| Value::from(f.as_str())).collect::<Vec<_>>().into());
                 put("drives", drives.iter().map(drive_value).collect::<Vec<_>>().into());
             }
@@ -474,7 +481,7 @@ fn drive_value(d: &DriveInfo) -> Value {
         ("id".into(), d.id.as_str().into()),
         ("name".into(), d.name.as_str().into()),
         ("media".into(), d.media.wire_name().into()),
-        ("queue".into(), d.queue.into()),
+        ("queue".into(), d.queued_jobs.into()),
         ("busy".into(), d.busy.into()),
     ];
     // Only what the server knows goes on the wire; a missing key means "unknown".
@@ -504,173 +511,71 @@ fn job_value(j: &JobInfo) -> Value {
 
 // MARK: - Decode
 
-/// Longest string field accepted from a peer (names, labels, messages).
-pub const MAX_TEXT: usize = 256;
-
-fn text(v: &Value, key: &'static str) -> Result<String, ControlError> {
-    v.get(key)
-        .and_then(Value::as_str)
-        .filter(|s| s.chars().count() <= MAX_TEXT)
-        .map(str::to_owned)
-        .ok_or(ControlError::MissingField(key))
-}
-
-/// Job and drive identifiers: 1…64 chars of `[A-Za-z0-9._-]`, so they are safe as file names on
-/// every server platform. A leading or trailing dot is refused (Windows drops a trailing one, so
-/// `a.` and `a` would be one directory), and so are Windows device names (`CON`, `NUL`, `COM1`,
-/// `LPT1`…), with or without an extension and in any case: `NUL.iso` opens the null device there.
-///
-/// Identifiers are compared exactly, but two that differ only in case name one directory on
-/// APFS and NTFS: the job manager refuses a job id that matches another case-insensitively.
-#[must_use]
-pub fn is_safe_identifier(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 64
-        && !s.starts_with('.')
-        && !s.ends_with('.')
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-        && !is_windows_device_name(s)
-}
-
-/// Whether `name`'s stem (the part before the first dot) is a Windows reserved device name.
-fn is_windows_device_name(name: &str) -> bool {
-    let stem = name.split('.').next().unwrap_or_default().to_ascii_uppercase();
-    match stem.as_bytes() {
-        [a, b, c] => matches!(&[*a, *b, *c], b"CON" | b"PRN" | b"AUX" | b"NUL"),
-        [a, b, c, digit] => matches!(&[*a, *b, *c], b"COM" | b"LPT") && digit.is_ascii_digit(),
-        _ => false,
-    }
-}
-
-fn ident(v: &Value, key: &'static str) -> Result<String, ControlError> {
-    let s = text(v, key)?;
-    if is_safe_identifier(&s) { Ok(s) } else { Err(ControlError::MissingField(key)) }
-}
-
-fn flag(v: &Value, key: &'static str) -> Result<bool, ControlError> {
-    v.get(key).and_then(Value::as_bool).ok_or(ControlError::MissingField(key))
-}
-
-fn uint(v: &Value, key: &'static str) -> Result<u64, ControlError> {
-    v.get(key).and_then(Value::as_u64).ok_or(ControlError::MissingField(key))
-}
-
-fn uint32(v: &Value, key: &'static str) -> Result<u32, ControlError> {
-    u32::try_from(uint(v, key)?).map_err(|_| ControlError::MissingField(key))
-}
-
-fn bytes<const N: usize>(v: &Value, key: &'static str) -> Result<[u8; N], ControlError> {
-    v.get(key)
-        .and_then(Value::as_str)
-        .and_then(unhex)
-        .and_then(|b| <[u8; N]>::try_from(b).ok())
-        .ok_or(ControlError::MissingField(key))
-}
-
-/// An optional field: absent is `None`, present but invalid is an error.
-fn optional<T>(
-    v: &Value,
-    key: &'static str,
-    read: fn(&Value, &'static str) -> Result<T, ControlError>,
-) -> Result<Option<T>, ControlError> {
-    if v.get(key).is_none() { Ok(None) } else { read(v, key).map(Some) }
-}
-
-fn drive_from(v: &Value) -> Result<DriveInfo, ControlError> {
-    Ok(DriveInfo {
-        id: ident(v, "id")?,
-        name: text(v, "name")?,
-        media: MediaState::from_wire(&text(v, "media")?),
-        queue: uint32(v, "queue")?,
-        busy: flag(v, "busy")?,
-        writes: v
-            .get("writes")
-            .and_then(Value::as_u64)
-            .and_then(|w| u32::try_from(w).ok())
-            .map(|w| w & crate::identity::caps::WRITES_ANY),
-        disc: v.get("disc").and_then(Value::as_str).filter(|s| s.chars().count() <= MAX_TEXT).map(str::to_owned),
-        free_bytes: v.get("freeBytes").and_then(Value::as_u64),
-    })
-}
-
-fn job_from(v: &Value) -> Result<JobInfo, ControlError> {
-    Ok(JobInfo {
-        job: ident(v, "job")?,
-        drive: ident(v, "drive")?,
-        label: text(v, "label")?,
-        state: JobState::from_wire(&text(v, "state")?).ok_or(ControlError::MissingField("state"))?,
-        fraction: v.get("fraction").and_then(Value::as_f64).filter(|f| f.is_finite()).map(|f| f.clamp(0.0, 1.0)),
-        queue_ahead: uint32(v, "queueAhead")?,
-        message: text(v, "message")?,
-    })
-}
-
-fn list<T>(v: &Value, key: &'static str, each: fn(&Value) -> Result<T, ControlError>) -> Result<Vec<T>, ControlError> {
-    v.get(key).and_then(Value::as_array).ok_or(ControlError::MissingField(key))?.iter().map(each).collect()
-}
-
 impl Control {
     pub fn from_value(v: &Value) -> Result<Self, ControlError> {
         let kind = v.get("type").and_then(Value::as_str).ok_or(ControlError::MissingField("type"))?;
         Ok(match kind {
-            "auth" => Self::Auth { identity_key: bytes(v, "identityKey")?, signature: bytes(v, "signature")? },
-            "ping" => Self::Ping { n: uint(v, "n")? },
-            "pong" => Self::Pong { n: uint(v, "n")? },
+            "auth" => Self::Auth { identity_key: hex_field(v, "identityKey")?, signature: hex_field(v, "signature")? },
+            "ping" => Self::Ping { n: u64_field(v, "n")? },
+            "pong" => Self::Pong { n: u64_field(v, "n")? },
             "error" => Self::Error {
-                code: ErrorCode::from_wire(&text(v, "code")?),
-                message: text(v, "message")?,
+                code: ErrorCode::from_wire(&string_field(v, "code")?),
+                message: string_field(v, "message")?,
                 job: v.get("job").and_then(Value::as_str).filter(|s| is_safe_identifier(s)).map(str::to_owned),
             },
-            "hello" => Self::Hello { app: text(v, "app")?, device_name: text(v, "deviceName")? },
+            "hello" => Self::Hello { app: string_field(v, "app")?, device_name: string_field(v, "deviceName")? },
             "listDrives" => Self::ListDrives,
             "submit" => Self::Submit {
-                job: ident(v, "job")?,
-                drive: ident(v, "drive")?,
-                label: text(v, "label")?,
+                job: identifier_field(v, "job")?,
+                drive: identifier_field(v, "drive")?,
+                label: string_field(v, "label")?,
                 content: v
                     .get("content")
                     .and_then(Value::as_str)
-                    .and_then(Content::from_wire)
+                    .and_then(UploadContent::from_wire)
                     .ok_or(ControlError::MissingField("content"))?,
                 options: BurnOptions {
-                    speed: uint32(v, "speed")?,
-                    verify: flag(v, "verify")?,
-                    simulate: flag(v, "simulate")?,
-                    eject: flag(v, "eject")?,
+                    speed: u32_field(v, "speed")?,
+                    verify: bool_field(v, "verify")?,
+                    simulate: bool_field(v, "simulate")?,
+                    eject: bool_field(v, "eject")?,
                 },
             },
-            "watch" => Self::Watch { job: ident(v, "job")? },
-            "cancel" => Self::Cancel { job: ident(v, "job")? },
+            "watch" => Self::Watch { job: identifier_field(v, "job")? },
+            "cancel" => Self::Cancel { job: identifier_field(v, "job")? },
             "listJobs" => Self::ListJobs,
-            "eject" => Self::Eject { drive: ident(v, "drive")? },
-            "pairStart" => Self::PairStart { device_name: text(v, "deviceName")? },
-            "pairHello" => Self::PairHello { hello: bytes(v, "hello")?, signature: optional(v, "signature", bytes)? },
-            "pairConfirm" => {
-                Self::PairConfirm { accepted: flag(v, "accepted")?, signature: optional(v, "signature", bytes)? }
+            "eject" => Self::Eject { drive: identifier_field(v, "drive")? },
+            "pairStart" => Self::PairStart { device_name: string_field(v, "deviceName")? },
+            "pairHello" => {
+                Self::PairHello { hello: hex_field(v, "hello")?, signature: optional_field(v, "signature", hex_field)? }
             }
+            "pairConfirm" => Self::PairConfirm {
+                accepted: bool_field(v, "accepted")?,
+                signature: optional_field(v, "signature", hex_field)?,
+            },
             "welcome" => Self::Welcome {
-                server_name: text(v, "serverName")?,
-                node_id: text(v, "nodeId")?,
-                version: text(v, "version")?,
-                max_image_bytes: uint(v, "maxImageBytes")?,
-                free_bytes: uint(v, "freeBytes")?,
-                file_systems: list(v, "fileSystems", |f| {
+                server_name: string_field(v, "serverName")?,
+                node_id: string_field(v, "nodeId")?,
+                version: string_field(v, "version")?,
+                max_image_bytes: u64_field(v, "maxImageBytes")?,
+                spool_free_bytes: u64_field(v, "freeBytes")?,
+                file_systems: list_field(v, "fileSystems", |f| {
                     f.as_str()
                         .filter(|s| is_safe_identifier(s))
                         .map(str::to_owned)
                         .ok_or(ControlError::MissingField("fileSystems"))
                 })?,
-                drives: list(v, "drives", drive_from)?,
+                drives: list_field(v, "drives", drive_from)?,
             },
-            "drives" => Self::Drives { drives: list(v, "drives", drive_from)? },
-            "accepted" => Self::Accepted { job: ident(v, "job")? },
+            "drives" => Self::Drives { drives: list_field(v, "drives", drive_from)? },
+            "accepted" => Self::Accepted { job: identifier_field(v, "job")? },
             "job" => Self::Job(job_from(v)?),
-            "jobs" => Self::Jobs { jobs: list(v, "jobs", job_from)? },
-            "pairCommit" => Self::PairCommit { commitment: bytes(v, "commitment")? },
+            "jobs" => Self::Jobs { jobs: list_field(v, "jobs", job_from)? },
+            "pairCommit" => Self::PairCommit { commitment: hex_field(v, "commitment")? },
             "pairResult" => Self::PairResult {
-                accepted: flag(v, "accepted")?,
-                node_id: text(v, "nodeId")?,
-                server_name: text(v, "serverName")?,
+                accepted: bool_field(v, "accepted")?,
+                node_id: string_field(v, "nodeId")?,
+                server_name: string_field(v, "serverName")?,
             },
             other => return Err(ControlError::UnknownType(other.chars().take(32).collect())),
         })
@@ -684,25 +589,108 @@ impl Control {
     }
 }
 
-// MARK: - Telemetry (kind 7)
+// Field readers and the nested-object decoders: a missing or invalid field is `MissingField(key)`.
 
-/// Encodes a live burn sample as the Swift `SpoolTelemetryPacket` JSON (default `Codable` keys).
+fn string_field(v: &Value, key: &'static str) -> Result<String, ControlError> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| s.chars().count() <= MAX_TEXT)
+        .map(str::to_owned)
+        .ok_or(ControlError::MissingField(key))
+}
+
+fn identifier_field(v: &Value, key: &'static str) -> Result<String, ControlError> {
+    let s = string_field(v, key)?;
+    if is_safe_identifier(&s) { Ok(s) } else { Err(ControlError::MissingField(key)) }
+}
+
+fn bool_field(v: &Value, key: &'static str) -> Result<bool, ControlError> {
+    v.get(key).and_then(Value::as_bool).ok_or(ControlError::MissingField(key))
+}
+
+fn u64_field(v: &Value, key: &'static str) -> Result<u64, ControlError> {
+    v.get(key).and_then(Value::as_u64).ok_or(ControlError::MissingField(key))
+}
+
+fn u32_field(v: &Value, key: &'static str) -> Result<u32, ControlError> {
+    u32::try_from(u64_field(v, key)?).map_err(|_| ControlError::MissingField(key))
+}
+
+fn hex_field<const N: usize>(v: &Value, key: &'static str) -> Result<[u8; N], ControlError> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(unhex)
+        .and_then(|b| <[u8; N]>::try_from(b).ok())
+        .ok_or(ControlError::MissingField(key))
+}
+
+/// An optional field: absent is `None`, present but invalid is an error.
+fn optional_field<T>(
+    v: &Value,
+    key: &'static str,
+    read: fn(&Value, &'static str) -> Result<T, ControlError>,
+) -> Result<Option<T>, ControlError> {
+    if v.get(key).is_none() { Ok(None) } else { read(v, key).map(Some) }
+}
+
+fn drive_from(v: &Value) -> Result<DriveInfo, ControlError> {
+    Ok(DriveInfo {
+        id: identifier_field(v, "id")?,
+        name: string_field(v, "name")?,
+        media: MediaState::from_wire(&string_field(v, "media")?),
+        queued_jobs: u32_field(v, "queue")?,
+        busy: bool_field(v, "busy")?,
+        writes: v
+            .get("writes")
+            .and_then(Value::as_u64)
+            .and_then(|w| u32::try_from(w).ok())
+            .map(|w| w & crate::identity::caps::WRITES_ANY),
+        disc: v.get("disc").and_then(Value::as_str).filter(|s| s.chars().count() <= MAX_TEXT).map(str::to_owned),
+        free_bytes: v.get("freeBytes").and_then(Value::as_u64),
+    })
+}
+
+fn job_from(v: &Value) -> Result<JobInfo, ControlError> {
+    Ok(JobInfo {
+        job: identifier_field(v, "job")?,
+        drive: identifier_field(v, "drive")?,
+        label: string_field(v, "label")?,
+        state: JobState::from_wire(&string_field(v, "state")?).ok_or(ControlError::MissingField("state"))?,
+        fraction: v.get("fraction").and_then(Value::as_f64).filter(|f| f.is_finite()).map(|f| f.clamp(0.0, 1.0)),
+        queue_ahead: u32_field(v, "queueAhead")?,
+        message: string_field(v, "message")?,
+    })
+}
+
+fn list_field<T>(
+    v: &Value,
+    key: &'static str,
+    each: fn(&Value) -> Result<T, ControlError>,
+) -> Result<Vec<T>, ControlError> {
+    v.get(key).and_then(Value::as_array).ok_or(ControlError::MissingField(key))?.iter().map(each).collect()
+}
+
+// MARK: - Limits and Identifiers
+
+/// Longest string field accepted from a peer (names, labels, messages).
+pub const MAX_TEXT: usize = 256;
+
+/// Job and drive identifiers: 1…64 chars of `[A-Za-z0-9._-]`, so they are safe as file names on
+/// every server platform. A leading or trailing dot is refused (Windows drops a trailing one, so
+/// `a.` and `a` would be one directory), and so are Windows device names
+/// ([`crate::bundle::is_windows_device_name`]: `CON`, `NUL`, `COM1`, `LPT1`…), with or without an
+/// extension and in any case: `NUL.iso` opens the null device there.
+///
+/// Identifiers are compared exactly, but two that differ only in case name one directory on
+/// APFS and NTFS: the job manager refuses a job id that matches another case-insensitively.
 #[must_use]
-pub fn telemetry_frame(job: &str, sample: &crate::telemetry::TelemetrySample, eta_seconds: Option<u64>) -> Frame {
-    let value = Value::object([
-        ("batchId", job.into()),
-        ("driveId", sample.drive_id.as_str().into()),
-        ("state", sample.phase.wire_name().into()),
-        ("fraction", sample.fraction.into()),
-        ("currentLba", sample.current_lba.into()),
-        ("totalLba", sample.total_lba.into()),
-        ("effectiveSpeedX", sample.effective_speed_x.into()),
-        ("fifoFill", sample.fifo_fill.into()),
-        ("driveBufferFill", sample.drive_buffer_fill.into()),
-        ("c2Errors", 0u32.into()),
-        ("etaSeconds", eta_seconds.unwrap_or(0).into()),
-    ]);
-    Frame::new(FrameHeader::new(FrameKind::Telemetry), value.to_json().into_bytes())
+pub fn is_safe_identifier(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && !s.starts_with('.')
+        && !s.ends_with('.')
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        && !crate::bundle::is_windows_device_name(s)
 }
 
 #[cfg(test)]
@@ -715,7 +703,7 @@ mod tests {
             id: "drive-1".into(),
             name: "PIONEER BDR-XD08".into(),
             media: MediaState::Blank,
-            queue: 2,
+            queued_jobs: 2,
             busy: true,
             writes: Some(crate::identity::caps::WRITES_CD | crate::identity::caps::WRITES_DVD),
             disc: Some("DVD+R".into()),
@@ -742,7 +730,7 @@ mod tests {
                 job: "j1".into(),
                 drive: "drive-1".into(),
                 label: "L".into(),
-                content: Content::Files,
+                content: UploadContent::Files,
                 options: BurnOptions::default(),
             },
             Control::Watch { job: "j1".into() },
@@ -750,8 +738,8 @@ mod tests {
             Control::ListJobs,
             Control::Eject { drive: "drive-1".into() },
             Control::PairStart { device_name: "Studio Mac".into() },
-            Control::PairHello { hello: [1; PAIRING_HELLO_LEN], signature: None },
-            Control::PairHello { hello: [1; PAIRING_HELLO_LEN], signature: Some([5; 64]) },
+            Control::PairHello { hello: [1; PairingHello::LEN], signature: None },
+            Control::PairHello { hello: [1; PairingHello::LEN], signature: Some([5; 64]) },
             Control::PairConfirm { accepted: true, signature: Some([6; 64]) },
             Control::PairConfirm { accepted: false, signature: None },
             Control::Welcome {
@@ -759,7 +747,7 @@ mod tests {
                 node_id: "cms3qugcq4mrn2xcapyo7q6ita".into(),
                 version: "0.2.0".into(),
                 max_image_bytes: 100_000_000_000,
-                free_bytes: 5,
+                spool_free_bytes: 5,
                 file_systems: vec!["iso9660".into(), "joliet".into()],
                 drives: vec![drive.clone()],
             },
@@ -777,7 +765,7 @@ mod tests {
         for message in samples() {
             let frame = message.to_frame();
             assert_eq!(frame.header.kind, FrameKind::Control);
-            assert_eq!(Control::from_frame(&frame).unwrap(), message, "{}", message.type_name());
+            assert_eq!(Control::from_frame(&frame).unwrap(), message, "{}", message.wire_name());
         }
     }
 
@@ -787,7 +775,7 @@ mod tests {
             job: "j1".into(),
             drive: "d".into(),
             label: "L".into(),
-            content: Content::Image,
+            content: UploadContent::Image,
             options: BurnOptions::default(),
         }
         .to_value()
@@ -819,10 +807,20 @@ mod tests {
             assert!(Control::from_value(&v).is_err(), "accepted {job:?}");
         }
         // Windows device names, in any case and with an extension, and a trailing dot.
-        for job in ["CON", "con", "Nul", "aux.iso", "PRN.tar.gz", "COM1", "com9.part", "LPT1", "lpt0", "job."] {
+        for job in ["CON", "con", "Nul", "aux.iso", "PRN.tar.gz", "COM1", "com9.part", "LPT1", "job."] {
             assert!(!is_safe_identifier(job), "accepted {job:?}");
         }
-        for job in ["CONSOLE", "con-1", "COM10", "LPT", "nul_", "x.CON", "A1B2C3D4-0000-4000-8000-000000000000"] {
+        for job in [
+            "CONSOLE",
+            "con-1",
+            "COM10",
+            "COM0",
+            "lpt0",
+            "LPT",
+            "nul_",
+            "x.CON",
+            "A1B2C3D4-0000-4000-8000-000000000000",
+        ] {
             assert!(is_safe_identifier(job), "refused {job:?}");
         }
         let v = Value::object([
@@ -835,25 +833,5 @@ mod tests {
         assert_eq!(Control::from_value(&v), Err(ControlError::UnknownType("nope".into())));
         let v = Value::object([("type", "auth".into()), ("identityKey", "00".into()), ("signature", "00".into())]);
         assert!(Control::from_value(&v).is_err());
-    }
-
-    #[test]
-    fn telemetry_matches_swift_packet_keys() {
-        let sample = crate::telemetry::TelemetrySample {
-            drive_id: "drive-1".into(),
-            phase: crate::telemetry::TelemetryPhase::BurningProgress,
-            fraction: 0.5,
-            current_lba: 10,
-            total_lba: 20,
-            effective_speed_x: 8.0,
-            fifo_fill: 1.0,
-            drive_buffer_fill: 0.75,
-        };
-        let frame = telemetry_frame("J", &sample, Some(30));
-        assert_eq!(frame.header.kind, FrameKind::Telemetry);
-        assert_eq!(
-            String::from_utf8(frame.payload).unwrap(),
-            r#"{"batchId":"J","driveId":"drive-1","state":"BURNING_PROGRESS","fraction":0.5,"currentLba":10,"totalLba":20,"effectiveSpeedX":8,"fifoFill":1,"driveBufferFill":0.75,"c2Errors":0,"etaSeconds":30}"#
-        );
     }
 }

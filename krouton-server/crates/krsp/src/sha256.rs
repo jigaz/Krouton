@@ -1,5 +1,3 @@
-// MARK: - sha256.rs
-
 //! SHA-256 behind one small API.
 //!
 //! A portable FIPS 180-4 implementation, so `krsp` builds with zero dependencies (and offline).

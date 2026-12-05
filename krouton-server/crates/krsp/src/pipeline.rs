@@ -1,8 +1,7 @@
-// MARK: - pipeline.rs
-
 //! Sans-I/O extent pipeline: the node-side receiver and the workstation-side sender as pure state
-//! machines (bytes in, frames out). Same rules as `SpoolExtentPipeline.swift`; the tests
-//! drive both through a deterministic faulty link.
+//! machines (bytes in, frames out). The sender follows the same rules as the app's
+//! `SpoolUploadSender.swift`; the receiver exists only here. The tests drive both through a
+//! deterministic faulty link.
 
 use crate::frame::{Frame, FrameDecoder, FrameHeader, FrameKind, WireError};
 use crate::manifest::{ExtentBitmap, TransferManifest, leaf_digest};
@@ -44,7 +43,7 @@ impl StagingReceiver {
     }
 
     /// Drops any half-received frame. Committed extents survive.
-    pub fn connection_reset(&mut self) {
+    pub fn connection_lost(&mut self) {
         self.decoder.reset();
     }
 
@@ -180,7 +179,7 @@ impl UploadSender {
         vec![Frame::new(FrameHeader::new(FrameKind::BitmapQuery), self.manifest.root.to_vec())]
     }
 
-    pub fn disconnected(&mut self) {
+    pub fn connection_lost(&mut self) {
         self.reset_connection_state();
         if matches!(self.phase, SenderPhase::AwaitingBitmap | SenderPhase::Streaming) {
             self.phase = SenderPhase::Disconnected;
@@ -225,10 +224,10 @@ impl UploadSender {
                 _ => {}
             }
         }
-        Ok(self.pump(&mut extent))
+        Ok(self.send_ready_extents(&mut extent))
     }
 
-    fn pump(&mut self, extent: &mut impl FnMut(usize) -> Vec<u8>) -> Vec<Frame> {
+    fn send_ready_extents(&mut self, extent: &mut impl FnMut(usize) -> Vec<u8>) -> Vec<Frame> {
         if self.phase != SenderPhase::Streaming {
             return Vec::new();
         }
