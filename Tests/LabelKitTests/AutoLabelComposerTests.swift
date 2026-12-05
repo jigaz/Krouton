@@ -14,18 +14,8 @@ public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < 
 @testable import OpticalCore
 @testable import LabelKit
 
-final class LabelKitTests: XCTestCase {
-    func testPolar300DPILayoutAndGlyphArc() {
-        XCTAssertEqual(DiscHubGeometry.fullFace120mmHub22mm.canvasPixelDimension(dpi: 300.0), 1417)
-        let glyphs = LabelGeometry.computePolarArcGlyphLayout(
-            text: "KROUTON",
-            centerX: 180.0,
-            centerY: 180.0,
-            radiusPoints: 130.0
-        )
-        XCTAssertEqual(glyphs.count, 7)
-    }
-
+/// What Auto-Label composes: the rim text and the track list.
+final class AutoLabelComposerTests: XCTestCase {
     func testAutoLabelRimIsTheAlbumAndArtistOnly() async {
         let composed = await AutoLabelComposer.compose(
             albumTitle: "Summer Tapes", albumPerformer: "The Band",

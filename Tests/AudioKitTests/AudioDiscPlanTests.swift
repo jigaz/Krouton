@@ -14,7 +14,8 @@ public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < 
 @testable import OpticalCore
 @testable import AudioKit
 
-final class AudioKitTests: XCTestCase {
+/// Planning an audio project over several discs.
+final class AudioDiscPlanTests: XCTestCase {
     func testMultiDiscAudioPlanRestoresSuppressedCrossfade() {
         var proj = AudioProject(albumTitle: "CONCERT", albumPerformer: "BAND")
         proj.targetDiscMedium = .cd80Min700MB

@@ -12,20 +12,17 @@ public func XCTAssertGreaterThanOrEqual<T: Comparable>(_ a: T, _ b: T) { precond
 public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < b) }
 #endif
 @testable import OpticalCore
-@testable import RescueKit
 
-final class RescueKitTests: XCTestCase {
-    func testBadSectorRescueDecision() {
-        let retry = RescuePolicy.evaluateSectorRescue(
-            lba: 12_000,
-            c2ErrorCount: 4,
-            retryAttempt: 1,
-            maxRetries: 5,
-            fastSkipStepLBA: 16
-        )
-        XCTAssertEqual(retry.action, .downshiftRetry2xCLV)
+/// The largest single extent an ISO 9660 file can have.
+final class ISO9660SizeLimitTests: XCTestCase {
+    private func entry(bytes: Int64) -> StagedFileEntry {
+        StagedFileEntry(url: URL(fileURLWithPath: "/tmp/big.bin"), name: "big.bin", isDirectory: false,
+                               byteSize: bytes, itemCount: 1, posixPermissions: "rw-r--r--", modifiedDate: Date())
+    }
 
-        let clean = RescuePolicy.evaluateSectorRescue(lba: 12_001, c2ErrorCount: 0, retryAttempt: 0)
-        XCTAssertEqual(clean.action, .readCleanFullSpeed)
+    func testOneExtentHoldsUpToTwoToTheThirtySecondMinusOneBytes() {
+        XCTAssertFalse(entry(bytes: 4_294_967_294).exceedsISO9660FourGiBLimit)
+        XCTAssertFalse(entry(bytes: 4_294_967_295).exceedsISO9660FourGiBLimit)
+        XCTAssertTrue(entry(bytes: 4_294_967_296).exceedsISO9660FourGiBLimit)
     }
 }

@@ -12,11 +12,16 @@ public func XCTAssertGreaterThanOrEqual<T: Comparable>(_ a: T, _ b: T) { precond
 public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < b) }
 #endif
 @testable import OpticalCore
-@testable import VideoKit
 
-final class VideoKitTests: XCTestCase {
-    func testOpticalBitrateBudgetAndDVDShrinkMath() {
-        let result = VideoDiscPlanner.computeBitrateBudget(durationSeconds: 1800, audioKbps: 448, medium: .dvd5SingleLayer)
-        XCTAssertFalse(String(describing: result).isEmpty)
+/// Volume labels of the discs in a spanned set.
+final class SpanManifestTests: XCTestCase {
+    func testSpanManifestVolumeLabelSuffixes() {
+        let longTitle = "THE_COMPLETE_LIVE_RECORDINGS_AT_OAKLAND_AUDITORIUM_1976"
+        let d1 = SpanManifest.volumeLabel(base: longTitle, discIndex: 1, discCount: 3, limit: 32)
+        let d2 = SpanManifest.volumeLabel(base: longTitle, discIndex: 2, discCount: 3, limit: 32)
+        XCTAssertEqual(d1.count, 32)
+        XCTAssertNotEqual(d1, d2)
+        XCTAssertTrue(d1.hasSuffix("_D01"))
+        XCTAssertTrue(d2.hasSuffix("_D02"))
     }
 }

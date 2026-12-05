@@ -3,59 +3,8 @@ import OpticalCore
 import XCTest
 @testable import DriveKit
 
-/// The parts of DriveKit that need no drive: identifiers, media names, staged-file inspection,
-/// which staged image burns as an image, and folder staging.
-final class DriveKitHelpersTests: XCTestCase {
-    // MARK: - Drive identifiers
-
-    func testBaseIDJoinsVendorProductAndFirmware() {
-        XCTAssertEqual(DriveIdentity.baseID(vendor: "PIONEER", product: "BD-RW BDR-XD08", firmware: "1.02"),
-                       "PIONEER-BD-RW BDR-XD08-1.02")
-    }
-
-    func testMissingRegistryPathsStillGiveDistinctIdentifiers() {
-        let base = "LG-GP65-1.00"
-        let ids = DriveIdentity.uniqueIDs(baseIDs: [base, base, "Other"], registryPaths: [])
-        XCTAssertEqual(ids, [base, "\(base)#2", "Other"])
-    }
-
-    func testNoDrivesGiveNoIdentifiers() {
-        XCTAssertEqual(DriveIdentity.uniqueIDs(baseIDs: [], registryPaths: []), [])
-    }
-
-    // MARK: - Media names
-
-    @MainActor
-    func testMediaTypesGetTheirFamiliarNames() {
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeCDR"), "CD-R")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeCDRW"), "CD-RW")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDRPlusDoubleLayer"), "DVD+R DL")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDRDualLayer"), "DVD-R DL")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDRWPlus"), "DVD+RW")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDRW"), "DVD-RW")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDR"), "DVD-R")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDRAM"), "DVD-RAM")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeBDRE"), "BD-RE")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeBDR"), "BD-R")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeCDROM"), "CD-ROM")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeDVDROM"), "DVD-ROM")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeBDROM"), "BD-ROM")
-        XCTAssertEqual(DriveController.formatHumanMediaType("DRDeviceMediaTypeHDDVD"), "HDDVD")
-        XCTAssertEqual(DriveController.formatHumanMediaType(""), "Optical Media")
-    }
-
-    @MainActor
-    func testMediaPhysicsSaysWhatIsNotReadFromTheDisc() {
-        let bd = DriveController.deduceMediaPhysics(mediaType: "BD-RE", isErasable: true)
-        XCTAssertTrue(bd.book.contains("not read from the disc"))
-        XCTAssertTrue(bd.laser.hasPrefix("405 nm"))
-        XCTAssertTrue(bd.dye.contains("phase-change"))
-        XCTAssertTrue(DriveController.deduceMediaPhysics(mediaType: "DVD+R", isErasable: false).laser.hasPrefix("650 nm"))
-        XCTAssertTrue(DriveController.deduceMediaPhysics(mediaType: "CD-R", isErasable: false).block.contains("2,352 raw"))
-    }
-
-    // MARK: - Staged files
-
+/// Staged files: inspecting a folder or a file, which staged image burns as an image, and folder staging.
+final class StagedFileTests: XCTestCase {
     private func makeFolder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("DriveKitHelpersTests_\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -121,8 +70,6 @@ final class DriveKitHelpersTests: XCTestCase {
         XCTAssertNotNil(DriveController.unburnableImageExtensions["gdi"])
         XCTAssertTrue(DriveController.burnableImageExtensions.isDisjoint(with: DriveController.unburnableImageExtensions.keys))
     }
-
-    // MARK: - Folder staging
 
     func testStagingCopiesAFolderWithEverythingInIt() async throws {
         let root = try makeFolder()

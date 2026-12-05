@@ -3,8 +3,6 @@ import Foundation
 import XCTest
 @testable import KroutonApp
 
-// MARK: - Reading a Track List from Recognized Text
-
 /// The parser behind Read Track List from Photo, fed lines laid out as Vision would report
 /// them (boxes measured here from the photo's top left; see `RecognizedTextLine`).
 final class CaseTrackListParserTests: XCTestCase {
@@ -137,73 +135,5 @@ final class CaseTrackListParserTests: XCTestCase {
 
         XCTAssertTrue(CaseTrackListParser.allowsBareNumbers(["01 A", "02 B", "03 C"]))
         XCTAssertFalse(CaseTrackListParser.allowsBareNumbers(["99 Luftballons", "Other"]))
-    }
-}
-
-// MARK: - Matching by Order and Length
-
-final class CaseTrackListMatcherTests: XCTestCase {
-    func testWithoutLengthsTracksArePairedByOrder() {
-        XCTAssertEqual(CaseTrackListMatcher.match(trackSeconds: [200, 180, 240], entrySeconds: [nil, nil, nil]), [0, 1, 2])
-        XCTAssertEqual(CaseTrackListMatcher.match(trackSeconds: [nil, nil], entrySeconds: [10, 20, 30]), [0, 1])
-        XCTAssertEqual(CaseTrackListMatcher.match(trackSeconds: [], entrySeconds: [10]), [])
-    }
-
-    func testAnExtraLineOnThePhotoIsSkippedByLength() {
-        XCTAssertEqual(CaseTrackListMatcher.match(trackSeconds: [200, 180, 240], entrySeconds: [200, 999, 181, 240]), [0, 2, 3])
-        // An extra line at the top: the tracks count back from the first length that agrees.
-        XCTAssertEqual(CaseTrackListMatcher.match(trackSeconds: [200, 180, 240], entrySeconds: [100, 201, 181, 239]), [1, 2, 3])
-    }
-
-    func testATrackMissingFromThePhotoGetsNothing() {
-        XCTAssertEqual(CaseTrackListMatcher.match(trackSeconds: [200, 180, 240, 100], entrySeconds: [180, 240, 100]), [nil, 0, 1, 2])
-    }
-
-    func testLengthsWithinTwoSecondsAgree() {
-        XCTAssertTrue(CaseTrackListMatcher.isClose(200, 202))
-        XCTAssertFalse(CaseTrackListMatcher.isClose(200, 203))
-        XCTAssertFalse(CaseTrackListMatcher.isClose(nil, 200))
-    }
-
-    func testProposalLeavesTypedTitlesUnticked() {
-        var typed = AudioTrack(source: URL(fileURLWithPath: "/tmp/b.wav"), title: "My Own Name",
-                               frameCount: 181 * 75, transitionToNext: TrackTransitionSpec())
-        typed.userEdited.insert(.title)
-        let tracks = [
-            AudioTrack(source: URL(fileURLWithPath: "/tmp/a.wav"), title: "a", frameCount: 200 * 75,
-                       transitionToNext: TrackTransitionSpec()),
-            typed,
-        ]
-        let list = CaseTrackList(albumTitle: "Album", albumPerformer: "Artist", entries: [
-            CaseTrackList.Entry(number: 1, title: "First", seconds: 201),
-            CaseTrackList.Entry(number: 2, title: "Second", seconds: 180),
-        ])
-        let proposal = CaseTrackListMatcher.proposal(for: list, tracks: tracks, albumTitle: "", albumPerformer: "Typed")
-        XCTAssertEqual(proposal.rows.map(\.title), ["First", "Second"])
-        XCTAssertEqual(proposal.rows.map(\.isIncluded), [true, false])
-        XCTAssertEqual(proposal.rows.map(\.lengthsAgree), [true, true])
-        XCTAssertTrue(proposal.includesAlbumTitle)
-        XCTAssertFalse(proposal.includesAlbumPerformer)
-        XCTAssertEqual(proposal.recognizedTrackCount, 2)
-    }
-}
-
-// MARK: - Corrections by the Model
-
-final class CasePhotoCorrectionTests: XCTestCase {
-    @MainActor func testOnlySmallCorrectionsAreKept() {
-        XCTAssertEqual(CasePhotoReader.editDistance("kitten", "sitting"), 3)
-        let originals = ["Yesterdav", "Come Toqether", "Help"]
-        let answers = ["Yesterday", "Come Together", "A Completely Different Song"]
-        XCTAssertEqual(CasePhotoReader.acceptedCorrections(answers, for: originals), ["Yesterday", "Come Together", "Help"])
-        // A different number of titles: none is used.
-        XCTAssertEqual(CasePhotoReader.acceptedCorrections(["Yesterday"], for: originals), originals)
-        XCTAssertFalse(CasePhotoReader.isSmallCorrection("", of: "Help"))
-    }
-
-    @MainActor func testPromptListsTheTitlesInOrder() {
-        let prompt = CasePhotoReader.prompt(["One", "Two"])
-        XCTAssertTrue(prompt.contains("Answer with 2 titles"))
-        XCTAssertTrue(prompt.hasSuffix("- One\n- Two"))
     }
 }

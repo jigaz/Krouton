@@ -12,24 +12,12 @@ public func XCTAssertGreaterThanOrEqual<T: Comparable>(_ a: T, _ b: T) { precond
 public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < b) }
 #endif
 @testable import OpticalCore
-@testable import ImageKit
+@testable import VideoKit
 
-final class ImageKitTests: XCTestCase {
-    func testHybridDataLBAPlanner() {
-        let entry = StagedFileEntry(
-            url: URL(fileURLWithPath: "/tmp/readme.txt"),
-            name: "readme.txt",
-            isDirectory: false,
-            byteSize: 4096,
-            itemCount: 1,
-            posixPermissions: "rw-r--r--",
-            modifiedDate: Date()
-        )
-        let plan = HybridImagePlanner.planHybridDataLayout(
-            volumeLabel: "KROUTON_DATA",
-            entries: [entry],
-            isElToritoBootable: false
-        )
-        XCTAssertEqual(plan.pvdSectorLBA, 16)
+/// The bitrate budget for a video disc.
+final class VideoDiscPlannerTests: XCTestCase {
+    func testOpticalBitrateBudgetAndDVDShrinkMath() {
+        let result = VideoDiscPlanner.computeBitrateBudget(durationSeconds: 1800, audioKbps: 448, medium: .dvd5SingleLayer)
+        XCTAssertFalse(String(describing: result).isEmpty)
     }
 }

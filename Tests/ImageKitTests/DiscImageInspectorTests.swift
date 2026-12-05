@@ -4,7 +4,8 @@ import XCTest
 import Foundation
 @testable import ImageKit
 
-final class DiscImageDepotTests: XCTestCase {
+/// Extracting an ISO from a raw image (`DiscImageInspector.extractRawBinToISO`).
+final class DiscImageInspectorTests: XCTestCase {
     /// 147 sectors of 2048 bytes is also 128 × 2352: without a sync pattern it is an ISO and is
     /// copied as it is, not cut into "raw" sectors.
     func testISOWhoseSizeDividesBy2352IsCopiedUnchanged() throws {
