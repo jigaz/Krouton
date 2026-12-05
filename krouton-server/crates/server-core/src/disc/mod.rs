@@ -23,7 +23,7 @@ pub mod udf;
 pub use request::{FileSystem, ISO_FILE_LIMIT, MasterRequest, iso_volume_name, unicode_volume_name};
 pub use tree::{Profile, Tree};
 
-use ecma::{Civil, SECTOR, sectors, u32_of};
+use ecma::{Civil, SECTOR_LEN_U64, sector_count, to_u32};
 use iso::{Flavor, Names};
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -110,14 +110,14 @@ impl Layout {
         let mut stream_len = vec![0u64; n];
         let mut next: u64 = 2; // file set descriptor, then its terminator
         for (i, node) in tree.nodes.iter().enumerate() {
-            entry_block[i] = u32_of(next)?;
+            entry_block[i] = to_u32(next)?;
             next += 1;
             if node.is_dir() {
                 let names: usize =
                     node.children().iter().map(|&c| udf::fid_len(udf::fid_name(&tree.nodes[c].name).len())).sum();
                 stream_len[i] = (udf::fid_len(0) + names) as u64;
-                stream_block[i] = u32_of(next)?;
-                next += sectors(stream_len[i]);
+                stream_block[i] = to_u32(next)?;
+                next += sector_count(stream_len[i]);
             }
         }
         let mut cursor = next;
@@ -135,12 +135,12 @@ impl Layout {
         let mut iso_dirs = [vec![0u32; n], vec![0u32; n]];
         for (k, names) in [&iso, &joliet].into_iter().enumerate() {
             let Some(names) = names else { continue };
-            let table = sectors(names.path_table_bytes);
-            iso_tables[k] = (u32_of(u64::from(PARTITION) + cursor)?, u32_of(u64::from(PARTITION) + cursor + table)?);
+            let table = sector_count(names.path_table_bytes);
+            iso_tables[k] = (to_u32(u64::from(PARTITION) + cursor)?, to_u32(u64::from(PARTITION) + cursor + table)?);
             cursor += 2 * table;
             for &dir in &names.path_order {
-                iso_dirs[k][dir] = u32_of(u64::from(PARTITION) + cursor)?;
-                cursor += sectors(names.dir_bytes[dir]);
+                iso_dirs[k][dir] = to_u32(u64::from(PARTITION) + cursor)?;
+                cursor += sector_count(names.dir_bytes[dir]);
             }
         }
         if metadata {
@@ -150,11 +150,11 @@ impl Layout {
         for i in tree.file_order(profile) {
             let size = tree.nodes[i].size();
             if size > 0 {
-                file_block[i] = u32_of(cursor)?;
-                cursor += sectors(size);
+                file_block[i] = to_u32(cursor)?;
+                cursor += sector_count(size);
             }
         }
-        u32_of(u64::from(PARTITION) + cursor + 1)?;
+        to_u32(u64::from(PARTITION) + cursor + 1)?;
         Ok(Self {
             revision,
             iso,
@@ -209,7 +209,7 @@ struct Image<'a> {
 impl Image<'_> {
     fn put(&mut self, sector: u64, bytes: &[u8]) -> Result<(), String> {
         let io = |e: std::io::Error| format!("Could not write the image: {e}");
-        self.file.seek(SeekFrom::Start(sector * SECTOR)).map_err(io)?;
+        self.file.seek(SeekFrom::Start(sector * SECTOR_LEN_U64)).map_err(io)?;
         self.file.write_all(bytes).map_err(io)
     }
 
@@ -254,7 +254,7 @@ pub fn build(
         ),
     };
     let file = File::create(output).map_err(|e| format!("Could not create the image: {e}"))?;
-    file.set_len(total * SECTOR).map_err(|e| format!("Not enough space for the image: {e}"))?;
+    file.set_len(total * SECTOR_LEN_U64).map_err(|e| format!("Not enough space for the image: {e}"))?;
     let mut image = Image { file, layout: &layout };
     progress(Some(0.0));
 
@@ -263,7 +263,7 @@ pub fn build(
     let iso_volume = iso::VolumeParams {
         iso_name: &iso_volume_name(label),
         joliet_name: &unicode_volume_name(label, 16),
-        sectors: u32_of(total)?,
+        sectors: to_u32(total)?,
         created,
     };
     for (k, names) in [&layout.iso, &layout.joliet].into_iter().enumerate() {
@@ -290,29 +290,29 @@ pub fn build(
         let s = u64::from(start);
         image.put(s, &udf::primary(v, 0, start))?;
         image.put(s + 1, &udf::implementation_use(v, 1, start + 1))?;
-        image.put(s + 2, &udf::partition(v, 2, start + 2, PARTITION, u32_of(layout.partition_len)?))?;
+        image.put(s + 2, &udf::partition(v, 2, start + 2, PARTITION, to_u32(layout.partition_len)?))?;
         image.put(s + 3, &udf::logical_volume(v, 3, start + 3, file_set_ad, (2 * 2048, INTEGRITY), metadata_map))?;
         image.put(s + 4, &udf::unallocated_space(v, 4, start + 4))?;
         image.put(s + 5, &udf::terminating(v, start + 5))?;
     }
-    let mut sizes = vec![u32_of(layout.partition_len)?];
+    let mut sizes = vec![to_u32(layout.partition_len)?];
     if layout.metadata {
-        sizes.push(u32_of(layout.metadata_blocks())?);
+        sizes.push(to_u32(layout.metadata_blocks())?);
     }
     let dirs = tree.nodes.iter().skip(1).filter(|n| n.is_dir()).count() as u64;
     let files = tree.nodes.len() as u64 - 1 - dirs;
     let next_unique = udf::FIRST_UNIQUE_ID + tree.nodes.len() as u64;
     image
-        .put(u64::from(INTEGRITY), &udf::integrity(v, INTEGRITY, &sizes, next_unique, u32_of(files)?, u32_of(dirs)?))?;
+        .put(u64::from(INTEGRITY), &udf::integrity(v, INTEGRITY, &sizes, next_unique, to_u32(files)?, to_u32(dirs)?))?;
     image.put(u64::from(INTEGRITY) + 1, &udf::terminating(v, INTEGRITY + 1))?;
     let vds = (VDS_SECTORS * 2048, MAIN_VDS);
     let reserve = (VDS_SECTORS * 2048, RESERVE_VDS);
     image.put(u64::from(ANCHOR), &udf::anchor(v, ANCHOR, vds, reserve))?;
-    image.put(total - 1, &udf::anchor(v, u32_of(total - 1)?, vds, reserve))?;
+    image.put(total - 1, &udf::anchor(v, to_u32(total - 1)?, vds, reserve))?;
 
     // UDF 2.50: the metadata file and its mirror, in the physical partition.
     if layout.metadata {
-        let bytes = layout.metadata_blocks() * SECTOR;
+        let bytes = layout.metadata_blocks() * SECTOR_LEN_U64;
         for (block, kind, start) in
             [(0u32, file_type::METADATA, layout.meta_start), (1, file_type::METADATA_MIRROR, layout.mirror_start)]
         {
@@ -322,7 +322,7 @@ pub fn build(
                 length: bytes,
                 links: 1,
                 modified: created,
-                allocation: Allocation::Short(udf::extents(bytes, u32_of(start)?)),
+                allocation: Allocation::Short(udf::extents(bytes, to_u32(start)?)),
             };
             image.put(u64::from(PARTITION + block), &udf::file_entry(v, block, true, &entry)?)?;
         }
@@ -390,7 +390,7 @@ fn write_file_set(image: &mut Image<'_>, tree: &Tree, v: &udf::Volume) -> Result
                 (flags, udf::fid_name(&tree.nodes[c].name), layout.icb(c))
             });
             for (flags, name, icb) in std::iter::once(parent).chain(children) {
-                let block = start + u32_of(stream.len() as u64 / SECTOR)?;
+                let block = start + to_u32(stream.len() as u64 / SECTOR_LEN_U64)?;
                 stream.extend(udf::fid(v, block, flags, &name, icb));
             }
             image.put_namespace(u64::from(start), &stream)?;
@@ -435,7 +435,7 @@ fn copy_contents(
         }
         let mut source = File::open(&node.source).map_err(|e| format!("Could not read {}: {e}", tree.path_of(i)))?;
         let at = u64::from(PARTITION) + u64::from(image.layout.file_block[i]);
-        image.file.seek(SeekFrom::Start(at * SECTOR)).map_err(|e| format!("Could not write the image: {e}"))?;
+        image.file.seek(SeekFrom::Start(at * SECTOR_LEN_U64)).map_err(|e| format!("Could not write the image: {e}"))?;
         let mut left = node.size();
         while left > 0 {
             if cancel.load(Ordering::SeqCst) {
