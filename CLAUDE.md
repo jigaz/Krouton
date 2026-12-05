@@ -53,7 +53,7 @@ All code written or proposed for Krouton is automatically linted by **Suite 1, S
 - **Canonical Section Headers:**
   - Any Swift file **> 120 LOC** MUST include canonical `// MARK: -` section headers.
 - **Role-Based Extension Naming:**
-  - Multi-file extensions of a type `Foo` MUST be named `Foo+Role.swift` (e.g., `VerifyHarness+ArchitectureSuites.swift`).
+  - Multi-file extensions of a type `Foo` MUST be named `Foo+Role.swift` (e.g., `VerifyHarness+ArchitectureSuites.swift`), and `Foo.swift` must sit in the same folder or a parent folder inside the same target (`DriveController+*.swift` stay beside `DriveController.swift` in `DriveKit/Controller/`).
 - **Zero Shell-Injection Gate (Suite 18):**
   - Never invoke shells (`/bin/sh`, `/bin/bash`, `/bin/zsh`, `popen`, `system`) or subprocess networking (`curl`, `rsync`, `nc`, `ssh`).
   - Direct `Process` execution with an explicit executable URL and argument array (e.g., `/usr/bin/hdiutil`, `ffmpeg`) is permitted only in the imaging/transcoding layers.

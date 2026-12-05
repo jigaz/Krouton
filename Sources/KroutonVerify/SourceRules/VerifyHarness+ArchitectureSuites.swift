@@ -177,15 +177,14 @@ extension VerifyHarness {
                 if fileName.contains("+") {
                     h.lint(hasExtension, "\(relPath) uses '+' extension naming and must declare at least one extension")
                     let baseFile = fileName.components(separatedBy: "+")[0] + ".swift"
-                    // The base file sits in the same directory or in an ancestor one, so the subject
-                    // folders under Shell/StateAndModels can hold StateStore extensions next to their subject.
+                    // The base file sits in the same folder or in a parent folder inside the same target.
                     var searchDir = fileURL.deletingLastPathComponent()
-                    var foundBase = false
-                    while searchDir.path.count >= sourcesURL.path.count {
-                        if filesByDir[searchDir.path]?.contains(baseFile) == true { foundBase = true; break }
+                    var hasBaseFile = filesByDir[searchDir.path]?.contains(baseFile) == true
+                    while !hasBaseFile && searchDir.deletingLastPathComponent().lastPathComponent != "Sources" && searchDir.path != "/" {
                         searchDir = searchDir.deletingLastPathComponent()
+                        hasBaseFile = filesByDir[searchDir.path]?.contains(baseFile) == true
                     }
-                    h.lint(foundBase, "\(relPath) must pair with base file \(baseFile) in the same directory or one above it")
+                    h.lint(hasBaseFile, "\(relPath) must pair with base file \(baseFile) in the same directory or a parent directory of its target")
                 }
 
                 // 4. Alphabetical & deduplicated import headers
