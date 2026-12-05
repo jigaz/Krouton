@@ -40,9 +40,12 @@ renames below from `Scripts/renames.tsv`, one module per PR (see [Sequencing](#s
      `ColorMath`), not `…Engine`.
 5. **Files are named for their main type**, and `Type+Role.swift` holds an extension of `Type`
    (Suite 2 checks the pairing). A file that holds several unrelated types is split, each into
-   `TypeName.swift`. A file holds one subject: `MediaProbe.swift` doesn't also hold color maths.
-6. **Identifiers are spelt in US English**, like Apple's APIs (`Color`, `center`, `analyze`,
-   `catalog`). Prose, comments and interface text keep the house style.
+   `TypeName.swift`. A file holds one subject: `MediaProbe.swift` doesn't also hold color math.
+6. **Everything is spelled in US English**: identifiers, comments, docs, the manual and interface
+   text (`color`, `center`, `analyze`, `catalog`, `behavior`, `gray`, `license`, `labeled`).
+   The one exception follows Apple's own API spelling, so names read like the APIs they sit next
+   to: `isCancelled`, `CancellationError`, `Cancellable`. In prose, write "canceled". (Owner's
+   decision, 2026-12-04; before that, prose kept British spelling.)
 7. **Functions follow the Swift API Design Guidelines**: no `get`; `make…` for factories;
    imperative verbs for side effects (`burn`, `eject`, `writeLabelFiles`); nouns for pure results
    (`bitrateBudget(…)` rather than `computeBitrateBudget`, `timecode(frames:)` rather than

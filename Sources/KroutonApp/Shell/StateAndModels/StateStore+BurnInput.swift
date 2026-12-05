@@ -200,28 +200,15 @@ extension StateStore {
         let project = audioController.project
         let album = project.albumTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let albumArtist = project.albumPerformer.trimmingCharacters(in: .whitespacesAndNewlines)
-        var metaByURL: [URL: [(title: String?, artist: String?)]] = [:]
-        for track in project.tracks {
-            let t = track.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            let p = track.performer.trimmingCharacters(in: .whitespacesAndNewlines)
-            metaByURL[track.source.standardizedFileURL, default: []].append((
-                title: t.isEmpty ? nil : t,
-                artist: p.isEmpty ? nil : p
-            ))
-        }
-        var consumedByURL: [URL: Int] = [:]
-        let trackMetadata: [CarAudioTrackMetadata] = sources.map { url in
-            let key = url.standardizedFileURL
-            let idx = consumedByURL[key, default: 0]
-            consumedByURL[key] = idx + 1
-            let pair = metaByURL[key].flatMap { idx < $0.count ? $0[idx] : nil }
-            return CarAudioTrackMetadata(
-                title: pair?.title,
-                artist: pair?.artist,
-                album: album.isEmpty ? nil : album,
-                albumArtist: albumArtist.isEmpty ? nil : albumArtist
-            )
-        }
+        // Each track's metadata, keyed by its file; the preparer matches them by file.
+        let trackMetadata = Dictionary(grouping: project.tracks, by: { $0.source.standardizedFileURL })
+            .mapValues { tracks in
+                tracks.map {
+                    CarAudioTrackMetadata(
+                        title: $0.title, artist: $0.performer,
+                        album: album.isEmpty ? nil : album, albumArtist: albumArtist.isEmpty ? nil : albumArtist)
+                }
+            }
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonCarMP3_\(UUID().uuidString)", isDirectory: true)
         // Abort cancels this task, which stops ffmpeg part-way and starts no further file.

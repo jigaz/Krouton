@@ -68,7 +68,7 @@ without that Mac can still open a PR and let CI check it.
 ### 1. Does DiscRecording write CD-ROM XA (Mode 2) sectors from our own tracks?
 - **Status:** open.
 - **Needs:** a CD burner and CD-RW discs; a way to read raw sector headers (`cdrdao` or an MMC READ CD).
-- **Known:** The Dreamcast burn (`DriveKit/DriveController+DiscJugglerBurn.swift`) asks for Mode 2 raw (2,336-byte) and Mode 2 Form 1 blocks through producer tracks. The SDK accepts the settings, but nothing has been burned. Video CD and Photo CD need Mode 2 Form 2 (2,324 bytes), and CD-Extra's data session should be Mode 2 too; today it's Mode 1.
+- **Known:** The Dreamcast burn (`DriveKit/Controller/DriveController+DiscJugglerBurn.swift`) asks for Mode 2 raw (2,336-byte) and Mode 2 Form 1 blocks through producer tracks. The SDK accepts the settings, but nothing has been burned. Video CD and Photo CD need Mode 2 Form 2 (2,324 bytes), and CD-Extra's data session should be Mode 2 too; today it's Mode 1.
 - **Answer by:** Burn a small Mode 2 Form 1 and a Form 2 track to CD-RW, then read the sector headers back, for example with `cdrdao read-cd` or an MMC READ CD.
 - **Unblocks:** Video CD, Photo CD (Base resolution) and a Blue Book-correct CD-Extra.
 - **Who decides:** Owner, on whether to build the CD-ROM XA writer.
