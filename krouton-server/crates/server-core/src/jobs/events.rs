@@ -34,6 +34,22 @@ pub(super) struct Subscriber {
 }
 
 /// What a connection receives about its owner's jobs.
+/// Whether a job update also rewrites the job's `job.json`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Save {
+    /// Write it: the update changes something a restart must remember.
+    Yes,
+    /// Only tell the owner: progress is not stored, and the file is written rarely.
+    No,
+}
+
+impl Save {
+    #[must_use]
+    pub fn when(save: bool) -> Self {
+        if save { Self::Yes } else { Self::No }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Job(JobInfo),
@@ -99,7 +115,9 @@ impl JobManager {
         }
     }
 
-    pub(super) fn update(&self, job_id: &str, change: impl FnOnce(&mut Job), persist: bool) {
+    /// Applies `change` to a job, stamps `updated_at`, tells the owner, and writes `job.json` when
+    /// `save` is [`Save::Yes`].
+    pub(super) fn update(&self, job_id: &str, change: impl FnOnce(&mut Job), save: Save) {
         let (snapshot, info) = {
             let mut state = self.lock();
             let Some(job) = state.jobs.get_mut(job_id) else { return };
@@ -109,7 +127,7 @@ impl JobManager {
             let info = Self::job_info_in(&state, &snapshot);
             (snapshot, info)
         };
-        if persist {
+        if save == Save::Yes {
             self.save_job(&snapshot);
         }
         self.send_to_owner(&snapshot.owner, &Event::Job(info));

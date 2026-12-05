@@ -2,9 +2,10 @@
 //! little- and big-endian fields, descriptor tags with their checksum and CRC, OSTA CS0
 //! strings, timestamps and entity identifiers.
 
-/// Every structure here is laid out in 2048-byte sectors (logical blocks).
-pub const SECTOR: u64 = 2048;
-pub const SECTOR_BYTES: usize = 2048;
+/// Every structure here is laid out in 2048-byte sectors (logical blocks): the length for buffers.
+pub const SECTOR_LEN: usize = 2048;
+/// The same sector length for file offsets and sector arithmetic.
+pub const SECTOR_LEN_U64: u64 = SECTOR_LEN as u64;
 
 // MARK: - Fields
 
@@ -35,14 +36,14 @@ pub fn put_both_u32(buf: &mut [u8], at: usize, value: u32) {
 ///
 /// # Errors
 /// The image would be larger than any disc file system can address.
-pub fn u32_of(value: u64) -> Result<u32, String> {
+pub fn to_u32(value: u64) -> Result<u32, String> {
     u32::try_from(value).map_err(|_| "The disc would be too large to describe".to_owned())
 }
 
 /// Number of whole sectors needed for `bytes`.
 #[must_use]
-pub fn sectors(bytes: u64) -> u64 {
-    bytes.div_ceil(SECTOR)
+pub fn sector_count(bytes: u64) -> u64 {
+    bytes.div_ceil(SECTOR_LEN_U64)
 }
 
 // MARK: - Descriptor tags (ECMA-167 3/7.2)

@@ -129,7 +129,7 @@ pub struct DriveInfo {
     /// Jobs queued or burning on this drive (wire key `queue`).
     pub queued_jobs: u32,
     pub busy: bool,
-    /// The disc families the drive writes, as `identity::caps::WRITES_*` bits; `None` (no key on
+    /// The disc families the drive writes, as `capabilities::WRITES_*` bits; `None` (no key on
     /// the wire) when the server cannot tell.
     pub writes: Option<u32>,
     /// The disc in the tray, such as `DVD+R` or `BD-R`; `None` when there is none or it is unknown.
@@ -644,7 +644,7 @@ fn drive_from(v: &Value) -> Result<DriveInfo, ControlError> {
             .get("writes")
             .and_then(Value::as_u64)
             .and_then(|w| u32::try_from(w).ok())
-            .map(|w| w & crate::identity::caps::WRITES_ANY),
+            .map(|w| w & crate::capabilities::WRITES_ANY),
         disc: v.get("disc").and_then(Value::as_str).filter(|s| s.chars().count() <= MAX_TEXT).map(str::to_owned),
         free_bytes: v.get("freeBytes").and_then(Value::as_u64),
     })
@@ -705,7 +705,7 @@ mod tests {
             media: MediaState::Blank,
             queued_jobs: 2,
             busy: true,
-            writes: Some(crate::identity::caps::WRITES_CD | crate::identity::caps::WRITES_DVD),
+            writes: Some(crate::capabilities::WRITES_CD | crate::capabilities::WRITES_DVD),
             disc: Some("DVD+R".into()),
             free_bytes: Some(4_700_372_992),
         };

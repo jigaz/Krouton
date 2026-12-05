@@ -179,7 +179,7 @@ fn run(home: &Path) -> Result<(), String> {
     });
     let listener = Arc::new(serve::Listener { ctx, tls, active_connections: Arc::new(AtomicUsize::new(0)) });
     let mut threads = Vec::new();
-    let mut port = krsp::identity::DEFAULT_PORT;
+    let mut port = krsp::discovery::DEFAULT_PORT;
     for addr in listen {
         let socket = TcpListener::bind(addr).map_err(|e| format!("Could not listen on {addr}: {e}"))?;
         server_core::log(&format!("listening on {addr}"));
@@ -215,7 +215,7 @@ fn pair(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
     );
     println!(
         "(or use Pair by Address with {host}.local or this computer's IP address, port {}).\n",
-        config.listen.first().map_or(krsp::identity::DEFAULT_PORT, std::net::SocketAddr::port)
+        config.listen.first().map_or(krsp::discovery::DEFAULT_PORT, std::net::SocketAddr::port)
     );
     println!("Waiting for a Mac… (Ctrl-C to cancel)");
     let Some((code, device)) = window.wait_request(Duration::from_secs(minutes * 60)) else {

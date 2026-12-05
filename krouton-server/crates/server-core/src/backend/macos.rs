@@ -18,13 +18,13 @@ const DRUTIL: &str = "/usr/bin/drutil";
 #[derive(Debug)]
 pub struct MacBackend {
     hdiutil: String,
-    explicit: Vec<String>,
+    only_drives: Vec<String>,
 }
 
 impl MacBackend {
     #[must_use]
-    pub fn new(hdiutil: String, explicit: Vec<String>) -> Self {
-        Self { hdiutil, explicit }
+    pub fn new(hdiutil: String, only_drives: Vec<String>) -> Self {
+        Self { hdiutil, only_drives }
     }
 
     fn burn_device_paths(&self) -> Vec<String> {
@@ -49,8 +49,11 @@ impl Backend for MacBackend {
         let listed = run_captured(cmd).map(|(_, text)| parse_drutil_list(&text)).unwrap_or_default();
         // hdiutil only needs `-device` when there is more than one burner; it then wants the
         // IOService path, which `hdiutil burn -list` prints in the same registry order.
-        let paths =
-            if self.explicit.is_empty() && listed.len() > 1 { self.burn_device_paths() } else { self.explicit.clone() };
+        let paths = if self.only_drives.is_empty() && listed.len() > 1 {
+            self.burn_device_paths()
+        } else {
+            self.only_drives.clone()
+        };
         listed
             .into_iter()
             .enumerate()
@@ -225,12 +228,14 @@ pub fn parse_hdiutil_list(text: &str) -> Vec<String> {
 /// write has no line, or one without `-R`/`+R`/`-RE`. `None` when the output has none of them.
 #[must_use]
 pub fn parse_drutil_writes(text: &str) -> Option<u32> {
-    use krsp::identity::caps;
+    use krsp::capabilities;
     let mut seen = false;
     let mut writes = 0;
-    for (prefix, bit) in
-        [("CD-Write:", caps::WRITES_CD), ("DVD-Write:", caps::WRITES_DVD), ("BD-Write:", caps::WRITES_BD)]
-    {
+    for (prefix, bit) in [
+        ("CD-Write:", capabilities::WRITES_CD),
+        ("DVD-Write:", capabilities::WRITES_DVD),
+        ("BD-Write:", capabilities::WRITES_BD),
+    ] {
         if let Some(line) = text.lines().find(|l| l.trim_start().starts_with(prefix)) {
             seen = true;
             let kinds = line.trim_start().trim_start_matches(prefix);
@@ -329,7 +334,7 @@ mod tests {
         let info = "   Interconnect: USB\n   Cache:        768k\n\
                     \x20  CD-Write:     -R, -RW, BUFE, Test, IndexPts, ISRC\n\
                     \x20  DVD-Write:    -R, -R DL, -RW, +R, +R DL, +RW, BUFE, Test\n";
-        assert_eq!(parse_drutil_writes(info), Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_DVD));
+        assert_eq!(parse_drutil_writes(info), Some(krsp::capabilities::WRITES_CD | krsp::capabilities::WRITES_DVD));
         assert_eq!(parse_drutil_writes("Vendor Product\n"), None);
         let status = "           Type: DVD+R                Name: /dev/disk4\n\
                       \x20    Space Free: 510:01:00         blocks:  2295104 /   4.70GB /   4.38GiB\n\

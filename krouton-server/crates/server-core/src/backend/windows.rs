@@ -138,13 +138,13 @@ public static class KroutonImage {
 pub struct WindowsBackend {
     powershell: String,
     state_dir: PathBuf,
-    explicit: Vec<String>,
+    only_drives: Vec<String>,
 }
 
 impl WindowsBackend {
     #[must_use]
-    pub fn new(powershell: String, state_dir: PathBuf, explicit: Vec<String>) -> Self {
-        Self { powershell, state_dir, explicit }
+    pub fn new(powershell: String, state_dir: PathBuf, only_drives: Vec<String>) -> Self {
+        Self { powershell, state_dir, only_drives }
     }
 
     fn script(&self) -> Result<PathBuf, String> {
@@ -248,10 +248,10 @@ impl Backend for WindowsBackend {
             .and_then(|cmd| run_captured(cmd).ok())
             .map(|(_, text)| parse_drive_lines(&text))
             .unwrap_or_default();
-        if self.explicit.is_empty() {
+        if self.only_drives.is_empty() {
             return found;
         }
-        found.into_iter().filter(|d| self.explicit.iter().any(|e| e.eq_ignore_ascii_case(&d.device))).collect()
+        found.into_iter().filter(|d| self.only_drives.iter().any(|e| e.eq_ignore_ascii_case(&d.device))).collect()
     }
 
     fn media(&self, drive: &Drive) -> MediaState {
@@ -391,12 +391,12 @@ mod tests {
         let text = "PROFILES:8,9,a,10,11,1b,2b\r\nCURRENT:1b\r\nFREE:4700372992\r\nMEDIA:blank\r\n";
         let p = parse_status_probe(text);
         assert_eq!(p.media, MediaState::Blank);
-        assert_eq!(p.writes, Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_DVD));
+        assert_eq!(p.writes, Some(krsp::capabilities::WRITES_CD | krsp::capabilities::WRITES_DVD));
         assert_eq!(p.disc.as_deref(), Some("DVD+R"));
         assert_eq!(p.disc_free_bytes, Some(4_700_372_992));
         let empty = parse_status_probe("PROFILES:9,a\r\nMEDIA:noDisc\r\n");
         assert_eq!((empty.media, empty.disc, empty.disc_free_bytes), (MediaState::NoDisc, None, None));
-        assert_eq!(empty.writes, Some(krsp::identity::caps::WRITES_CD));
+        assert_eq!(empty.writes, Some(krsp::capabilities::WRITES_CD));
     }
 
     #[test]

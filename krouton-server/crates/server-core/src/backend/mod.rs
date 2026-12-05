@@ -121,14 +121,14 @@ pub fn from_config(config: &Config) -> Box<dyn Backend> {
         BackendKind::Simulate => {
             Box::new(simulate::SimulatedBackend::new(config.simulate_drives, config.simulate_seconds))
         }
-        BackendKind::MacOs => Box::new(macos::MacBackend::new(config.hdiutil.clone(), config.drives.clone())),
+        BackendKind::MacOs => Box::new(macos::MacBackend::new(config.hdiutil.clone(), config.only_drives.clone())),
         BackendKind::Windows => Box::new(windows::WindowsBackend::new(
             config.powershell.clone(),
             config.state_dir.clone(),
-            config.drives.clone(),
+            config.only_drives.clone(),
         )),
         BackendKind::Linux | BackendKind::Auto => {
-            Box::new(linux::LinuxBackend::new(config.xorriso.clone(), config.drives.clone()))
+            Box::new(linux::LinuxBackend::new(config.xorriso.clone(), config.only_drives.clone()))
         }
     }
 }

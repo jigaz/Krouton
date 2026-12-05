@@ -1,7 +1,7 @@
 //! A client's submission: validating it, opening (or resuming) its staging directory, and
 //! moving the job on once its upload is complete.
 
-use super::{DirReservation, Job, JobManager, UploadError, UploadHandle, UploadSlot, dir_key, unix_now};
+use super::{DirReservation, Job, JobManager, Save, UploadError, UploadHandle, UploadSlot, dir_key, unix_now};
 use crate::store::StagedImage;
 use krsp::control::{BurnOptions, JobState, UploadContent};
 use std::sync::Weak;
@@ -157,11 +157,11 @@ impl JobManager {
     }
 
     /// Reports upload progress (throttled by the caller) to the owner's connections, and writes
-    /// `job.json` when `persist` (the caller does that rarely: the file holds no progress).
-    pub fn upload_progress(&self, job_id: &str, committed: usize, total: usize, persist: bool) {
+    /// `job.json` when `save` is [`Save::Yes`] (the caller does that rarely: the file holds no progress).
+    pub fn upload_progress(&self, job_id: &str, committed: usize, total: usize, save: Save) {
         #[allow(clippy::cast_precision_loss)]
         let f = committed as f64 / total.max(1) as f64;
-        self.update(job_id, |j| j.fraction = Some(f), persist);
+        self.update(job_id, |j| j.fraction = Some(f), save);
     }
 
     /// Called once the last extent is durable: seals the upload and queues the burn (or, for a
@@ -200,7 +200,7 @@ impl JobManager {
                 }
                 j.queue_order = self.next_queue_order.fetch_add(1, Ordering::SeqCst);
             },
-            true,
+            Save::Yes,
         );
         self.wake.notify_all();
         self.resend_queue_positions(&drive);
