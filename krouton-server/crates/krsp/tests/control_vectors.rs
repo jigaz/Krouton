@@ -4,7 +4,7 @@
 //! `KRSP_WRITE_CONTROL_VECTORS=1 cargo test -p krsp --test control_vectors`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use krsp::control::{BurnOptions, Content, Control, DriveInfo, ErrorCode, JobInfo, JobState, MediaState};
+use krsp::control::{BurnOptions, Control, DriveInfo, ErrorCode, JobInfo, JobState, MediaState, UploadContent};
 use krsp::json;
 
 const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Vectors/krsp-control-v1.txt");
@@ -14,7 +14,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
         id: "sr0".into(),
         name: "PIONEER BD-RW BDR-XD08".into(),
         media: MediaState::Blank,
-        queue: 1,
+        queued_jobs: 1,
         busy: true,
         writes: Some(krsp::identity::caps::WRITES_ANY),
         disc: Some("BD-R".into()),
@@ -25,7 +25,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
         id: "sr1".into(),
         name: "ASUS DRW-24D5MT".into(),
         media: MediaState::NoDisc,
-        queue: 0,
+        queued_jobs: 0,
         busy: false,
         writes: None,
         disc: None,
@@ -55,7 +55,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
                 job: "0C5E1B2A-7F11-4C51-9C5E-2F6C9B1D0E77".into(),
                 drive: "sr0".into(),
                 label: "Holiday".into(),
-                content: Content::Image,
+                content: UploadContent::Image,
                 options: BurnOptions { speed: 8, verify: true, simulate: false, eject: true },
             },
         ),
@@ -65,7 +65,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
                 job: "J2".into(),
                 drive: "sr0".into(),
                 label: "Photos".into(),
-                content: Content::Files,
+                content: UploadContent::Files,
                 options: BurnOptions { speed: 0, verify: true, simulate: false, eject: false },
             },
         ),
@@ -85,7 +85,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
                 node_id: "cms3qugcq4mrn2xcapyo7q6ita".into(),
                 version: "0.2.0".into(),
                 max_image_bytes: 137_438_953_472,
-                free_bytes: 500_000_000_000,
+                spool_free_bytes: 500_000_000_000,
                 file_systems: vec!["iso9660".into(), "joliet".into(), "udf".into()],
                 drives: vec![drive.clone()],
             },

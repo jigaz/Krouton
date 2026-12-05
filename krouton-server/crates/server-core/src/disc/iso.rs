@@ -1,6 +1,5 @@
-// MARK: - disc/iso.rs
-
-//! The ISO 9660 side of a bridge disc (ECMA-119), and its Joliet supplement: names, directory
+//! The ISO 9660 side of a bridge disc (one that holds ISO 9660 and UDF over the same file
+//! contents; ECMA-119), and its Joliet supplement: names, directory
 //! extents, path tables and volume descriptors. File contents are shared with UDF, so only the
 //! directories here take space of their own.
 
@@ -157,7 +156,13 @@ impl Names {
 
     /// The primary (ISO) or supplementary (Joliet) volume descriptor.
     #[must_use]
-    pub fn volume_descriptor(&self, volume: &Volume<'_>, root_sector: u32, l_table: u32, m_table: u32) -> Vec<u8> {
+    pub fn volume_descriptor(
+        &self,
+        volume: &VolumeParams<'_>,
+        root_sector: u32,
+        l_table: u32,
+        m_table: u32,
+    ) -> Vec<u8> {
         let joliet = self.flavor == Flavor::Joliet;
         let mut d = vec![0u8; SECTOR_BYTES];
         d[0] = if joliet { 2 } else { 1 };
@@ -215,7 +220,7 @@ impl Names {
 
 /// Volume-wide values for the descriptors.
 #[derive(Clone, Copy, Debug)]
-pub struct Volume<'a> {
+pub struct VolumeParams<'a> {
     pub iso_name: &'a str,
     pub joliet_name: &'a str,
     pub sectors: u32,

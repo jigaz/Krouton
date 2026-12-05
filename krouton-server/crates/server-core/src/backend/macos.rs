@@ -4,9 +4,12 @@
 //! server up as a LaunchAgent of the auto-login user rather than a system daemon.
 
 use super::probe::DriveProbe;
-use super::{Backend, BurnRequest, Drive, Progress, Stage, run_capture, run_tool};
+use super::tool::{ToolOutput, check_tool_result};
+use super::{Backend, BurnRequest, Drive, Progress, Stage, run_captured, run_streaming};
 use crate::config::BackendKind;
+use crate::disc::{FileSystem, ISO_FILE_LIMIT, MasterRequest, iso_volume_name, unicode_volume_name};
 use krsp::control::MediaState;
+use std::fs;
 use std::process::Command;
 use std::sync::atomic::Ordering;
 
@@ -27,7 +30,7 @@ impl MacBackend {
     fn burn_device_paths(&self) -> Vec<String> {
         let mut cmd = Command::new(&self.hdiutil);
         cmd.args(["burn", "-list"]);
-        run_capture(cmd).map(|(_, text)| parse_hdiutil_list(&text)).unwrap_or_default()
+        run_captured(cmd).map(|(_, text)| parse_hdiutil_list(&text)).unwrap_or_default()
     }
 
     fn drive_index(drive: &Drive) -> &str {
@@ -43,7 +46,7 @@ impl Backend for MacBackend {
     fn discover(&self) -> Vec<Drive> {
         let mut cmd = Command::new(DRUTIL);
         cmd.arg("list");
-        let listed = run_capture(cmd).map(|(_, text)| parse_drutil_list(&text)).unwrap_or_default();
+        let listed = run_captured(cmd).map(|(_, text)| parse_drutil_list(&text)).unwrap_or_default();
         // hdiutil only needs `-device` when there is more than one burner; it then wants the
         // IOService path, which `hdiutil burn -list` prints in the same registry order.
         let paths =
@@ -62,18 +65,18 @@ impl Backend for MacBackend {
     fn media(&self, drive: &Drive) -> MediaState {
         let mut cmd = Command::new(DRUTIL);
         cmd.args(["status", "-drive", Self::drive_index(drive)]);
-        run_capture(cmd).map_or(MediaState::Unknown, |(_, text)| parse_drutil_status(&text))
+        run_captured(cmd).map_or(MediaState::Unknown, |(_, text)| parse_drutil_status(&text))
     }
 
     /// `drutil info` says what the drive writes; `drutil status` what is in the tray.
     fn probe(&self, drive: &Drive) -> DriveProbe {
         let mut info = Command::new(DRUTIL);
         info.args(["info", "-drive", Self::drive_index(drive)]);
-        let writes = run_capture(info).ok().and_then(|(_, text)| parse_drutil_writes(&text));
+        let writes = run_captured(info).ok().and_then(|(_, text)| parse_drutil_writes(&text));
         let mut status = Command::new(DRUTIL);
         status.args(["status", "-drive", Self::drive_index(drive)]);
         let mut probe =
-            run_capture(status).map_or_else(|_| DriveProbe::default(), |(_, text)| parse_drutil_probe(&text));
+            run_captured(status).map_or_else(|_| DriveProbe::default(), |(_, text)| parse_drutil_probe(&text));
         probe.writes = writes;
         probe
     }
@@ -98,7 +101,7 @@ impl Backend for MacBackend {
         let mut message = String::from("Preparing");
         let mut errors: Vec<String> = Vec::new();
         progress(Progress::new(Stage::Preparing, Some(0.0), "Starting hdiutil"));
-        let code = run_tool(cmd, request.cancel, &mut |line| match parse_puppet_line(line) {
+        let code = run_streaming(cmd, request.cancel, &mut |line| match parse_puppet_line(line) {
             Some(Puppet::Message(m)) => {
                 if m.contains("Verif") {
                     stage = Stage::Verifying;
@@ -123,7 +126,7 @@ impl Backend for MacBackend {
         })
         .map_err(|e| format!("Could not run {}: {e}", self.hdiutil))?;
         if request.cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled during the write; the disc is probably unusable".into());
+            return Err("Canceled during the write; the disc is probably unusable".into());
         }
         if code == Some(0) {
             Ok(())
@@ -137,16 +140,16 @@ impl Backend for MacBackend {
     fn eject(&self, drive: &Drive) -> Result<(), String> {
         let mut cmd = Command::new(DRUTIL);
         cmd.args(["eject", "-drive", Self::drive_index(drive)]);
-        match run_capture(cmd) {
+        match run_captured(cmd) {
             Ok((Some(0), _)) => Ok(()),
             Ok((_, text)) => Err(text.trim().to_owned()),
             Err(e) => Err(e.to_string()),
         }
     }
 
-    fn file_systems(&self) -> Vec<&'static str> {
+    fn file_systems(&self) -> Vec<FileSystem> {
         if std::path::Path::new(&self.hdiutil).exists() {
-            vec![super::master::ISO9660, super::master::JOLIET, super::master::UDF]
+            vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
         } else {
             Vec::new()
         }
@@ -156,11 +159,11 @@ impl Backend for MacBackend {
         &self,
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String> {
+    ) -> Result<Vec<FileSystem>, String> {
         if crate::disc::needs_builtin(request.tree) {
-            return crate::disc::master(request, crate::pairing_window::unix_now(), progress);
+            return crate::disc::master_folder(request, crate::time::unix_now(), progress);
         }
-        super::master::hdiutil_master(&self.hdiutil, request, progress)
+        hdiutil_master(&self.hdiutil, request, progress)
     }
 
     fn diagnose(&self) -> Vec<String> {
@@ -250,14 +253,19 @@ pub fn parse_drutil_probe(text: &str) -> DriveProbe {
         .find_map(|l| l.trim_start().strip_prefix("Type:"))
         .and_then(|rest| rest.split_whitespace().next())
         .map(str::to_owned);
-    let free_bytes = text
+    let disc_free_bytes = text
         .lines()
         .find(|l| l.trim_start().starts_with("Space Free:"))
         .and_then(|l| l.split("blocks:").nth(1))
         .and_then(|rest| rest.split_whitespace().next())
         .and_then(|n| n.parse::<u64>().ok())
         .and_then(|blocks| blocks.checked_mul(2048));
-    DriveProbe { media, writes: None, disc: disc.filter(|_| has_disc), free_bytes: free_bytes.filter(|_| has_disc) }
+    DriveProbe {
+        media,
+        writes: None,
+        disc: disc.filter(|_| has_disc),
+        disc_free_bytes: disc_free_bytes.filter(|_| has_disc),
+    }
 }
 
 #[must_use]
@@ -275,6 +283,40 @@ pub fn parse_drutil_status(text: &str) -> MediaState {
     } else {
         MediaState::Unknown
     }
+}
+
+/// Builds the image with `hdiutil makehybrid`: ISO 9660 + Joliet + UDF, or UDF only when a file
+/// is 4 GiB or larger. Returns the file systems it built. Progress is indeterminate.
+///
+/// # Errors
+/// A message for the user.
+pub fn hdiutil_master(
+    hdiutil: &str,
+    request: &MasterRequest<'_>,
+    progress: &mut dyn FnMut(Option<f64>),
+) -> Result<Vec<FileSystem>, String> {
+    let _ = fs::remove_file(request.output);
+    let udf_only = request.largest_file >= ISO_FILE_LIMIT;
+    let mut cmd = Command::new(hdiutil);
+    // makehybrid refuses -puppetstrings and prints no progress, so the bar is indeterminate.
+    cmd.args(["makehybrid", "-udf"]);
+    cmd.arg("-udf-volume-name").arg(unicode_volume_name(request.label, 32));
+    if !udf_only {
+        cmd.args(["-iso", "-joliet"]);
+        cmd.arg("-iso-volume-name").arg(iso_volume_name(request.label));
+        cmd.arg("-joliet-volume-name").arg(unicode_volume_name(request.label, 16));
+    }
+    cmd.arg("-default-volume-name").arg(unicode_volume_name(request.label, 32));
+    cmd.arg("-o").arg(request.output);
+    cmd.arg(request.tree);
+    progress(None);
+    let mut errors = ToolOutput::default();
+    let code = run_streaming(cmd, request.cancel, &mut |line| {
+        errors.record_line(line, line.contains("failed") || line.contains("rror"));
+    })
+    .map_err(|e| format!("Could not run {hdiutil}: {e}"))?;
+    check_tool_result(request, code, errors.into_messages(), "hdiutil makehybrid")?;
+    Ok(if udf_only { vec![FileSystem::Udf] } else { vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf] })
 }
 
 #[cfg(test)]
@@ -295,7 +337,7 @@ mod tests {
         let p = parse_drutil_probe(status);
         assert_eq!(p.media, MediaState::Blank);
         assert_eq!(p.disc.as_deref(), Some("DVD+R"));
-        assert_eq!(p.free_bytes, Some(2_295_104 * 2048));
+        assert_eq!(p.disc_free_bytes, Some(2_295_104 * 2048));
         assert_eq!(parse_drutil_probe("No Media Inserted\n").disc, None);
     }
 
@@ -328,5 +370,13 @@ mod tests {
             parse_hdiutil_list("IOService:/AppleARMPE/arm-io/IODVDServices\n\tPIONEER BD-RW\n"),
             vec!["IOService:/AppleARMPE/arm-io/IODVDServices".to_string()]
         );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn hdiutil_builds_a_disc() {
+        super::super::master_tests::check_real_master(true, "hdiutil", &|r, p| {
+            hdiutil_master("/usr/bin/hdiutil", r, p)
+        });
     }
 }

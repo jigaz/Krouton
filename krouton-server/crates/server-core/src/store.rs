@@ -1,5 +1,3 @@
-// MARK: - store.rs
-
 //! Durable, resumable staging of one uploaded image.
 //!
 //! Layout of `<spool>/<job>/`:
@@ -16,6 +14,9 @@
 //! disk. Replay stops at the first torn record and truncates the journal there; anything after it
 //! is simply sent again (extent writes are idempotent).
 
+use crate::fsutil::sync_dir;
+/// Kept here for callers that still name them through `store` (the binary crate).
+pub use crate::fsutil::{remove_if_exists, write_atomically};
 use krsp::frame::{FrameDecoder, MAX_PAYLOAD};
 use krsp::manifest::{COMMIT_RECORD_LEN, CommitRecord, ExtentBitmap, ManifestOffer, TransferManifest};
 use std::fs::{self, File, OpenOptions};
@@ -123,7 +124,7 @@ impl StagedImage {
         image.sync_data()?;
         let index_u32 =
             u32::try_from(index).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "extent index"))?;
-        journal.write_all(&CommitRecord { extent_index: index_u32, leaf }.encode())?;
+        journal.write_all(&CommitRecord { extent_index: index_u32, leaf_digest: leaf }.encode())?;
         journal.sync_data()?;
         self.committed.insert(index);
         Ok(())
@@ -154,7 +155,7 @@ impl StagedImage {
 /// truncating or discarding anything (so a submission refused for lack of space changes
 /// nothing). 0 when `dir` holds no upload or an upload of a different manifest.
 #[must_use]
-pub fn committed_extents(dir: &Path, manifest: &TransferManifest) -> usize {
+pub fn committed_extent_count(dir: &Path, manifest: &TransferManifest) -> usize {
     if !load_manifest(dir).is_ok_and(|existing| existing == *manifest) {
         return 0;
     }
@@ -192,38 +193,6 @@ fn valid_journal_prefix(journal: &[u8]) -> usize {
         len += COMMIT_RECORD_LEN;
     }
     len
-}
-
-pub fn remove_if_exists(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
-}
-
-/// Writes `bytes` to `path` via a temporary file and rename, so readers never see half a file.
-pub fn write_atomically(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let tmp = path.with_extension("tmp");
-    {
-        let mut file = File::create(&tmp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-    }
-    fs::rename(&tmp, path)?;
-    if let Some(parent) = path.parent() {
-        sync_dir(parent);
-    }
-    Ok(())
-}
-
-/// Best-effort directory fsync so a rename survives power loss (a no-op where unsupported).
-fn sync_dir(dir: &Path) {
-    #[cfg(unix)]
-    if let Ok(d) = File::open(dir) {
-        let _ = d.sync_all();
-    }
-    #[cfg(not(unix))]
-    let _ = dir;
 }
 
 #[cfg(unix)]
@@ -314,7 +283,7 @@ mod tests {
         let dir = tmp.path().join("job");
         let data = image();
         let manifest = TransferManifest::from_image(&data, 2048, 4).unwrap();
-        assert_eq!(committed_extents(&dir, &manifest), 0);
+        assert_eq!(committed_extent_count(&dir, &manifest), 0);
         assert!(!dir.exists(), "a peek must not create the job directory");
 
         let mut staged = StagedImage::open(&dir, &manifest).unwrap();
@@ -323,13 +292,13 @@ mod tests {
             staged.commit(i, &data[r.start as usize..r.end as usize]).unwrap();
         }
         drop(staged);
-        assert_eq!(committed_extents(&dir, &manifest), 2);
+        assert_eq!(committed_extent_count(&dir, &manifest), 2);
         let mut other = data.clone();
         other[0] ^= 1;
         let different = TransferManifest::from_image(&other, 2048, 4).unwrap();
-        assert_eq!(committed_extents(&dir, &different), 0);
+        assert_eq!(committed_extent_count(&dir, &different), 0);
         // The peek with another manifest discarded nothing.
-        assert_eq!(committed_extents(&dir, &manifest), 2);
+        assert_eq!(committed_extent_count(&dir, &manifest), 2);
     }
 
     impl StagedImage {

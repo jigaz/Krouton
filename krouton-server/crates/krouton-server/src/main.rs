@@ -13,14 +13,17 @@
 //!
 //! This crate is the thin layer around `server-core`: the command line (this file), the
 //! server's keys and the `NodeCrypto` implementation on `ring` (`crypto`), the rustls
-//! configuration with pinned keys (`tls`), and the TCP listener, admission control and Bonjour
-//! advertisement (`serve`). It is the only crate with third-party dependencies.
+//! configuration with pinned keys (`tls`, tested end to end in `tls_session_tests`), and the TCP
+//! listener, admission control and Bonjour advertisement (`serve`). It is the only crate with
+//! third-party dependencies.
 
 mod crypto;
 #[cfg(test)]
 mod pairing_vectors;
 mod serve;
 mod tls;
+#[cfg(test)]
+mod tls_session_tests;
 
 use server_core::clients::ClientStore;
 use server_core::config::{BackendKind, Config};
@@ -40,7 +43,7 @@ const CONFIG_FILE: &str = "server.conf";
 fn main() -> ExitCode {
     // Every extent's leaf digest, the Merkle root and journal checksums go through this.
     krsp::sha256::install_accelerated(crypto::ring_sha256);
-    match dispatch(std::env::args().skip(1).collect()) {
+    match run_command(std::env::args().skip(1).collect()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("krouton-server: {message}");
@@ -49,18 +52,18 @@ fn main() -> ExitCode {
     }
 }
 
-fn dispatch(mut args: Vec<String>) -> Result<(), String> {
+fn run_command(mut args: Vec<String>) -> Result<(), String> {
     let home = take_option(&mut args, "--home")?.map_or_else(default_home, PathBuf::from);
     let command = if args.is_empty() { "help".to_string() } else { args.remove(0) };
     match command.as_str() {
         "init" => init(&home, &mut args),
-        "run" => no_more(&args).and_then(|()| run(&home)),
+        "run" => reject_extra_arguments(&args).and_then(|()| run(&home)),
         "pair" => pair(&home, &mut args),
-        "clients" => no_more(&args).and_then(|()| clients(&home)),
+        "clients" => reject_extra_arguments(&args).and_then(|()| clients(&home)),
         "unpair" => unpair(&home, &args),
-        "check" => no_more(&args).and_then(|()| check(&home)),
+        "check" => reject_extra_arguments(&args).and_then(|()| check(&home)),
         "version" | "--version" | "-V" => {
-            println!("krouton-server {SERVER_VERSION} (KRSP v{})", krsp::frame::VERSION);
+            println!("krouton-server {SERVER_VERSION} (KRSP v{})", krsp::frame::PROTOCOL_VERSION);
             Ok(())
         }
         "help" | "--help" | "-h" => {
@@ -88,70 +91,6 @@ fn print_help(home: &Path) {
     );
 }
 
-// MARK: - Options
-
-/// Removes `name` and its value from `args`. `Ok(None)` if the option is absent; an error if it
-/// is given without a value, so `pair --minutes` cannot silently fall back to the default.
-fn take_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
-    let Some(i) = args.iter().position(|a| a == name) else { return Ok(None) };
-    args.remove(i);
-    if i < args.len() && !args[i].starts_with("--") {
-        Ok(Some(args.remove(i)))
-    } else {
-        Err(format!("{name} needs a value"))
-    }
-}
-
-/// Fails on anything a command did not take, so a mistyped option is not silently ignored.
-fn no_more(args: &[String]) -> Result<(), String> {
-    match args.first() {
-        None => Ok(()),
-        Some(extra) => Err(format!("Unexpected argument `{extra}`. Run `krouton-server help`.")),
-    }
-}
-
-/// How long `pair` keeps the window open: 1 to 60 minutes, default 5.
-fn pairing_minutes(value: Option<&str>) -> Result<u64, String> {
-    let Some(value) = value else { return Ok(5) };
-    match value.parse::<u64>() {
-        Ok(minutes @ 1..=60) => Ok(minutes),
-        _ => Err(format!("--minutes must be a whole number from 1 to 60, not `{value}`")),
-    }
-}
-
-fn default_home() -> PathBuf {
-    default_home_from(|name| std::env::var_os(name))
-}
-
-/// The home directory when `--home` is not given: `$KROUTON_SERVER_HOME`, else the platform's
-/// service directory. `var` reads an environment variable (a parameter so tests need not set
-/// the process environment).
-fn default_home_from(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
-    if let Some(dir) = var("KROUTON_SERVER_HOME").filter(|d| !d.is_empty()) {
-        return PathBuf::from(dir);
-    }
-    if cfg!(target_os = "macos") {
-        let home = var("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
-        home.join("Library/Application Support/Krouton Server")
-    } else if cfg!(windows) {
-        var("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from).join("Krouton Server")
-    } else {
-        PathBuf::from("/var/lib/krouton-server")
-    }
-}
-
-fn load_config(home: &Path) -> Result<Config, String> {
-    match std::fs::read_to_string(home.join(CONFIG_FILE)) {
-        Ok(text) => Config::parse(&text, home),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::defaults(home)),
-        Err(e) => Err(format!("Could not read {}: {e}", home.join(CONFIG_FILE).display())),
-    }
-}
-
-fn hex_groups(bytes: &[u8]) -> String {
-    krsp::hex(bytes).as_bytes().chunks(8).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" ")
-}
-
 // MARK: - init
 
 fn init(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
@@ -164,7 +103,7 @@ fn init(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
         Some(other) => return Err(format!("Unknown backend `{other}`")),
     };
     let name = take_option(args, "--name")?;
-    no_more(args)?;
+    reject_extra_arguments(args)?;
     std::fs::create_dir_all(home).map_err(|e| format!("Could not create {}: {e}", home.display()))?;
     let config_path = home.join(CONFIG_FILE);
     if config_path.exists() {
@@ -201,8 +140,8 @@ fn run(home: &Path) -> Result<(), String> {
     for created in crypto::ensure_keys(home, &config.name)? {
         server_core::log(&format!("created {created}"));
     }
-    let identity = crypto::load_identity(home)?;
-    let node_id = identity.node_id();
+    let node_crypto = crypto::load_identity(home)?;
+    let node_id = node_crypto.node_id();
     let tls = tls::server_config(home)?;
     let (clients, warnings) = ClientStore::load(home);
     for w in warnings {
@@ -232,13 +171,13 @@ fn run(home: &Path) -> Result<(), String> {
     let ctx = Arc::new(ServerContext {
         jobs,
         clients,
-        crypto: Box::new(identity),
+        crypto: Box::new(node_crypto),
         pairing: PairingWindow::new(home),
         pairing_busy: Mutex::new(false),
         server_name: name.clone(),
         node_id: node_id.clone(),
     });
-    let listener = Arc::new(serve::Listener { ctx, tls, active: Arc::new(AtomicUsize::new(0)) });
+    let listener = Arc::new(serve::Listener { ctx, tls, active_connections: Arc::new(AtomicUsize::new(0)) });
     let mut threads = Vec::new();
     let mut port = krsp::identity::DEFAULT_PORT;
     for addr in listen {
@@ -248,7 +187,7 @@ fn run(home: &Path) -> Result<(), String> {
         let l = Arc::clone(&listener);
         threads.push(std::thread::spawn(move || l.run(&socket)));
     }
-    let _bonjour = serve::advertise(&name, port, &node_id, listener.ctx.jobs.advertised_writes());
+    let _bonjour = serve::advertise(&name, port, &node_id, listener.ctx.jobs.writable_families());
     for t in threads {
         let _ = t.join();
     }
@@ -258,8 +197,8 @@ fn run(home: &Path) -> Result<(), String> {
 // MARK: - pair
 
 fn pair(home: &Path, args: &mut Vec<String>) -> Result<(), String> {
-    let minutes = pairing_minutes(take_option(args, "--minutes")?.as_deref())?;
-    no_more(args)?;
+    let minutes = parse_pairing_minutes(take_option(args, "--minutes")?.as_deref())?;
+    reject_extra_arguments(args)?;
     let config = load_config(home)?;
     if !home.join(crypto::IDENTITY_FILE).exists() {
         return Err(format!("{} has no keys yet. Run `krouton-server init` first.", home.display()));
@@ -306,7 +245,7 @@ fn clients(home: &Path) -> Result<(), String> {
     for w in warnings {
         eprintln!("warning: {w}");
     }
-    let all = store.all();
+    let all = store.records();
     if all.is_empty() {
         println!("No paired Macs. Run `krouton-server pair` to add one.");
     }
@@ -350,8 +289,8 @@ fn check(home: &Path) -> Result<(), String> {
     }
     let (clients, warnings) = ClientStore::load(home);
     problems.extend(warnings);
-    println!("Paired Macs : {}", clients.all().len());
-    match server_core::fsutil::free_bytes(&config.spool_dir) {
+    println!("Paired Macs : {}", clients.records().len());
+    match server_core::fsutil::available_bytes(&config.spool_dir) {
         Some(free) => {
             println!("Spool       : {} ({} GiB free)", config.spool_dir.display(), free >> 30);
             if free < config.min_free_bytes {
@@ -369,7 +308,8 @@ fn check(home: &Path) -> Result<(), String> {
     if systems.is_empty() {
         println!("Folders     : not supported (the Mac must send finished disc images)");
     } else {
-        println!("Folders     : built into {}", systems.join(" + "));
+        let names: Vec<&str> = systems.iter().map(|f| f.wire_name()).collect();
+        println!("Folders     : built into {}", names.join(" + "));
     }
     problems.extend(backend.diagnose());
     if problems.is_empty() {
@@ -382,6 +322,70 @@ fn check(home: &Path) -> Result<(), String> {
         }
         Err(format!("{} problem(s) found", problems.len()))
     }
+}
+
+// MARK: - Options
+
+/// Removes `name` and its value from `args`. `Ok(None)` if the option is absent; an error if it
+/// is given without a value, so `pair --minutes` cannot silently fall back to the default.
+fn take_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
+    let Some(i) = args.iter().position(|a| a == name) else { return Ok(None) };
+    args.remove(i);
+    if i < args.len() && !args[i].starts_with("--") {
+        Ok(Some(args.remove(i)))
+    } else {
+        Err(format!("{name} needs a value"))
+    }
+}
+
+/// Fails on anything a command did not take, so a mistyped option is not silently ignored.
+fn reject_extra_arguments(args: &[String]) -> Result<(), String> {
+    match args.first() {
+        None => Ok(()),
+        Some(extra) => Err(format!("Unexpected argument `{extra}`. Run `krouton-server help`.")),
+    }
+}
+
+/// How long `pair` keeps the window open: 1 to 60 minutes, default 5.
+fn parse_pairing_minutes(value: Option<&str>) -> Result<u64, String> {
+    let Some(value) = value else { return Ok(5) };
+    match value.parse::<u64>() {
+        Ok(minutes @ 1..=60) => Ok(minutes),
+        _ => Err(format!("--minutes must be a whole number from 1 to 60, not `{value}`")),
+    }
+}
+
+fn default_home() -> PathBuf {
+    default_home_from(|name| std::env::var_os(name))
+}
+
+/// The home directory when `--home` is not given: `$KROUTON_SERVER_HOME`, else the platform's
+/// service directory. `var` reads an environment variable (a parameter so tests need not set
+/// the process environment).
+fn default_home_from(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
+    if let Some(dir) = var("KROUTON_SERVER_HOME").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    if cfg!(target_os = "macos") {
+        let home = var("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
+        home.join("Library/Application Support/Krouton Server")
+    } else if cfg!(windows) {
+        var("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from).join("Krouton Server")
+    } else {
+        PathBuf::from("/var/lib/krouton-server")
+    }
+}
+
+fn load_config(home: &Path) -> Result<Config, String> {
+    match std::fs::read_to_string(home.join(CONFIG_FILE)) {
+        Ok(text) => Config::parse(&text, home),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::defaults(home)),
+        Err(e) => Err(format!("Could not read {}: {e}", home.join(CONFIG_FILE).display())),
+    }
+}
+
+fn hex_groups(bytes: &[u8]) -> String {
+    krsp::hex(bytes).as_bytes().chunks(8).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
@@ -411,32 +415,32 @@ mod cli_tests {
             let name = if list.contains(&"--home") { "--home" } else { "--minutes" };
             assert!(take_option(&mut a, name).is_err(), "{list:?}");
         }
-        assert!(dispatch(args(&["--home"])).is_err());
+        assert!(run_command(args(&["--home"])).is_err());
     }
 
     #[test]
     fn extra_arguments_are_refused() {
-        assert!(no_more(&[]).is_ok());
-        assert!(no_more(&args(&["--minuts"])).is_err());
+        assert!(reject_extra_arguments(&[]).is_ok());
+        assert!(reject_extra_arguments(&args(&["--minuts"])).is_err());
         let tmp = server_core::testutil::TempDir::new("cli-extra");
         let home = tmp.path().to_str().unwrap();
-        assert!(dispatch(args(&["--home", home, "pair", "--minuts", "5"])).is_err());
-        assert!(dispatch(args(&["--home", home, "clients", "now"])).is_err());
-        assert!(dispatch(args(&["--home", home, "frobnicate"])).is_err());
+        assert!(run_command(args(&["--home", home, "pair", "--minuts", "5"])).is_err());
+        assert!(run_command(args(&["--home", home, "clients", "now"])).is_err());
+        assert!(run_command(args(&["--home", home, "frobnicate"])).is_err());
     }
 
     #[test]
     fn pairing_minutes_are_1_to_60() {
-        assert_eq!(pairing_minutes(None), Ok(5));
-        assert_eq!(pairing_minutes(Some("1")), Ok(1));
-        assert_eq!(pairing_minutes(Some("60")), Ok(60));
+        assert_eq!(parse_pairing_minutes(None), Ok(5));
+        assert_eq!(parse_pairing_minutes(Some("1")), Ok(1));
+        assert_eq!(parse_pairing_minutes(Some("60")), Ok(60));
         for bad in ["0", "61", "999", "-1", "five", "", "2.5"] {
-            assert!(pairing_minutes(Some(bad)).is_err(), "{bad}");
+            assert!(parse_pairing_minutes(Some(bad)).is_err(), "{bad}");
         }
     }
 
     #[test]
-    fn default_home_honours_krouton_server_home() {
+    fn default_home_honors_krouton_server_home() {
         let env = |pairs: &'static [(&'static str, &'static str)]| {
             move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| OsString::from(v))
         };
@@ -458,169 +462,5 @@ mod cli_tests {
             PathBuf::from("/var/lib/krouton-server")
         };
         assert_eq!(platform, expected);
-    }
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
-mod tls_tests {
-    //! Real TLS 1.3 end to end: a rustls client with a P-256 client certificate (what Krouton's
-    //! Keychain identity presents) connects, both sides check key pins, both derive the same
-    //! exporter and verify each other's Ed25519 session proof, then Hello → Welcome.
-    use super::*;
-    use krsp::control::Control;
-    use krsp::frame::FrameDecoder;
-    use krsp::identity::{EXPORTER_LABEL, ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
-    use ring::signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey};
-    use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-    use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
-    use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureScheme, StreamOwned};
-    use server_core::clients::ClientRecord;
-    use std::io::{Read, Write};
-    use std::net::TcpStream;
-
-    #[derive(Debug)]
-    struct PinnedServer {
-        pin: [u8; 32],
-        algorithms: rustls::crypto::WebPkiSupportedAlgorithms,
-    }
-
-    impl ServerCertVerifier for PinnedServer {
-        fn verify_server_cert(
-            &self,
-            end_entity: &CertificateDer<'_>,
-            _intermediates: &[CertificateDer<'_>],
-            _server_name: &ServerName<'_>,
-            _ocsp: &[u8],
-            _now: UnixTime,
-        ) -> Result<ServerCertVerified, rustls::Error> {
-            if server_core::x509::certificate_pin(end_entity) == Some(self.pin) {
-                Ok(ServerCertVerified::assertion())
-            } else {
-                Err(rustls::Error::General("server key pin mismatch".into()))
-            }
-        }
-        fn verify_tls12_signature(
-            &self,
-            _: &[u8],
-            _: &CertificateDer<'_>,
-            _: &DigitallySignedStruct,
-        ) -> Result<HandshakeSignatureValid, rustls::Error> {
-            Err(rustls::Error::General("TLS 1.2".into()))
-        }
-        fn verify_tls13_signature(
-            &self,
-            m: &[u8],
-            c: &CertificateDer<'_>,
-            d: &DigitallySignedStruct,
-        ) -> Result<HandshakeSignatureValid, rustls::Error> {
-            rustls::crypto::verify_tls13_signature(m, c, d, &self.algorithms)
-        }
-        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-            vec![SignatureScheme::ECDSA_NISTP256_SHA256]
-        }
-    }
-
-    fn read_control(tls: &mut StreamOwned<ClientConnection, TcpStream>, decoder: &mut FrameDecoder) -> Control {
-        let mut buf = [0u8; 65536];
-        loop {
-            let n = tls.read(&mut buf).unwrap();
-            assert!(n > 0, "server closed the connection");
-            if let Some(frame) =
-                decoder.push(&buf[..n]).unwrap().into_iter().find(|f| f.header.kind == krsp::frame::FrameKind::Control)
-            {
-                return Control::from_frame(&frame).unwrap();
-            }
-        }
-    }
-
-    #[test]
-    fn pinned_mutual_tls_session() {
-        let tmp = server_core::testutil::TempDir::new("tls");
-        let home = tmp.path();
-        let mut config = Config::defaults(home);
-        config.backend = BackendKind::Simulate;
-        crypto::ensure_keys(home, "TLS Test").unwrap();
-        let server_pin = tls::server_pin(home).unwrap();
-        let identity = crypto::load_identity(home).unwrap();
-        let node_key = server_core::NodeCrypto::identity_public(&identity);
-
-        // The Mac's keys: a P-256 TLS certificate and an Ed25519 identity, already paired.
-        let client_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
-        let client_cert =
-            rcgen::CertificateParams::new(vec!["studio-mac".to_string()]).unwrap().self_signed(&client_key).unwrap();
-        let client_pin = server_core::x509::certificate_pin(client_cert.der()).unwrap();
-        let mac_identity = Ed25519KeyPair::from_seed_unchecked(&[0x5A; 32]).unwrap();
-        let mac_public: [u8; 32] = mac_identity.public_key().as_ref().try_into().unwrap();
-        let (clients, _) = ClientStore::load(home);
-        clients
-            .upsert(ClientRecord { tls_pin: client_pin, identity: mac_public, paired_at: 1, name: "Studio Mac".into() })
-            .unwrap();
-
-        let backend = server_core::backend::from_config(&config);
-        let jobs = JobManager::new(config, backend).unwrap();
-        let ctx = Arc::new(ServerContext {
-            jobs,
-            clients,
-            crypto: Box::new(identity),
-            pairing: PairingWindow::new(home),
-            pairing_busy: Mutex::new(false),
-            server_name: "TLS Test".into(),
-            node_id: krsp::identity::node_id(&node_key),
-        });
-        let listener = Arc::new(serve::Listener {
-            ctx,
-            tls: tls::server_config(home).unwrap(),
-            active: Arc::new(AtomicUsize::new(0)),
-        });
-        let socket = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = socket.local_addr().unwrap();
-        std::thread::spawn(move || listener.run(&socket));
-
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let client_config = ClientConfig::builder_with_provider(Arc::clone(&provider))
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .unwrap()
-            .dangerous()
-            .with_custom_certificate_verifier(Arc::new(PinnedServer {
-                pin: server_pin,
-                algorithms: provider.signature_verification_algorithms,
-            }))
-            .with_client_auth_cert(
-                vec![client_cert.der().clone()],
-                PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(client_key.serialize_der())),
-            )
-            .unwrap();
-        let conn =
-            ClientConnection::new(Arc::new(client_config), ServerName::try_from("krouton-server.local").unwrap())
-                .unwrap();
-        let sock = TcpStream::connect(addr).unwrap();
-        sock.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-        let mut tls = StreamOwned::new(conn, sock);
-        while tls.conn.is_handshaking() {
-            tls.conn.complete_io(&mut tls.sock).unwrap();
-        }
-        let exporter = tls.conn.export_keying_material([0u8; 32], EXPORTER_LABEL, None).unwrap();
-        let mut decoder = FrameDecoder::new();
-
-        // The server proves its identity over this very TLS session.
-        let Control::Auth { identity_key, signature } = read_control(&mut tls, &mut decoder) else {
-            panic!("expected auth")
-        };
-        assert_eq!(identity_key, node_key);
-        UnparsedPublicKey::new(&ED25519, identity_key)
-            .verify(&session_proof_message(&exporter, ROLE_NODE), &signature)
-            .expect("server session proof must verify against the client's exporter");
-
-        let proof: [u8; 64] =
-            mac_identity.sign(&session_proof_message(&exporter, ROLE_WORKSTATION)).as_ref().try_into().unwrap();
-        let mut out = Control::Auth { identity_key: mac_public, signature: proof }.to_frame().encode();
-        out.extend(Control::Hello { app: "test".into(), device_name: "Studio Mac".into() }.to_frame().encode());
-        tls.write_all(&out).unwrap();
-        tls.flush().unwrap();
-        let welcome = read_control(&mut tls, &mut decoder);
-        let Control::Welcome { server_name, drives, .. } = welcome else { panic!("expected welcome, got {welcome:?}") };
-        assert_eq!(server_name, "TLS Test");
-        assert!(!drives.is_empty());
     }
 }

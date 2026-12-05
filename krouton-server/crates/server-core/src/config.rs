@@ -1,5 +1,3 @@
-// MARK: - config.rs
-
 //! `server.conf`: one `key = value` per line, `#` starts a comment. Unknown keys are errors (a
 //! typo should not silently fall back to a default on a box that burns discs unattended).
 //!
@@ -18,6 +16,8 @@ use krsp::endpoint::{Cidr, EndpointPolicy};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
+const GIB: u64 = 1024 * 1024 * 1024;
+
 /// Which burn backend the server uses (`backend =` in `server.conf`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BackendKind {
@@ -34,17 +34,6 @@ pub enum BackendKind {
 }
 
 impl BackendKind {
-    fn parse(s: &str) -> Option<Self> {
-        Some(match s {
-            "auto" => Self::Auto,
-            "macos" => Self::MacOs,
-            "linux" => Self::Linux,
-            "windows" => Self::Windows,
-            "simulate" => Self::Simulate,
-            _ => return None,
-        })
-    }
-
     /// `Auto` resolved for the platform the binary was built for.
     #[must_use]
     pub fn resolved(self) -> Self {
@@ -66,6 +55,17 @@ impl BackendKind {
             Self::Windows => "windows",
             Self::Simulate => "simulate",
         }
+    }
+
+    fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "auto" => Self::Auto,
+            "macos" => Self::MacOs,
+            "linux" => Self::Linux,
+            "windows" => Self::Windows,
+            "simulate" => Self::Simulate,
+            _ => return None,
+        })
     }
 }
 
@@ -107,8 +107,6 @@ pub struct Config {
     /// The PowerShell executable the Windows backend runs (`powershell`).
     pub powershell: String,
 }
-
-const GIB: u64 = 1024 * 1024 * 1024;
 
 impl Config {
     /// Defaults rooted at `state_dir` (where keys, paired clients and the spool live).

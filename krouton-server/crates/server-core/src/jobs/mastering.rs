@@ -1,5 +1,3 @@
-// MARK: - jobs/mastering.rs
-
 //! The mastering worker: one thread that turns uploaded folders (`files` jobs) into disc images,
 //! one job at a time, then hands them to their drive's queue.
 //!
@@ -8,9 +6,10 @@
 //! the job is done, so a retry after a failed burn neither uploads nor masters again; `tree/` is
 //! deleted as soon as the image exists.
 
-use super::{IMAGE_FILE, Job, JobManager, MASTER_TEMP, MASTERED_FILE, TREE_DIR};
-use crate::backend::MasterRequest;
+use super::{Job, JobManager, MASTER_TEMP, MASTERED_FILE, TREE_DIR};
+use crate::disc::{FileSystem, MasterRequest};
 use crate::extract::extract_bundle;
+use crate::store::IMAGE_FILE;
 use krsp::control::JobState;
 use std::path::Path;
 use std::sync::Arc;
@@ -38,7 +37,7 @@ impl JobManager {
                 .jobs
                 .values()
                 .filter(|j| j.state == JobState::Mastering && !state.cancels.contains_key(&j.id))
-                .min_by_key(|j| j.seq)
+                .min_by_key(|j| j.queue_order)
                 .map(|j| j.id.clone());
             if let Some(id) = next {
                 // The cancel flag doubles as "the worker has this job" (see `cancel`).
@@ -59,12 +58,13 @@ impl JobManager {
         let _ = std::fs::remove_file(dir.join(MASTER_TEMP));
         self.lock().cancels.remove(&job.id);
         if !self.lock().jobs.get(&job.id).is_some_and(|j| j.state == JobState::Mastering) {
-            return; // cancelled before the worker saw the flag
+            return; // canceled before the worker saw the flag
         }
         match outcome {
             Ok(systems) => {
                 let bytes = std::fs::metadata(&disc).map_or(0, |m| m.len());
-                let built = if systems.is_empty() { String::new() } else { format!(" ({})", describe(&systems)) };
+                let built =
+                    if systems.is_empty() { String::new() } else { format!(" ({})", FileSystem::summary(&systems)) };
                 crate::log(&format!("master {}: built {bytes} bytes{built}", job.id));
                 self.update(
                     &job.id,
@@ -73,30 +73,30 @@ impl JobManager {
                         j.fraction = None;
                         j.image_bytes = bytes;
                         j.message = format!("Disc built{built}; waiting for the drive");
-                        j.seq = self.seq.fetch_add(1, Ordering::SeqCst);
+                        j.queue_order = self.next_queue_order.fetch_add(1, Ordering::SeqCst);
                     },
                     true,
                 );
                 self.wake.notify_all();
             }
             Err(message) => {
-                let cancelled = cancel.load(Ordering::SeqCst);
+                let canceled = cancel.load(Ordering::SeqCst);
                 crate::log(&format!("master {}: {message}", job.id));
                 self.update(
                     &job.id,
                     |j| {
-                        j.state = if cancelled { JobState::Cancelled } else { JobState::Failed };
+                        j.state = if canceled { JobState::Canceled } else { JobState::Failed };
                         j.fraction = None;
-                        j.message = if cancelled { "Cancelled".into() } else { message };
+                        j.message = if canceled { "Canceled".into() } else { message };
                     },
                     true,
                 );
             }
         }
-        self.publish_queue(&job.drive);
+        self.resend_queue_positions(&job.drive);
     }
 
-    fn build(&self, job: &Job, dir: &Path, cancel: &AtomicBool) -> Result<Vec<&'static str>, String> {
+    fn build(&self, job: &Job, dir: &Path, cancel: &AtomicBool) -> Result<Vec<FileSystem>, String> {
         let tree = dir.join(TREE_DIR);
         let mut last = Instant::now().checked_sub(UPDATE_INTERVAL).unwrap_or_else(Instant::now);
         let extracted = extract_bundle(&dir.join(IMAGE_FILE), &tree, cancel, &mut |fraction, so_far| {
@@ -131,19 +131,4 @@ impl JobManager {
         std::fs::rename(&temp, dir.join(MASTERED_FILE)).map_err(|e| format!("Could not keep the built image: {e}"))?;
         Ok(systems)
     }
-}
-
-/// `ISO 9660 + Joliet + UDF`.
-fn describe(systems: &[&str]) -> String {
-    systems
-        .iter()
-        .map(|s| match *s {
-            "iso9660" => "ISO 9660",
-            "joliet" => "Joliet",
-            "rockridge" => "Rock Ridge",
-            "udf" => "UDF",
-            other => other,
-        })
-        .collect::<Vec<_>>()
-        .join(" + ")
 }

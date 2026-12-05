@@ -181,34 +181,3 @@ public struct DiscImageClassifier {
         )
     }
 }
-
-// MARK: - Parsed Image Models
-
-/// What `classifyBootableImage` found.
-public struct DiscImageBootClassification: Sendable, Equatable {
-    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
-    public let formatName: String
-    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
-    public let isBootable: Bool
-    // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
-    public let architectureDescription: String
-}
-
-extension DiscImageClassifier {
-    /// Looks for an ISO 9660 primary volume descriptor at sector 16 and an El Torito boot record at
-    /// sector 17. Any image with either counts as bootable, so a plain ISO 9660 image is reported
-    /// as bootable too.
-    public static func classifyBootableImage(headerBytes: Data) -> DiscImageBootClassification {
-        let pvdOffset = 16 * 2048
-        let brvdOffset = 17 * 2048
-        let hasCD001 = headerBytes.count >= pvdOffset + 6 &&
-            String(data: headerBytes.subdata(in: (pvdOffset + 1)..<(pvdOffset + 6)), encoding: .ascii) == "CD001"
-        let hasElTorito = headerBytes.count >= brvdOffset + 30 &&
-            String(data: headerBytes.subdata(in: (brvdOffset + 7)..<(brvdOffset + 30)), encoding: .ascii)?.hasPrefix("EL TORITO") == true
-        return DiscImageBootClassification(
-            formatName: hasCD001 ? "ISO-9660 + El Torito" : "Raw Optical Image",
-            isBootable: hasElTorito || hasCD001,
-            architectureDescription: hasElTorito ? "El Torito x86_64 / EFI Boot Catalog (LBA 18)" : "Data Archive Volume"
-        )
-    }
-}

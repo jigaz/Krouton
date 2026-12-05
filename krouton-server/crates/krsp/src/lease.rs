@@ -1,5 +1,3 @@
-// MARK: - lease.rs
-
 //! Fenced drive leases. Nothing in the server uses this module yet (the Swift `DriveLeaseTable`
 //! it mirrored has been removed from the app). The node a drive is plugged into is its only
 //! authority, so no consensus protocol is needed: a compare-and-set table plus fencing tokens.

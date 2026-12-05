@@ -1,5 +1,3 @@
-// MARK: - bundle.rs
-
 //! KRSP bundle v1: how a client sends a folder (rather than a finished disc image) for the
 //! server to master. A bundle is a strict subset of the POSIX ustar/pax tar format, so `tar -tvf`
 //! can list one, but the reader accepts nothing it does not need:
@@ -120,15 +118,27 @@ pub fn validate_name(name: &str) -> Result<(), NameError> {
     if name.ends_with('.') || name.ends_with(' ') {
         return Err(NameError::TrailingDotOrSpace(name.to_owned()));
     }
-    let stem = name.split('.').next().unwrap_or(name).trim_end().to_ascii_uppercase();
-    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
-            && stem.len() == 4
-            && stem.as_bytes().get(3).is_some_and(|d| (b'1'..=b'9').contains(d)));
-    if reserved {
+    if is_windows_device_name(name) {
         return Err(NameError::ReservedName(name.to_owned()));
     }
     Ok(())
+}
+
+/// Whether `name` is a Windows reserved device name: `CON`, `PRN`, `AUX`, `NUL`, `COM1`…`COM9`
+/// or `LPT1`…`LPT9`, in any case, alone or followed by an extension (`NUL.iso` opens the null
+/// device), with spaces before the first dot ignored. `COM0` and `LPT0` are ordinary names: the
+/// list in Microsoft's "Naming Files, Paths, and Namespaces" starts at 1 (it also lists the
+/// superscript digits `COM¹`…`LPT³`, which the Swift writer does not refuse either; see
+/// `Vectors/krsp-bundle-names-v1.txt`, which accepts `LPT0`). One rule for bundle names and for
+/// job and drive identifiers ([`crate::control::is_safe_identifier`]).
+#[must_use]
+pub fn is_windows_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).trim_end().to_ascii_uppercase();
+    match stem.as_bytes() {
+        [a, b, c] => matches!(&[*a, *b, *c], b"CON" | b"PRN" | b"AUX" | b"NUL"),
+        [a, b, c, digit] => matches!(&[*a, *b, *c], b"COM" | b"LPT") && (b'1'..=b'9').contains(digit),
+        _ => false,
+    }
 }
 
 /// The key two paths collide on when the disc (or the server's file system) ignores case.
@@ -416,8 +426,10 @@ impl<R: Read> BundleReader<R> {
         }
     }
 
-    /// Copies the current file's data to `out` in chunks, calling `keep_going` between chunks;
-    /// returns `Ok(false)` if `keep_going` said stop.
+    /// Copies the current file's data to `out` in chunks, calling `keep_going` between chunks.
+    /// Note the polarity: `keep_going` returns `true` to go on (the Swift writer asks the
+    /// opposite question, `isCancelled`), and `Ok(false)` means "stopped because `keep_going`
+    /// said so", not a failure; `Ok(true)` means the whole file was copied.
     ///
     /// # Errors
     /// I/O errors, or the archive ending early.
@@ -619,6 +631,20 @@ mod tests {
         bytes.extend_from_slice(&ustar_header("a", b'0', 0o644, 0, 0));
         bytes.extend([0u8; 1024]);
         assert!(matches!(entries(&bytes), Err(BundleError::Malformed(m)) if m.contains("size")));
+    }
+
+    /// One rule for bundle names and identifiers, as Microsoft lists the device names: `COM1`…
+    /// `COM9` and `LPT1`…`LPT9` are reserved, `COM0` and `LPT0` are not.
+    #[test]
+    fn windows_device_names() {
+        for reserved in ["CON", "prn", "Aux", "NUL.iso", "nul.tar.gz", "CON .txt", "COM1", "com9", "LPT1", "lpt9.log"] {
+            assert!(is_windows_device_name(reserved), "{reserved:?}");
+        }
+        for ordinary in ["COM0", "lpt0", "COM10", "LPT", "CONSOLE", "x.CON", "nul_", "COM\u{b9}", ""] {
+            assert!(!is_windows_device_name(ordinary), "{ordinary:?}");
+        }
+        assert!(crate::control::is_safe_identifier("COM0"));
+        assert!(!crate::control::is_safe_identifier("COM1"));
     }
 
     #[test]

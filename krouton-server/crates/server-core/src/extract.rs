@@ -1,5 +1,3 @@
-// MARK: - extract.rs
-
 //! Unpacks an uploaded KRSP bundle (`krsp::bundle`) into a folder for the mastering tool.
 //!
 //! The bundle reader already refuses links, absolute paths, `..` and names a disc cannot hold;
@@ -44,7 +42,7 @@ impl<R: Read> Read for Counting<R> {
 /// Extracts `archive` into `tree` (which is emptied first). `progress` gets 0…1.
 ///
 /// # Errors
-/// A message for the user: a rejected name, a damaged archive, a disk error, or `Cancelled`.
+/// A message for the user: a rejected name, a damaged archive, a disk error, or `Canceled`.
 pub fn extract_bundle(
     archive: &Path,
     tree: &Path,
@@ -67,7 +65,7 @@ pub fn extract_bundle(
 
     while let Some(entry) = reader.next_entry().map_err(|e| e.to_string())? {
         if !keep_going() {
-            return Err("Cancelled".into());
+            return Err("Canceled".into());
         }
         if summary.files + summary.folders >= MAX_ENTRIES {
             return Err(format!("The folder has more than {MAX_ENTRIES} files and folders"));
@@ -93,7 +91,7 @@ pub fn extract_bundle(
                 let mut out =
                     File::create_new(&target).map_err(|e| format!("Could not create “{}”: {e}", entry.path))?;
                 if !reader.copy_data(&mut out, &keep_going).map_err(|e| e.to_string())? {
-                    return Err("Cancelled".into());
+                    return Err("Canceled".into());
                 }
                 let _ = out.set_modified(time_from(entry.mtime));
                 summary.files += 1;
@@ -177,7 +175,7 @@ mod tests {
 
         let a = archive(tmp.path(), |w| w.file("a", 1, 0, &mut &b"a"[..]).unwrap());
         let err = extract_bundle(&a, &tree, &AtomicBool::new(true), &mut |_, _| {}).unwrap_err();
-        assert_eq!(err, "Cancelled");
+        assert_eq!(err, "Canceled");
     }
 
     #[test]

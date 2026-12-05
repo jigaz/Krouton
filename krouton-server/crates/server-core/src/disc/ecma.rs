@@ -1,5 +1,3 @@
-// MARK: - disc/ecma.rs
-
 //! The small building blocks ECMA-119 (ISO 9660) and ECMA-167/UDF descriptors are made of:
 //! little- and big-endian fields, descriptor tags with their checksum and CRC, OSTA CS0
 //! strings, timestamps and entity identifiers.

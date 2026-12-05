@@ -2,7 +2,7 @@
 //! semantics as Swift's `SimulatedFaultyTransport`, so a given seed fragments identically in both
 //! harnesses and their traces can be compared.
 //!
-//! A reliable byte stream cannot silently lose one packet, so "loss" is modelled as what TCP
+//! A reliable byte stream cannot silently lose one packet, so "loss" is modeled as what TCP
 //! actually surfaces: a dropped connection, or bytes damaged/missing past the transport checksums
 //! (caught by the extent SHA-256 or by the frame magic).
 

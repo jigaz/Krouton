@@ -1,5 +1,3 @@
-// MARK: - pairing_vectors.rs
-
 //! `Vectors/krsp-pairing-v1.txt`: pairing end to end with fixed keys, so the app (Swift,
 //! `krouton-verify` Suite 29) and the server agree on the transcript, the code, the pairing key
 //! and both identity signatures. It lives in this crate because the signatures need Ed25519
@@ -8,7 +6,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use crate::crypto::RingCrypto;
-use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION};
+use krsp::identity::{CLIENT_ROLE, SERVER_ROLE};
 use krsp::pairing::{PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
 use krsp::{hex, unhex};
 use server_core::NodeCrypto;
@@ -34,14 +32,15 @@ fn vectors() -> Vec<(&'static str, String)> {
     let bob = RingCrypto::from_seed(&[0x22; 32]).unwrap();
     // X25519 public keys of the 0x33…33 and 0x44…44 secrets (krsp-golden-v1.txt hellos).
     let alice_hello =
-        hello(alice.identity_public(), "7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14", 1);
-    let bob_hello = hello(bob.identity_public(), "ff2ee45601ec1b67310c7790404585ae697331eee1c1f8cf2419731c1fff3e6b", 2);
+        hello(alice.identity_public_key(), "7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14", 1);
+    let bob_hello =
+        hello(bob.identity_public_key(), "ff2ee45601ec1b67310c7790404585ae697331eee1c1f8cf2419731c1fff3e6b", 2);
     let exporter = [0x09; 32];
     let transcript = transcript_salt(&exporter, &alice_hello, &bob_hello);
     let shared: [u8; 32] = unhex(SHARED_SECRET).unwrap().try_into().unwrap();
     let secrets = derive(&shared, &transcript);
-    let node_message = transcript_signature_message(&transcript, ROLE_NODE);
-    let workstation_message = transcript_signature_message(&transcript, ROLE_WORKSTATION);
+    let node_message = transcript_signature_message(&transcript, SERVER_ROLE);
+    let workstation_message = transcript_signature_message(&transcript, CLIENT_ROLE);
     vec![
         ("alice_seed", hex(&[0x11; 32])),
         ("bob_seed", hex(&[0x22; 32])),
@@ -79,12 +78,12 @@ fn signatures_verify_only_for_their_role_and_key() {
     let alice = RingCrypto::from_seed(&[0x11; 32]).unwrap();
     let bob = RingCrypto::from_seed(&[0x22; 32]).unwrap();
     let transcript = [0x5A; 32];
-    let node = transcript_signature_message(&transcript, ROLE_NODE);
+    let node = transcript_signature_message(&transcript, SERVER_ROLE);
     let signature = bob.sign(&node);
-    assert!(alice.verify(&bob.identity_public(), &node, &signature));
-    assert!(!alice.verify(&alice.identity_public(), &node, &signature), "another identity's key");
-    let reflected = transcript_signature_message(&transcript, ROLE_WORKSTATION);
-    assert!(!alice.verify(&bob.identity_public(), &reflected, &signature), "reflected as the other role");
-    let other_session = transcript_signature_message(&[0x5B; 32], ROLE_NODE);
-    assert!(!alice.verify(&bob.identity_public(), &other_session, &signature), "another transcript");
+    assert!(alice.verify(&bob.identity_public_key(), &node, &signature));
+    assert!(!alice.verify(&alice.identity_public_key(), &node, &signature), "another identity's key");
+    let reflected = transcript_signature_message(&transcript, CLIENT_ROLE);
+    assert!(!alice.verify(&bob.identity_public_key(), &reflected, &signature), "reflected as the other role");
+    let other_session = transcript_signature_message(&[0x5B; 32], SERVER_ROLE);
+    assert!(!alice.verify(&bob.identity_public_key(), &other_session, &signature), "another transcript");
 }

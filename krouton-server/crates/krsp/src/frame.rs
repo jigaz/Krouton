@@ -1,5 +1,3 @@
-// MARK: - frame.rs
-
 //! KRSP v1 framing: a fixed 64-byte big-endian header followed by `payload_length` bytes.
 //! Byte-for-byte identical to `SpoolWireFrame.swift`; `Vectors/krsp-golden-v1.txt` pins it.
 //!
@@ -13,7 +11,7 @@ use std::fmt;
 
 pub const HEADER_LEN: usize = 64;
 pub const MAGIC: u32 = 0x4B52_5350;
-pub const VERSION: u8 = 1;
+pub const PROTOCOL_VERSION: u8 = 1;
 /// Upper bound on any single payload: a hostile length can never make us allocate more.
 pub const MAX_PAYLOAD: u32 = 8 * 1024 * 1024;
 /// Sector sizes accepted on `ExtentData` frames (Mode 1, Mode 2 formless, CD-DA/raw, raw + 96 B subchannel).
@@ -31,8 +29,8 @@ pub enum FrameKind {
     Telemetry = 7,
     Control = 8,
     ManifestMismatch = 9,
-    /// Contract v1.1 proposal (not yet in the Swift client): carries the manifest's leaf digests
-    /// so a node can verify extents. See `manifest::ManifestOffer`.
+    /// The manifest's leaf digests, sent after `submit` and before any extent, so the server can
+    /// verify each extent as it arrives. See `manifest::ManifestOffer`.
     ManifestOffer = 10,
 }
 
@@ -102,7 +100,7 @@ impl FrameHeader {
         let mut out = [0u8; HEADER_LEN];
         let fields: [(usize, &[u8]); 9] = [
             (0, &MAGIC.to_be_bytes()),
-            (4, &[VERSION]),
+            (4, &[PROTOCOL_VERSION]),
             (5, &[self.kind as u8]),
             (6, &self.flags.to_be_bytes()),
             (8, &self.extent_index.to_be_bytes()),
@@ -157,7 +155,7 @@ impl FrameHeader {
         if u32::from_be_bytes([m0, m1, m2, m3]) != MAGIC {
             return Err(WireError::BadMagic);
         }
-        if version != VERSION {
+        if version != PROTOCOL_VERSION {
             return Err(WireError::UnsupportedVersion(version));
         }
         let kind = FrameKind::from_u8(kind_byte).ok_or(WireError::UnknownKind(kind_byte))?;
@@ -276,14 +274,14 @@ impl FrameDecoder {
 
     /// Returns the spare buffer (and an idle header buffer) to the allocator. Call when the
     /// connection goes quiet; a payload half-received is kept.
-    pub fn reclaim_unused_resources(&mut self) {
+    pub fn release_spare_buffers(&mut self) {
         self.spare = None;
         if self.header.is_empty() {
             self.header = Vec::new();
         }
     }
 
-    /// Returns every complete frame. An error means the stream can no longer be re-synchronised:
+    /// Returns every complete frame. An error means the stream can no longer be re-synchronized:
     /// drop the connection and resume from the node's bitmap.
     pub fn push(&mut self, mut bytes: &[u8]) -> Result<Vec<Frame>, WireError> {
         let mut frames = Vec::new();
@@ -438,7 +436,7 @@ mod tests {
         let again = decoder.push(&second.encode()).unwrap().pop().unwrap();
         assert_eq!(again.payload.as_ptr(), address, "the spare buffer was reused");
         assert_eq!(again, second);
-        decoder.reclaim_unused_resources();
+        decoder.release_spare_buffers();
         assert_eq!(decoder.buffered_capacity(), 0);
     }
 

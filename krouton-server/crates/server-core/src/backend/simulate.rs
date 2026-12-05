@@ -3,7 +3,11 @@
 
 use super::{Backend, BurnRequest, Drive, Progress, Stage};
 use crate::config::BackendKind;
+use crate::disc::{FileSystem, MasterRequest};
 use krsp::control::MediaState;
+use std::fs::{self, File};
+use std::io::{Seek, SeekFrom, Write};
+use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -60,15 +64,15 @@ impl Backend for SimulatedBackend {
         progress(Progress::new(Stage::Preparing, Some(0.0), "Spinning up"));
         loop {
             if request.cancel.load(Ordering::SeqCst) {
-                return Err("Cancelled".into());
+                return Err("Canceled".into());
             }
             let f = (started.elapsed().as_secs_f64() / total.as_secs_f64()).min(1.0);
             let (stage, message) =
                 if f < write_share { (Stage::Writing, "Writing") } else { (Stage::Verifying, "Verifying") };
             let mut p = Progress::new(stage, Some(f), message);
             p.speed_x = if stage == Stage::Writing { speed } else { 0.0 };
-            p.fifo = 1.0;
-            p.buffer = 0.95;
+            p.fifo_fill = 1.0;
+            p.drive_buffer_fill = 0.95;
             progress(p);
             if f >= 1.0 {
                 return Ok(());
@@ -81,19 +85,99 @@ impl Backend for SimulatedBackend {
         Ok(())
     }
 
-    fn file_systems(&self) -> Vec<&'static str> {
-        vec![super::master::ISO9660, super::master::JOLIET, super::master::UDF]
+    fn file_systems(&self) -> Vec<FileSystem> {
+        vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
     }
 
     fn master(
         &self,
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String> {
-        super::master::simulate_master(request, progress)
+    ) -> Result<Vec<FileSystem>, String> {
+        simulate_master(request, progress)
     }
 
     fn diagnose(&self) -> Vec<String> {
         Vec::new()
+    }
+}
+
+/// Writes a placeholder image as large as the files would need, with an ISO 9660 signature at
+/// sector 16, in a few progress steps.
+///
+/// # Errors
+/// Disk errors, or `Canceled`.
+pub fn simulate_master(
+    request: &MasterRequest<'_>,
+    progress: &mut dyn FnMut(Option<f64>),
+) -> Result<Vec<FileSystem>, String> {
+    let mut bytes = 18 * 2048;
+    for entry in file_sizes(request.tree) {
+        bytes += entry.div_ceil(2048) * 2048 + 2048;
+    }
+    let mut out = File::create(request.output).map_err(|e| format!("Could not create the image: {e}"))?;
+    for step in 1..=4u32 {
+        if request.cancel.load(Ordering::SeqCst) {
+            return Err("Canceled".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        progress(Some(f64::from(step) / 4.0));
+    }
+    let io = |e: std::io::Error| format!("Could not write the image: {e}");
+    out.set_len(bytes).map_err(io)?;
+    out.seek(SeekFrom::Start(16 * 2048 + 1)).map_err(io)?;
+    out.write_all(b"CD001").map_err(io)?;
+    Ok(vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf])
+}
+
+fn file_sizes(dir: &Path) -> Vec<u64> {
+    let mut sizes = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for entry in fs::read_dir(&d).into_iter().flatten().flatten() {
+            match entry.metadata() {
+                Ok(m) if m.is_dir() => stack.push(entry.path()),
+                Ok(m) => sizes.push(m.len()),
+                Err(_) => {}
+            }
+        }
+    }
+    sizes
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::testutil::TempDir;
+    use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn simulate_writes_a_placeholder_and_stops_on_cancel() {
+        let tmp = TempDir::new("master-sim");
+        let tree = tmp.path().join("tree");
+        fs::create_dir_all(&tree).unwrap();
+        fs::write(tree.join("a.bin"), vec![1u8; 5000]).unwrap();
+        let out = tmp.path().join("x.iso");
+        let mut request = MasterRequest {
+            tree: &tree,
+            output: &out,
+            label: "x",
+            largest_file: 5000,
+            cancel: &AtomicBool::new(false),
+        };
+        let mut steps = 0;
+        assert_eq!(
+            simulate_master(&request, &mut |_| steps += 1).unwrap(),
+            vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
+        );
+        let image = fs::read(&out).unwrap();
+        assert_eq!(image.len() % 2048, 0);
+        assert!(image.len() > 5000 + 16 * 2048);
+        assert_eq!(&image[16 * 2048 + 1..16 * 2048 + 6], b"CD001");
+        assert_eq!(steps, 4);
+        let canceled = AtomicBool::new(true);
+        request.cancel = &canceled;
+        assert_eq!(simulate_master(&request, &mut |_| {}), Err("Canceled".into()));
     }
 }

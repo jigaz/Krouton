@@ -179,7 +179,7 @@ client knows before sending a folder. Burning on Linux still needs `xorriso`.
   replaced.
 * **Local networks only by default.** Connections from public addresses are refused before TLS.
   VPN and Tailscale ranges can be opted in.
-* **Isolation.** A job can only be seen, watched or cancelled by the Mac that submitted it. Other
+* **Isolation.** A job can only be seen, watched or canceled by the Mac that submitted it. Other
   Macs get "unknown job" and cannot tell whether it exists.
 * **Hardened input.** Frames are capped at 8 MiB, JSON at 256 KiB with bounded nesting, and
   identifiers are restricted to `[A-Za-z0-9._-]`. Log lines escape control characters. Burn
