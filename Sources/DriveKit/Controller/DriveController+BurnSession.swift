@@ -26,7 +26,7 @@ extension DriveController {
     public func startPhysicalDataBurn(
         driveID: String? = nil,
         stagedFiles: [StagedFileEntry],
-        volumeTitle: String,
+        volumeLabel: String,
         requestedSpeedLabel: String,
         simulationMode: Bool,
         verifyDisc: Bool,
@@ -44,7 +44,7 @@ extension DriveController {
         func refuse(title: String, summary: String, media: String, advice: String) {
             let report = BurnSessionReport(
                 isSuccess: false, title: title, summary: summary, driveModel: driveName, firmwareRevision: fwRev,
-                mediaFormattedName: media, volumeName: volumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
+                mediaFormattedName: media, subject: volumeLabel, sectorsWrittenLBA: 0, bytesWritten: 0,
                 averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice
             )
             completionReport = report
@@ -106,7 +106,7 @@ extension DriveController {
             firmware: fwRev,
             mediaType: mediaType,
             isErasable: isErasable,
-            volumeTitle: volumeTitle,
+            volumeLabel: volumeLabel,
             itemCount: stagedFiles.count,
             totalBytes: stagedFiles.reduce(0) { $0 + $1.byteSize },
             totalLBA: max(1, stagedFiles.reduce(0) { $0 + $1.sectorsLBA }),
@@ -131,7 +131,7 @@ extension DriveController {
         averageSpeedX = 0.0
         activeJobProgress = 0.01
         activeJobPhase = "Staging \(stagedFiles.count) Item(s) for \(driveName)..."
-        activeJobDetail = "\(driveName) • \(volumeTitle)"
+        activeJobDetail = "\(driveName) • \(volumeLabel)"
 
         // Audio tracks are produced straight from their rendered PCM; nothing to stage.
         if let audioDisc {
@@ -178,7 +178,7 @@ extension DriveController {
             return
         }
         rootFolder.makeVirtual()
-        rootFolder.setBaseName(context.volumeTitle)
+        rootFolder.setBaseName(context.volumeLabel)
 
         let pcMask: UInt32 = context.mediaType.contains("CD")
             ? UInt32(DRFilesystemInclusionMaskISO9660 | DRFilesystemInclusionMaskJoliet)
@@ -309,7 +309,7 @@ extension DriveController {
                 title: context.simulationMode ? "Simulation Burn Completed" : "Optical Disc Burn Complete",
                 summary: context.simulationMode
                     ? "Completed a full laser simulation pass on \(context.driveName). Because Simulation Mode was enabled, no sectors were permanently written."
-                    : "Successfully wrote and closed '\(context.volumeTitle)' (\(context.itemCount) items) onto \(context.mediaType) using \(context.driveName).",
+                    : "Successfully wrote and closed '\(context.volumeLabel)' (\(context.itemCount) items) onto \(context.mediaType) using \(context.driveName).",
                 sectors: context.totalLBA,
                 bytes: context.totalBytes,
                 advice: advice

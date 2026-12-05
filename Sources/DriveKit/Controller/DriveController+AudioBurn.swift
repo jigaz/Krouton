@@ -46,19 +46,19 @@ public struct AudioBurnDisc: Sendable, Equatable {
     /// CD-Extra: files and folders for a second, data session after the audio. Empty for a
     /// plain audio CD.
     public let dataSessionFiles: [URL]
-    /// The data session's volume name.
-    public let dataVolumeName: String
+    /// The data session's volume label.
+    public let dataVolumeLabel: String
 
     public init(tracks: [AudioBurnTrack], albumTitle: String, albumPerformer: String,
                 mediaCatalogNumber: String, writeCDText: Bool,
-                dataSessionFiles: [URL] = [], dataVolumeName: String = "") {
+                dataSessionFiles: [URL] = [], dataVolumeLabel: String = "") {
         self.tracks = tracks
         self.albumTitle = albumTitle
         self.albumPerformer = albumPerformer
         self.mediaCatalogNumber = mediaCatalogNumber
         self.writeCDText = writeCDText
         self.dataSessionFiles = dataSessionFiles
-        self.dataVolumeName = dataVolumeName
+        self.dataVolumeLabel = dataVolumeLabel
     }
 
     /// Frames of every track and pregap together.
@@ -146,7 +146,7 @@ extension DriveController {
     /// The CD-Extra data session: the files in place (DiscRecording reads them while it
     /// burns), under ISO 9660 + Joliet + HFS+, with the Blue Book's CDPLUS folder at the root.
     static func cdExtraDataTrack(for disc: AudioBurnDisc) -> DRTrack? {
-        let name = disc.dataVolumeName.isEmpty ? "CD-Extra" : disc.dataVolumeName
+        let name = disc.dataVolumeLabel.isEmpty ? "CD-Extra" : disc.dataVolumeLabel
         guard let root = DRFolder(name: name) as DRFolder? else { return nil }
         root.setExplicitFilesystemMask(DRFilesystemMask(UInt32(
             DRFilesystemInclusionMaskISO9660 | DRFilesystemInclusionMaskJoliet | DRFilesystemInclusionMaskHFSPlus)))

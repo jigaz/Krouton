@@ -35,7 +35,7 @@ enum AutoLabelStoreAdapter {
         var tidied = false
         let typedByPerson = store.discVolumeTitle.isEmpty && !store.labelDiscTitle.isEmpty
         if !typedByPerson, LabelSuggester.needsTidying(currentTitle),
-           let suggestion = await LabelSuggester.suggest(volumeName: currentTitle, performer: currentArtist,
+           let suggestion = await LabelSuggester.suggest(volumeLabel: currentTitle, performer: currentArtist,
                                                                 itemNames: items.map(\.title)) {
             if !suggestion.title.isEmpty { currentTitle = suggestion.title }
             if currentArtist.isEmpty { currentArtist = suggestion.subtitle }

@@ -28,7 +28,7 @@ struct KroutonBurnActivity: Codable, Hashable, Sendable {   // ActivityKit's Con
     var disc: Int; var discs: Int   // copy or disc-set position
     var outcome: Outcome?      // .done, .failed(String), set once at the end
 }
-// Attributes (fixed for the activity): volume title, destination kind, started-at.
+// Attributes (fixed for the activity): volume label, destination kind, started-at.
 ```
 
 `LiveStatus.items` already gathers this from `DriveController` (`isExecutingQueue`, `activeJobPhase`, `activeJobProgress`, `activeJobDetail`), `store.rescue`, `store.avchd` and `store.depotDownloadProgress`. It moves to OpticalCore (portable, iOS-buildable) when plan A or B starts.
@@ -65,7 +65,7 @@ The hard part is getting updates from the Mac to the phone. ActivityKit updates 
 - An iOS app target and its Widget extension, in the same Xcode project as plan A. The portable libraries already build for iOS (CI's `ipados-portable-core` job).
 - The paid developer account (team D3BJL3F92P).
 - TestFlight / App Store for the phone app.
-- A privacy note: the status sent holds only the volume title, drive name and progress.
+- A privacy note: the status sent holds only the volume label, drive name and progress.
 
 **Effort:**
 - B1: about 1 week. That covers the iOS shell app, the activity UI, CloudKit records and subscriptions, and settings to pair and turn it off.

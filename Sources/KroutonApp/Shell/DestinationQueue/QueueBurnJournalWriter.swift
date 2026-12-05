@@ -31,7 +31,7 @@ struct QueueBurnJournalWriter: QueueBurnJournaling {
     static func record(_ entry: QueueBurnJournalEntry, phase: BurnJournalRecord.Phase, at: Date,
                        detail: String?) -> BurnJournalRecord {
         BurnJournalRecord(jobID: entry.id, at: at, phase: phase, deviceName: entry.driveName,
-                          mediaDescription: entry.mediaDescription, projectTitle: entry.volumeTitle,
+                          mediaDescription: entry.mediaDescription, projectTitle: entry.volumeLabel,
                           detail: detail, isRewritable: entry.isRewritable)
     }
 }

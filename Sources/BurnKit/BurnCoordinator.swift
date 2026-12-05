@@ -73,7 +73,7 @@ public final class BurnCoordinator {
                 title: "Burners in Use",
                 summary: "The multi-disc set \(runningSetTitle) is burning on this Mac's drives.",
                 advice: "Wait for the set to finish, or stop it, before burning from the queue.",
-                volume: request.volumeTitle)
+                volume: request.volumeLabel)
             bank.completionReport = report
             return report
         }
@@ -97,7 +97,7 @@ public final class BurnCoordinator {
             bank.startPhysicalDataBurn(
                 driveID: request.driveID,
                 stagedFiles: request.stagedFiles,
-                volumeTitle: request.volumeTitle,
+                volumeLabel: request.volumeLabel,
                 requestedSpeedLabel: request.speedLabel,
                 simulationMode: request.simulationMode,
                 verifyDisc: request.verifyDisc,
@@ -119,7 +119,7 @@ public final class BurnCoordinator {
         return QueueBurnJournalEntry(
             id: UUID(), startedAt: Date(), driveName: drive?.displayName ?? "Optical Drive",
             mediaDescription: drive?.mediaType ?? "Unknown disc", isRewritable: drive?.isMediaErasable ?? false,
-            volumeTitle: request.volumeTitle)
+            volumeLabel: request.volumeLabel)
     }
 
     /// How a burn ended, for the journal: an abort only counts when one was asked for during it.
@@ -174,7 +174,7 @@ public final class BurnCoordinator {
     static func refusal(title: String, summary: String, advice: String, volume: String) -> BurnSessionReport {
         BurnSessionReport(
             isSuccess: false, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
-            mediaFormattedName: "—", volumeName: volume, sectorsWrittenLBA: 0, bytesWritten: 0,
+            mediaFormattedName: "—", subject: volume, sectorsWrittenLBA: 0, bytesWritten: 0,
             averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice)
     }
 }
@@ -188,7 +188,7 @@ public struct LocalBurnRequest: Sendable {
     /// What to burn: the files of a data disc, or one disc image.
     public var stagedFiles: [StagedFileEntry]
     /// The volume label.
-    public var volumeTitle: String
+    public var volumeLabel: String
     /// The write speed, as a label from the drive's speed list.
     public var speedLabel: String
     /// Runs the burn with the laser off, to test the settings.
@@ -204,12 +204,12 @@ public struct LocalBurnRequest: Sendable {
     /// Restricts names to ISO 9660 Level 1 (8.3, upper case).
     public var isoLevel1: Bool
 
-    public init(driveID: String?, stagedFiles: [StagedFileEntry], volumeTitle: String, speedLabel: String,
+    public init(driveID: String?, stagedFiles: [StagedFileEntry], volumeLabel: String, speedLabel: String,
                 simulationMode: Bool, verifyDisc: Bool, allowOverwriteOfWrittenMedia: Bool, leaveDiscOpen: Bool,
                 audioDisc: AudioBurnDisc?, isoLevel1: Bool) {
         self.driveID = driveID
         self.stagedFiles = stagedFiles
-        self.volumeTitle = volumeTitle
+        self.volumeLabel = volumeLabel
         self.speedLabel = speedLabel
         self.simulationMode = simulationMode
         self.verifyDisc = verifyDisc
@@ -242,16 +242,16 @@ public struct QueueBurnJournalEntry: Sendable, Equatable {
     /// True for a disc that can be erased (CD-RW, DVD±RW, BD-RE).
     public var isRewritable: Bool
     /// The volume label being burned.
-    public var volumeTitle: String
+    public var volumeLabel: String
 
     public init(id: UUID, startedAt: Date, driveName: String, mediaDescription: String, isRewritable: Bool,
-                volumeTitle: String) {
+                volumeLabel: String) {
         self.id = id
         self.startedAt = startedAt
         self.driveName = driveName
         self.mediaDescription = mediaDescription
         self.isRewritable = isRewritable
-        self.volumeTitle = volumeTitle
+        self.volumeLabel = volumeLabel
     }
 }
 

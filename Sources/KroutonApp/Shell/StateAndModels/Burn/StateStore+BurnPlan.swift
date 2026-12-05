@@ -135,7 +135,7 @@ extension StateStore {
             mediaCatalogNumber: AudioDiscRenderer.mediaCatalogNumber(project.upc),
             writeCDText: project.writeCDText,
             dataSessionFiles: activeFormatSpec().formatID == .cdExtra ? cdExtraDataFiles.map(\.url) : [],
-            dataVolumeName: volumeLabel ?? discVolumeTitle)
+            dataVolumeLabel: volumeLabel ?? discVolumeTitle)
     }
 
     // MARK: - Blu-ray Video
@@ -214,7 +214,7 @@ extension StateStore {
     func refusalReport(_ summary: String, title: String = "Nothing Was Written", ok: Bool = false) -> BurnSessionReport {
         BurnSessionReport(
             isSuccess: ok, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
-            mediaFormattedName: "—", volumeName: discVolumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
+            mediaFormattedName: "—", subject: discVolumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
             averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00",
             diagnosticAdvice: "See Help › Krouton User Manual for what each format can do today."
         )

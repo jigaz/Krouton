@@ -24,7 +24,7 @@ extension DriveController {
             context,
             isSuccess: false,
             title: "Burn Aborted",
-            summary: "The burn of '\(context.volumeTitle)' on \(context.driveName) was stopped before it finished.",
+            summary: "The burn of '\(context.volumeLabel)' on \(context.driveName) was stopped before it finished.",
             sectors: reachedDisc ? currentSectorLBA : 0,
             bytes: reachedDisc ? currentSectorLBA * 2048 : 0,
             advice: advice
@@ -48,7 +48,7 @@ extension DriveController {
             driveModel: context.driveName,
             firmwareRevision: context.firmware,
             mediaFormattedName: context.mediaType,
-            volumeName: context.volumeTitle,
+            subject: context.volumeLabel,
             sectorsWrittenLBA: sectors,
             bytesWritten: bytes,
             averageSpeedText: averageSpeedX > 0 ? String(format: "%.1fx (%.0f KB/s)", averageSpeedX, averageSpeedX * context.speedDivisor) : "—",

@@ -144,7 +144,7 @@ extension DriveController {
     /// video a UDF 2.50 image (`UDFImageWriter`); `burnRefusal(for:)` stops the rest.
     public func createDiscImageFile(
         stagedFiles: [StagedFileEntry],
-        volumeTitle: String,
+        volumeLabel: String,
         outputPathString: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
@@ -156,7 +156,7 @@ extension DriveController {
         jobStartTime = Date()
         activeJobPhase = "Staging Hybrid Volume Tree..."
         activeJobProgress = 0.15
-        activeJobDetail = "Preparing \(stagedFiles.count) items for \(volumeTitle)"
+        activeJobDetail = "Preparing \(stagedFiles.count) items for \(volumeLabel)"
 
         let fm = FileManager.default
         let tempRoot = fm.temporaryDirectory.appendingPathComponent("KroutonStage_\(UUID().uuidString)")
@@ -183,7 +183,7 @@ extension DriveController {
             activeJobDetail = expandedPath
 
             let args = DiscImageArguments.make(
-                outputPath: expandedPath, sourcePath: tempRoot.path, volumeTitle: volumeTitle, compress: compressImage
+                outputPath: expandedPath, sourcePath: tempRoot.path, volumeLabel: volumeLabel, compress: compressImage
             )
 
             let status: Int32
@@ -197,7 +197,7 @@ extension DriveController {
                 }
                 Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
                 releaseBankWork()
-                return imageAbortedReport(volumeTitle: volumeTitle, outputPath: expandedPath)
+                return imageAbortedReport(volumeLabel: volumeLabel, outputPath: expandedPath)
             }
 
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
@@ -216,7 +216,7 @@ extension DriveController {
                     driveModel: "Apple DiskImages Virtual Mastering Engine",
                     firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                     mediaFormattedName: isISO ? "ISO9660 / Joliet / UDF / HFS+ Hybrid" : (compressImage ? "Compressed UDZO .dmg" : "Read/Write UDRW .dmg"),
-                    volumeName: volumeTitle,
+                    subject: volumeLabel,
                     sectorsWrittenLBA: totalLBA,
                     bytesWritten: totalBytes,
                     averageSpeedText: "—",
@@ -236,7 +236,7 @@ extension DriveController {
                     driveModel: "Apple DiskImages Engine",
                     firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                     mediaFormattedName: "Virtual Image",
-                    volumeName: volumeTitle,
+                    subject: volumeLabel,
                     sectorsWrittenLBA: 0,
                     bytesWritten: 0,
                     averageSpeedText: "—",
@@ -258,7 +258,7 @@ extension DriveController {
                 driveModel: "Apple DiskImages Engine",
                 firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                 mediaFormattedName: "Virtual Image",
-                volumeName: volumeTitle,
+                subject: volumeLabel,
                 sectorsWrittenLBA: 0,
                 bytesWritten: 0,
                 averageSpeedText: "—",
@@ -272,7 +272,7 @@ extension DriveController {
     }
 
     /// The report after Abort stopped `hdiutil` building a Disc Image File.
-    private func imageAbortedReport(volumeTitle: String, outputPath: String) -> BurnSessionReport {
+    private func imageAbortedReport(volumeLabel: String, outputPath: String) -> BurnSessionReport {
         activeJobPhase = "Operation Aborted by User"
         activeJobDetail = ""
         activeJobProgress = 0
@@ -283,7 +283,7 @@ extension DriveController {
             driveModel: "Apple DiskImages Engine",
             firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
             mediaFormattedName: "Virtual Image",
-            volumeName: volumeTitle,
+            subject: volumeLabel,
             sectorsWrittenLBA: 0,
             bytesWritten: 0,
             averageSpeedText: "—",

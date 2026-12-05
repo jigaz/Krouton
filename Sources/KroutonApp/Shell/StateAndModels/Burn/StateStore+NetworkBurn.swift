@@ -155,7 +155,7 @@ extension StateStore {
             let built = try await HybridImageBuilder.build(
                 sourceDirectory: tree,
                 outputURL: output,
-                options: HybridImageOptions(volumeName: discVolumeTitle, finderLayout: enableCustomFinderLayoutTab ? finderLayoutBlueprint : nil)
+                options: HybridImageOptions(volumeLabel: discVolumeTitle, finderLayout: enableCustomFinderLayoutTab ? finderLayoutBlueprint : nil)
             )
             try? FileManager.default.removeItem(at: tree)
             return built.url
@@ -176,7 +176,7 @@ extension StateStore {
             driveModel: drive.isEmpty ? "Krouton Server" : drive,
             firmwareRevision: server.isEmpty ? "-" : server,
             mediaFormattedName: networkDiscDescription,
-            volumeName: discVolumeTitle,
+            subject: discVolumeTitle,
             sectorsWrittenLBA: ok ? bytes / 2048 : 0,
             bytesWritten: ok ? bytes : 0,
             averageSpeedText: "-",

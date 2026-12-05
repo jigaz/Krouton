@@ -155,6 +155,7 @@ struct KroutonBuildHybridISOIntent: AppIntent {
     @Parameter(title: "Output .ISO Path", default: "~/Desktop/KROUTON_MASTER.iso")
     var outputISOPath: String
 
+    // Keeps its first name: Shortcuts saves a parameter under its property name.
     @Parameter(title: "Volume Title", default: "KROUTON_DISC")
     var volumeTitle: String
 
@@ -166,7 +167,7 @@ struct KroutonBuildHybridISOIntent: AppIntent {
         let writtenBytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(
             sourceDirectory: srcURL,
             outputISOURL: outURL,
-            volumeName: volumeTitle
+            volumeLabel: volumeTitle
         )
         let sizeStr = ByteCountFormatter.string(fromByteCount: writtenBytes, countStyle: .file)
         let msg = "Mastered \(outURL.lastPathComponent) (\(sizeStr), \(writtenBytes / 2048) LBA) at \(outURL.path)"

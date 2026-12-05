@@ -62,7 +62,7 @@ extension DriveController {
         func refuse(title: String, summary: String, media: String, advice: String) {
             let report = BurnSessionReport(
                 isSuccess: false, title: title, summary: summary, driveModel: driveName, firmwareRevision: fwRev,
-                mediaFormattedName: media, volumeName: "Erase Operation", sectorsWrittenLBA: 0, bytesWritten: 0,
+                mediaFormattedName: media, subject: "Erase Operation", sectorsWrittenLBA: 0, bytesWritten: 0,
                 averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice
             )
             completionReport = report
@@ -251,7 +251,7 @@ extension DriveController {
             driveModel: session.driveName,
             firmwareRevision: session.firmware,
             mediaFormattedName: media,
-            volumeName: session.operationName,
+            subject: session.operationName,
             sectorsWrittenLBA: 0, // an erase writes no user data
             bytesWritten: 0,
             averageSpeedText: "—", // DiscRecording does not report erase speed

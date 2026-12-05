@@ -210,7 +210,7 @@ enum CLIRunner {
             let srcURL = URL(fileURLWithPath: (src as NSString).expandingTildeInPath)
             let outURL = URL(fileURLWithPath: (outPath as NSString).expandingTildeInPath)
             do {
-                let bytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(sourceDirectory: srcURL, outputISOURL: outURL, volumeName: volName)
+                let bytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(sourceDirectory: srcURL, outputISOURL: outURL, volumeLabel: volName)
                 return (0, "Mastered \(outURL.path) (\(bytes) bytes, \(bytes / 2048) LBA)")
             } catch {
                 return (1, "Error: \(error.localizedDescription)")

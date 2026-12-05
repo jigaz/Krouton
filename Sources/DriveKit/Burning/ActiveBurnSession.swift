@@ -16,7 +16,7 @@ struct BurnJobContext {
     let firmware: String
     let mediaType: String
     let isErasable: Bool
-    let volumeTitle: String
+    let volumeLabel: String
     var itemCount: Int
     var totalBytes: Int64
     var totalLBA: Int64

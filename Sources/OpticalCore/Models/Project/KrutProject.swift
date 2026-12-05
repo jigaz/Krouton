@@ -18,7 +18,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
     /// The format, as a `FormatID` raw value.
     public var formatID: String
     /// The volume label.
-    public var volumeTitle: String
+    public var volumeLabel: String
     public var sectorSizeBytes: Int
     public var totalSectorsLBA: Int64
     public var expectedPayloadBytes: Int64
@@ -36,7 +36,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
     public init(
         specVersion: String = "1.0",
         formatID: String = "data-hybrid",
-        volumeTitle: String = "KROUTON_DISC",
+        volumeLabel: String = "KROUTON_DISC",
         sectorSizeBytes: Int = 2048,
         totalSectorsLBA: Int64 = 0,
         expectedPayloadBytes: Int64 = 0,
@@ -48,7 +48,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
     ) {
         self.specVersion = specVersion
         self.formatID = formatID
-        self.volumeTitle = volumeTitle
+        self.volumeLabel = volumeLabel
         self.sectorSizeBytes = sectorSizeBytes
         self.totalSectorsLBA = totalSectorsLBA
         self.expectedPayloadBytes = expectedPayloadBytes
@@ -62,7 +62,7 @@ public struct KrutCoreSpec: Codable, Hashable, Sendable {
     enum CodingKeys: String, CodingKey {
         case specVersion = "spec_version"
         case formatID = "format_id"
-        case volumeTitle = "volume_title"
+        case volumeLabel = "volume_title"
         case sectorSizeBytes = "sector_size_bytes"
         case totalSectorsLBA = "total_sectors_lba"
         case expectedPayloadBytes = "expected_payload_bytes"

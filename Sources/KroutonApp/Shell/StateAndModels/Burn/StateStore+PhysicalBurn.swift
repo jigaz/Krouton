@@ -97,7 +97,7 @@ extension StateStore {
         let request = LocalBurnRequest(
             driveID: target.targetDriveID.isEmpty ? nil : target.targetDriveID,
             stagedFiles: filesToBurn,
-            volumeTitle: disc.volumeLabel,
+            volumeLabel: disc.volumeLabel,
             speedLabel: speed.driveLabel,
             simulationMode: target.simulationMode,
             verifyDisc: target.verifyAfterBurn,
@@ -201,7 +201,7 @@ extension StateStore {
             cdExtraSources = await PreparedBurnInputs.sources(of: cdExtraDataFiles.map { (url: $0.url, name: $0.name) })
         }
         return PreparedBurnInputs(
-            support: support, formatID: format, volumeTitle: disc.volumeLabel, sources: sources,
+            support: support, formatID: format, volumeLabel: disc.volumeLabel, sources: sources,
             cdExtraSources: cdExtraSources, audioProject: support == .audioCD ? disc.audioProject : (format == .mp3CD ? audioController.project : nil),
             carAudioOptions: carAudioOptions, parityPercent: mdiscParityPercent,
             finderLayout: enableCustomFinderLayoutTab ? finderLayoutBlueprint : nil)

@@ -51,7 +51,7 @@ extension CopyAndRipWorkspaceView {
                 return
             }
             store.rescue.outputFolder = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
-            store.rescue.imageName = activeDisc.volumeTitle.replacingOccurrences(of: "/", with: "-")
+            store.rescue.imageName = activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "-")
             store.rescue.retryPasses = 1
             store.rescue.start(driveID: primarySelectedDrive?.id, driveController: WindowRouter.shared.driveController)
             copyStatusBanner = "Copying every sector to \(store.rescue.imageURL.lastPathComponent) on the Desktop…"
@@ -65,7 +65,7 @@ extension CopyAndRipWorkspaceView {
 
         if isShrinkTask {
             let destDir = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
-            let safeName = activeDisc.volumeTitle.replacingOccurrences(of: " ", with: "_")
+            let safeName = activeDisc.volumeLabel.replacingOccurrences(of: " ", with: "_")
             let isoURL = destDir.appendingPathComponent("\(safeName).iso")
             let shouldShrink = wantsShrink
             let preserveMenus = store.preserveMenusAndExtras
@@ -113,7 +113,7 @@ extension CopyAndRipWorkspaceView {
                     let writtenBytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(
                         sourceDirectory: sourceToImage,
                         outputISOURL: isoURL,
-                        volumeName: activeDisc.volumeTitle
+                        volumeLabel: activeDisc.volumeLabel
                     )
                     let sizeStr = ByteCountFormatter.string(fromByteCount: writtenBytes, countStyle: .file)
                     // A shrunk image must fit the single-layer blank it was made for.
@@ -155,11 +155,11 @@ extension CopyAndRipWorkspaceView {
                 return
             }
             let outRoot = URL(fileURLWithPath: ("~/Movies/Krouton Extracts" as NSString).expandingTildeInPath)
-                .appendingPathComponent(activeDisc.volumeTitle.replacingOccurrences(of: "/", with: "_"))
+                .appendingPathComponent(activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "_"))
             let ffmpeg = videoExtractMode.contains("MKV") ? OpticalDiscVolumeScanner.locateFFmpeg() : nil
             copyStatusBanner = ffmpeg == nil
-                ? "Extracting \(chosenTitles.count) title(s) from \(activeDisc.volumeTitle) as MPEG files (install ffmpeg for MKV)..."
-                : "Remuxing \(chosenTitles.count) title(s) from \(activeDisc.volumeTitle) to MKV..."
+                ? "Extracting \(chosenTitles.count) title(s) from \(activeDisc.volumeLabel) as MPEG files (install ffmpeg for MKV)..."
+                : "Remuxing \(chosenTitles.count) title(s) from \(activeDisc.volumeLabel) to MKV..."
 
             Task.detached(priority: .userInitiated) {
                 var lastError: String? = nil
@@ -171,7 +171,7 @@ extension CopyAndRipWorkspaceView {
                     guard let segments = activeDisc.titleSegmentURLs[item.id], !segments.isEmpty else { continue }
                     do {
                         if let ffmpeg {
-                            let safeVolume = activeDisc.volumeTitle.replacingOccurrences(of: "/", with: "_")
+                            let safeVolume = activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "_")
                             let output = outRoot.appendingPathComponent("\(safeVolume) \(item.id).mkv")
                             Task { @MainActor in ripProgressFraction = (Double(idx) + 0.5) / countD }
                             totalWritten += try OpticalDiscVolumeScanner.remuxTitleToMKV(segments: segments, outputURL: output, ffmpegURL: ffmpeg)
@@ -181,7 +181,7 @@ extension CopyAndRipWorkspaceView {
                         let res = try OpticalDiscVolumeScanner.extractTitleSegments(
                             titleID: item.id,
                             segments: segments,
-                            volumeTitle: activeDisc.volumeTitle,
+                            volumeLabel: activeDisc.volumeLabel,
                             outputDirectory: outRoot,
                             shouldCancel: { token.isCancelled },
                             onProgress: { frac in

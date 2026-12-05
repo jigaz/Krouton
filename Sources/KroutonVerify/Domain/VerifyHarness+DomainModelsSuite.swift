@@ -43,7 +43,7 @@ extension VerifyHarness {
 
     let coreSpec = KrutCoreSpec(
         formatID: "dvd-video",
-        volumeTitle: "KROUTON_DVD9",
+        volumeLabel: "KROUTON_DVD9",
         sectorSizeBytes: 2048,
         totalSectorsLBA: 4_173_824,
         expectedPayloadBytes: 8_547_991_552,

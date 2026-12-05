@@ -238,7 +238,9 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
     public let driveModel: String
     public let firmwareRevision: String
     public let mediaFormattedName: String
-    public let volumeName: String
+    /// What the report is about: the disc's volume label for a burn, the file written for an
+    /// image or a conversion, or the operation ("Erase Operation") for an erase.
+    public let subject: String
     public let sectorsWrittenLBA: Int64
     public let bytesWritten: Int64
     public let averageSpeedText: String
@@ -259,7 +261,7 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         driveModel: String,
         firmwareRevision: String,
         mediaFormattedName: String,
-        volumeName: String,
+        subject: String,
         sectorsWrittenLBA: Int64,
         bytesWritten: Int64,
         averageSpeedText: String,
@@ -275,7 +277,7 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         self.driveModel = driveModel
         self.firmwareRevision = firmwareRevision
         self.mediaFormattedName = mediaFormattedName
-        self.volumeName = volumeName
+        self.subject = subject
         self.sectorsWrittenLBA = sectorsWrittenLBA
         self.bytesWritten = bytesWritten
         self.averageSpeedText = averageSpeedText
