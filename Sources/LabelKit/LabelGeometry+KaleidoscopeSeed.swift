@@ -3,119 +3,16 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
 import OpticalCore
-import Vision
 import os
 
+// MARK: - Kaleidoscope Seed
+
 extension LabelGeometry {
-    /// Up to 12 outline layers traced from the image's top-level contours with Vision
-    /// (`VNDetectContoursRequest`), in label coordinates.
-    public static func traceImageContoursWithVision(
-        cgImage: CGImage,
-        contrastAdjustment: Float = 2.0,
-        epsilon: Float = 0.012,
-        strokeColor: RGBAColor = RGBAColor(r: 0.35, g: 0.92, b: 1.0, a: 1.0)
-    ) -> [VectorShapeLayer] {
-        let req = VNDetectContoursRequest()
-        req.contrastAdjustment = contrastAdjustment
-        req.detectsDarkOnLight = true
-        req.maximumImageDimension = 512
-
-        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-        guard (try? handler.perform([req])) != nil,
-              let obs = req.results?.first as? VNContoursObservation else {
-            return []
-        }
-
-        var layers: [VectorShapeLayer] = []
-        for idx in 0..<min(12, obs.topLevelContourCount) {
-            guard let contour = try? obs.topLevelContours[idx].polygonApproximation(epsilon: epsilon) else { continue }
-            let rawPts = contour.normalizedPoints
-            guard rawPts.count >= 3 else { continue }
-            let mapped = rawPts.map { pt in
-                LabelPoint(
-                    nx: (Double(pt.x) - 0.5) * 1.35,
-                    ny: (0.5 - Double(pt.y)) * 1.35
-                )
-            }
-            layers.append(
-                VectorShapeLayer(
-                    name: "Vision Contour #\(idx + 1)",
-                    kind: .visionContour,
-                    points: mapped,
-                    strokeWidthPoints: 1.8,
-                    isClosed: true,
-                    strokeColor: strokeColor
-                )
-            )
-        }
-        return layers
-    }
-
-    static func simplifyPointsRDP(_ points: [LabelPoint], epsilon: Double) -> [LabelPoint] {
-        guard points.count > 2 else { return points }
-        var maxDist = 0.0
-        var index = 0
-        let first = points.first!
-        let last = points.last!
-
-        for i in 1..<(points.count - 1) {
-            let d = perpendicularDistance(points[i], lineStart: first, lineEnd: last)
-            if d > maxDist {
-                index = i
-                maxDist = d
-            }
-        }
-        if maxDist > epsilon {
-            let left = simplifyPointsRDP(Array(points[0...index]), epsilon: epsilon)
-            let right = simplifyPointsRDP(Array(points[index..<points.count]), epsilon: epsilon)
-            return Array(left.dropLast()) + right
-        } else {
-            return [first, last]
-        }
-    }
-
-    private static func perpendicularDistance(_ pt: LabelPoint, lineStart: LabelPoint, lineEnd: LabelPoint) -> Double {
-        let dx = lineEnd.nx - lineStart.nx
-        let dy = lineEnd.ny - lineStart.ny
-        let mag = hypot(dx, dy)
-        guard mag > 1e-9 else { return hypot(pt.nx - lineStart.nx, pt.ny - lineStart.ny) }
-        return abs(dy * pt.nx - dx * pt.ny + lineEnd.nx * lineStart.ny - lineEnd.ny * lineStart.nx) / mag
-    }
-
-    // MARK: - Kaleidoscope and Foreground Cutout (Core Image, Vision)
-
     /// `CIContext` is not `Sendable` in the macOS 26 SDK, so the shared context lives behind a lock
     /// (the same pattern `HybridImageBuilder` uses); renders through it are serialized.
     private static let sharedMetalCIContext = OSAllocatedUnfairLock(uncheckedState:
         CIContext(options: [.useSoftwareRenderer: false, .workingColorSpace: LabelGeometry.sRGBColorSpace, .outputColorSpace: LabelGeometry.sRGBColorSpace])
     )
-
-    /// Replicates a drawn vector shape N times radially around the (0,0) spindle center
-    public static func replicateShapeWithPolarSymmetry(
-        baseShape: VectorShapeLayer,
-        symmetryCount: Int
-    ) -> [VectorShapeLayer] {
-        let count = max(1, min(16, symmetryCount))
-        guard count > 1 else { return [baseShape] }
-        var results: [VectorShapeLayer] = []
-        for idx in 0..<count {
-            let theta = Double(idx) * (2.0 * Double.pi / Double(count))
-            let cosT = cos(theta)
-            let sinT = sin(theta)
-            let rotatedPts = baseShape.points.map { pt in
-                LabelPoint(
-                    nx: pt.nx * cosT - pt.ny * sinT,
-                    ny: pt.nx * sinT + pt.ny * cosT
-                )
-            }
-            var copy = baseShape
-            copy.id = UUID()
-            copy.name = "\(baseShape.name) [Sym \(idx + 1)/\(count)]"
-            copy.points = rotatedPts
-            results.append(copy)
-        }
-        return results
-    }
 
     /// The seed image a kaleidoscope pattern starts from, in the two colors given.
     public static func makeGPUSeedCIImage(

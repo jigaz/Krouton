@@ -9,10 +9,6 @@ import os
 
 extension LabelGeometry {
 
-    internal static let sRGBColorSpace: CGColorSpace = {
-        CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-    }()
-
     /// `CIContext` is not `Sendable` in the macOS 26 SDK: held behind a lock, as in GPUShaders.
     private static let opticalGPUContext = OSAllocatedUnfairLock(uncheckedState:
         CIContext(options: [

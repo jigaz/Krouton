@@ -2,33 +2,9 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Disc Label Inspector and Background Tool
+// MARK: - Background Inspector
 
 extension DiscLabelWorkspaceView {
-    // MARK: - Inspector (the Chosen Tool's Controls)
-
-    @ViewBuilder
-    func contextualInspectorPanel() -> some View {
-        switch activeTool {
-        case .background:
-            backgroundToolInspector()
-        case .adjust:
-            adjustmentsToolInspector()
-        case .text:
-            textToolInspector()
-        case .shapes:
-            shapesAndBadgesToolInspector()
-        case .planet:
-            planetToolInspector()
-        case .discSize:
-            discSizeOverrideInspector()
-        case .print:
-            printToolInspector()
-        case .select:
-            selectOverviewInspector()
-        }
-    }
-
     // MARK: - Background Tool
 
     func backgroundToolInspector() -> some View {
@@ -216,6 +192,24 @@ extension DiscLabelWorkspaceView {
             .background(isSel ? store.activeAccent : Color.primary.opacity(0.06))
             .foregroundStyle(isSel ? .white : .primary)
             .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Swatches
+
+    func workspaceSwatchButton(_ label: String, c1: Color, c2: Color) -> some View {
+        Button {
+            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+            store.labelBgPrimaryColor = c1
+            store.labelBgSecondaryColor = c2
+        } label: {
+            HStack(spacing: 4) {
+                Circle().fill(LinearGradient(colors: [c1, c2], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 10, height: 10)
+                Text(verbatim: label).font(.system(size: 10, weight: .semibold))
+            }
+            .padding(.horizontal, 7).padding(.vertical, 4)
+            .background(Color.primary.opacity(0.07)).clipShape(Capsule())
         }
         .buttonStyle(.plain)
     }

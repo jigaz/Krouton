@@ -307,26 +307,4 @@ extension DiscLabelWorkspaceView {
         store.labelTextElements.append(newItem)
         store.labelSelectedTextID = newItem.id
     }
-
-    @MainActor
-    /// Exports the label with the Print tool's settings and shows where it went.
-    func exportLabel(_ kind: StateStore.LabelExportKind) {
-        showTransientBanner(store.exportDiscLabel(kind))
-    }
-
-    func workspaceSwatchButton(_ label: String, c1: Color, c2: Color) -> some View {
-        Button {
-            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-            store.labelBgPrimaryColor = c1
-            store.labelBgSecondaryColor = c2
-        } label: {
-            HStack(spacing: 4) {
-                Circle().fill(LinearGradient(colors: [c1, c2], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 10, height: 10)
-                Text(verbatim: label).font(.system(size: 10, weight: .semibold))
-            }
-            .padding(.horizontal, 7).padding(.vertical, 4)
-            .background(Color.primary.opacity(0.07)).clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
 }

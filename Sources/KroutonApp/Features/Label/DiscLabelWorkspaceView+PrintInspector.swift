@@ -129,6 +129,14 @@ extension DiscLabelWorkspaceView {
         }
         .controlSize(.small)
     }
+
+    // MARK: - Export
+
+    /// Exports the label with the Print tool's settings and shows where it went.
+    @MainActor
+    func exportLabel(_ kind: StateStore.LabelExportKind) {
+        showTransientBanner(store.exportDiscLabel(kind))
+    }
 }
 
 // MARK: - Print Target Names
