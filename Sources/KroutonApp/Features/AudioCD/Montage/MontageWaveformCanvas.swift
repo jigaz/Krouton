@@ -15,7 +15,7 @@ struct MontageCanvasSnapshot: Equatable, Sendable {
 
     var mode: MontageTransitionMode {
         if spec.isCrossfading { return .crossfade }
-        return spec.preGapSeconds <= 0.01 ? .gapless : .gap
+        return spec.pregapSeconds <= 0.01 ? .gapless : .gap
     }
 }
 
@@ -165,7 +165,7 @@ private struct MontageCanvasRenderer {
         let zoneWidth = Double(x1 - x0)
         switch snapshot.mode {
         case .crossfade where zoneWidth > 1: return spec.overlapSeconds / zoneWidth
-        case .gap where zoneWidth > 1: return spec.preGapSeconds / zoneWidth
+        case .gap where zoneWidth > 1: return spec.pregapSeconds / zoneWidth
         default: return geometry.effectiveSpanSeconds / Double(max(1, size.width))
         }
     }

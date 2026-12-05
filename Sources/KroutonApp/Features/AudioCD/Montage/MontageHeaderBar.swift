@@ -26,10 +26,10 @@ struct MontageHeaderBar: View {
         if !spec.subIndexRatios.isEmpty { return true }
         switch snapshot.mode {
         case .crossfade:
-            let hasQuarterHandles = spec.fadeOutMidTrim != nil
+            let hasQuarterHandles = spec.fadeOutQuarterTrim != nil
                 || spec.fadeOutThreeQuarterTrim != nil
                 || spec.fadeInQuarterTrim != nil
-                || spec.fadeInMidTrim != nil
+                || spec.fadeInThreeQuarterTrim != nil
             return hasQuarterHandles
                 || spec.gainMatchOffsetDB != nil
                 || abs(spec.overlapSeconds - 2.5) > 0.015
@@ -38,9 +38,9 @@ struct MontageHeaderBar: View {
                 || abs(spec.curveTension) > 0.005
                 || abs(spec.index01Ratio - 0.5) > 0.005
         case .gap:
-            return abs(spec.preGapSeconds - 2.0) > 0.015
+            return abs(spec.pregapSeconds - 2.0) > 0.015
         case .gapless:
-            return spec.overlapSeconds > 0.005 || spec.preGapSeconds > 0.005
+            return spec.overlapSeconds > 0.005 || spec.pregapSeconds > 0.005
         }
     }
 
@@ -50,7 +50,7 @@ struct MontageHeaderBar: View {
             let bpmSuffix = bpmReadout.map { " • \($0)" } ?? ""
             return String(format: KroutonL10n.tr("Overlap: %.2fs (%df) • %@%@"), spec.overlapSeconds, spec.overlapRedBookFrames, peakReadout, bpmSuffix)
         case .gap:
-            return String(format: "INDEX 00: %.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames)
+            return String(format: "INDEX 00: %.2fs (%df)", spec.pregapSeconds, spec.pregapRedBookFrames)
         case .gapless:
             return KroutonL10n.tr("00:00:00 Gapless")
         }

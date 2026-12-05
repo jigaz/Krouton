@@ -8,54 +8,54 @@ import os
 /// thread does no allocation or string work.
 public struct CrossfadeRenderParams: Sendable, Equatable {
     /// Sample frames of overlap; 0 when not crossfading.
-    public var overlapFrames: Int
+    public var overlapSampleFrames: Int
     /// Sample frames of silence before the next track; 0 while crossfading.
-    public var preGapFrames: Int
+    public var pregapSampleFrames: Int
     public var fadeOutCurve: CrossfadeCurve
     public var fadeInCurve: CrossfadeCurve
     public var shapeExponent: Double
     public var fadeOutStart: Double
     public var fadeInEnd: Double
-    public var fadeOutMidTrim: Double
+    public var fadeOutQuarterTrim: Double
     public var fadeOutThreeQuarterTrim: Double
     public var fadeInQuarterTrim: Double
-    public var fadeInMidTrim: Double
+    public var fadeInThreeQuarterTrim: Double
     public var outgoingTrimLinear: Double
     public var incomingTrimLinear: Double
     /// The loudness match the overlap applies to the incoming track, in dB; 0 when off.
     public var matchOffsetDB: Double
     /// Sample frames after the overlap over which that match eases back to 0 dB; 0 when off.
-    public var matchEaseFrames: Int
+    public var matchEaseSampleFrames: Int
 
     /// The parameters for `spec` at `sampleRate`. With `suppressedAtDiscBoundary` (a disc change
     /// between the two tracks) the crossfade becomes a pause.
     public init(spec: TrackTransitionSpec, sampleRate: Double, suppressedAtDiscBoundary: Bool) {
         let crossfade = spec.isCrossfading && !suppressedAtDiscBoundary
-        overlapFrames = crossfade ? Int((spec.overlapSeconds * sampleRate).rounded()) : 0
-        preGapFrames = crossfade ? 0 : Int((spec.preGapSeconds * sampleRate).rounded())
+        overlapSampleFrames = crossfade ? Int((spec.overlapSeconds * sampleRate).rounded()) : 0
+        pregapSampleFrames = crossfade ? 0 : Int((spec.pregapSeconds * sampleRate).rounded())
         fadeOutCurve = spec.fadeOutCurve
         fadeInCurve = spec.fadeInCurve
         shapeExponent = pow(2.0, -spec.curveTension * 1.35)
         fadeOutStart = spec.asymmetricUnlinked ? spec.fadeOutStartRatio : 0.0
         fadeInEnd = spec.asymmetricUnlinked ? spec.fadeInEndRatio : 1.0
-        fadeOutMidTrim = spec.fadeOutMidTrim ?? 0.0
+        fadeOutQuarterTrim = spec.fadeOutQuarterTrim ?? 0.0
         fadeOutThreeQuarterTrim = spec.fadeOutThreeQuarterTrim ?? 0.0
         fadeInQuarterTrim = spec.fadeInQuarterTrim ?? 0.0
-        fadeInMidTrim = spec.fadeInMidTrim ?? 0.0
+        fadeInThreeQuarterTrim = spec.fadeInThreeQuarterTrim ?? 0.0
         outgoingTrimLinear = pow(10.0, spec.outgoingTrimDB / 20.0)
         incomingTrimLinear = pow(10.0, spec.effectiveIncomingTrimDB / 20.0)
         // The match, as applied (the trim range may have cut it): the trim itself is unchanged.
         let applied = crossfade ? spec.effectiveIncomingTrimDB - spec.incomingTrimDB : 0
         matchOffsetDB = applied
-        matchEaseFrames = applied != 0 ? Int((TrackTransitionSpec.gainMatchEaseSeconds * sampleRate).rounded()) : 0
+        matchEaseSampleFrames = applied != 0 ? Int((TrackTransitionSpec.gainMatchEaseSeconds * sampleRate).rounded()) : 0
     }
 
     /// The incoming track's gain `frames` after the overlap ends: the loudness match easing back
     /// to 0 dB on a raised cosine, from exactly the level the overlap ended at, so the track
     /// returns to its own level without a step. 1 once the ease is over, or with no match.
-    public func easeBackGain(framesAfterOverlap frames: Int) -> Double {
-        guard matchEaseFrames > 0, frames >= 0, frames < matchEaseFrames else { return 1 }
-        let x = Double(frames) / Double(matchEaseFrames)
+    public func easeBackGain(sampleFramesAfterOverlap frames: Int) -> Double {
+        guard matchEaseSampleFrames > 0, frames >= 0, frames < matchEaseSampleFrames else { return 1 }
+        let x = Double(frames) / Double(matchEaseSampleFrames)
         return pow(10.0, matchOffsetDB * 0.5 * (1 + cos(.pi * x)) / 20.0)
     }
 
@@ -72,8 +72,8 @@ public struct CrossfadeRenderParams: Sendable, Equatable {
 
     private func shapeOut(_ base: Double, t: Double) -> Double {
         var shaped = pow(max(0.0, min(1.0, base)), shapeExponent)
-        if fadeOutMidTrim != 0.0 {
-            shaped = max(0.0, min(1.0, shaped + fadeOutMidTrim * 4.0 * t * (1.0 - t)))
+        if fadeOutQuarterTrim != 0.0 {
+            shaped = max(0.0, min(1.0, shaped + fadeOutQuarterTrim * 4.0 * t * (1.0 - t)))
         }
         if fadeOutThreeQuarterTrim != 0.0 {
             shaped = max(0.0, min(1.0, shaped + fadeOutThreeQuarterTrim * 6.75 * t * t * (1.0 - t)))
@@ -86,8 +86,8 @@ public struct CrossfadeRenderParams: Sendable, Equatable {
         if fadeInQuarterTrim != 0.0 {
             shaped = max(0.0, min(1.0, shaped + fadeInQuarterTrim * 6.75 * t * (1.0 - t) * (1.0 - t)))
         }
-        if fadeInMidTrim != 0.0 {
-            shaped = max(0.0, min(1.0, shaped + fadeInMidTrim * 4.0 * t * (1.0 - t)))
+        if fadeInThreeQuarterTrim != 0.0 {
+            shaped = max(0.0, min(1.0, shaped + fadeInThreeQuarterTrim * 4.0 * t * (1.0 - t)))
         }
         return max(0.0, shaped)
     }
@@ -141,7 +141,8 @@ public final class CrossfadeParameterMailbox: Sendable {
 public struct StereoPCM: Sendable {
     public let left: [Float]
     public let right: [Float]
-    public var frameCount: Int { left.count }
+    /// The number of sample frames (one left and one right sample each).
+    public var sampleFrameCount: Int { left.count }
 
     public init(left: [Float], right: [Float]) {
         self.left = left
@@ -149,7 +150,8 @@ public struct StereoPCM: Sendable {
     }
 }
 
-/// Where a render is: the next output frame, and the parameters in use with their generation.
+/// Where a render is: the next output sample frame, and the parameters in use with their
+/// generation.
 public struct CrossfadeRenderCursor: Sendable {
     public var frame: Int = 0
     public var generation: UInt64 = 0
@@ -163,41 +165,41 @@ public struct CrossfadeRenderCursor: Sendable {
 /// Renders the audition of one transition: the end of the outgoing track, the overlap or pause,
 /// then the start of the incoming one.
 public enum CrossfadeRenderer {
-    /// Fills `frameCount` frames of `left` and `right` from `cursor.frame` on and advances the
-    /// cursor. `preRollFrames` of the outgoing track play before the overlap starts.
+    /// Fills `frameCount` sample frames of `left` and `right` from `cursor.frame` on and advances
+    /// the cursor. `preRollSampleFrames` of the outgoing track play before the overlap starts.
     public static func render(
         left: UnsafeMutableBufferPointer<Float>,
         right: UnsafeMutableBufferPointer<Float>,
         frameCount: Int,
         cursor: inout CrossfadeRenderCursor,
-        preRollFrames: Int,
+        preRollSampleFrames: Int,
         outgoing: StereoPCM,
         incoming: StereoPCM
     ) {
         let p = cursor.params
-        let overlap = p.overlapFrames
-        let outOrigin = outgoing.frameCount - (preRollFrames + overlap)
-        let inOrigin = preRollFrames + (overlap > 0 ? 0 : p.preGapFrames)
+        let overlap = p.overlapSampleFrames
+        let outOrigin = outgoing.sampleFrameCount - (preRollSampleFrames + overlap)
+        let inOrigin = preRollSampleFrames + (overlap > 0 ? 0 : p.pregapSampleFrames)
         let count = min(frameCount, min(left.count, right.count))
         for i in 0..<count {
             let f = cursor.frame + i
-            var gOut = f < preRollFrames + overlap ? 1.0 : 0.0
+            var gOut = f < preRollSampleFrames + overlap ? 1.0 : 0.0
             var gIn = f >= inOrigin ? 1.0 : 0.0
-            if overlap > 0, f >= preRollFrames, f < preRollFrames + overlap {
-                (gOut, gIn) = p.gains(at: Double(f - preRollFrames) / Double(overlap))
-            } else if overlap > 0, f >= preRollFrames + overlap {
+            if overlap > 0, f >= preRollSampleFrames, f < preRollSampleFrames + overlap {
+                (gOut, gIn) = p.gains(at: Double(f - preRollSampleFrames) / Double(overlap))
+            } else if overlap > 0, f >= preRollSampleFrames + overlap {
                 // After the overlap the loudness match eases back, as on the disc.
-                gIn = p.easeBackGain(framesAfterOverlap: f - preRollFrames - overlap)
+                gIn = p.easeBackGain(sampleFramesAfterOverlap: f - preRollSampleFrames - overlap)
             }
             var l = 0.0
             var r = 0.0
             let o = outOrigin + f
-            if gOut > 0.0, o >= 0, o < outgoing.frameCount {
+            if gOut > 0.0, o >= 0, o < outgoing.sampleFrameCount {
                 l += Double(outgoing.left[o]) * gOut
                 r += Double(outgoing.right[o]) * gOut
             }
             let n = f - inOrigin
-            if gIn > 0.0, n >= 0, n < incoming.frameCount {
+            if gIn > 0.0, n >= 0, n < incoming.sampleFrameCount {
                 l += Double(incoming.left[n]) * gIn
                 r += Double(incoming.right[n]) * gIn
             }

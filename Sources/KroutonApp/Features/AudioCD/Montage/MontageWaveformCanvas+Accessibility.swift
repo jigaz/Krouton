@@ -12,7 +12,7 @@ extension MontageWaveformCanvas {
             return String(format: "%.1f-second crossfade: %@ fade out, %@ fade in",
                           spec.overlapSeconds, curve(spec.fadeOutCurve), curve(spec.fadeInCurve))
         case .gap:
-            return String(format: "%.1f-second pause", spec.preGapSeconds)
+            return String(format: "%.1f-second pause", spec.pregapSeconds)
         case .gapless:
             return "Gapless: the next track starts straight away"
         }

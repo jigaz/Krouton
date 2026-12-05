@@ -116,9 +116,9 @@ extension VerifyHarness {
         try RedBookAudio.synthesizeTestToneWAV(at: toneURL, durationSeconds: 0.15)
         let head = try StereoPCM.window(of: toneURL, seconds: 1.0, fromEnd: false)
         let tail = try StereoPCM.window(of: toneURL, seconds: 0.05, fromEnd: true)
-        h.check(head.frameCount == 6_615 && head.left.contains { abs($0) > 0.3 },
+        h.check(head.sampleFrameCount == 6_615 && head.left.contains { abs($0) > 0.3 },
                 "Core Audio streams the whole 0.15 s tone as 44.1 kHz stereo, not silence")
-        h.check(tail.frameCount == 2_205 && tail.right == Array(head.right.suffix(2_205)),
+        h.check(tail.sampleFrameCount == 2_205 && tail.right == Array(head.right.suffix(2_205)),
                 "A window from the end of a file reads the same samples as the head read")
 
         // Phase B Verification: 32-Step Value-Type Undo/Redo Engine & Galette Sub-Store
@@ -138,7 +138,7 @@ extension VerifyHarness {
         for trk in proj.tracks {
             var g = TrackTransitionSpec()
             g.overlapSeconds = 0
-            g.preGapSeconds = 2.0
+            g.pregapSeconds = 2.0
             proj.update(trk.id) { $0.frameCount = 450; $0.transitionToNext = g }
         }
         let (layNoX, issuesNoX) = proj.layout()
@@ -164,7 +164,7 @@ extension VerifyHarness {
         // Verify MontageOverlapMath Invariants
         var xSpec = TrackTransitionSpec()
         xSpec.overlapSeconds = 2.0
-        xSpec.preGapSeconds = 0.0
+        xSpec.pregapSeconds = 0.0
         xSpec.fadeOutCurve = .equalPower
         xSpec.fadeInCurve = .equalPower
         let silentPeaks = FramePeaks(values: [Float](repeating: 0, count: 200))
@@ -188,13 +188,13 @@ extension VerifyHarness {
         cueProj.update(c1) {
             $0.title = "Second Hand News"
             $0.frameCount = 450
-            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 2.0)
+            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 0.0, pregapSeconds: 2.0)
         }
         // Track 2 (600 frames = 00:08:00) followed by a 2.0s (150 frames) crossfade into Track 3 (INDEX 01 at 50% of the overlap)
         cueProj.update(c2) {
             $0.title = "Dreams"
             $0.frameCount = 600
-            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 2.0, preGapSeconds: 0.0, index01Ratio: 0.50)
+            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 2.0, pregapSeconds: 0.0, index01Ratio: 0.50)
         }
         cueProj.update(c3) {
             $0.title = "Never Going Back Again"
@@ -210,7 +210,7 @@ extension VerifyHarness {
         // Verify Track Montage Editor: 30s Crossfade Clamping, 1x/3x Zoom Geometry & Track-Aware INDEX 02..99 .CUE Emission
         let maxFadeSpec = TrackTransitionSpec(
             overlapSeconds: 45.0,
-            preGapSeconds: 0.0,
+            pregapSeconds: 0.0,
             subIndexRatios: [0.75, 0.25, 1.40, 0.01]
         )
         h.check(maxFadeSpec.overlapSeconds == 30.0 && maxFadeSpec.overlapRedBookFrames == 2250,
@@ -221,7 +221,7 @@ extension VerifyHarness {
         let canvasSize = CGSize(width: 600, height: 174)
         let fade4s = TrackTransitionSpec(
             overlapSeconds: 4.0,
-            preGapSeconds: 0.0,
+            pregapSeconds: 0.0,
             index01Ratio: 0.50,
             subIndexRatios: [0.35, 0.15, 0.82, 0.64]
         )
@@ -255,7 +255,7 @@ extension VerifyHarness {
             $0.frameCount = 900
             $0.transitionToNext = TrackTransitionSpec(
                 overlapSeconds: 0.0,
-                preGapSeconds: 0.0,
+                pregapSeconds: 0.0,
                 index01Ratio: 0.50,
                 subIndexRatios: [0.25, 0.50, 0.75]
             )
@@ -297,38 +297,38 @@ extension VerifyHarness {
 
 
         // Verify On-Demand Mid-Curve Handles (Hidden by default -> Click to Spawn -> Drag -> Double-Click to Remove)
-        var midSpec = TrackTransitionSpec(overlapSeconds: 6.0, preGapSeconds: 0.0)
-        h.check(midSpec.fadeOutMidTrim == nil && midSpec.fadeInMidTrim == nil,
+        var midSpec = TrackTransitionSpec(overlapSeconds: 6.0, pregapSeconds: 0.0)
+        h.check(midSpec.fadeOutQuarterTrim == nil && midSpec.fadeInThreeQuarterTrim == nil,
                 "Mid-curve handles must be nil (hidden) by default")
         let geomBefore = MontageCanvasGeometry(size: CGSize(width: 600, height: 174), spec: midSpec, horizontalZoom: 3.0)
-        h.check(geomBefore.fadeOutMidHandle == nil && geomBefore.fadeInMidHandle == nil,
+        h.check(geomBefore.fadeOutQuarterHandle == nil && geomBefore.fadeInThreeQuarterHandle == nil,
                 "MontageCanvasGeometry must not expose active mid handles while trims are nil")
-        h.check(geomBefore.hitTestHiddenMidCurveVicinity(geomBefore.fadeOutMidAnchor) == .fadeOutMidHandle,
-                "Clicking near t=0.25 on Fade-Out curve must hit-test hidden .fadeOutMidHandle")
-        h.check(geomBefore.hitTestHiddenMidCurveVicinity(geomBefore.fadeInMidAnchor) == .fadeInMidHandle,
-                "Clicking near t=0.75 on Fade-In curve must hit-test hidden .fadeInMidHandle")
+        h.check(geomBefore.hiddenHandle(near: geomBefore.fadeOutQuarterAnchor) == .fadeOutQuarterHandle,
+                "Clicking near t=0.25 on Fade-Out curve must hit-test hidden .fadeOutQuarterHandle")
+        h.check(geomBefore.hiddenHandle(near: geomBefore.fadeInThreeQuarterAnchor) == .fadeInThreeQuarterHandle,
+                "Clicking near t=0.75 on Fade-In curve must hit-test hidden .fadeInThreeQuarterHandle")
 
         // Spawn only Fade-Out mid handle and drag it upward
         let baseGainOut25 = midSpec.effectiveGainOut(at: 0.25)
         let baseGainIn75  = midSpec.effectiveGainIn(at: 0.75)
-        midSpec.fadeOutMidTrim = 0.0
+        midSpec.fadeOutQuarterTrim = 0.0
         let geomWithOut = MontageCanvasGeometry(size: CGSize(width: 600, height: 174), spec: midSpec, horizontalZoom: 3.0)
-        h.check(geomWithOut.fadeOutMidHandle != nil && geomWithOut.fadeInMidHandle == nil,
+        h.check(geomWithOut.fadeOutQuarterHandle != nil && geomWithOut.fadeInThreeQuarterHandle == nil,
                 "Spawning Fade-Out mid handle must leave Fade-In mid handle hidden")
-        if var outMidSession = MontageDragSession(start: geomWithOut.fadeOutMidAnchor, spec: midSpec, geometry: geomWithOut) {
-            h.check(outMidSession.target == .fadeOutMidHandle, "Hit-test on spawned Fade-Out mid handle must latch .fadeOutMidHandle")
+        if var outMidSession = MontageDragSession(start: geomWithOut.fadeOutQuarterAnchor, spec: midSpec, geometry: geomWithOut) {
+            h.check(outMidSession.target == .fadeOutQuarterHandle, "Hit-test on spawned Fade-Out mid handle must latch .fadeOutQuarterHandle")
             let bentSpec = outMidSession.spec(
-                location: CGPoint(x: geomWithOut.fadeOutMidAnchor.x, y: geomWithOut.fadeOutMidAnchor.y - 30),
+                location: CGPoint(x: geomWithOut.fadeOutQuarterAnchor.x, y: geomWithOut.fadeOutQuarterAnchor.y - 30),
                 translation: CGSize(width: 0, height: -30)
             )
-            h.check((bentSpec.fadeOutMidTrim ?? 0) > 0.10 && bentSpec.effectiveGainOut(at: 0.25) > baseGainOut25,
+            h.check((bentSpec.fadeOutQuarterTrim ?? 0) > 0.10 && bentSpec.effectiveGainOut(at: 0.25) > baseGainOut25,
                     "Dragging Fade-Out mid handle upward must boost effectiveGainOut(at: 0.25)")
             h.check(abs(bentSpec.effectiveGainIn(at: 0.75) - baseGainIn75) < 1e-9,
                     "Dragging Fade-Out mid handle must not alter Fade-In curve")
             h.check(abs(bentSpec.effectiveGainOut(at: 0.0) - 1.0) < 1e-9 && abs(bentSpec.effectiveGainOut(at: 1.0) - 0.0) < 1e-9,
                     "Mid-curve handle bell modulation must keep t=0 and t=1 endpoints pinned")
         } else {
-            h.check(false, "Expected MontageDragSession to latch .fadeOutMidHandle")
+            h.check(false, "Expected MontageDragSession to latch .fadeOutQuarterHandle")
         }
 
 

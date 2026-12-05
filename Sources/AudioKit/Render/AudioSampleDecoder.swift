@@ -28,8 +28,8 @@ final class RedBookSampleStream {
     private let scratchFrames: Int
     private let intScratch: UnsafeMutablePointer<Int16>?
     private let floatScratch: UnsafeMutablePointer<Float>?
-    /// The file's length in its own frames, and its own sample rate.
-    let fileFrames: Int64
+    /// The file's length in its own sample frames, and its own sample rate.
+    let fileSampleFrames: Int64
     let fileSampleRate: Double
 
     /// Opens `url`. `mastering` asks the converter for its slowest, cleanest sample-rate conversion
@@ -46,7 +46,7 @@ final class RedBookSampleStream {
         var lengthSize = UInt32(MemoryLayout<Int64>.size)
         let formatStatus = ExtAudioFileGetProperty(opened, kExtAudioFileProperty_FileDataFormat, &size, &fileFormat)
         let lengthStatus = ExtAudioFileGetProperty(opened, kExtAudioFileProperty_FileLengthFrames, &lengthSize, &lengthFrames)
-        fileFrames = lengthStatus == noErr ? max(0, lengthFrames) : 0
+        fileSampleFrames = lengthStatus == noErr ? max(0, lengthFrames) : 0
         fileSampleRate = fileFormat.mSampleRate
 
         let integer = formatStatus == noErr && AudioDiscRenderer.isRedBookWAV(url)
@@ -94,9 +94,9 @@ final class RedBookSampleStream {
         guard status == noErr else { throw RedBookStreamError(status: status) }
     }
 
-    /// Fills `out` (room for `2 * frames` floats) with the next `frames` stereo frames and returns
-    /// how many it read: fewer only at the end of the file.
-    func read(into out: UnsafeMutablePointer<Float>, frames: Int) throws -> Int {
+    /// Fills `out` (room for `2 * sampleFrames` floats) with the next `sampleFrames` stereo sample
+    /// frames and returns how many it read: fewer only at the end of the file.
+    func read(into out: UnsafeMutablePointer<Float>, sampleFrames frames: Int) throws -> Int {
         var done = 0
         while done < frames {
             let want = min(frames - done, scratchFrames)
@@ -155,14 +155,14 @@ extension StereoPCM {
     public static func window(of url: URL, seconds: Double, fromEnd: Bool) throws -> StereoPCM {
         let stream = try RedBookSampleStream(url: url, mastering: false)
         let rate = stream.fileSampleRate > 0 ? stream.fileSampleRate : RedBookSampleStream.sampleRate
-        let wantedFileFrames = min(stream.fileFrames, Int64((max(0, seconds) * rate).rounded()))
-        if fromEnd { try stream.seek(toFileFrame: stream.fileFrames - wantedFileFrames) }
+        let wantedFileSampleFrames = min(stream.fileSampleFrames, Int64((max(0, seconds) * rate).rounded()))
+        if fromEnd { try stream.seek(toFileFrame: stream.fileSampleFrames - wantedFileSampleFrames) }
         // A little room for the converter's rounding; `read` stops at the end of the file.
-        let capacity = Int((Double(wantedFileFrames) * RedBookSampleStream.sampleRate / rate).rounded(.up)) + 64
+        let capacity = Int((Double(wantedFileSampleFrames) * RedBookSampleStream.sampleRate / rate).rounded(.up)) + 64
         guard capacity > 64 else { return StereoPCM(left: [], right: []) }
         let interleaved = UnsafeMutablePointer<Float>.allocate(capacity: capacity * 2)
         defer { interleaved.deallocate() }
-        let frames = try stream.read(into: interleaved, frames: fromEnd ? capacity : capacity - 64)
+        let frames = try stream.read(into: interleaved, sampleFrames: fromEnd ? capacity : capacity - 64)
         var scale: Float = 1 / 32_768
         var left = [Float](repeating: 0, count: frames)
         var right = [Float](repeating: 0, count: frames)

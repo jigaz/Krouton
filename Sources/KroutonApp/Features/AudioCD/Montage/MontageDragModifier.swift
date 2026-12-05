@@ -7,7 +7,7 @@ struct MontageDragModifier: ViewModifier {
     let spec: TrackTransitionSpec
     @Binding var hoverPoint: CGPoint?
     @Binding var activeTarget: MontageDragTarget?
-    @Binding var hoveredHiddenMidTarget: MontageDragTarget?
+    @Binding var hoveredHiddenHandle: MontageDragTarget?
     let geometry: MontageCanvasGeometry
     @Binding var rubberBandSpan: Double?
     let onPreview: (TrackTransitionSpec) -> Void
@@ -22,7 +22,7 @@ struct MontageDragModifier: ViewModifier {
             .contentShape(Rectangle())
             .gesture(dragGesture)
             .simultaneousGesture(doubleTapResetGesture)
-            .simultaneousGesture(singleTapSpawnMidHandleGesture)
+            .simultaneousGesture(tapToShowHandleGesture)
             .onContinuousHover(coordinateSpace: .local) { phase in
                 switch phase {
                 case .active(let point):
@@ -30,20 +30,20 @@ struct MontageDragModifier: ViewModifier {
                     let hit = geometry.hitTest(point)
                     hovered = hit
                     activeTarget = session?.target ?? hit
-                    hoveredHiddenMidTarget = (spec.isCrossfading && hit == .curveBody)
-                        ? geometry.hitTestHiddenMidCurveVicinity(point)
+                    hoveredHiddenHandle = (spec.isCrossfading && hit == .curveBody)
+                        ? geometry.hiddenHandle(near: point)
                         : nil
                 case .ended:
                     hoverPoint = nil
                     hovered = nil
                     activeTarget = session?.target
-                    hoveredHiddenMidTarget = nil
+                    hoveredHiddenHandle = nil
                 }
             }
         if #available(macOS 15.0, *) {
             base
                 .onModifierKeysChanged(mask: .option) { _, new in fineControl = new.contains(.option) }
-                .pointerStyle(pointerStyle(for: session?.target ?? hovered ?? hoveredHiddenMidTarget))
+                .pointerStyle(pointerStyle(for: session?.target ?? hovered ?? hoveredHiddenHandle))
         } else {
             base
         }
@@ -78,22 +78,22 @@ struct MontageDragModifier: ViewModifier {
     }
 
     /// Single-click in the hidden vicinity of the Fade-Out (t=0.25) or Fade-In (t=0.75) curve midpoint spawns that handle.
-    private var singleTapSpawnMidHandleGesture: some Gesture {
+    private var tapToShowHandleGesture: some Gesture {
         SpatialTapGesture(count: 1, coordinateSpace: .local)
             .onEnded { event in
                 guard spec.isCrossfading,
-                      let hiddenTarget = geometry.hitTestHiddenMidCurveVicinity(event.location) else { return }
+                      let hiddenTarget = geometry.hiddenHandle(near: event.location) else { return }
                 let old = spec
                 var updated = spec
                 switch hiddenTarget {
-                case .fadeOutMidHandle:
-                    if updated.fadeOutMidTrim == nil { updated.fadeOutMidTrim = 0.0 }
-                case .fadeOutQ3Handle:
+                case .fadeOutQuarterHandle:
+                    if updated.fadeOutQuarterTrim == nil { updated.fadeOutQuarterTrim = 0.0 }
+                case .fadeOutThreeQuarterHandle:
                     if updated.fadeOutThreeQuarterTrim == nil { updated.fadeOutThreeQuarterTrim = 0.0 }
-                case .fadeInQ1Handle:
+                case .fadeInQuarterHandle:
                     if updated.fadeInQuarterTrim == nil { updated.fadeInQuarterTrim = 0.0 }
-                case .fadeInMidHandle:
-                    if updated.fadeInMidTrim == nil { updated.fadeInMidTrim = 0.0 }
+                case .fadeInThreeQuarterHandle:
+                    if updated.fadeInThreeQuarterTrim == nil { updated.fadeInThreeQuarterTrim = 0.0 }
                 default:
                     break
                 }
@@ -110,14 +110,14 @@ struct MontageDragModifier: ViewModifier {
                 let old = spec
                 var updated = spec
                 switch geometry.hitTest(event.location) {
-                case .fadeOutMidHandle?:
-                    updated.fadeOutMidTrim = nil
-                case .fadeOutQ3Handle?:
+                case .fadeOutQuarterHandle?:
+                    updated.fadeOutQuarterTrim = nil
+                case .fadeOutThreeQuarterHandle?:
                     updated.fadeOutThreeQuarterTrim = nil
-                case .fadeInQ1Handle?:
+                case .fadeInQuarterHandle?:
                     updated.fadeInQuarterTrim = nil
-                case .fadeInMidHandle?:
-                    updated.fadeInMidTrim = nil
+                case .fadeInThreeQuarterHandle?:
+                    updated.fadeInThreeQuarterTrim = nil
                 case .indexFlag?:
                     updated.index01Ratio = 0.50
                 case .subIndexFlag(let idx)?:
@@ -126,7 +126,7 @@ struct MontageDragModifier: ViewModifier {
                     }
                 case .fadeOutRail?, .fadeInRail?:
                     if updated.isCrossfading { updated.overlapSeconds = 2.5 }
-                    else if updated.preGapSeconds > 0.01 { updated.preGapSeconds = 2.0 }
+                    else if updated.pregapSeconds > 0.01 { updated.pregapSeconds = 2.0 }
                 case .curveBody?, nil:
                     updated.curveTension = 0.0
                     updated.index01Ratio = 0.50
@@ -141,7 +141,7 @@ struct MontageDragModifier: ViewModifier {
     private func pointerStyle(for target: MontageDragTarget?) -> PointerStyle? {
         switch target {
         case .indexFlag?, .subIndexFlag?, .fadeOutRail?, .fadeInRail?: return .columnResize
-        case .fadeOutMidHandle?, .fadeOutQ3Handle?, .fadeInQ1Handle?, .fadeInMidHandle?: return .rowResize
+        case .fadeOutQuarterHandle?, .fadeOutThreeQuarterHandle?, .fadeInQuarterHandle?, .fadeInThreeQuarterHandle?: return .rowResize
         case .curveBody?: return session == nil ? .grabIdle : .grabActive
         case nil: return nil
         }

@@ -195,8 +195,8 @@ struct MontageControlsBar: View {
                         .kroutonReadout()
                     Slider(
                         value: Binding(
-                            get: { spec.preGapSeconds },
-                            set: { var s = spec; s.preGapSeconds = $0; onPreview(s) }
+                            get: { spec.pregapSeconds },
+                            set: { var s = spec; s.pregapSeconds = $0; onPreview(s) }
                         ),
                         in: 0.25...4.0,
                         onEditingChanged: { editing in
@@ -206,7 +206,7 @@ struct MontageControlsBar: View {
                     .tint(PillMetrics.activeFill)
                     .frame(minWidth: 110, idealWidth: 130, maxWidth: 155)
 
-                    Text(verbatim: String(format: "%.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames))
+                    Text(verbatim: String(format: "%.2fs (%df)", spec.pregapSeconds, spec.pregapRedBookFrames))
                         .kroutonReadout(emphasised: true)
                         .frame(minWidth: 74, alignment: .trailing)
                 }

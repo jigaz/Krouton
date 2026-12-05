@@ -38,7 +38,7 @@ extension AudioProject {
                     audioStart = previousEnd - overlap
                     index01 = audioStart + Int64((Double(overlap) * transition.index01Ratio).rounded())
                 } else {
-                    let gap = transition.preGapRedBookFrames
+                    let gap = transition.pregapRedBookFrames
                     audioStart = previousEnd + gap
                     index00 = gap > 0 ? previousEnd : nil
                     index01 = audioStart

@@ -58,7 +58,7 @@ struct AudioBatchSelectionActionBarView: View {
             Button(KroutonL10n.tr("2s Pause")) {
                 controller.applyBatchTransition(to: selectedTrackIDs, actionName: "Batch Set 2s Pause") {
                     var s = $0.switched(to: .gap)
-                    s.preGapSeconds = 2.0
+                    s.pregapSeconds = 2.0
                     return s
                 }
             }

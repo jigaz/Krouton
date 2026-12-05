@@ -3,6 +3,9 @@ import OpticalCore
 
 // MARK: - Audio Disc Renderer
 
+// Units in AudioKit: a bare "frames" counts CD frames (1/75 s, 588 sample frames, 2,352 bytes);
+// a count of stereo samples says "sampleFrames" (`samplesPerFrame` converts one to the other).
+
 /// One rendered track, ready for a Red Book burn: raw 16-bit little-endian stereo PCM at
 /// 44.1 kHz, a whole number of 2,352-byte frames, and the pregap (silence) the drive writes
 /// before it.
@@ -81,7 +84,7 @@ public enum AudioDiscRenderer {
             CrossfadeRenderParams(spec: $0.transitionToNext, sampleRate: 44_100, suppressedAtDiscBoundary: false)
         }
         let end = start[n - 1] + length[n - 1]
-        let buffers = MixBuffers(frames: Int(spf * 75)) // one second
+        let buffers = MixBuffers(sampleFrames: Int(spf * 75)) // one second
         var feeds: [Int: TrackFeed] = [:]
 
         /// Track `j`'s samples from `offset` on, from the feed already open when it has not passed
@@ -94,7 +97,7 @@ public enum AudioDiscRenderer {
                 current = try TrackFeed(url: tracks[j].source, length: length[j])
                 feeds[j] = current
             }
-            try current.skip(to: offset, using: buffers.scratch, capacity: buffers.frames)
+            try current.skip(to: offset, using: buffers.scratch, capacity: buffers.sampleFrames)
             return current
         }
 
@@ -104,7 +107,7 @@ public enum AudioDiscRenderer {
                 g *= params[j - 1].gains(at: Double(s - start[j]) / Double(overlap[j])).in
             } else if j > 0, overlap[j] > 0 {
                 // The loudness match eases back to 0 dB after the overlap.
-                g *= params[j - 1].easeBackGain(framesAfterOverlap: Int(s - start[j] - overlap[j]))
+                g *= params[j - 1].easeBackGain(sampleFramesAfterOverlap: Int(s - start[j] - overlap[j]))
             }
             if j < n - 1, overlap[j + 1] > 0, s >= start[j + 1] {
                 g *= params[j].gains(at: Double(s - start[j + 1]) / Double(overlap[j + 1])).out
@@ -113,7 +116,7 @@ public enum AudioDiscRenderer {
         }
 
         var rendered: [RenderedAudioTrack] = []
-        let chunk = Int64(buffers.frames)
+        let chunk = Int64(buffers.sampleFrames)
         for i in 0..<n {
             let from = i == 0 ? 0 : layout[i].index01 * spf
             let to = i < n - 1 ? (layout[i + 1].index00 ?? layout[i + 1].index01) * spf : end
@@ -125,26 +128,26 @@ public enum AudioDiscRenderer {
             while s < to {
                 if isCancelled() { throw AudioRenderError.cancelled }
                 let count = min(chunk, to - s)
-                buffers.clear(frames: Int(count))
+                buffers.clear(sampleFrames: Int(count))
                 for j in 0..<n where start[j] < s + count && start[j] + length[j] > s {
                     let lo = max(s, start[j]), hi = min(s + count, start[j] + length[j])
-                    let frames = Int(hi - lo)
+                    let sampleFrames = Int(hi - lo)
                     do {
-                        try feed(j, at: lo - start[j]).read(into: buffers.scratch, frames: frames)
+                        try feed(j, at: lo - start[j]).read(into: buffers.scratch, sampleFrames: sampleFrames)
                     } catch {
                         throw AudioRenderError.decodeFailed(tracks[j].source.lastPathComponent)
                     }
-                    let easeEnd = j > 0 ? start[j] + overlap[j] + Int64(params[j - 1].matchEaseFrames) : 0
+                    let easeEnd = j > 0 ? start[j] + overlap[j] + Int64(params[j - 1].matchEaseSampleFrames) : 0
                     let fades = (j > 0 && overlap[j] > 0 && lo < easeEnd)
                         || (j < n - 1 && overlap[j + 1] > 0 && hi > start[j + 1])
                     if fades {
-                        for k in 0..<frames { buffers.gains[k] = Float(gain(j, at: lo + Int64(k))) }
-                        buffers.addScaled(at: Int(lo - s), frames: frames)
+                        for k in 0..<sampleFrames { buffers.gains[k] = Float(gain(j, at: lo + Int64(k))) }
+                        buffers.addScaled(at: Int(lo - s), sampleFrames: sampleFrames)
                     } else {
-                        buffers.add(at: Int(lo - s), frames: frames)
+                        buffers.add(at: Int(lo - s), sampleFrames: sampleFrames)
                     }
                 }
-                try out.write(contentsOf: buffers.quantized(frames: Int(count)))
+                try out.write(contentsOf: buffers.quantized(sampleFrames: Int(count)))
                 s += count
                 // Close the files the window has passed.
                 for key in feeds.keys where start[key] + length[key] <= s { feeds[key] = nil }

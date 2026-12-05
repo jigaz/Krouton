@@ -121,13 +121,13 @@ struct MontageWorkspaceView: View {
                         switch snapshot.mode {
                         case .crossfade:
                             reset.overlapSeconds = 2.5
-                            reset.preGapSeconds = 0
+                            reset.pregapSeconds = 0
                         case .gap:
                             reset.overlapSeconds = 0
-                            reset.preGapSeconds = 2.0
+                            reset.pregapSeconds = 2.0
                         case .gapless:
                             reset.overlapSeconds = 0
-                            reset.preGapSeconds = 0
+                            reset.pregapSeconds = 0
                         }
                         onCommit(reset)
                     },

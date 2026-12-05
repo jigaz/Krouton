@@ -54,7 +54,7 @@ extension VerifyHarness {
         songWriter: "Greybeard",
         isrcCode: "USKRO2600001",
         durationSeconds: 10.0,
-        preGapSeconds: 2.0,
+        pregapSeconds: 2.0,
         crossfadeSeconds: 0.0,
         transitionStyle: .standard2s
     )
@@ -95,7 +95,7 @@ extension VerifyHarness {
             songWriter: "Greybeard",
             isrcCode: "USKRO2600001",
             durationSeconds: 10.0,
-            preGapSeconds: 2.0,
+            pregapSeconds: 2.0,
             crossfadeSeconds: 0.0,
             transitionStyle: .standard2s,
             preEmphasisEnabled: true,
@@ -108,7 +108,7 @@ extension VerifyHarness {
             songWriter: "Bruder",
             isrcCode: "USKRO2600002",
             durationSeconds: 20.0,
-            preGapSeconds: 0.0,
+            pregapSeconds: 0.0,
             crossfadeSeconds: 2.0,
             transitionStyle: .gapless0s
         )
@@ -252,8 +252,8 @@ extension VerifyHarness {
                 $0.title = String(format: "Song %02d", i + 1)
                 $0.frameCount = (i == 15) ? 30_000 : 22_500
                 $0.transitionToNext = (i == 14)
-                    ? TrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
-                    : TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 0.0)
+                    ? TrackTransitionSpec(overlapSeconds: 4.0, pregapSeconds: 0.0)
+                    : TrackTransitionSpec(overlapSeconds: 0.0, pregapSeconds: 0.0)
             }
         }
 

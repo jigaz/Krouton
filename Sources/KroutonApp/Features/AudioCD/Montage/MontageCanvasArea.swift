@@ -19,7 +19,7 @@ struct MontageCanvasArea: View {
     @State private var auditioner = MontageAudioAuditioner.shared
     @State private var hoverPoint: CGPoint?
     @State private var activeTarget: MontageDragTarget?
-    @State private var hoveredHiddenMidTarget: MontageDragTarget?
+    @State private var hoveredHiddenHandle: MontageDragTarget?
 
     var body: some View {
         GeometryReader { proxy in
@@ -44,7 +44,7 @@ struct MontageCanvasArea: View {
                     incomingBPM: incomingBPM,
                     hoverPoint: hoverPoint,
                     activeTarget: activeTarget,
-                    hoveredHiddenMidTarget: hoveredHiddenMidTarget,
+                    hoveredHiddenHandle: hoveredHiddenHandle,
                     playheadProgress: auditioner.isPlaying ? auditioner.playheadProgress : nil
                 )
             }
@@ -52,7 +52,7 @@ struct MontageCanvasArea: View {
                 spec: snapshot.spec,
                 hoverPoint: $hoverPoint,
                 activeTarget: $activeTarget,
-                hoveredHiddenMidTarget: $hoveredHiddenMidTarget,
+                hoveredHiddenHandle: $hoveredHiddenHandle,
                 geometry: geometry,
                 rubberBandSpan: $rubberBandSpan,
                 onPreview: onPreview
@@ -82,7 +82,7 @@ private struct MontageHandleOverlay: View {
     let incomingBPM: Double?
     let hoverPoint: CGPoint?
     let activeTarget: MontageDragTarget?
-    let hoveredHiddenMidTarget: MontageDragTarget?
+    let hoveredHiddenHandle: MontageDragTarget?
     let playheadProgress: Double?
 
     private var spec: TrackTransitionSpec { snapshot.spec }
@@ -145,7 +145,7 @@ private struct MontageHandleOverlay: View {
             }
             .stroke(Color.orange, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
 
-            let idx01Sec = snapshot.mode == .crossfade ? (spec.overlapSeconds * spec.index01Ratio) : (snapshot.mode == .gap ? spec.preGapSeconds : 0)
+            let idx01Sec = snapshot.mode == .crossfade ? (spec.overlapSeconds * spec.index01Ratio) : (snapshot.mode == .gap ? spec.pregapSeconds : 0)
             HStack(spacing: 3) {
                 Text(verbatim: String(format: "INDEX 01 • %02d • %@", trackNumber + 1, formatMMSSFF(idx01Sec)))
                     .font(.system(size: 9, weight: .heavy, design: .monospaced))
@@ -200,31 +200,31 @@ private struct MontageHandleOverlay: View {
                 }
 
                 // Ghost Bezier Diamonds when hovering in the vicinity of any unspawned 1/4 or 3/4 handle
-                if hoveredHiddenMidTarget == .fadeOutMidHandle, geometry.fadeOutMidHandle == nil {
-                    ghostBezierDiamond(color: palette.outgoing).position(geometry.fadeOutMidAnchor)
+                if hoveredHiddenHandle == .fadeOutQuarterHandle, geometry.fadeOutQuarterHandle == nil {
+                    ghostBezierDiamond(color: palette.outgoing).position(geometry.fadeOutQuarterAnchor)
                 }
-                if hoveredHiddenMidTarget == .fadeOutQ3Handle, geometry.fadeOutQ3Handle == nil {
-                    ghostBezierDiamond(color: palette.outgoing).position(geometry.fadeOutQ3Anchor)
+                if hoveredHiddenHandle == .fadeOutThreeQuarterHandle, geometry.fadeOutThreeQuarterHandle == nil {
+                    ghostBezierDiamond(color: palette.outgoing).position(geometry.fadeOutThreeQuarterAnchor)
                 }
-                if hoveredHiddenMidTarget == .fadeInQ1Handle, geometry.fadeInQ1Handle == nil {
-                    ghostBezierDiamond(color: palette.incoming).position(geometry.fadeInQ1Anchor)
+                if hoveredHiddenHandle == .fadeInQuarterHandle, geometry.fadeInQuarterHandle == nil {
+                    ghostBezierDiamond(color: palette.incoming).position(geometry.fadeInQuarterAnchor)
                 }
-                if hoveredHiddenMidTarget == .fadeInMidHandle, geometry.fadeInMidHandle == nil {
-                    ghostBezierDiamond(color: palette.incoming).position(geometry.fadeInMidAnchor)
+                if hoveredHiddenHandle == .fadeInThreeQuarterHandle, geometry.fadeInThreeQuarterHandle == nil {
+                    ghostBezierDiamond(color: palette.incoming).position(geometry.fadeInThreeQuarterAnchor)
                 }
 
                 // Spawned Track-Colored Bezier Diamond Handles (1/4 and 3/4 on Outgoing & Incoming curves)
-                if let pt = geometry.fadeOutMidHandle {
-                    bezierDiamondHandle(color: palette.outgoing, isActive: activeTarget == .fadeOutMidHandle).position(pt)
+                if let pt = geometry.fadeOutQuarterHandle {
+                    bezierDiamondHandle(color: palette.outgoing, isActive: activeTarget == .fadeOutQuarterHandle).position(pt)
                 }
-                if let pt = geometry.fadeOutQ3Handle {
-                    bezierDiamondHandle(color: palette.outgoing, isActive: activeTarget == .fadeOutQ3Handle).position(pt)
+                if let pt = geometry.fadeOutThreeQuarterHandle {
+                    bezierDiamondHandle(color: palette.outgoing, isActive: activeTarget == .fadeOutThreeQuarterHandle).position(pt)
                 }
-                if let pt = geometry.fadeInQ1Handle {
-                    bezierDiamondHandle(color: palette.incoming, isActive: activeTarget == .fadeInQ1Handle).position(pt)
+                if let pt = geometry.fadeInQuarterHandle {
+                    bezierDiamondHandle(color: palette.incoming, isActive: activeTarget == .fadeInQuarterHandle).position(pt)
                 }
-                if let pt = geometry.fadeInMidHandle {
-                    bezierDiamondHandle(color: palette.incoming, isActive: activeTarget == .fadeInMidHandle).position(pt)
+                if let pt = geometry.fadeInThreeQuarterHandle {
+                    bezierDiamondHandle(color: palette.incoming, isActive: activeTarget == .fadeInThreeQuarterHandle).position(pt)
                 }
 
                 // Center Tension Bezier Diamond Node
@@ -237,10 +237,10 @@ private struct MontageHandleOverlay: View {
             } else if snapshot.mode == .gap {
                 railBadge(number: 1, color: .white.opacity(0.75), seconds: 0)
                     .position(x: zoneX0, y: topY + 13)
-                railBadge(number: 2, color: .white.opacity(0.75), seconds: spec.preGapSeconds)
+                railBadge(number: 2, color: .white.opacity(0.75), seconds: spec.pregapSeconds)
                     .position(x: zoneX1, y: topY + 13)
 
-                Text(verbatim: String(format: "INDEX 00 SILENCE • %@ (%df)", formatMMSSFF(spec.preGapSeconds), spec.preGapRedBookFrames))
+                Text(verbatim: String(format: "INDEX 00 SILENCE • %@ (%df)", formatMMSSFF(spec.pregapSeconds), spec.pregapRedBookFrames))
                     .kroutonReadout()
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.black.opacity(0.75))
@@ -317,15 +317,15 @@ private struct MontageHandleOverlay: View {
         let dbIn = gIn > 0.001 ? formatDB(20.0 * log10(gIn)) : "-∞ dB"
         let relSec = (Double(pt.x / max(1.0, w)) - 0.5) * geometry.effectiveSpanSeconds
         let hint: String = {
-            switch hoveredHiddenMidTarget {
-            case .fadeOutMidHandle?: return " • Click to add 1/4 Fade-Out Handle"
-            case .fadeOutQ3Handle?:  return " • Click to add 3/4 Fade-Out Handle"
-            case .fadeInQ1Handle?:   return " • Click to add 1/4 Fade-In Handle"
-            case .fadeInMidHandle?:  return " • Click to add 3/4 Fade-In Handle"
+            switch hoveredHiddenHandle {
+            case .fadeOutQuarterHandle?: return " • Click to add 1/4 Fade-Out Handle"
+            case .fadeOutThreeQuarterHandle?:  return " • Click to add 3/4 Fade-Out Handle"
+            case .fadeInQuarterHandle?:   return " • Click to add 1/4 Fade-In Handle"
+            case .fadeInThreeQuarterHandle?:  return " • Click to add 3/4 Fade-In Handle"
             default: break
             }
             switch activeTarget {
-            case .fadeOutMidHandle?, .fadeOutQ3Handle?, .fadeInQ1Handle?, .fadeInMidHandle?:
+            case .fadeOutQuarterHandle?, .fadeOutThreeQuarterHandle?, .fadeInQuarterHandle?, .fadeInThreeQuarterHandle?:
                 return KroutonL10n.tr(" • Double-click handle to hide")
             default:
                 return ""

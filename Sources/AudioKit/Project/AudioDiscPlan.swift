@@ -81,7 +81,7 @@ extension AudioProject {
             let previousLength = previous.plannedLength?.units ?? 0
             let adjustment: Int64 = transition.isCrossfading
                 ? -Self.usableOverlap(transition, previousLength, length.units)
-                : transition.preGapRedBookFrames
+                : transition.pregapRedBookFrames
             return ItemCost(units: length.units + adjustment, isExact: length.isExact)
         }
 
@@ -93,7 +93,7 @@ extension AudioProject {
             if disc.startedBecause == .capacity || disc.startedBecause == .itemLimit,
                let previousLast = discs.last?.tracks.last, let first = disc.items.first {
                 let transition = previousLast.transitionToNext
-                if transition.isCrossfading || transition.preGapRedBookFrames == 0 {
+                if transition.isCrossfading || transition.pregapRedBookFrames == 0 {
                     warnings.append(.breakSplitsContinuousRun(
                         discNumber: disc.number - 1, lastTrackID: previousLast.id, nextTrackID: first.id))
                 }
@@ -151,7 +151,7 @@ extension AudioProject {
                     audioStart = previousEnd - overlap
                     index01 = audioStart + Int64((Double(overlap) * transition.index01Ratio).rounded())
                 } else {
-                    let gap = transition.preGapRedBookFrames
+                    let gap = transition.pregapRedBookFrames
                     audioStart = previousEnd + gap
                     index00 = gap > 0 ? previousEnd : nil
                     index01 = audioStart

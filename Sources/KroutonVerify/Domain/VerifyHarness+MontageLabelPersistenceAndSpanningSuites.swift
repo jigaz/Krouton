@@ -195,8 +195,8 @@ extension VerifyHarness {
                 $0.title = String(format: "Song %02d", i + 1)
                 $0.frameCount = (i == 15) ? 30_000 : 22_500
                 $0.transitionToNext = (i == 14)
-                    ? TrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
-                    : TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 0.0)
+                    ? TrackTransitionSpec(overlapSeconds: 4.0, pregapSeconds: 0.0)
+                    : TrackTransitionSpec(overlapSeconds: 0.0, pregapSeconds: 0.0)
             }
         }
 

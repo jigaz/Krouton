@@ -295,15 +295,15 @@ extension AudioProject {
         let computedLayout = layout().layout
         return tracks.enumerated().map { idx, track in
             let prevSpec: TrackTransitionSpec? = idx > 0 ? tracks[idx - 1].transitionToNext : nil
-            let preGap: Double = {
+            let pregap: Double = {
                 guard let prev = prevSpec else { return 0.0 }
-                return prev.isCrossfading ? 0.0 : prev.preGapSeconds
+                return prev.isCrossfading ? 0.0 : prev.pregapSeconds
             }()
             let xfade: Double = prevSpec?.isCrossfading == true ? (prevSpec?.overlapSeconds ?? 0.0) : 0.0
             let style: TrackPregapStyle = {
                 guard let prev = prevSpec else { return .gapless0s }
                 if prev.isCrossfading { return .jamCrossfade }
-                return prev.preGapSeconds <= 0.01 ? .gapless0s : .standard2s
+                return prev.pregapSeconds <= 0.01 ? .gapless0s : .standard2s
             }()
             let frames = track.frameCount ?? computedLayout.flatMap { idx < $0.count ? $0[idx].index01 : nil } ?? 0
             let secs = frames > 0 ? (Double(frames) / 75.0) : 0.0
@@ -314,7 +314,7 @@ extension AudioProject {
                 performer: track.performer.isEmpty ? albumPerformer : track.performer,
                 isrcCode: track.isrc,
                 durationSeconds: secs,
-                preGapSeconds: preGap,
+                pregapSeconds: pregap,
                 crossfadeSeconds: xfade,
                 transitionStyle: style
             )
