@@ -1,5 +1,3 @@
-// MARK: - endpoint.rs
-
 //! Address policy for incoming and outgoing spool connections (`SpoolEndpointPolicy.swift`).
 //!
 //! The daemon applies `evaluate` to `TcpStream::peer_addr()` BEFORE the TLS handshake. It is

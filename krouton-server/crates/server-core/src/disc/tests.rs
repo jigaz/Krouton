@@ -1,5 +1,3 @@
-// MARK: - disc/tests.rs
-
 //! Builds images for data, DVD-Video and Blu-ray folders and reads them back with a small,
 //! independent UDF and ISO 9660 reader that checks every descriptor's tag, checksum, CRC and
 //! recorded location. CI also mounts the same images with Linux's, macOS's and Windows's own
@@ -83,7 +81,7 @@ fn expected(root: &Path) -> BTreeMap<String, Vec<u8>> {
     out
 }
 
-fn make(tag: &str, fill: fn(&Path), label: &str) -> (TempDir, PathBuf, PathBuf, Vec<&'static str>) {
+fn make(tag: &str, fill: fn(&Path), label: &str) -> (TempDir, PathBuf, PathBuf, Vec<FileSystem>) {
     let tmp = TempDir::new(tag);
     let tree = tmp.path().join("tree");
     fs::create_dir_all(&tree).unwrap();
@@ -91,7 +89,7 @@ fn make(tag: &str, fill: fn(&Path), label: &str) -> (TempDir, PathBuf, PathBuf, 
     let out = tmp.path().join("disc.iso");
     let request = MasterRequest { tree: &tree, output: &out, label, largest_file: 0, cancel: &AtomicBool::new(false) };
     let mut last = None;
-    let systems = master(&request, NOW, &mut |p| last = p).unwrap();
+    let systems = master_folder(&request, NOW, &mut |p| last = p).unwrap();
     assert_eq!(last, Some(1.0));
     if let Ok(keep) = std::env::var("KROUTON_DISC_OUT") {
         let keep = Path::new(&keep).join(tag);
@@ -353,7 +351,7 @@ fn iso_dir(disc: &Disc, (loc, size): (u32, u32), path: String, joliet: bool, out
 #[test]
 fn data_disc_has_iso_joliet_and_udf_2_01_with_every_file() {
     let (_tmp, tree, out, systems) = make("udf-data", data_tree, "Holiday 2026 – Ünïcode");
-    assert_eq!(systems, [ISO9660, JOLIET, UDF]);
+    assert_eq!(systems, [FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]);
     let disc = Disc { bytes: fs::read(&out).unwrap() };
     let want = expected(&tree);
     let udf = read_udf(&disc);
@@ -378,7 +376,7 @@ fn data_disc_has_iso_joliet_and_udf_2_01_with_every_file() {
 #[test]
 fn dvd_video_disc_is_udf_1_02_with_video_files_contiguous_and_in_order() {
     let (_tmp, tree, out, systems) = make("udf-dvd", dvd_tree, "MY MOVIE");
-    assert_eq!(systems, [ISO9660, UDF]);
+    assert_eq!(systems, [FileSystem::Iso9660, FileSystem::Udf]);
     let disc = Disc { bytes: fs::read(&out).unwrap() };
     let udf = read_udf(&disc);
     assert_eq!(udf.revision, 0x0102);
@@ -439,7 +437,7 @@ fn dvd_video_disc_is_udf_1_02_with_video_files_contiguous_and_in_order() {
 #[test]
 fn blu_ray_disc_is_udf_2_50_with_a_mirrored_metadata_partition() {
     let (_tmp, tree, out, systems) = make("udf-bd", bd_tree, "Blu-ray test");
-    assert_eq!(systems, [UDF]);
+    assert_eq!(systems, [FileSystem::Udf]);
     let disc = Disc { bytes: fs::read(&out).unwrap() };
     assert_eq!(&disc.sector(16)[1..6], b"BEA01", "no ISO 9660 on a BD-ROM style disc");
     let udf = read_udf(&disc);
@@ -483,7 +481,7 @@ fn the_same_folder_gives_the_same_image() {
 }
 
 #[test]
-fn cancelling_removes_the_partial_image() {
+fn canceling_removes_the_partial_image() {
     let tmp = TempDir::new("udf-cancel");
     let tree = tmp.path().join("tree");
     fs::create_dir_all(&tree).unwrap();
@@ -491,7 +489,7 @@ fn cancelling_removes_the_partial_image() {
     let out = tmp.path().join("x.iso");
     let request =
         MasterRequest { tree: &tree, output: &out, label: "x", largest_file: 0, cancel: &AtomicBool::new(true) };
-    assert_eq!(master(&request, NOW, &mut |_| {}), Err("Cancelled".into()));
+    assert_eq!(master_folder(&request, NOW, &mut |_| {}), Err("Canceled".into()));
     assert!(!out.exists());
 }
 
@@ -556,7 +554,7 @@ fn check_vector(name: &str, fill: fn(&Path), vector: &str) {
         largest_file: 0,
         cancel: &AtomicBool::new(false),
     };
-    master(&request, NOW, &mut |_| {}).unwrap();
+    master_folder(&request, NOW, &mut |_| {}).unwrap();
     let image = fs::read(&out).unwrap();
     let hex: String = krsp::sha256::Sha256::digest(&[&image]).iter().map(|b| format!("{b:02x}")).collect();
     let line = format!("{hex}  {name}: {} bytes\n", image.len());

@@ -1,5 +1,3 @@
-// MARK: - disc/tree.rs
-
 //! The folder to master, read once into memory: every directory and file in breadth-first
 //! order with names sorted, which kind of disc it is (data, DVD-Video or Blu-ray), and the order
 //! file contents are laid out on the disc.
@@ -70,7 +68,7 @@ impl Tree {
     /// Reads `root`. Links and special files are skipped (the bundle reader never creates them).
     ///
     /// # Errors
-    /// A message for the user: an unreadable folder, a name UDF cannot hold, or `Cancelled`.
+    /// A message for the user: an unreadable folder, a name UDF cannot hold, or `Canceled`.
     pub fn scan(root: &Path, cancel: &AtomicBool) -> Result<Self, String> {
         let mtime = |m: &fs::Metadata| {
             m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs())
@@ -86,7 +84,7 @@ impl Tree {
         let mut next = 0;
         while next < nodes.len() {
             if cancel.load(AtomicOrdering::SeqCst) {
-                return Err("Cancelled".into());
+                return Err("Canceled".into());
             }
             if nodes[next].is_dir() {
                 let dir = nodes[next].source.clone();

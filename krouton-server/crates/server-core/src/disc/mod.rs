@@ -1,5 +1,3 @@
-// MARK: - disc/mod.rs
-
 //! Krouton Server's own disc mastering: builds an ISO 9660 / Joliet / UDF image from a folder
 //! with no outside tool, the same bytes on every platform.
 //!
@@ -18,13 +16,13 @@
 
 pub mod ecma;
 pub mod iso;
+mod request;
 pub mod tree;
 pub mod udf;
 
+pub use request::{FileSystem, ISO_FILE_LIMIT, MasterRequest, iso_volume_name, unicode_volume_name};
 pub use tree::{Profile, Tree};
 
-use crate::backend::MasterRequest;
-use crate::backend::master::{ISO_FILE_LIMIT, ISO9660, JOLIET, UDF, iso_volume_name, unicode_volume_name};
 use ecma::{Civil, SECTOR, sectors, u32_of};
 use iso::{Flavor, Names};
 use std::fs::{self, File};
@@ -46,12 +44,12 @@ const ALIGN: u64 = 32;
 /// volume. Returns the file systems written.
 ///
 /// # Errors
-/// A message for the user, or `Cancelled`. The partial image is removed.
-pub fn master(
+/// A message for the user, or `Canceled`. The partial image is removed.
+pub fn master_folder(
     request: &MasterRequest<'_>,
     now: u64,
     progress: &mut dyn FnMut(Option<f64>),
-) -> Result<Vec<&'static str>, String> {
+) -> Result<Vec<FileSystem>, String> {
     let tree = Tree::scan(request.tree, request.cancel)?;
     let result = build(&tree, request.output, request.label, now, request.cancel, progress);
     if result.is_err() {
@@ -232,7 +230,7 @@ impl Image<'_> {
 /// Writes the image for an already-scanned tree.
 ///
 /// # Errors
-/// A message for the user, or `Cancelled`.
+/// A message for the user, or `Canceled`.
 pub fn build(
     tree: &Tree,
     output: &Path,
@@ -240,7 +238,7 @@ pub fn build(
     now: u64,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(Option<f64>),
-) -> Result<Vec<&'static str>, String> {
+) -> Result<Vec<FileSystem>, String> {
     let profile = tree.profile();
     let layout = Layout::new(tree, profile)?;
     let total = layout.total_sectors();
@@ -262,7 +260,7 @@ pub fn build(
 
     // Volume recognition: ISO 9660 descriptors first when there is a bridge, then UDF's.
     let mut sector = 16u64;
-    let iso_volume = iso::Volume {
+    let iso_volume = iso::VolumeParams {
         iso_name: &iso_volume_name(label),
         joliet_name: &unicode_volume_name(label, 16),
         sectors: u32_of(total)?,
@@ -336,12 +334,12 @@ pub fn build(
     image.file.sync_all().map_err(|e| format!("Could not write the image: {e}"))?;
     let mut systems = Vec::new();
     if layout.iso.is_some() {
-        systems.push(ISO9660);
+        systems.push(FileSystem::Iso9660);
     }
     if layout.joliet.is_some() {
-        systems.push(JOLIET);
+        systems.push(FileSystem::Joliet);
     }
-    systems.push(UDF);
+    systems.push(FileSystem::Udf);
     Ok(systems)
 }
 
@@ -441,7 +439,7 @@ fn copy_contents(
         let mut left = node.size();
         while left > 0 {
             if cancel.load(Ordering::SeqCst) {
-                return Err("Cancelled".into());
+                return Err("Canceled".into());
             }
             let got = copy_some(&mut source, &mut image.file, left.min(COPY_CHUNK), &mut buffer)
                 .map_err(|e| format!("Could not copy {} into the image: {e}", tree.path_of(i)))?;

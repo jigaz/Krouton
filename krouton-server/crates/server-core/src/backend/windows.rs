@@ -7,8 +7,10 @@
 //! percentage afterwards.
 
 use super::probe::{self, DriveProbe};
-use super::{Backend, BurnRequest, Drive, Progress, Stage, master, run_capture, run_tool, verify_readback};
+use super::tool::{ToolOutput, check_tool_result};
+use super::{Backend, BurnRequest, Drive, Progress, Stage, run_captured, run_streaming, verify_readback};
 use crate::config::BackendKind;
+use crate::disc::{self, FileSystem};
 use krsp::control::MediaState;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -148,7 +150,7 @@ impl WindowsBackend {
     fn script(&self) -> Result<PathBuf, String> {
         let path = self.state_dir.join(SCRIPT_NAME);
         if std::fs::read_to_string(&path).ok().as_deref() != Some(IMAPI2_SCRIPT) {
-            crate::store::write_atomically(&path, IMAPI2_SCRIPT.as_bytes())
+            crate::fsutil::write_atomically(&path, IMAPI2_SCRIPT.as_bytes())
                 .map_err(|e| format!("Could not write {}: {e}", path.display()))?;
         }
         Ok(path)
@@ -176,7 +178,7 @@ impl WindowsBackend {
 /// (never leading `-`, which PowerShell would read as a parameter name).
 #[must_use]
 pub fn imapi_volume_name(label: &str) -> String {
-    let name: String = master::unicode_volume_name(label, 15)
+    let name: String = disc::unicode_volume_name(label, 15)
         .chars()
         .map(|c| if c.is_alphanumeric() || c == ' ' || c == '_' || c == '-' { c } else { '_' })
         .collect();
@@ -230,7 +232,7 @@ pub fn parse_status_probe(text: &str) -> DriveProbe {
             .and_then(probe::profile_name)
             .filter(|_| has_disc)
             .map(str::to_owned),
-        free_bytes: field("FREE:").and_then(|f| f.trim().parse().ok()).filter(|_| has_disc),
+        disc_free_bytes: field("FREE:").and_then(|f| f.trim().parse().ok()).filter(|_| has_disc),
     }
 }
 
@@ -243,7 +245,7 @@ impl Backend for WindowsBackend {
         let found = self
             .command("list", None, None)
             .ok()
-            .and_then(|cmd| run_capture(cmd).ok())
+            .and_then(|cmd| run_captured(cmd).ok())
             .map(|(_, text)| parse_drive_lines(&text))
             .unwrap_or_default();
         if self.explicit.is_empty() {
@@ -255,14 +257,14 @@ impl Backend for WindowsBackend {
     fn media(&self, drive: &Drive) -> MediaState {
         self.command("status", Some(&drive.device), None)
             .ok()
-            .and_then(|cmd| run_capture(cmd).ok())
+            .and_then(|cmd| run_captured(cmd).ok())
             .map_or(MediaState::Unknown, |(_, text)| parse_media_line(&text))
     }
 
     fn probe(&self, drive: &Drive) -> DriveProbe {
         self.command("status", Some(&drive.device), None)
             .ok()
-            .and_then(|cmd| run_capture(cmd).ok())
+            .and_then(|cmd| run_captured(cmd).ok())
             .map_or_else(DriveProbe::default, |(_, text)| parse_status_probe(&text))
     }
 
@@ -275,7 +277,7 @@ impl Backend for WindowsBackend {
         let write_share = if o.verify { 0.7 } else { 1.0 };
         let mut error = None;
         progress(Progress::new(Stage::Preparing, Some(0.0), "Starting IMAPI2"));
-        let code = run_tool(cmd, request.cancel, &mut |line| {
+        let code = run_streaming(cmd, request.cancel, &mut |line| {
             let line = line.trim();
             if let Some(m) = line.strip_prefix("MESSAGE:") {
                 let done = m == "Written";
@@ -286,7 +288,7 @@ impl Backend for WindowsBackend {
         })
         .map_err(|e| format!("Could not run PowerShell: {e}"))?;
         if request.cancel.load(Ordering::SeqCst) {
-            return Err("Cancelled during the write; the disc is probably unusable".into());
+            return Err("Canceled during the write; the disc is probably unusable".into());
         }
         if code != Some(0) {
             return Err(error.unwrap_or_else(|| "IMAPI2 burn failed".into()));
@@ -303,7 +305,7 @@ impl Backend for WindowsBackend {
 
     fn eject(&self, drive: &Drive) -> Result<(), String> {
         let cmd = self.command("eject", Some(&drive.device), None)?;
-        match run_capture(cmd) {
+        match run_captured(cmd) {
             Ok((Some(0), _)) => Ok(()),
             Ok((_, text)) => {
                 Err(text.lines().find_map(|l| l.strip_prefix("ERROR:")).unwrap_or("eject failed").to_owned())
@@ -312,41 +314,45 @@ impl Backend for WindowsBackend {
         }
     }
 
-    fn file_systems(&self) -> Vec<&'static str> {
+    fn file_systems(&self) -> Vec<FileSystem> {
         // IMAPI2FS ships with every Windows 10/11 install.
-        vec![master::ISO9660, master::JOLIET, master::UDF]
+        vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
     }
 
     fn master(
         &self,
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String> {
+    ) -> Result<Vec<FileSystem>, String> {
         if crate::disc::needs_builtin(request.tree) {
-            return crate::disc::master(request, crate::pairing_window::unix_now(), progress);
+            return crate::disc::master_folder(request, crate::time::unix_now(), progress);
         }
         let _ = std::fs::remove_file(request.output);
         // ISO 9660 and Joliet cannot hold a file of 4 GiB or more; IMAPI2FS then refuses the
         // whole image, so such folders get UDF 2.50 alone.
-        let udf_only = request.largest_file >= master::ISO_FILE_LIMIT;
+        let udf_only = request.largest_file >= disc::ISO_FILE_LIMIT;
         let mut cmd = self.command("master", None, Some(request.output))?;
         cmd.arg("-Tree").arg(request.tree);
         cmd.args(["-Label", &imapi_volume_name(request.label)]);
         cmd.args(["-FileSystems", if udf_only { "4" } else { "7" }]);
-        let mut errors = master::ToolOutput::default();
-        let code = run_tool(cmd, request.cancel, &mut |line| {
+        let mut errors = ToolOutput::default();
+        let code = run_streaming(cmd, request.cancel, &mut |line| {
             let line = line.trim();
             if let Some(p) = line.strip_prefix("PERCENT:") {
                 progress(p.parse::<f64>().ok().map(|p| (p / 100.0).clamp(0.0, 1.0)));
             } else if let Some(e) = line.strip_prefix("ERROR:") {
-                errors.note(e, true);
+                errors.record_line(e, true);
             } else {
-                errors.note(line, false);
+                errors.record_line(line, false);
             }
         })
         .map_err(|e| format!("Could not run PowerShell: {e}"))?;
-        master::finish(request, code, errors.into_messages(), "IMAPI2FS")?;
-        Ok(if udf_only { vec![master::UDF] } else { vec![master::ISO9660, master::JOLIET, master::UDF] })
+        check_tool_result(request, code, errors.into_messages(), "IMAPI2FS")?;
+        Ok(if udf_only {
+            vec![FileSystem::Udf]
+        } else {
+            vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
+        })
     }
 
     fn diagnose(&self) -> Vec<String> {
@@ -387,9 +393,9 @@ mod tests {
         assert_eq!(p.media, MediaState::Blank);
         assert_eq!(p.writes, Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_DVD));
         assert_eq!(p.disc.as_deref(), Some("DVD+R"));
-        assert_eq!(p.free_bytes, Some(4_700_372_992));
+        assert_eq!(p.disc_free_bytes, Some(4_700_372_992));
         let empty = parse_status_probe("PROFILES:9,a\r\nMEDIA:noDisc\r\n");
-        assert_eq!((empty.media, empty.disc, empty.free_bytes), (MediaState::NoDisc, None, None));
+        assert_eq!((empty.media, empty.disc, empty.disc_free_bytes), (MediaState::NoDisc, None, None));
         assert_eq!(empty.writes, Some(krsp::identity::caps::WRITES_CD));
     }
 
@@ -405,7 +411,7 @@ mod tests {
     fn imapi2fs_builds_a_disc() {
         let tmp = crate::testutil::TempDir::new("imapi-state");
         let backend = WindowsBackend::new("powershell.exe".into(), tmp.path().to_path_buf(), Vec::new());
-        master::tests::check_real_master(true, "IMAPI2FS", &|r, p| backend.master(r, p));
+        super::super::master_tests::check_real_master(true, "IMAPI2FS", &|r, p| backend.master(r, p));
     }
 
     #[test]

@@ -1,5 +1,3 @@
-// MARK: - json.rs
-
 //! A small, strict JSON codec for KRSP control and telemetry payloads.
 //!
 //! Control frames are tiny and come from authenticated peers, but they still cross a network, so

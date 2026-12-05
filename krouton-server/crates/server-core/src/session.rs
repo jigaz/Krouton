@@ -1,20 +1,20 @@
-// MARK: - session.rs
-
 //! One connection's protocol state machine, independent of sockets and TLS.
 //!
 //! The transport (TLS in the binary, plain TCP in tests) supplies the peer's certificate pin
 //! and the TLS exporter secret, feeds decoded frames to [`Session::on_frame`], calls
-//! [`Session::tick`] when woken by [`Session::set_notify`]'s notifier (or every
+//! [`Session::tick`] when woken through the waker given to [`Session::set_waker`] (or every
 //! [`Session::tick_interval`] while one is asked for), and writes whatever frames come back.
 
-use crate::clients::{ClientRecord, ClientStore, Upserted};
-use crate::jobs::{Event, JobManager, Notify, Submission, SubmitError, UploadError, UploadHandle};
-use crate::pairing_window::{PairingWindow, unix_now};
-use krsp::control::{BurnOptions, Content, Control, ErrorCode, telemetry_frame};
+use crate::clients::{ClientRecord, ClientStore, UpsertOutcome};
+use crate::jobs::{Event, JobManager, Submission, SubmitError, UploadError, UploadHandle, Waker};
+use crate::pairing_window::PairingWindow;
+use crate::time::unix_now;
+use krsp::control::{BurnOptions, Control, ErrorCode, UploadContent};
 use krsp::frame::{Frame, FrameKind};
-use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
+use krsp::hkdf::ct_eq;
+use krsp::identity::{CLIENT_ROLE, SERVER_ROLE, session_proof_message};
 use krsp::manifest::{ExtentBitmap, ManifestOffer, TransferManifest};
-use krsp::pairing::{PairingHello, commitment, ct_eq, derive, transcript_salt, transcript_signature_message};
+use krsp::pairing::{PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
 use krsp::pipeline::StagingReceiver;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
@@ -28,20 +28,22 @@ const PAIRING_TICK: Duration = Duration::from_millis(50);
 /// Upload progress goes to the app every 500 ms, but to `job.json` (two fsyncs and a rename) at
 /// most this often: the file holds no progress, only the `updated` time `prune` reads.
 const PROGRESS_PERSIST: Duration = Duration::from_secs(60);
+/// How often upload progress goes to the app.
+const PROGRESS_REPORT_INTERVAL: Duration = Duration::from_millis(500);
 /// Extents the client may have in flight (each up to ~5 MB).
 const UPLOAD_WINDOW: u32 = 4;
 
 /// Ed25519 and X25519, provided by the binary (ring). Kept behind a trait so `server-core` stays
 /// dependency-free and its tests can run with a stand-in.
 pub trait NodeCrypto: Send + Sync + std::fmt::Debug {
-    fn identity_public(&self) -> [u8; 32];
+    fn identity_public_key(&self) -> [u8; 32];
     fn sign(&self, message: &[u8]) -> [u8; 64];
     fn verify(&self, public: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> bool;
     /// A fresh X25519 key pair for one pairing attempt.
-    fn ephemeral(&self) -> Box<dyn Ephemeral>;
+    fn new_ephemeral(&self) -> Box<dyn Ephemeral>;
     /// 16 bytes from the OS CSPRNG (pairing nonces), or `None` if the OS could not supply them:
     /// the caller must then fail, never carry on with a predictable value.
-    fn random16(&self) -> Option<[u8; 16]>;
+    fn random_nonce(&self) -> Option<[u8; 16]>;
 }
 
 pub trait Ephemeral: Send + std::fmt::Debug {
@@ -74,7 +76,7 @@ pub struct Peer {
 #[derive(Debug)]
 enum Phase {
     /// Pinned client: waiting for its Auth proof.
-    AwaitAuth(ClientRecord),
+    AwaitingAuth(ClientRecord),
     /// Authenticated; Hello may arrive at any time, then normal traffic.
     Ready(ClientRecord),
     /// Unknown client during an open pairing window.
@@ -103,7 +105,7 @@ enum PairingStep {
 #[derive(Debug)]
 struct Upload {
     job: String,
-    staged: UploadHandle,
+    handle: UploadHandle,
     receiver: StagingReceiver,
     last_progress: Instant,
     last_persist: Instant,
@@ -114,7 +116,7 @@ struct PendingSubmit {
     job: String,
     drive: String,
     label: String,
-    content: Content,
+    content: UploadContent,
     options: BurnOptions,
 }
 
@@ -123,15 +125,15 @@ pub struct Session {
     ctx: Arc<ServerContext>,
     peer: Peer,
     phase: Phase,
-    pending: Option<PendingSubmit>,
+    submission_awaiting_manifest: Option<PendingSubmit>,
     upload: Option<Upload>,
     /// A submission whose image the server already holds in full (a retry of a failed job, or a
     /// resubmission after the last ack was lost): only the bitmap query is answered, all present,
     /// so the app's sender completes, and nothing is written or queued twice.
-    settled: Option<StagingReceiver>,
+    already_complete: Option<StagingReceiver>,
     events: Option<(u64, Receiver<Event>)>,
     /// Handed to the job manager when the session subscribes, to wake the connection's thread.
-    notify: Option<Notify>,
+    waker: Option<Waker>,
     holds_pairing_lock: bool,
 }
 
@@ -140,15 +142,17 @@ impl Session {
     pub fn start(ctx: Arc<ServerContext>, peer: Peer) -> (Self, Vec<Frame>) {
         let (phase, out) = match ctx.clients.by_pin(&peer.tls_pin) {
             Some(client) => {
-                let message = session_proof_message(&peer.exporter, ROLE_NODE);
-                let auth =
-                    Control::Auth { identity_key: ctx.crypto.identity_public(), signature: ctx.crypto.sign(&message) };
-                (Phase::AwaitAuth(client), vec![auth.to_frame()])
+                let message = session_proof_message(&peer.exporter, SERVER_ROLE);
+                let auth = Control::Auth {
+                    identity_key: ctx.crypto.identity_public_key(),
+                    signature: ctx.crypto.sign(&message),
+                };
+                (Phase::AwaitingAuth(client), vec![auth.to_frame()])
             }
             None if ctx.pairing.is_open() => (Phase::Pairing(PairingStep::Start), Vec::new()),
             None => (
                 Phase::Closed,
-                vec![error(
+                vec![error_frame(
                     ErrorCode::NotAuthenticated,
                     "This Mac is not paired with this server. Run `krouton-server pair` on the server, then add it again in Krouton.",
                     None,
@@ -159,7 +163,7 @@ impl Session {
             "{}: connected ({})",
             peer.address,
             match &phase {
-                Phase::AwaitAuth(c) => format!("paired: {}", c.name),
+                Phase::AwaitingAuth(c) => format!("paired: {}", c.name),
                 Phase::Pairing(_) => "pairing".into(),
                 _ => "not paired, refused".into(),
             }
@@ -168,11 +172,11 @@ impl Session {
             ctx,
             peer,
             phase,
-            pending: None,
+            submission_awaiting_manifest: None,
             upload: None,
-            settled: None,
+            already_complete: None,
             events: None,
-            notify: None,
+            waker: None,
             holds_pairing_lock: false,
         };
         (session, out)
@@ -188,14 +192,14 @@ impl Session {
         match &self.phase {
             Phase::Closed => Vec::new(),
             Phase::Pairing(_) => self.on_pairing_frame(frame),
-            Phase::AwaitAuth(_) => self.on_auth_frame(frame),
+            Phase::AwaitingAuth(_) => self.on_auth_frame(frame),
             Phase::Ready(_) => self.on_ready_frame(frame),
         }
     }
 
     /// How the session's job events wake the connection's thread. Call before the first frame.
-    pub fn set_notify(&mut self, notify: Notify) {
-        self.notify = Some(notify);
+    pub fn set_waker(&mut self, waker: Waker) {
+        self.waker = Some(waker);
     }
 
     /// How often [`Session::tick`] must run even when nothing arrives: only while a pairing waits
@@ -215,7 +219,7 @@ impl Session {
             for event in rx.try_iter() {
                 out.push(match event {
                     Event::Job(info) => Control::Job(info).to_frame(),
-                    Event::Telemetry { job, sample } => telemetry_frame(&job, &sample, None),
+                    Event::Telemetry { job, sample } => sample.to_frame(&job, None),
                 });
             }
         }
@@ -225,15 +229,15 @@ impl Session {
     // MARK: Authentication
 
     fn on_auth_frame(&mut self, frame: &Frame) -> Vec<Frame> {
-        let Phase::AwaitAuth(client) = &self.phase else { return Vec::new() };
+        let Phase::AwaitingAuth(client) = &self.phase else { return Vec::new() };
         let client = client.clone();
         match Control::from_frame(frame) {
             Ok(Control::Auth { identity_key, signature }) => {
-                let message = session_proof_message(&self.peer.exporter, ROLE_WORKSTATION);
+                let message = session_proof_message(&self.peer.exporter, CLIENT_ROLE);
                 if ct_eq(&identity_key, &client.identity) && self.ctx.crypto.verify(&identity_key, &message, &signature)
                 {
                     let owner = client.owner();
-                    self.events = Some(self.ctx.jobs.subscribe(&owner, self.notify.take()));
+                    self.events = Some(self.ctx.jobs.subscribe(&owner, self.waker.take()));
                     crate::log(&format!("{}: authenticated as {}", self.peer.address, client.name));
                     self.phase = Phase::Ready(client);
                     Vec::new()
@@ -258,11 +262,11 @@ impl Session {
         match frame.header.kind {
             FrameKind::Control => match Control::from_frame(frame) {
                 Ok(message) => self.on_control(message),
-                Err(e) => vec![error(ErrorCode::BadRequest, &e.to_string(), None)],
+                Err(e) => vec![error_frame(ErrorCode::BadRequest, &e.to_string(), None)],
             },
             FrameKind::ManifestOffer => self.on_manifest(frame),
             FrameKind::BitmapQuery | FrameKind::ExtentData => self.on_upload_frame(frame),
-            _ => vec![error(ErrorCode::BadRequest, "Unexpected frame kind", None)],
+            _ => vec![error_frame(ErrorCode::BadRequest, "Unexpected frame kind", None)],
         }
     }
 
@@ -272,15 +276,15 @@ impl Session {
         match message {
             Control::Hello { app, device_name } => {
                 crate::log(&format!("{}: hello from {device_name} ({app})", self.peer.address));
-                let free = crate::fsutil::free_bytes(&jobs.config.spool_dir).unwrap_or(0);
+                let free = crate::fsutil::available_bytes(&jobs.config.spool_dir).unwrap_or(0);
                 let mut out = vec![
                     Control::Welcome {
                         server_name: self.ctx.server_name.clone(),
                         node_id: self.ctx.node_id.clone(),
                         version: SERVER_VERSION.into(),
                         max_image_bytes: jobs.config.max_image_bytes,
-                        free_bytes: free.saturating_sub(jobs.config.min_free_bytes),
-                        file_systems: jobs.file_systems().to_vec(),
+                        spool_free_bytes: free.saturating_sub(jobs.config.min_free_bytes),
+                        file_systems: jobs.file_systems().iter().map(|f| f.wire_name().to_owned()).collect(),
                         drives: jobs.drive_infos(),
                     }
                     .to_frame(),
@@ -293,7 +297,7 @@ impl Session {
             Control::Ping { n } => vec![Control::Pong { n }.to_frame()],
             Control::Watch { job } => match jobs.job_info(&owner, &job) {
                 Some(info) => vec![Control::Job(info).to_frame()],
-                None => vec![error(ErrorCode::UnknownJob, "No such job", Some(job))],
+                None => vec![error_frame(ErrorCode::UnknownJob, "No such job", Some(job))],
             },
             Control::Cancel { job } => {
                 if jobs.cancel(&owner, &job) {
@@ -302,34 +306,43 @@ impl Session {
                     }
                     Vec::new()
                 } else {
-                    vec![error(ErrorCode::UnknownJob, "No such job", Some(job))]
+                    vec![error_frame(ErrorCode::UnknownJob, "No such job", Some(job))]
                 }
             }
             Control::Eject { drive } => match jobs.eject(&drive) {
                 Ok(()) => vec![Control::Drives { drives: jobs.drive_infos() }.to_frame()],
-                Err(e) => vec![error(ErrorCode::DriveBusy, &e, None)],
+                Err(e) => vec![error_frame(ErrorCode::DriveBusy, &e, None)],
             },
             Control::Submit { job, drive, label, content, options } => {
-                if self.upload.is_some() || self.settled.is_some() || self.pending.is_some() {
-                    return vec![error(ErrorCode::BadRequest, "Finish the current upload first", Some(job))];
+                if self.upload.is_some()
+                    || self.already_complete.is_some()
+                    || self.submission_awaiting_manifest.is_some()
+                {
+                    return vec![error_frame(ErrorCode::BadRequest, "Finish the current upload first", Some(job))];
                 }
-                self.pending = Some(PendingSubmit { job, drive, label, content, options });
+                self.submission_awaiting_manifest = Some(PendingSubmit { job, drive, label, content, options });
                 Vec::new()
             }
             Control::Auth { .. } => Vec::new(),
             other => {
-                vec![error(ErrorCode::BadRequest, &format!("{} is not a client message", other.type_name()), None)]
+                vec![error_frame(
+                    ErrorCode::BadRequest,
+                    &format!("{} is not a client message", other.wire_name()),
+                    None,
+                )]
             }
         }
     }
 
     fn on_manifest(&mut self, frame: &Frame) -> Vec<Frame> {
-        let Some(submit) = self.pending.take() else {
-            return vec![error(ErrorCode::BadRequest, "Send submit before the manifest", None)];
+        let Some(submit) = self.submission_awaiting_manifest.take() else {
+            return vec![error_frame(ErrorCode::BadRequest, "Send submit before the manifest", None)];
         };
         let manifest = match ManifestOffer::decode(frame) {
             Ok(m) => m,
-            Err(_) => return vec![error(ErrorCode::ManifestRejected, "The manifest is malformed", Some(submit.job))],
+            Err(_) => {
+                return vec![error_frame(ErrorCode::ManifestRejected, "The manifest is malformed", Some(submit.job))];
+            }
         };
         let owner = self.owner();
         let submission = Submission {
@@ -341,45 +354,45 @@ impl Session {
             options: &submit.options,
         };
         match self.ctx.jobs.begin_upload(&submission, &manifest) {
-            Ok(staged) => {
+            Ok(handle) => {
                 let mut out = vec![Control::Accepted { job: submit.job.clone() }.to_frame()];
-                if staged.is_complete() {
+                if handle.is_complete() {
                     // A retry of a failed job whose image is still staged: no upload needed, the
                     // burn is queued right away.
-                    match self.ctx.jobs.finish_upload(&staged) {
+                    match self.ctx.jobs.finish_upload(&handle) {
                         Ok(()) => {}
                         Err(UploadError::TakenOver) => {
-                            out.push(taken_over(&submit.job));
+                            out.push(taken_over_frame(&submit.job));
                             return out;
                         }
                         Err(e) => {
-                            out.push(error(ErrorCode::Internal, &e.to_string(), Some(submit.job)));
+                            out.push(error_frame(ErrorCode::Internal, &e.to_string(), Some(submit.job)));
                             return out;
                         }
                     }
                     crate::log(&format!("{}: upload {} already complete", self.peer.address, submit.job));
-                    self.settled = Some(settled_receiver(manifest));
+                    self.already_complete = Some(already_complete_receiver(manifest));
                     return out;
                 }
-                let Some(committed) = staged.committed() else {
+                let Some(committed) = handle.committed() else {
                     // Taken over by yet another connection before this one sent anything.
-                    out.push(taken_over(&submit.job));
+                    out.push(taken_over_frame(&submit.job));
                     return out;
                 };
                 let receiver = StagingReceiver::new(manifest, committed, UPLOAD_WINDOW);
                 crate::log(&format!("{}: upload {} started", self.peer.address, submit.job));
                 let now = Instant::now();
-                self.upload = Some(Upload { job: submit.job, staged, receiver, last_progress: now, last_persist: now });
+                self.upload = Some(Upload { job: submit.job, handle, receiver, last_progress: now, last_persist: now });
                 out
             }
-            Err(SubmitError::AlreadySubmitted) if self.ctx.jobs.holds_upload(&owner, &submit.job, &manifest) => {
+            Err(SubmitError::AlreadySubmitted) if self.ctx.jobs.has_complete_upload(&owner, &submit.job, &manifest) => {
                 // The upload finished but the app never saw the last ack (the connection dropped in
                 // between) and is resuming: the same image is already queued, burning or burned.
                 // Accept it again without touching the job, and say where it stands.
                 crate::log(&format!("{}: upload {} resumed after it had finished", self.peer.address, submit.job));
                 let mut out = vec![Control::Accepted { job: submit.job.clone() }.to_frame()];
                 out.extend(self.ctx.jobs.job_info(&owner, &submit.job).map(|info| Control::Job(info).to_frame()));
-                self.settled = Some(settled_receiver(manifest));
+                self.already_complete = Some(already_complete_receiver(manifest));
                 out
             }
             Err(e) => {
@@ -408,30 +421,30 @@ impl Session {
                     ),
                     SubmitError::Io(e) => (ErrorCode::Internal, e),
                 };
-                vec![error(code, &message, Some(submit.job))]
+                vec![error_frame(code, &message, Some(submit.job))]
             }
         }
     }
 
     fn on_upload_frame(&mut self, frame: &Frame) -> Vec<Frame> {
         let owner = self.owner();
-        if let Some(receiver) = self.settled.as_mut() {
+        if let Some(receiver) = self.already_complete.as_mut() {
             // Answer the bitmap query (all present); there is nothing to persist.
             let replies = receiver.handle_frame(frame, |_, _| false);
             if frame.header.kind == FrameKind::BitmapQuery {
-                self.settled = None;
+                self.already_complete = None;
             }
             return replies;
         }
         let Some(upload) = self.upload.as_mut() else {
-            return vec![error(ErrorCode::BadRequest, "No upload in progress", None)];
+            return vec![error_frame(ErrorCode::BadRequest, "No upload in progress", None)];
         };
-        if !upload.staged.is_held() {
+        if !upload.handle.is_held() {
             // A newer connection of this Mac resumed the job: this one stops here.
             let job = upload.job.clone();
             self.upload = None;
             crate::log(&format!("{}: upload {job} continued on a newer connection", self.peer.address));
-            return vec![taken_over(&job)];
+            return vec![taken_over_frame(&job)];
         }
         let still_wanted =
             self.ctx.jobs.job_info(&owner, &upload.job).is_some_and(|j| j.state == krsp::control::JobState::Receiving);
@@ -440,8 +453,8 @@ impl Session {
             return Vec::new();
         }
         let mut failure = None;
-        let staged = &upload.staged;
-        let replies = upload.receiver.handle_frame(frame, |index, bytes| match staged.commit(index, bytes) {
+        let handle = &upload.handle;
+        let replies = upload.receiver.handle_frame(frame, |index, bytes| match handle.commit(index, bytes) {
             Ok(()) => true,
             Err(e) => {
                 failure = Some(e);
@@ -453,29 +466,29 @@ impl Session {
             let job = upload.job.clone();
             self.upload = None;
             out.push(match e {
-                UploadError::TakenOver => taken_over(&job),
+                UploadError::TakenOver => taken_over_frame(&job),
                 UploadError::Io(e) => {
-                    error(ErrorCode::Internal, &format!("Could not write to the spool disk: {e}"), Some(job))
+                    error_frame(ErrorCode::Internal, &format!("Could not write to the spool disk: {e}"), Some(job))
                 }
             });
             return out;
         }
-        if upload.staged.is_complete() {
+        if upload.handle.is_complete() {
             let job = upload.job.clone();
-            let result = self.ctx.jobs.finish_upload(&upload.staged);
+            let result = self.ctx.jobs.finish_upload(&upload.handle);
             self.upload = None;
             match result {
                 Ok(()) => crate::log(&format!("{}: upload {job} complete", self.peer.address)),
-                Err(UploadError::TakenOver) => out.push(taken_over(&job)),
-                Err(e) => out.push(error(ErrorCode::Internal, &e.to_string(), Some(job))),
+                Err(UploadError::TakenOver) => out.push(taken_over_frame(&job)),
+                Err(e) => out.push(error_frame(ErrorCode::Internal, &e.to_string(), Some(job))),
             }
-        } else if upload.last_progress.elapsed() >= Duration::from_millis(500) {
+        } else if upload.last_progress.elapsed() >= PROGRESS_REPORT_INTERVAL {
             upload.last_progress = Instant::now();
             let persist = upload.last_persist.elapsed() >= PROGRESS_PERSIST;
             if persist {
                 upload.last_persist = upload.last_progress;
             }
-            if let Some(c) = upload.staged.committed() {
+            if let Some(c) = upload.handle.committed() {
                 self.ctx.jobs.upload_progress(&upload.job, c.committed_count(), c.count(), persist);
             }
         }
@@ -502,12 +515,12 @@ impl Session {
                 *busy = true;
                 drop(busy);
                 self.holds_pairing_lock = true;
-                let Some(nonce) = self.ctx.crypto.random16() else {
+                let Some(nonce) = self.ctx.crypto.random_nonce() else {
                     return self.close_with(ErrorCode::Internal, "The server could not generate a random number");
                 };
-                let ephemeral = self.ctx.crypto.ephemeral();
+                let ephemeral = self.ctx.crypto.new_ephemeral();
                 let own = PairingHello {
-                    identity_key: self.ctx.crypto.identity_public(),
+                    identity_key: self.ctx.crypto.identity_public_key(),
                     ephemeral_key: ephemeral.public(),
                     nonce,
                 };
@@ -524,7 +537,7 @@ impl Session {
                 // covers this TLS session's exporter.
                 let transcript = transcript_salt(&self.peer.exporter, &peer, &own);
                 let secrets = derive(&shared, &transcript);
-                let signature = self.ctx.crypto.sign(&transcript_signature_message(&transcript, ROLE_NODE));
+                let signature = self.ctx.crypto.sign(&transcript_signature_message(&transcript, SERVER_ROLE));
                 if self.ctx.pairing.post_request(&secrets.code, &device).is_err() {
                     return self.close_with(ErrorCode::Internal, "Could not reach the pairing prompt");
                 }
@@ -544,7 +557,7 @@ impl Session {
             ) => {
                 // The Mac proves it holds the identity key in its hello, over this transcript (and
                 // so over this TLS session). Without that it could claim another Mac's identity.
-                let message = transcript_signature_message(&transcript, ROLE_WORKSTATION);
+                let message = transcript_signature_message(&transcript, CLIENT_ROLE);
                 let proven = signature.is_some_and(|s| self.ctx.crypto.verify(&peer.identity_key, &message, &s));
                 if accepted && !proven {
                     self.ctx.pairing.post_result(&format!(
@@ -586,8 +599,10 @@ impl Session {
             match self.ctx.clients.upsert(record) {
                 Ok(upserted) => {
                     let note = match upserted {
-                        Upserted::Added => String::new(),
-                        Upserted::Replaced(old) => format!(" It replaces this Mac's earlier pairing ({}).", old.name),
+                        UpsertOutcome::Added => String::new(),
+                        UpsertOutcome::Replaced(old) => {
+                            format!(" It replaces this Mac's earlier pairing ({}).", old.name)
+                        }
                     };
                     self.ctx.pairing.post_result(&format!("Paired with {device}.{note}"));
                     crate::log(&format!("{}: paired {device}", self.peer.address));
@@ -602,7 +617,7 @@ impl Session {
                 }
                 Err(e) => {
                     self.ctx.pairing.post_result(&format!("Pairing failed: {e}"));
-                    vec![error(ErrorCode::Internal, &format!("Could not save the pairing: {e}"), None)]
+                    vec![error_frame(ErrorCode::Internal, &format!("Could not save the pairing: {e}"), None)]
                 }
             }
         } else {
@@ -635,7 +650,7 @@ impl Session {
         crate::log(&format!("{}: closing: {message}", self.peer.address));
         self.release_pairing_lock();
         self.phase = Phase::Closed;
-        vec![error(code, message, None)]
+        vec![error_frame(code, message, None)]
     }
 }
 
@@ -652,7 +667,7 @@ impl Drop for Session {
 }
 
 /// A receiver for an image the server already holds in full: every extent reads as committed.
-fn settled_receiver(manifest: TransferManifest) -> StagingReceiver {
+fn already_complete_receiver(manifest: TransferManifest) -> StagingReceiver {
     let mut all = ExtentBitmap::new(manifest.extent_count());
     for index in 0..manifest.extent_count() {
         all.insert(index);
@@ -661,10 +676,10 @@ fn settled_receiver(manifest: TransferManifest) -> StagingReceiver {
 }
 
 /// Sent to a connection whose upload a newer connection of the same Mac took over.
-fn taken_over(job: &str) -> Frame {
-    error(ErrorCode::BadRequest, "This upload continued on a newer connection", Some(job.to_owned()))
+fn taken_over_frame(job: &str) -> Frame {
+    error_frame(ErrorCode::BadRequest, "This upload continued on a newer connection", Some(job.to_owned()))
 }
 
-fn error(code: ErrorCode, message: &str, job: Option<String>) -> Frame {
+fn error_frame(code: ErrorCode, message: &str, job: Option<String>) -> Frame {
     Control::Error { code, message: message.to_owned(), job }.to_frame()
 }

@@ -26,8 +26,6 @@ struct RedBookAudioWorkspaceView: View {
     @State var draggedTrackID: UUID? = nil
     @State var isrcDrafts: [UUID: String] = [:]
     @State var invalidISRCTrackIDs: Set<UUID> = []
-    @State var showISRCBatchPopover: Bool = false
-    @State var batchISRCSeed: String = ""
     @State var isTidyingTitles: Bool = false
     @State var tidiedTitleCount: Int? = nil
     /// The track table's width, measured; it decides whether the artist and ISRC columns fit.
