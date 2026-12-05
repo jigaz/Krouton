@@ -34,7 +34,7 @@ final class VerifyProbeFineStore {
     }
 }
 
-// MARK: - VerifyHarness — Peer Agent Synthesis Suites (Q1–Q6)
+// MARK: - VerifyHarness — Burn Ledger, Stager and Crossfade Suites (23-26)
 
 extension VerifyHarness {
     static func observationNotifiesReader(_ read: () -> Void, after write: () -> Void) -> Bool {

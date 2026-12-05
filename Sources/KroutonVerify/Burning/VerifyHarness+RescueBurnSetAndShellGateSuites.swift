@@ -12,7 +12,7 @@ import Persistence
 import RescueKit
 import VideoKit
 
-// MARK: - VerifyHarness — HardwareAndBurnSuites
+// MARK: - VerifyHarness — RescueBurnSetAndShellGateSuites
 
 extension VerifyHarness {
     mutating func runVerifyHardwareAndBurnSuites() {
