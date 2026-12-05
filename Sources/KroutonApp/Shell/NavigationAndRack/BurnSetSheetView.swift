@@ -7,7 +7,7 @@ struct BurnSetSheetView: View {
     var store: StateStore
     var controller: BurnSetController = .shared
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("krouton.pref.burnSetMedium") private var mediumRaw: String = SpanningDiscMedium.dvd5Single.rawValue
+    @AppStorage(DefaultsKey.burnSetMedium.rawValue) private var mediumRaw: String = SpanningDiscMedium.dvd5Single.rawValue
     @State private var confirmAbort = false
 
     private var medium: SpanningDiscMedium {

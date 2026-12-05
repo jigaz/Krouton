@@ -194,12 +194,7 @@ struct FormatChooserColumnView: View {
         shortTitle: String? = nil, colloquial: String, badge: String = "", sfSymbol: String) -> some View {
         let isSelected = (store.selectedTaskID == id)
         return Button {
-            store.snapshotCurrentDestinationQueue()
-            store.selectedCategory = category
-            store.selectedTaskID = id
-            store.rejectedDropNotice = nil
-            store.purgeIncompatibleStagedFilesForCurrentTask()
-            store.syncDefaultDestinationForCategory(category, taskID: id, driveController: driveController)
+            select(taskID: id, in: category)
         } label: {
             HStack(spacing: 9) {
                 let rowColor = store.effectiveColorForTask(id: id, category: category)
@@ -248,10 +243,7 @@ struct FormatChooserColumnView: View {
         .accessibilityLabel("\(title), \(colloquial)")
         .contextMenu {
             Button(String(format: KroutonL10n.tr("Open %@ Workspace"), title)) {
-                store.snapshotCurrentDestinationQueue()
-                store.selectedCategory = category
-                store.selectedTaskID = id
-                store.syncDefaultDestinationForCategory(category, taskID: id, driveController: driveController)
+                select(taskID: id, in: category)
             }
             Button(KroutonL10n.tr("Add Destination Card")) {
                 store.appendContextAwareDestination(driveController: driveController)
@@ -266,5 +258,17 @@ struct FormatChooserColumnView: View {
                 }
             }
         }
+    }
+
+    /// Opens a task's workspace: what a row tap and its "Open … Workspace" menu item both do.
+    /// Keeps the old task's destinations, clears a stale drop notice and drops staged files the
+    /// new task can't use.
+    private func select(taskID id: String, in category: SidebarGroup) {
+        store.snapshotCurrentDestinationQueue()
+        store.selectedCategory = category
+        store.selectedTaskID = id
+        store.rejectedDropNotice = nil
+        store.purgeIncompatibleStagedFilesForCurrentTask()
+        store.syncDefaultDestinationForCategory(category, taskID: id, driveController: driveController)
     }
 }

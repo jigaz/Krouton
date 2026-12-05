@@ -107,8 +107,7 @@ struct DestinationCardView: View {
 
             // Bottom row: options on the left, this card's own action button on the right.
             HStack(spacing: 10) {
-                if item.kind == .physicalBurner || item.kind == .networkBurner {
-                } else if item.kind == .discImage {
+                if item.kind == .discImage {
                     Toggle(KroutonL10n.tr("Compress Image"), isOn: Binding(
                         get: { item.compressAfterCreation },
                         set: { val in store.updateQueueItem(cardID) { $0.compressAfterCreation = val } }
