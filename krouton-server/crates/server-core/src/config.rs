@@ -114,7 +114,7 @@ impl Config {
     pub fn defaults(state_dir: &Path) -> Self {
         Self {
             name: default_name(),
-            listen: vec![SocketAddr::from(([0, 0, 0, 0], krsp::identity::DEFAULT_PORT))],
+            listen: vec![SocketAddr::from(([0, 0, 0, 0], krsp::discovery::DEFAULT_PORT))],
             state_dir: state_dir.to_owned(),
             spool_dir: state_dir.join("spool"),
             backend: BackendKind::Auto,
@@ -233,7 +233,7 @@ impl Config {
              # Connections served at once (1 to 256):\n\
              # max_connections = 16\n",
             default_name(),
-            krsp::identity::DEFAULT_PORT,
+            krsp::discovery::DEFAULT_PORT,
             backend.name()
         )
     }

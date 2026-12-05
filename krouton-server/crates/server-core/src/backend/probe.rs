@@ -2,13 +2,13 @@
 //! server sends it with each drive (`DriveInfo`) and checks it before a burn, so an image that
 //! cannot go on a drive is refused before the laser starts instead of failing in the tool.
 
+use krsp::capabilities;
 use krsp::control::MediaState;
-use krsp::identity::caps;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DriveProbe {
     pub media: MediaState,
-    /// `caps::WRITES_*` bits; `None` when the tools do not say.
+    /// `capabilities::WRITES_*` bits; `None` when the tools do not say.
     pub writes: Option<u32>,
     /// The disc in the tray, such as `DVD+R`.
     pub disc: Option<String>,
@@ -26,16 +26,16 @@ impl DriveProbe {
     /// known stands in the way. Unknown facts never refuse a burn.
     #[must_use]
     pub fn refusal(&self, image_bytes: u64) -> Option<String> {
-        let holding = caps::families_holding(image_bytes);
+        let holding = capabilities::families_holding(image_bytes);
         if let Some(writes) = self.writes
             && writes != 0
             && writes & holding == 0
         {
             return Some(format!(
                 "This drive writes {}, and a {} image needs {}. Nothing was written.",
-                caps::describe(writes),
+                capabilities::describe(writes),
                 human_bytes(image_bytes),
-                caps::describe(holding & caps::WRITES_ANY).replace(" and ", " or "),
+                capabilities::describe(holding & capabilities::WRITES_ANY).replace(" and ", " or "),
             ));
         }
         if matches!(self.media, MediaState::Blank | MediaState::Appendable)
@@ -62,9 +62,9 @@ pub fn writes_from_profiles(profiles: &[u16]) -> u32 {
     profiles.iter().fold(0, |writes, profile| {
         writes
             | match profile {
-                0x09 | 0x0A => caps::WRITES_CD,
-                0x11..=0x16 | 0x1A | 0x1B | 0x2A | 0x2B => caps::WRITES_DVD,
-                0x41..=0x43 => caps::WRITES_BD,
+                0x09 | 0x0A => capabilities::WRITES_CD,
+                0x11..=0x16 | 0x1A | 0x1B | 0x2A | 0x2B => capabilities::WRITES_DVD,
+                0x41..=0x43 => capabilities::WRITES_BD,
                 _ => 0,
             }
     })
@@ -105,15 +105,16 @@ mod tests {
 
     #[test]
     fn profiles_become_families() {
-        assert_eq!(writes_from_profiles(&[0x08, 0x09, 0x0A]), caps::WRITES_CD);
-        assert_eq!(writes_from_profiles(&[0x09, 0x1B, 0x2B, 0x10]), caps::WRITES_CD | caps::WRITES_DVD);
-        assert_eq!(writes_from_profiles(&[0x40, 0x41, 0x43]), caps::WRITES_BD);
+        assert_eq!(writes_from_profiles(&[0x08, 0x09, 0x0A]), capabilities::WRITES_CD);
+        assert_eq!(writes_from_profiles(&[0x09, 0x1B, 0x2B, 0x10]), capabilities::WRITES_CD | capabilities::WRITES_DVD);
+        assert_eq!(writes_from_profiles(&[0x40, 0x41, 0x43]), capabilities::WRITES_BD);
         assert_eq!(writes_from_profiles(&[0x08, 0x10, 0x40]), 0);
     }
 
     #[test]
     fn a_bluray_image_is_refused_on_a_dvd_burner() {
-        let dvd = DriveProbe { writes: Some(caps::WRITES_CD | caps::WRITES_DVD), ..DriveProbe::default() };
+        let dvd =
+            DriveProbe { writes: Some(capabilities::WRITES_CD | capabilities::WRITES_DVD), ..DriveProbe::default() };
         let reason = dvd.refusal(25_000_000_000);
         assert!(reason.as_deref().is_some_and(|r| r.contains("writes CD and DVD") && r.contains("Blu-ray")));
         assert_eq!(dvd.refusal(4_000_000_000), None);
@@ -121,7 +122,7 @@ mod tests {
 
     #[test]
     fn a_dvd_image_is_refused_on_a_cd_burner() {
-        let cd = DriveProbe { writes: Some(caps::WRITES_CD), ..DriveProbe::default() };
+        let cd = DriveProbe { writes: Some(capabilities::WRITES_CD), ..DriveProbe::default() };
         assert!(cd.refusal(4_000_000_000).is_some());
         assert_eq!(cd.refusal(650_000_000), None);
     }
@@ -130,7 +131,7 @@ mod tests {
     fn a_disc_that_is_too_small_is_refused() {
         let probe = DriveProbe {
             media: MediaState::Blank,
-            writes: Some(caps::WRITES_ANY),
+            writes: Some(capabilities::WRITES_ANY),
             disc: Some("CD-R".into()),
             disc_free_bytes: Some(737_280_000),
         };

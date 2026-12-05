@@ -320,7 +320,7 @@ mod tests {
                     Profile      : 0x002B (DVD+R/DL)\n";
         let p = parse_xorriso_probe(text);
         assert_eq!(p.media, MediaState::Blank);
-        assert_eq!(p.writes, Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_DVD));
+        assert_eq!(p.writes, Some(krsp::capabilities::WRITES_CD | krsp::capabilities::WRITES_DVD));
         assert_eq!(p.disc.as_deref(), Some("DVD+R"));
         assert_eq!(p.disc_free_bytes, Some(4489 << 20));
     }
@@ -333,7 +333,7 @@ mod tests {
                     Profile      : 0x0041 (BD-R sequential recording)\n";
         let p = parse_xorriso_probe(text);
         assert_eq!(p.media, MediaState::NoDisc);
-        assert_eq!(p.writes, Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_BD));
+        assert_eq!(p.writes, Some(krsp::capabilities::WRITES_CD | krsp::capabilities::WRITES_BD));
         assert_eq!(p.disc, None);
         assert_eq!(p.disc_free_bytes, None);
     }
