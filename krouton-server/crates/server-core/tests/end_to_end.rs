@@ -13,9 +13,9 @@
 )]
 
 use krsp::bundle::BundleWriter;
-use krsp::control::{BurnOptions, Content, Control, ErrorCode, JobState};
+use krsp::control::{BurnOptions, Control, ErrorCode, JobState, UploadContent};
 use krsp::frame::{Frame, FrameDecoder, FrameKind};
-use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
+use krsp::identity::{CLIENT_ROLE, SERVER_ROLE, session_proof_message};
 use krsp::manifest::{ManifestOffer, TransferManifest};
 use krsp::pairing::{PairingHello, commitment, derive, transcript_salt, transcript_signature_message};
 use krsp::pipeline::{SenderPhase, UploadSender};
@@ -26,7 +26,7 @@ use server_core::jobs::JobManager;
 use server_core::pairing_window::PairingWindow;
 use server_core::testutil::TempDir;
 use server_core::{
-    Ephemeral, NodeCrypto, Peer, PlainTransport, ServerContext, Session, drive_connection, spawn_reader,
+    Ephemeral, NodeCrypto, Peer, PlainTransport, ServerContext, Session, serve_connection, spawn_reader,
 };
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -68,7 +68,7 @@ fn fake_shared(a: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
 }
 
 impl NodeCrypto for FakeCrypto {
-    fn identity_public(&self) -> [u8; 32] {
+    fn identity_public_key(&self) -> [u8; 32] {
         self.public
     }
     fn sign(&self, message: &[u8]) -> [u8; 64] {
@@ -77,10 +77,10 @@ impl NodeCrypto for FakeCrypto {
     fn verify(&self, public: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> bool {
         fake_sign(public, message) == *signature
     }
-    fn ephemeral(&self) -> Box<dyn Ephemeral> {
+    fn new_ephemeral(&self) -> Box<dyn Ephemeral> {
         Box::new(FakeEphemeral([0xE5; 32]))
     }
-    fn random16(&self) -> Option<[u8; 16]> {
+    fn random_nonce(&self) -> Option<[u8; 16]> {
         Some([0x16; 16])
     }
 }
@@ -131,7 +131,7 @@ fn start_server() -> Harness {
                 let peer = Peer { tls_pin, exporter, address: "test".into() };
                 let (session, first) = Session::start(ctx, peer);
                 let mut transport = PlainTransport(stream.try_clone().unwrap());
-                let _ = drive_connection(&mut transport, &incoming, session, &first, Duration::from_secs(30));
+                let _ = serve_connection(&mut transport, &incoming, session, &first, Duration::from_secs(30));
                 let _ = stream.shutdown(std::net::Shutdown::Both);
             });
         }
@@ -190,7 +190,7 @@ impl Client {
                 self.inbox
                     .iter()
                     .map(|f| Control::from_frame(f)
-                        .map(|c| c.type_name().to_owned())
+                        .map(|c| c.wire_name().to_owned())
                         .unwrap_or_else(|_| format!("{:?}", f.header.kind)))
                     .collect::<Vec<_>>()
             );
@@ -255,13 +255,13 @@ fn pair_signed_by(h: &Harness, identity: [u8; 32], signer: [u8; 32], pin: [u8; 3
     let transcript = transcript_salt(&exporter, &mine, &theirs);
     assert_eq!(
         server_signature,
-        fake_sign(&NODE_KEY, &transcript_signature_message(&transcript, ROLE_NODE)),
+        fake_sign(&NODE_KEY, &transcript_signature_message(&transcript, SERVER_ROLE)),
         "the server signs this session's transcript with its identity"
     );
     let my_code = derive(&fake_shared(&my_ephemeral, &theirs.ephemeral_key), &transcript).code;
     // The operator has the code on screen before this Mac answers.
     seen_rx.recv_timeout(Duration::from_secs(10)).expect("the operator never saw the code");
-    let proof = fake_sign(&signer, &transcript_signature_message(&transcript, ROLE_WORKSTATION));
+    let proof = fake_sign(&signer, &transcript_signature_message(&transcript, CLIENT_ROLE));
     c.send_control(Control::PairConfirm { accepted: true, signature: Some(proof) });
     let result =
         c.expect_control("pairResult or refusal", |m| matches!(m, Control::PairResult { .. } | Control::Error { .. }));
@@ -283,10 +283,10 @@ fn authenticate(h: &Harness, identity: [u8; 32], pin: [u8; 32], exporter: [u8; 3
     let server_auth = c.expect_control("server auth", |m| matches!(m, Control::Auth { .. }));
     let Control::Auth { identity_key, signature } = server_auth else { unreachable!() };
     assert_eq!(identity_key, NODE_KEY);
-    assert_eq!(signature, fake_sign(&NODE_KEY, &session_proof_message(&exporter, ROLE_NODE)));
+    assert_eq!(signature, fake_sign(&NODE_KEY, &session_proof_message(&exporter, SERVER_ROLE)));
     c.send_control(Control::Auth {
         identity_key: identity,
-        signature: fake_sign(&identity, &session_proof_message(&exporter, ROLE_WORKSTATION)),
+        signature: fake_sign(&identity, &session_proof_message(&exporter, CLIENT_ROLE)),
     });
     c.send_control(Control::Hello { app: "Krouton test".into(), device_name: "Studio Mac".into() });
     c
@@ -369,7 +369,7 @@ fn pair_upload_resume_burn_and_isolation() {
         job: job.clone(),
         drive: "sim-1".into(),
         label: "Holiday".into(),
-        content: Content::Image,
+        content: UploadContent::Image,
         options: BurnOptions::default(),
     };
     c.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
@@ -388,7 +388,7 @@ fn pair_upload_resume_burn_and_isolation() {
         job: job.clone(),
         drive: "sim-1".into(),
         label: "Holiday".into(),
-        content: Content::Image,
+        content: UploadContent::Image,
         options: BurnOptions::default(),
     };
     c.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
@@ -446,7 +446,7 @@ fn bad_session_proof_and_operator_rejection_are_refused() {
     c.expect_control("server auth", |m| matches!(m, Control::Auth { .. }));
     c.send_control(Control::Auth {
         identity_key: mac,
-        signature: fake_sign(&mac, &session_proof_message(&[6; 32], ROLE_WORKSTATION)),
+        signature: fake_sign(&mac, &session_proof_message(&[6; 32], CLIENT_ROLE)),
     });
     assert!(matches!(
         c.expect_control("refusal", |m| matches!(m, Control::Error { .. })),
@@ -469,7 +469,7 @@ fn borrowed_identities_are_refused() {
     assert!(matches!(refused, Control::Error { code: ErrorCode::PairingRejected, .. }), "got {refused:?}");
     assert!(h.ctx.clients.by_pin(&intruder_pin).is_none());
     assert_eq!(h.ctx.clients.by_pin(&pin).unwrap().identity, mac);
-    assert_eq!(h.ctx.clients.all().len(), 1);
+    assert_eq!(h.ctx.clients.records().len(), 1);
 }
 
 #[test]
@@ -487,7 +487,7 @@ fn rejects_unsupported_images_and_unknown_drives() {
             job: "a1".into(),
             drive: "sim-1".into(),
             label: "CD".into(),
-            content: Content::Image,
+            content: UploadContent::Image,
             options: BurnOptions::default(),
         }
         .to_frame(),
@@ -505,7 +505,7 @@ fn rejects_unsupported_images_and_unknown_drives() {
             job: "a2".into(),
             drive: "nope".into(),
             label: "X".into(),
-            content: Content::Image,
+            content: UploadContent::Image,
             options: BurnOptions::default(),
         }
         .to_frame(),
@@ -536,7 +536,7 @@ fn resubmitting_a_failed_job_reuses_the_staged_image() {
         job: "retry-1".into(),
         drive: "sim-2".into(),
         label: "Retry".into(),
-        content: Content::Image,
+        content: UploadContent::Image,
         options: options.clone(),
     };
     c.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
@@ -550,7 +550,7 @@ fn resubmitting_a_failed_job_reuses_the_staged_image() {
         job: "retry-1".into(),
         drive: "sim-2".into(),
         label: "Retry".into(),
-        content: Content::Image,
+        content: UploadContent::Image,
         options,
     };
     c.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
@@ -576,7 +576,7 @@ fn resubmitting_after_the_last_ack_was_lost_follows_the_same_job() {
         job: "lost-ack".into(),
         drive: "sim-1".into(),
         label: "Lost ack".into(),
-        content: Content::Image,
+        content: UploadContent::Image,
         options: BurnOptions { speed: 0, verify: false, simulate: false, eject: false },
     };
     let mut first = authenticate(&h, mac, pin, [5; 32]);
@@ -622,7 +622,7 @@ fn a_newer_connection_takes_over_a_half_finished_upload() {
         job: "takeover".into(),
         drive: "sim-1".into(),
         label: "Takeover".into(),
-        content: Content::Image,
+        content: UploadContent::Image,
         options: BurnOptions { speed: 0, verify: false, simulate: false, eject: false },
     };
     let mut old = authenticate(&h, mac, pin, [7; 32]);
@@ -684,7 +684,7 @@ fn folder_jobs_are_mastered_then_burned() {
         job: "folder-1".into(),
         drive: "sim-1".into(),
         label: "Photos 2026".into(),
-        content: Content::Files,
+        content: UploadContent::Files,
         options: options.clone(),
     };
     c.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
@@ -708,7 +708,7 @@ fn folder_jobs_are_mastered_then_burned() {
         job: "folder-2".into(),
         drive: "sim-1".into(),
         label: "Clash".into(),
-        content: Content::Files,
+        content: UploadContent::Files,
         options,
     };
     c.send(&[submit.to_frame(), ManifestOffer::encode(&manifest).unwrap()]);
@@ -755,7 +755,7 @@ fn an_idle_connection_sleeps_until_it_times_out() {
         let mut transport = PlainTransport(server.try_clone().unwrap());
         let before = voluntary_switches();
         let started = Instant::now();
-        drive_connection(&mut transport, &incoming, session, &first, Duration::from_secs(1)).unwrap();
+        serve_connection(&mut transport, &incoming, session, &first, Duration::from_secs(1)).unwrap();
         (voluntary_switches() - before, started.elapsed())
     })
     .join()

@@ -29,7 +29,7 @@ mod model;
 mod submission;
 mod uploads;
 
-pub use events::{Event, Notify};
+pub use events::{Event, Waker};
 pub use model::Job;
 use model::{DirReservation, State, dir_key};
 pub use submission::{Submission, SubmitError};
@@ -57,7 +57,7 @@ pub struct JobManager {
     file_systems: Vec<String>,
     state: Mutex<State>,
     wake: Condvar,
-    seq: AtomicU64,
+    next_queue_order: AtomicU64,
     next_subscriber: AtomicU64,
 }
 
@@ -75,10 +75,10 @@ impl JobManager {
             file_systems,
             state: Mutex::new(State::default()),
             wake: Condvar::new(),
-            seq: AtomicU64::new(1),
+            next_queue_order: AtomicU64::new(1),
             next_subscriber: AtomicU64::new(1),
         });
-        manager.reload();
+        manager.load_jobs();
         Ok(manager)
     }
 
@@ -153,9 +153,9 @@ impl JobManager {
                 .jobs
                 .values()
                 .filter(|j| match j.state {
-                    JobState::Done => now.saturating_sub(j.updated) > 24 * 3600,
+                    JobState::Done => now.saturating_sub(j.updated_at) > 24 * 3600,
                     JobState::Failed | JobState::Cancelled | JobState::Receiving => {
-                        now.saturating_sub(j.updated) > keep
+                        now.saturating_sub(j.updated_at) > keep
                     }
                     _ => false,
                 })

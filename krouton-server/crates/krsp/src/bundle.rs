@@ -416,8 +416,10 @@ impl<R: Read> BundleReader<R> {
         }
     }
 
-    /// Copies the current file's data to `out` in chunks, calling `keep_going` between chunks;
-    /// returns `Ok(false)` if `keep_going` said stop.
+    /// Copies the current file's data to `out` in chunks, calling `keep_going` between chunks.
+    /// Note the polarity: `keep_going` returns `true` to go on (the Swift writer asks the
+    /// opposite question, `isCancelled`), and `Ok(false)` means "stopped because `keep_going`
+    /// said so", not a failure; `Ok(true)` means the whole file was copied.
     ///
     /// # Errors
     /// I/O errors, or the archive ending early.

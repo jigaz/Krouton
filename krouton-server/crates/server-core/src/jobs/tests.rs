@@ -3,7 +3,7 @@
 use super::*;
 use crate::config::BackendKind;
 use crate::testutil::TempDir;
-use krsp::control::{BurnOptions, Content};
+use krsp::control::{BurnOptions, UploadContent};
 use krsp::manifest::TransferManifest;
 
 fn manager(tmp: &TempDir) -> Arc<JobManager> {
@@ -29,7 +29,7 @@ fn a_job_directory_being_opened_cannot_be_opened_again() {
     let other_manifest = TransferManifest::from_image(&other, 2048, 4).unwrap();
     let options = BurnOptions { speed: 0, verify: false, simulate: false, eject: false };
     let submit = |owner, job, m| {
-        let s = Submission { owner, job, drive: "sim-1", label: "L", content: Content::Image, options: &options };
+        let s = Submission { owner, job, drive: "sim-1", label: "L", content: UploadContent::Image, options: &options };
         jobs.begin_upload(&s, m).map(|_| ())
     };
 

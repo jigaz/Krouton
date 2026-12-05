@@ -3,7 +3,7 @@
 use krsp::endpoint::AddressVerdict;
 use rustls::ServerConnection;
 use server_core::session::ServerContext;
-use server_core::{Peer, Session, Transport, drive_connection, log, spawn_reader};
+use server_core::{Peer, Session, Transport, log, serve_connection, spawn_reader};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::Arc;
@@ -18,7 +18,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(70);
 pub struct Listener {
     pub ctx: Arc<ServerContext>,
     pub tls: Arc<rustls::ServerConfig>,
-    pub active: Arc<AtomicUsize>,
+    pub active_connections: Arc<AtomicUsize>,
 }
 
 impl Listener {
@@ -33,26 +33,27 @@ impl Listener {
                 log(&format!("{addr}: refused ({reason:?}); add allow_range / allow_cgnat to accept it"));
                 continue;
             }
-            if self.active.fetch_add(1, Ordering::SeqCst) >= max {
-                self.active.fetch_sub(1, Ordering::SeqCst);
+            if self.active_connections.fetch_add(1, Ordering::SeqCst) >= max {
+                self.active_connections.fetch_sub(1, Ordering::SeqCst);
                 log(&format!("{addr}: refused (max_connections = {max} reached)"));
                 continue;
             }
-            let (ctx, tls, active) = (Arc::clone(&self.ctx), Arc::clone(&self.tls), Arc::clone(&self.active));
+            let (ctx, tls, active_connections) =
+                (Arc::clone(&self.ctx), Arc::clone(&self.tls), Arc::clone(&self.active_connections));
             let spawned = std::thread::Builder::new().name(format!("conn-{addr}")).spawn(move || {
-                if let Err(e) = handle(stream, &ctx, tls, addr.to_string()) {
+                if let Err(e) = serve_tls_connection(stream, &ctx, tls, addr.to_string()) {
                     log(&format!("{addr}: {e}"));
                 }
-                active.fetch_sub(1, Ordering::SeqCst);
+                active_connections.fetch_sub(1, Ordering::SeqCst);
             });
             if spawned.is_err() {
-                self.active.fetch_sub(1, Ordering::SeqCst);
+                self.active_connections.fetch_sub(1, Ordering::SeqCst);
             }
         }
     }
 }
 
-fn handle(
+fn serve_tls_connection(
     mut stream: TcpStream,
     ctx: &Arc<ServerContext>,
     tls: Arc<rustls::ServerConfig>,
@@ -78,7 +79,7 @@ fn handle(
     let incoming = spawn_reader(stream.try_clone().map_err(|e| e.to_string())?);
     let mut transport = TlsTransport { conn, sock: stream };
     let (session, first) = Session::start(Arc::clone(ctx), Peer { tls_pin, exporter, address });
-    let result = drive_connection(&mut transport, &incoming, session, &first, IDLE_TIMEOUT);
+    let result = serve_connection(&mut transport, &incoming, session, &first, IDLE_TIMEOUT);
     transport.close();
     result.map_err(|e| e.to_string())
 }
@@ -139,11 +140,11 @@ impl Transport for TlsTransport {
 /// without typing an address. Uses `dns-sd` (macOS) or `avahi-publish` (Linux, from avahi-utils);
 /// on Windows, or if neither tool exists, the app connects by host name or address instead.
 /// The TXT record carries only unauthenticated hints; the TLS pin proves who the server is.
-/// `writes` is what the drives write together (`JobManager::advertised_writes`).
+/// `writes` is what the drives write together (`JobManager::writable_families`).
 pub fn advertise(name: &str, port: u16, node_id: &str, writes: u32) -> Option<std::process::Child> {
     let txt = [
         "txtvers=1".to_string(),
-        format!("pv={}", krsp::frame::VERSION),
+        format!("pv={}", krsp::frame::PROTOCOL_VERSION),
         format!("id={node_id}"),
         format!("caps={writes:x}"),
     ];

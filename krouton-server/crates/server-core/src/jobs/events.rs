@@ -6,10 +6,10 @@ use krsp::telemetry::TelemetrySample;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 
-/// Wakes a connection's thread when an event is queued for it (see `Inbox::notifier`).
-pub struct Notify(Box<dyn Fn() + Send + Sync>);
+/// Wakes a connection's thread when an event is queued for it (see `Inbox::waker`).
+pub struct Waker(Box<dyn Fn() + Send + Sync>);
 
-impl Notify {
+impl Waker {
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self(Box::new(wake))
     }
@@ -19,9 +19,9 @@ impl Notify {
     }
 }
 
-impl std::fmt::Debug for Notify {
+impl std::fmt::Debug for Waker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Notify")
+        f.write_str("Waker")
     }
 }
 
@@ -30,7 +30,7 @@ pub(super) struct Subscriber {
     id: u64,
     owner: String,
     tx: SyncSender<Event>,
-    notify: Option<Notify>,
+    waker: Option<Waker>,
 }
 
 /// What a connection receives about its owner's jobs.
@@ -41,12 +41,12 @@ pub enum Event {
 }
 
 impl JobManager {
-    /// Registers a connection for `owner`'s events; `notify` is called after each one is queued.
+    /// Registers a connection for `owner`'s events; `waker` is called after each one is queued.
     /// Drop the receiver (or call [`JobManager::unsubscribe`]) to unsubscribe.
-    pub fn subscribe(&self, owner: &str, notify: Option<Notify>) -> (u64, Receiver<Event>) {
+    pub fn subscribe(&self, owner: &str, waker: Option<Waker>) -> (u64, Receiver<Event>) {
         let (tx, rx) = sync_channel(EVENT_BACKLOG);
         let id = self.next_subscriber.fetch_add(1, Ordering::SeqCst);
-        self.lock().subscribers.push(Subscriber { id, owner: owner.to_owned(), tx, notify });
+        self.lock().subscribers.push(Subscriber { id, owner: owner.to_owned(), tx, waker });
         (id, rx)
     }
 
@@ -54,15 +54,15 @@ impl JobManager {
         self.lock().subscribers.retain(|s| s.id != id);
     }
 
-    pub(super) fn emit(&self, owner: &str, event: &Event) {
+    pub(super) fn send_to_owner(&self, owner: &str, event: &Event) {
         self.lock().subscribers.retain(|s| {
             if s.owner != owner {
                 return true;
             }
             match s.tx.try_send(event.clone()) {
                 Ok(()) => {
-                    if let Some(notify) = &s.notify {
-                        notify.wake();
+                    if let Some(waker) = &s.waker {
+                        waker.wake();
                     }
                     true
                 }
@@ -72,7 +72,7 @@ impl JobManager {
         });
     }
 
-    pub(super) fn info(state: &State, job: &Job) -> JobInfo {
+    pub(super) fn job_info_in(state: &State, job: &Job) -> JobInfo {
         let ahead = state
             .jobs
             .values()
@@ -83,7 +83,7 @@ impl JobManager {
                 }
                 JobState::Queued => {
                     matches!(job.state, JobState::Receiving | JobState::Mastering)
-                        || (job.state == JobState::Queued && o.seq < job.seq)
+                        || (job.state == JobState::Queued && o.queue_order < job.queue_order)
                 }
                 _ => false,
             })
@@ -104,19 +104,19 @@ impl JobManager {
             let mut state = self.lock();
             let Some(job) = state.jobs.get_mut(job_id) else { return };
             change(job);
-            job.updated = unix_now();
+            job.updated_at = unix_now();
             let snapshot = job.clone();
-            let info = Self::info(&state, &snapshot);
+            let info = Self::job_info_in(&state, &snapshot);
             (snapshot, info)
         };
         if persist {
-            self.persist(&snapshot);
+            self.save_job(&snapshot);
         }
-        self.emit(&snapshot.owner, &Event::Job(info));
+        self.send_to_owner(&snapshot.owner, &Event::Job(info));
     }
 
     /// Re-sends job info to every owner with a job on `drive`, since their queue positions moved.
-    pub(super) fn publish_queue(&self, drive: &str) {
+    pub(super) fn resend_queue_positions(&self, drive: &str) {
         let infos: Vec<(String, JobInfo)> = {
             let state = self.lock();
             state
@@ -125,11 +125,11 @@ impl JobManager {
                 .filter(|j| {
                     j.drive == drive && matches!(j.state, JobState::Receiving | JobState::Mastering | JobState::Queued)
                 })
-                .map(|j| (j.owner.clone(), Self::info(&state, j)))
+                .map(|j| (j.owner.clone(), Self::job_info_in(&state, j)))
                 .collect()
         };
         for (owner, info) in infos {
-            self.emit(&owner, &Event::Job(info));
+            self.send_to_owner(&owner, &Event::Job(info));
         }
     }
 }

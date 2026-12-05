@@ -4,7 +4,7 @@
 
 use super::probe::{self, DriveProbe};
 use super::tool::first_percent;
-use super::{Backend, BurnRequest, Drive, Progress, Stage, run_capture, run_tool, verify_readback};
+use super::{Backend, BurnRequest, Drive, Progress, Stage, run_captured, run_streaming, verify_readback};
 use crate::config::BackendKind;
 use krsp::control::MediaState;
 use std::path::{Path, PathBuf};
@@ -68,14 +68,14 @@ impl Backend for LinuxBackend {
     fn media(&self, drive: &Drive) -> MediaState {
         let mut cmd = Command::new(&self.xorriso);
         cmd.args(["-outdev", &drive.device]);
-        run_capture(cmd).map_or(MediaState::Unknown, |(_, text)| parse_media_status(&text))
+        run_captured(cmd).map_or(MediaState::Unknown, |(_, text)| parse_media_status(&text))
     }
 
     /// One xorriso call: the media status and summary, then the drive's MMC profiles.
     fn probe(&self, drive: &Drive) -> DriveProbe {
         let mut cmd = Command::new(&self.xorriso);
         cmd.args(["-outdev", &drive.device, "-list_profiles", "out"]);
-        run_capture(cmd).map_or_else(|_| DriveProbe::default(), |(_, text)| parse_xorriso_probe(&text))
+        run_captured(cmd).map_or_else(|_| DriveProbe::default(), |(_, text)| parse_xorriso_probe(&text))
     }
 
     fn burn(&self, request: &BurnRequest<'_>, progress: &mut dyn FnMut(Progress)) -> Result<(), String> {
@@ -92,7 +92,7 @@ impl Backend for LinuxBackend {
         let write_share = if o.verify && !o.simulate { 0.85 } else { 1.0 };
         progress(Progress::new(Stage::Preparing, Some(0.0), "Starting xorriso"));
         let mut tail: Vec<String> = Vec::new();
-        let code = run_tool(cmd, request.cancel, &mut |line| {
+        let code = run_streaming(cmd, request.cancel, &mut |line| {
             if let Some(mut p) = parse_progress_line(line) {
                 p.fraction = p.fraction.map(|f| f * write_share);
                 progress(p);
@@ -132,7 +132,7 @@ impl Backend for LinuxBackend {
     fn eject(&self, drive: &Drive) -> Result<(), String> {
         let mut cmd = Command::new(&self.xorriso);
         cmd.args(["-outdev", &drive.device, "-eject", "all"]);
-        match run_capture(cmd) {
+        match run_captured(cmd) {
             Ok((Some(0), _)) => Ok(()),
             Ok((_, text)) => Err(text.lines().last().unwrap_or("eject failed").to_owned()),
             Err(e) => Err(e.to_string()),
@@ -149,14 +149,14 @@ impl Backend for LinuxBackend {
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
     ) -> Result<Vec<&'static str>, String> {
-        crate::disc::master(request, crate::time::unix_now(), progress)
+        crate::disc::master_folder(request, crate::time::unix_now(), progress)
     }
 
     fn diagnose(&self) -> Vec<String> {
         let mut problems = Vec::new();
         let mut cmd = Command::new(&self.xorriso);
         cmd.arg("-version");
-        if run_capture(cmd).is_err() {
+        if run_captured(cmd).is_err() {
             problems.push(format!("{} is not installed: run `sudo apt install xorriso`", self.xorriso));
         }
         let drives = self.discover();
@@ -206,7 +206,7 @@ pub fn parse_xorriso_probe(text: &str) -> DriveProbe {
         }
     }
     let media = parse_media_status(text);
-    let free_bytes = text
+    let disc_free_bytes = text
         .lines()
         .find(|l| l.trim_start().starts_with("Media summary"))
         .and_then(|l| l.split(',').find(|part| part.trim_end().ends_with("free")))
@@ -216,7 +216,7 @@ pub fn parse_xorriso_probe(text: &str) -> DriveProbe {
         media,
         writes: (!profiles.is_empty()).then(|| probe::writes_from_profiles(&profiles)),
         disc: current.filter(|_| has_disc).and_then(probe::profile_name).map(str::to_owned),
-        free_bytes: free_bytes.filter(|_| has_disc),
+        disc_free_bytes: disc_free_bytes.filter(|_| has_disc),
     }
 }
 
@@ -293,8 +293,8 @@ pub fn parse_progress_line(line: &str) -> Option<Progress> {
         })
         .unwrap_or(0.0);
     let mut p = Progress::new(Stage::Writing, Some(fraction), "Writing");
-    p.fifo = percent_after("fifo").unwrap_or(0.0);
-    p.buffer = percent_after("buf").unwrap_or(0.0);
+    p.fifo_fill = percent_after("fifo").unwrap_or(0.0);
+    p.drive_buffer_fill = percent_after("buf").unwrap_or(0.0);
     p.speed_x = speed;
     Some(p)
 }
@@ -304,7 +304,7 @@ pub fn parse_progress_line(line: &str) -> Option<Progress> {
 pub fn xorriso_available(xorriso: &str) -> bool {
     let mut cmd = Command::new(xorriso);
     cmd.arg("-version");
-    matches!(run_capture(cmd), Ok((Some(0), _)))
+    matches!(run_captured(cmd), Ok((Some(0), _)))
 }
 
 #[cfg(test)]
@@ -329,7 +329,7 @@ mod tests {
         assert_eq!(p.media, MediaState::Blank);
         assert_eq!(p.writes, Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_DVD));
         assert_eq!(p.disc.as_deref(), Some("DVD+R"));
-        assert_eq!(p.free_bytes, Some(4489 << 20));
+        assert_eq!(p.disc_free_bytes, Some(4489 << 20));
     }
 
     #[test]
@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(p.media, MediaState::NoDisc);
         assert_eq!(p.writes, Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_BD));
         assert_eq!(p.disc, None);
-        assert_eq!(p.free_bytes, None);
+        assert_eq!(p.disc_free_bytes, None);
     }
 
     #[test]
@@ -360,13 +360,13 @@ mod tests {
     fn progress_lines() {
         let p = parse_progress_line("Track 01:  175 of  700 MB written (fifo 100%) [buf  97%]  16.0x.").unwrap();
         assert!((p.fraction.unwrap() - 0.25).abs() < 1e-9);
-        assert!((p.fifo - 1.0).abs() < 1e-9);
-        assert!((p.buffer - 0.97).abs() < 1e-9);
+        assert!((p.fifo_fill - 1.0).abs() < 1e-9);
+        assert!((p.drive_buffer_fill - 0.97).abs() < 1e-9);
         assert!((p.speed_x - 16.0).abs() < 1e-9);
         let p = parse_progress_line("xorriso : UPDATE : Writing:     1234s   42.1%   fifo  88%  buf  97%    6.0xD")
             .unwrap();
         assert!((p.fraction.unwrap() - 0.421).abs() < 1e-9);
-        assert!((p.fifo - 0.88).abs() < 1e-9);
+        assert!((p.fifo_fill - 0.88).abs() < 1e-9);
         assert!((p.speed_x - 6.0).abs() < 1e-9);
         assert!(parse_progress_line("Starting to write CD/DVD at speed 16.0 in real SAO mode").is_none());
         assert!(

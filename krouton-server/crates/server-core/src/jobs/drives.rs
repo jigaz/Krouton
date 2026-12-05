@@ -23,7 +23,7 @@ impl JobManager {
     /// The disc families the server's drives write together, for the Bonjour hint: a drive whose
     /// backend cannot tell counts as writing every family.
     #[must_use]
-    pub fn advertised_writes(&self) -> u32 {
+    pub fn writable_families(&self) -> u32 {
         self.drive_infos().iter().fold(0, |writes, d| writes | d.writes.unwrap_or(krsp::identity::caps::WRITES_ANY))
     }
 
@@ -48,16 +48,16 @@ impl JobManager {
                         .any(|j| j.drive == d.id && matches!(j.state, JobState::Burning | JobState::Verifying));
                     (u32::try_from(queue).unwrap_or(u32::MAX), busy)
                 };
-                let probe = self.probe(d, busy);
+                let probe = self.cached_probe(d, busy);
                 DriveInfo {
                     id: d.id.clone(),
                     name: d.name.clone(),
                     media: probe.media,
-                    queue,
+                    queued_jobs: queue,
                     busy,
                     writes: probe.writes,
                     disc: probe.disc,
-                    free_bytes: probe.free_bytes,
+                    free_bytes: probe.disc_free_bytes,
                 }
             })
             .collect()
@@ -65,7 +65,7 @@ impl JobManager {
 
     /// What the drive writes and holds, from a probe at most `MEDIA_CACHE` old. A drive that is
     /// burning is never queried: it keeps what was last known of it, with its disc as blank.
-    fn probe(&self, drive: &Drive, busy: bool) -> DriveProbe {
+    fn cached_probe(&self, drive: &Drive, busy: bool) -> DriveProbe {
         let cached = self.lock().media.get(&drive.id).cloned();
         if busy {
             let mut known = cached.map(|(probe, _)| probe).unwrap_or_default();

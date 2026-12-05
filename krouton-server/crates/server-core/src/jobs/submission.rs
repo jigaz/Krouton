@@ -3,7 +3,7 @@
 
 use super::{DirReservation, Job, JobManager, UploadError, UploadHandle, UploadSlot, dir_key, unix_now};
 use crate::store::StagedImage;
-use krsp::control::{BurnOptions, Content, JobState};
+use krsp::control::{BurnOptions, JobState, UploadContent};
 use std::sync::Weak;
 use std::sync::atomic::Ordering;
 
@@ -14,7 +14,7 @@ pub struct Submission<'a> {
     pub job: &'a str,
     pub drive: &'a str,
     pub label: &'a str,
-    pub content: Content,
+    pub content: UploadContent,
     pub options: &'a BurnOptions,
 }
 
@@ -48,7 +48,7 @@ impl JobManager {
         if !self.drives.iter().any(|d| d.id == drive) {
             return Err(SubmitError::UnknownDrive);
         }
-        if content == Content::Files && self.file_systems.is_empty() {
+        if content == UploadContent::Files && self.file_systems.is_empty() {
             return Err(SubmitError::MasteringUnavailable);
         }
         if manifest.sector_size != 2048 {
@@ -77,13 +77,13 @@ impl JobManager {
         let dir = self.job_dir(job_id);
         // How much is already staged, read without creating or truncating anything, so a
         // submission refused for lack of space leaves the disk as it was.
-        let already = u64::try_from(crate::store::committed_extents(&dir, manifest))
+        let already = u64::try_from(crate::store::committed_extent_count(&dir, manifest))
             .unwrap_or(0)
             .saturating_mul(manifest.extent_bytes());
         // A folder needs room for the upload, the unpacked files and the image built from them.
-        let copies = if content == Content::Files { 3 } else { 1 };
+        let copies = if content == UploadContent::Files { 3 } else { 1 };
         let needed = bytes.saturating_mul(copies).saturating_sub(already).saturating_add(self.config.min_free_bytes);
-        let free = crate::fsutil::free_bytes(&self.config.spool_dir).unwrap_or(0);
+        let free = crate::fsutil::available_bytes(&self.config.spool_dir).unwrap_or(0);
         if free < needed {
             return Err(SubmitError::NoSpace { free, needed });
         }
@@ -100,15 +100,15 @@ impl JobManager {
             state: JobState::Receiving,
             fraction: Some(0.0),
             message: "Uploading".into(),
-            created: now,
-            updated: now,
+            created_at: now,
+            updated_at: now,
             image_bytes: bytes,
-            seq: self.seq.fetch_add(1, Ordering::SeqCst),
+            queue_order: self.next_queue_order.fetch_add(1, Ordering::SeqCst),
         };
-        self.persist(&job);
+        self.save_job(&job);
         self.lock().jobs.insert(job_id.to_owned(), job);
         self.register_upload(&handle);
-        self.publish_queue(drive);
+        self.resend_queue_positions(drive);
         Ok(handle)
     }
 
@@ -149,7 +149,7 @@ impl JobManager {
     /// (mastering, queued, burning or done), so a resubmission of it needs no upload. The stored
     /// manifest must match, root and all: the client proves it is sending the same image.
     #[must_use]
-    pub fn holds_upload(&self, owner: &str, job_id: &str, manifest: &krsp::manifest::TransferManifest) -> bool {
+    pub fn has_complete_upload(&self, owner: &str, job_id: &str, manifest: &krsp::manifest::TransferManifest) -> bool {
         let moved_on = self.lock().jobs.get(job_id).is_some_and(|j| {
             j.owner == owner && !matches!(j.state, JobState::Receiving | JobState::Failed | JobState::Cancelled)
         });
@@ -189,7 +189,7 @@ impl JobManager {
                 if j.state != JobState::Receiving {
                     return;
                 }
-                if j.content == Content::Files {
+                if j.content == UploadContent::Files {
                     j.state = JobState::Mastering;
                     j.fraction = Some(0.0);
                     j.message = "Waiting to build the disc".into();
@@ -198,12 +198,12 @@ impl JobManager {
                     j.fraction = None;
                     j.message = "Waiting for the drive".into();
                 }
-                j.seq = self.seq.fetch_add(1, Ordering::SeqCst);
+                j.queue_order = self.next_queue_order.fetch_add(1, Ordering::SeqCst);
             },
             true,
         );
         self.wake.notify_all();
-        self.publish_queue(&drive);
+        self.resend_queue_positions(&drive);
         drop(slot);
         Ok(())
     }

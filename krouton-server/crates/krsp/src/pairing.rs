@@ -26,9 +26,6 @@ const COMMIT_LABEL: &[u8] = b"krouton-spool-commit-v1";
 const TRANSCRIPT_LABEL: &[u8] = b"krouton-spool-pairing-v1";
 const SIGNATURE_PREFIX: &[u8] = b"krouton-spool-pairing-v1|";
 
-/// Length of an encoded [`PairingHello`]: Ed25519 identity ‖ X25519 ephemeral ‖ 16-byte nonce.
-pub const PAIRING_HELLO_LEN: usize = 80;
-
 /// `identity (Ed25519, 32) ‖ ephemeral (X25519, 32) ‖ nonce (16)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PairingHello {
@@ -38,9 +35,12 @@ pub struct PairingHello {
 }
 
 impl PairingHello {
+    /// Length of an encoded hello: Ed25519 identity ‖ X25519 ephemeral ‖ 16-byte nonce.
+    pub const LEN: usize = 80;
+
     #[must_use]
-    pub fn encode(&self) -> [u8; PAIRING_HELLO_LEN] {
-        let mut out = [0u8; PAIRING_HELLO_LEN];
+    pub fn encode(&self) -> [u8; Self::LEN] {
+        let mut out = [0u8; Self::LEN];
         let (id, rest) = out.split_at_mut(32);
         let (eph, nonce) = rest.split_at_mut(32);
         id.copy_from_slice(&self.identity_key);
@@ -50,7 +50,7 @@ impl PairingHello {
     }
 
     #[must_use]
-    pub fn decode(bytes: &[u8; PAIRING_HELLO_LEN]) -> Self {
+    pub fn decode(bytes: &[u8; Self::LEN]) -> Self {
         let mut hello = Self { identity_key: [0; 32], ephemeral_key: [0; 32], nonce: [0; 16] };
         let (id, rest) = bytes.split_at(32);
         let (eph, nonce) = rest.split_at(32);
@@ -75,7 +75,7 @@ pub fn transcript_salt(exporter: &[u8; 32], initiator: &PairingHello, responder:
 }
 
 /// `"krouton-spool-pairing-v1|" ‖ role ‖ "|" ‖ transcript hash`, what each side signs with its
-/// Ed25519 identity (`identity::ROLE_NODE` for the server, `ROLE_WORKSTATION` for the app). The
+/// Ed25519 identity (`identity::SERVER_ROLE` for the server, `CLIENT_ROLE` for the app). The
 /// role stops one side's signature being reflected back as the other's.
 #[must_use]
 pub fn transcript_signature_message(transcript: &[u8; 32], role: &str) -> Vec<u8> {

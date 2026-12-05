@@ -127,7 +127,7 @@ impl JobManager {
 
     /// Whether some connection still holds the upload of `job_id`.
     #[must_use]
-    pub fn upload_is_held(&self, job_id: &str) -> bool {
+    pub fn has_active_uploader(&self, job_id: &str) -> bool {
         let slot = self.lock().uploads.get(&dir_key(job_id)).and_then(Weak::upgrade);
         slot.is_some_and(|s| s.lock().is_some())
     }

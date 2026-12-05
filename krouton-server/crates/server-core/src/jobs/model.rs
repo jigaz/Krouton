@@ -6,7 +6,7 @@ use super::uploads::UploadSlot;
 use super::{JOB_FILE, JobManager, MASTERED_FILE};
 use crate::backend::DriveProbe;
 use crate::store::IMAGE_FILE;
-use krsp::control::{BurnOptions, Content, JobState};
+use krsp::control::{BurnOptions, JobState, UploadContent};
 use krsp::json::{self, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,15 +19,15 @@ pub struct Job {
     pub owner: String,
     pub drive: String,
     pub label: String,
-    pub content: Content,
+    pub content: UploadContent,
     pub options: BurnOptions,
     pub state: JobState,
     pub fraction: Option<f64>,
     pub message: String,
-    pub created: u64,
-    pub updated: u64,
+    pub created_at: u64,
+    pub updated_at: u64,
     pub image_bytes: u64,
-    pub(super) seq: u64,
+    pub(super) queue_order: u64,
 }
 
 #[derive(Debug, Default)]
@@ -65,7 +65,7 @@ pub(super) fn dir_key(job_id: &str) -> String {
 }
 
 impl JobManager {
-    pub(super) fn persist(&self, job: &Job) {
+    pub(super) fn save_job(&self, job: &Job) {
         let value = Value::object([
             ("id", job.id.as_str().into()),
             ("owner", job.owner.as_str().into()),
@@ -78,10 +78,10 @@ impl JobManager {
             ("eject", job.options.eject.into()),
             ("state", job.state.wire_name().into()),
             ("message", job.message.as_str().into()),
-            ("created", job.created.into()),
-            ("updated", job.updated.into()),
+            ("created", job.created_at.into()),
+            ("updated", job.updated_at.into()),
             ("imageBytes", job.image_bytes.into()),
-            ("seq", job.seq.into()),
+            ("seq", job.queue_order.into()),
         ]);
         let dir = self.job_dir(&job.id);
         if dir.exists() {
@@ -89,9 +89,9 @@ impl JobManager {
         }
     }
 
-    pub(super) fn reload(&self) {
+    pub(super) fn load_jobs(&self) {
         let Ok(entries) = std::fs::read_dir(&self.config.spool_dir) else { return };
-        let mut max_seq = 0;
+        let mut max_queue_order = 0;
         let mut state = self.lock();
         for entry in entries.flatten() {
             let Some(job) = std::fs::read(entry.path().join(JOB_FILE))
@@ -101,7 +101,7 @@ impl JobManager {
             else {
                 continue;
             };
-            max_seq = max_seq.max(job.seq);
+            max_queue_order = max_queue_order.max(job.queue_order);
             let mut job = job;
             if matches!(job.state, JobState::Burning | JobState::Verifying) {
                 job.state = JobState::Failed;
@@ -119,19 +119,19 @@ impl JobManager {
             }
             state.jobs.insert(job.id.clone(), job);
         }
-        self.seq.store(max_seq + 1, Ordering::SeqCst);
+        self.next_queue_order.store(max_queue_order + 1, Ordering::SeqCst);
         let changed: Vec<Job> = state.jobs.values().filter(|j| j.state == JobState::Failed).cloned().collect();
         drop(state);
         for job in changed {
-            self.persist(&job);
+            self.save_job(&job);
         }
     }
 
     /// The file a job's burn reads.
-    pub(super) fn burn_file(content: Content) -> &'static str {
+    pub(super) fn burn_file(content: UploadContent) -> &'static str {
         match content {
-            Content::Image => IMAGE_FILE,
-            Content::Files => MASTERED_FILE,
+            UploadContent::Image => IMAGE_FILE,
+            UploadContent::Files => MASTERED_FILE,
         }
     }
 }
@@ -149,7 +149,7 @@ fn parse_job(v: &Value) -> Option<Job> {
         owner: s("owner")?,
         drive: s("drive")?,
         label: s("label")?,
-        content: s("content").map_or(Some(Content::Image), |c| Content::from_wire(&c))?,
+        content: s("content").map_or(Some(UploadContent::Image), |c| UploadContent::from_wire(&c))?,
         options: BurnOptions {
             speed: u32::try_from(n("speed")?).ok()?,
             verify: b("verify")?,
@@ -159,9 +159,9 @@ fn parse_job(v: &Value) -> Option<Job> {
         state: JobState::from_wire(&s("state")?)?,
         fraction: None,
         message: s("message")?,
-        created: n("created")?,
-        updated: n("updated")?,
+        created_at: n("created")?,
+        updated_at: n("updated")?,
         image_bytes: n("imageBytes")?,
-        seq: n("seq")?,
+        queue_order: n("seq")?,
     })
 }

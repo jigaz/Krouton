@@ -50,5 +50,5 @@ pub(crate) fn check_real_master(tool_available: bool, tool: &str, master: Master
 
 #[test]
 fn the_builtin_writer_builds_a_disc() {
-    check_real_master(true, "built-in", &|r, p| crate::disc::master(r, 1_795_000_000, p));
+    check_real_master(true, "built-in", &|r, p| crate::disc::master_folder(r, 1_795_000_000, p));
 }

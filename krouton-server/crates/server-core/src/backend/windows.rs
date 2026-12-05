@@ -7,8 +7,8 @@
 //! percentage afterwards.
 
 use super::probe::{self, DriveProbe};
-use super::tool::{ToolOutput, finish};
-use super::{Backend, BurnRequest, Drive, Progress, Stage, run_capture, run_tool, verify_readback};
+use super::tool::{ToolOutput, check_tool_result};
+use super::{Backend, BurnRequest, Drive, Progress, Stage, run_captured, run_streaming, verify_readback};
 use crate::config::BackendKind;
 use crate::disc;
 use krsp::control::MediaState;
@@ -232,7 +232,7 @@ pub fn parse_status_probe(text: &str) -> DriveProbe {
             .and_then(probe::profile_name)
             .filter(|_| has_disc)
             .map(str::to_owned),
-        free_bytes: field("FREE:").and_then(|f| f.trim().parse().ok()).filter(|_| has_disc),
+        disc_free_bytes: field("FREE:").and_then(|f| f.trim().parse().ok()).filter(|_| has_disc),
     }
 }
 
@@ -245,7 +245,7 @@ impl Backend for WindowsBackend {
         let found = self
             .command("list", None, None)
             .ok()
-            .and_then(|cmd| run_capture(cmd).ok())
+            .and_then(|cmd| run_captured(cmd).ok())
             .map(|(_, text)| parse_drive_lines(&text))
             .unwrap_or_default();
         if self.explicit.is_empty() {
@@ -257,14 +257,14 @@ impl Backend for WindowsBackend {
     fn media(&self, drive: &Drive) -> MediaState {
         self.command("status", Some(&drive.device), None)
             .ok()
-            .and_then(|cmd| run_capture(cmd).ok())
+            .and_then(|cmd| run_captured(cmd).ok())
             .map_or(MediaState::Unknown, |(_, text)| parse_media_line(&text))
     }
 
     fn probe(&self, drive: &Drive) -> DriveProbe {
         self.command("status", Some(&drive.device), None)
             .ok()
-            .and_then(|cmd| run_capture(cmd).ok())
+            .and_then(|cmd| run_captured(cmd).ok())
             .map_or_else(DriveProbe::default, |(_, text)| parse_status_probe(&text))
     }
 
@@ -277,7 +277,7 @@ impl Backend for WindowsBackend {
         let write_share = if o.verify { 0.7 } else { 1.0 };
         let mut error = None;
         progress(Progress::new(Stage::Preparing, Some(0.0), "Starting IMAPI2"));
-        let code = run_tool(cmd, request.cancel, &mut |line| {
+        let code = run_streaming(cmd, request.cancel, &mut |line| {
             let line = line.trim();
             if let Some(m) = line.strip_prefix("MESSAGE:") {
                 let done = m == "Written";
@@ -305,7 +305,7 @@ impl Backend for WindowsBackend {
 
     fn eject(&self, drive: &Drive) -> Result<(), String> {
         let cmd = self.command("eject", Some(&drive.device), None)?;
-        match run_capture(cmd) {
+        match run_captured(cmd) {
             Ok((Some(0), _)) => Ok(()),
             Ok((_, text)) => {
                 Err(text.lines().find_map(|l| l.strip_prefix("ERROR:")).unwrap_or("eject failed").to_owned())
@@ -325,7 +325,7 @@ impl Backend for WindowsBackend {
         progress: &mut dyn FnMut(Option<f64>),
     ) -> Result<Vec<&'static str>, String> {
         if crate::disc::needs_builtin(request.tree) {
-            return crate::disc::master(request, crate::time::unix_now(), progress);
+            return crate::disc::master_folder(request, crate::time::unix_now(), progress);
         }
         let _ = std::fs::remove_file(request.output);
         // ISO 9660 and Joliet cannot hold a file of 4 GiB or more; IMAPI2FS then refuses the
@@ -336,18 +336,18 @@ impl Backend for WindowsBackend {
         cmd.args(["-Label", &imapi_volume_name(request.label)]);
         cmd.args(["-FileSystems", if udf_only { "4" } else { "7" }]);
         let mut errors = ToolOutput::default();
-        let code = run_tool(cmd, request.cancel, &mut |line| {
+        let code = run_streaming(cmd, request.cancel, &mut |line| {
             let line = line.trim();
             if let Some(p) = line.strip_prefix("PERCENT:") {
                 progress(p.parse::<f64>().ok().map(|p| (p / 100.0).clamp(0.0, 1.0)));
             } else if let Some(e) = line.strip_prefix("ERROR:") {
-                errors.note(e, true);
+                errors.record_line(e, true);
             } else {
-                errors.note(line, false);
+                errors.record_line(line, false);
             }
         })
         .map_err(|e| format!("Could not run PowerShell: {e}"))?;
-        finish(request, code, errors.into_messages(), "IMAPI2FS")?;
+        check_tool_result(request, code, errors.into_messages(), "IMAPI2FS")?;
         Ok(if udf_only { vec![disc::UDF] } else { vec![disc::ISO9660, disc::JOLIET, disc::UDF] })
     }
 
@@ -389,9 +389,9 @@ mod tests {
         assert_eq!(p.media, MediaState::Blank);
         assert_eq!(p.writes, Some(krsp::identity::caps::WRITES_CD | krsp::identity::caps::WRITES_DVD));
         assert_eq!(p.disc.as_deref(), Some("DVD+R"));
-        assert_eq!(p.free_bytes, Some(4_700_372_992));
+        assert_eq!(p.disc_free_bytes, Some(4_700_372_992));
         let empty = parse_status_probe("PROFILES:9,a\r\nMEDIA:noDisc\r\n");
-        assert_eq!((empty.media, empty.disc, empty.free_bytes), (MediaState::NoDisc, None, None));
+        assert_eq!((empty.media, empty.disc, empty.disc_free_bytes), (MediaState::NoDisc, None, None));
         assert_eq!(empty.writes, Some(krsp::identity::caps::WRITES_CD));
     }
 

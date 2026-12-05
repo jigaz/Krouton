@@ -126,7 +126,7 @@ impl StagedImage {
         image.sync_data()?;
         let index_u32 =
             u32::try_from(index).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "extent index"))?;
-        journal.write_all(&CommitRecord { extent_index: index_u32, leaf }.encode())?;
+        journal.write_all(&CommitRecord { extent_index: index_u32, leaf_digest: leaf }.encode())?;
         journal.sync_data()?;
         self.committed.insert(index);
         Ok(())
@@ -157,7 +157,7 @@ impl StagedImage {
 /// truncating or discarding anything (so a submission refused for lack of space changes
 /// nothing). 0 when `dir` holds no upload or an upload of a different manifest.
 #[must_use]
-pub fn committed_extents(dir: &Path, manifest: &TransferManifest) -> usize {
+pub fn committed_extent_count(dir: &Path, manifest: &TransferManifest) -> usize {
     if !load_manifest(dir).is_ok_and(|existing| existing == *manifest) {
         return 0;
     }
@@ -285,7 +285,7 @@ mod tests {
         let dir = tmp.path().join("job");
         let data = image();
         let manifest = TransferManifest::from_image(&data, 2048, 4).unwrap();
-        assert_eq!(committed_extents(&dir, &manifest), 0);
+        assert_eq!(committed_extent_count(&dir, &manifest), 0);
         assert!(!dir.exists(), "a peek must not create the job directory");
 
         let mut staged = StagedImage::open(&dir, &manifest).unwrap();
@@ -294,13 +294,13 @@ mod tests {
             staged.commit(i, &data[r.start as usize..r.end as usize]).unwrap();
         }
         drop(staged);
-        assert_eq!(committed_extents(&dir, &manifest), 2);
+        assert_eq!(committed_extent_count(&dir, &manifest), 2);
         let mut other = data.clone();
         other[0] ^= 1;
         let different = TransferManifest::from_image(&other, 2048, 4).unwrap();
-        assert_eq!(committed_extents(&dir, &different), 0);
+        assert_eq!(committed_extent_count(&dir, &different), 0);
         // The peek with another manifest discarded nothing.
-        assert_eq!(committed_extents(&dir, &manifest), 2);
+        assert_eq!(committed_extent_count(&dir, &manifest), 2);
     }
 
     impl StagedImage {

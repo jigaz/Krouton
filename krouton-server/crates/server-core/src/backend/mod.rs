@@ -35,7 +35,7 @@ pub mod windows;
 
 pub use crate::disc::MasterRequest;
 pub use probe::DriveProbe;
-pub use tool::{run_capture, run_tool};
+pub use tool::{run_captured, run_streaming};
 pub use verify::verify_readback;
 
 use crate::config::{BackendKind, Config};
@@ -66,15 +66,15 @@ pub struct Progress {
     /// 0…1 within the whole job (writing then verifying), `None` when the tool cannot say.
     pub fraction: Option<f64>,
     pub speed_x: f64,
-    pub fifo: f64,
-    pub buffer: f64,
+    pub fifo_fill: f64,
+    pub drive_buffer_fill: f64,
     pub message: String,
 }
 
 impl Progress {
     #[must_use]
     pub fn new(stage: Stage, fraction: Option<f64>, message: impl Into<String>) -> Self {
-        Self { stage, fraction, speed_x: 0.0, fifo: 0.0, buffer: 0.0, message: message.into() }
+        Self { stage, fraction, speed_x: 0.0, fifo_fill: 0.0, drive_buffer_fill: 0.0, message: message.into() }
     }
 }
 

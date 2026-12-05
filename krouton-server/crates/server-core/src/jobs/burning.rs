@@ -20,19 +20,19 @@ impl JobManager {
                 .jobs
                 .values()
                 .filter(|j| j.drive == drive && j.state == JobState::Queued)
-                .min_by_key(|j| j.seq)
+                .min_by_key(|j| j.queue_order)
                 .map(|j| j.id.clone());
             if let Some(id) = next {
                 let job = state.jobs.get_mut(&id)?;
                 job.state = JobState::Burning;
                 job.fraction = Some(0.0);
                 job.message = "Starting".into();
-                job.updated = unix_now();
+                job.updated_at = unix_now();
                 let snapshot = job.clone();
                 state.cancels.insert(id, Arc::new(AtomicBool::new(false)));
                 drop(state);
-                self.persist(&snapshot);
-                self.publish_queue(drive);
+                self.save_job(&snapshot);
+                self.resend_queue_positions(drive);
                 return Some(snapshot);
             }
             state = self.wake.wait(state).unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -84,10 +84,10 @@ impl JobManager {
                     current_lba: current.min(total_lba),
                     total_lba,
                     effective_speed_x: p.speed_x,
-                    fifo_fill: p.fifo,
-                    drive_buffer_fill: p.buffer,
+                    fifo_fill: p.fifo_fill,
+                    drive_buffer_fill: p.drive_buffer_fill,
                 };
-                self.emit(&job.owner, &Event::Telemetry { job: job.id.clone(), sample });
+                self.send_to_owner(&job.owner, &Event::Telemetry { job: job.id.clone(), sample });
             }
         };
         let request =
@@ -118,7 +118,7 @@ impl JobManager {
             fifo_fill: 0.0,
             drive_buffer_fill: 0.0,
         };
-        self.emit(&job.owner, &Event::Telemetry { job: job.id.clone(), sample });
+        self.send_to_owner(&job.owner, &Event::Telemetry { job: job.id.clone(), sample });
         self.update(
             &job.id,
             |j| {
@@ -135,6 +135,6 @@ impl JobManager {
             let _ = std::fs::remove_file(self.job_dir(&job.id).join(IMAGE_FILE));
             let _ = std::fs::remove_file(self.job_dir(&job.id).join(MASTERED_FILE));
         }
-        self.publish_queue(&drive.id);
+        self.resend_queue_positions(&drive.id);
     }
 }

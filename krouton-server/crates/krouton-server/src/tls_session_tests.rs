@@ -6,7 +6,7 @@
 use super::*;
 use krsp::control::Control;
 use krsp::frame::FrameDecoder;
-use krsp::identity::{EXPORTER_LABEL, ROLE_NODE, ROLE_WORKSTATION, session_proof_message};
+use krsp::identity::{CLIENT_ROLE, EXPORTER_LABEL, SERVER_ROLE, session_proof_message};
 use ring::signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
@@ -79,7 +79,7 @@ fn pinned_mutual_tls_session() {
     crypto::ensure_keys(home, "TLS Test").unwrap();
     let server_pin = tls::server_pin(home).unwrap();
     let identity = crypto::load_identity(home).unwrap();
-    let node_key = server_core::NodeCrypto::identity_public(&identity);
+    let node_key = server_core::NodeCrypto::identity_public_key(&identity);
 
     // The Mac's keys: a P-256 TLS certificate and an Ed25519 identity, already paired.
     let client_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
@@ -107,7 +107,7 @@ fn pinned_mutual_tls_session() {
     let listener = Arc::new(serve::Listener {
         ctx,
         tls: tls::server_config(home).unwrap(),
-        active: Arc::new(AtomicUsize::new(0)),
+        active_connections: Arc::new(AtomicUsize::new(0)),
     });
     let socket = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = socket.local_addr().unwrap();
@@ -144,11 +144,11 @@ fn pinned_mutual_tls_session() {
     };
     assert_eq!(identity_key, node_key);
     UnparsedPublicKey::new(&ED25519, identity_key)
-        .verify(&session_proof_message(&exporter, ROLE_NODE), &signature)
+        .verify(&session_proof_message(&exporter, SERVER_ROLE), &signature)
         .expect("server session proof must verify against the client's exporter");
 
     let proof: [u8; 64] =
-        mac_identity.sign(&session_proof_message(&exporter, ROLE_WORKSTATION)).as_ref().try_into().unwrap();
+        mac_identity.sign(&session_proof_message(&exporter, CLIENT_ROLE)).as_ref().try_into().unwrap();
     let mut out = Control::Auth { identity_key: mac_public, signature: proof }.to_frame().encode();
     out.extend(Control::Hello { app: "test".into(), device_name: "Studio Mac".into() }.to_frame().encode());
     tls.write_all(&out).unwrap();

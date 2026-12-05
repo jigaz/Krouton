@@ -11,7 +11,7 @@ use std::process::Command;
 /// Bytes available to unprivileged writers on the file system holding `path`, or `None` if the
 /// query fails (callers then refuse uploads rather than guess).
 #[must_use]
-pub fn free_bytes(path: &Path) -> Option<u64> {
+pub fn available_bytes(path: &Path) -> Option<u64> {
     let probe = existing_ancestor(path)?;
     #[cfg(windows)]
     {
@@ -24,14 +24,14 @@ pub fn free_bytes(path: &Path) -> Option<u64> {
             "(Get-Item -LiteralPath $env:KROUTON_FREE_PATH).PSDrive.Free",
         ]);
         cmd.env("KROUTON_FREE_PATH", probe);
-        let (_, out) = crate::backend::run_capture(cmd).ok()?;
+        let (_, out) = crate::backend::run_captured(cmd).ok()?;
         out.lines().find_map(|l| l.trim().parse().ok())
     }
     #[cfg(not(windows))]
     {
         let mut cmd = Command::new("df");
         cmd.arg("-Pk").arg(probe);
-        let (_, out) = crate::backend::run_capture(cmd).ok()?;
+        let (_, out) = crate::backend::run_captured(cmd).ok()?;
         parse_df(&out)
     }
 }
@@ -108,6 +108,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn queries_the_real_temp_dir() {
-        assert!(free_bytes(&std::env::temp_dir().join("does/not/exist/yet")).is_some_and(|b| b > 0));
+        assert!(available_bytes(&std::env::temp_dir().join("does/not/exist/yet")).is_some_and(|b| b > 0));
     }
 }

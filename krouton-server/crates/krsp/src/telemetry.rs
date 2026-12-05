@@ -1,4 +1,4 @@
-//! Burn progress samples, sent in `Telemetry` (kind 7) frames (see [`crate::control::telemetry_frame`]).
+//! Burn progress samples, sent in `Telemetry` (kind 7) frames (see [`TelemetrySample::to_frame`]).
 //!
 //! [`TelemetryConflator`] keeps the newest sample per drive between sends and never lets a late
 //! progress sample overwrite a terminal state. Nothing in the server uses it yet.
@@ -51,6 +51,27 @@ pub struct TelemetrySample {
     pub drive_buffer_fill: f64,
 }
 
+impl TelemetrySample {
+    /// Encodes a live burn sample as the Swift `SpoolTelemetryPacket` JSON (default `Codable` keys).
+    #[must_use]
+    pub fn to_frame(&self, job: &str, eta_seconds: Option<u64>) -> Frame {
+        let value = Value::object([
+            ("batchId", job.into()),
+            ("driveId", self.drive_id.as_str().into()),
+            ("state", self.phase.wire_name().into()),
+            ("fraction", self.fraction.into()),
+            ("currentLba", self.current_lba.into()),
+            ("totalLba", self.total_lba.into()),
+            ("effectiveSpeedX", self.effective_speed_x.into()),
+            ("fifoFill", self.fifo_fill.into()),
+            ("driveBufferFill", self.drive_buffer_fill.into()),
+            ("c2Errors", 0u32.into()),
+            ("etaSeconds", eta_seconds.unwrap_or(0).into()),
+        ]);
+        Frame::new(FrameHeader::new(FrameKind::Telemetry), value.to_json().into_bytes())
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct TelemetryConflator {
     latest: HashMap<String, TelemetrySample>,
@@ -81,25 +102,6 @@ impl TelemetryConflator {
     }
 }
 
-/// Encodes a live burn sample as the Swift `SpoolTelemetryPacket` JSON (default `Codable` keys).
-#[must_use]
-pub fn telemetry_frame(job: &str, sample: &TelemetrySample, eta_seconds: Option<u64>) -> Frame {
-    let value = Value::object([
-        ("batchId", job.into()),
-        ("driveId", sample.drive_id.as_str().into()),
-        ("state", sample.phase.wire_name().into()),
-        ("fraction", sample.fraction.into()),
-        ("currentLba", sample.current_lba.into()),
-        ("totalLba", sample.total_lba.into()),
-        ("effectiveSpeedX", sample.effective_speed_x.into()),
-        ("fifoFill", sample.fifo_fill.into()),
-        ("driveBufferFill", sample.drive_buffer_fill.into()),
-        ("c2Errors", 0u32.into()),
-        ("etaSeconds", eta_seconds.unwrap_or(0).into()),
-    ]);
-    Frame::new(FrameHeader::new(FrameKind::Telemetry), value.to_json().into_bytes())
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -117,7 +119,7 @@ mod tests {
             fifo_fill: 1.0,
             drive_buffer_fill: 0.75,
         };
-        let frame = telemetry_frame("J", &sample, Some(30));
+        let frame = sample.to_frame("J", Some(30));
         assert_eq!(frame.header.kind, FrameKind::Telemetry);
         assert_eq!(
             String::from_utf8(frame.payload).unwrap(),

@@ -39,7 +39,7 @@ impl JobManager {
                 .jobs
                 .values()
                 .filter(|j| j.state == JobState::Mastering && !state.cancels.contains_key(&j.id))
-                .min_by_key(|j| j.seq)
+                .min_by_key(|j| j.queue_order)
                 .map(|j| j.id.clone());
             if let Some(id) = next {
                 // The cancel flag doubles as "the worker has this job" (see `cancel`).
@@ -74,7 +74,7 @@ impl JobManager {
                         j.fraction = None;
                         j.image_bytes = bytes;
                         j.message = format!("Disc built{built}; waiting for the drive");
-                        j.seq = self.seq.fetch_add(1, Ordering::SeqCst);
+                        j.queue_order = self.next_queue_order.fetch_add(1, Ordering::SeqCst);
                     },
                     true,
                 );
@@ -94,7 +94,7 @@ impl JobManager {
                 );
             }
         }
-        self.publish_queue(&job.drive);
+        self.resend_queue_positions(&job.drive);
     }
 
     fn build(&self, job: &Job, dir: &Path, cancel: &AtomicBool) -> Result<Vec<&'static str>, String> {

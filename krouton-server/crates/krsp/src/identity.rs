@@ -137,10 +137,12 @@ impl TxtHints {
 
 /// TLS 1.3 exporter label both sides use for the session proof (`SpoolTLS.exporterLabel`).
 pub const EXPORTER_LABEL: &[u8] = b"EXPORTER-krouton-spool-session";
-/// Role the server signs as.
-pub const ROLE_NODE: &str = "node";
-/// Role the Krouton app signs as.
-pub const ROLE_WORKSTATION: &str = "workstation";
+/// Role the server signs as (Swift `SpoolPairing.serverRole`). The wire strings keep their
+/// original names, `"node"` and `"workstation"`: they are signed bytes, pinned by
+/// `Vectors/krsp-pairing-v1.txt` (`message_node`, `message_workstation`).
+pub const SERVER_ROLE: &str = "node";
+/// Role the Krouton app signs as (Swift `SpoolPairing.clientRole`).
+pub const CLIENT_ROLE: &str = "workstation";
 
 /// `"krouton-spool-session-v1|" ‖ role ‖ "|" ‖ exporter`, the bytes each side signs with its
 /// Ed25519 identity. The role stops a signature being reflected back at its author.

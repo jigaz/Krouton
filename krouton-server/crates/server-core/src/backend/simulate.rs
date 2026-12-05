@@ -71,8 +71,8 @@ impl Backend for SimulatedBackend {
                 if f < write_share { (Stage::Writing, "Writing") } else { (Stage::Verifying, "Verifying") };
             let mut p = Progress::new(stage, Some(f), message);
             p.speed_x = if stage == Stage::Writing { speed } else { 0.0 };
-            p.fifo = 1.0;
-            p.buffer = 0.95;
+            p.fifo_fill = 1.0;
+            p.drive_buffer_fill = 0.95;
             progress(p);
             if f >= 1.0 {
                 return Ok(());
@@ -112,7 +112,7 @@ pub fn simulate_master(
     progress: &mut dyn FnMut(Option<f64>),
 ) -> Result<Vec<&'static str>, String> {
     let mut bytes = 18 * 2048;
-    for entry in walk(request.tree) {
+    for entry in file_sizes(request.tree) {
         bytes += entry.div_ceil(2048) * 2048 + 2048;
     }
     let mut out = File::create(request.output).map_err(|e| format!("Could not create the image: {e}"))?;
@@ -130,7 +130,7 @@ pub fn simulate_master(
     Ok(vec![ISO9660, JOLIET, UDF])
 }
 
-fn walk(dir: &Path) -> Vec<u64> {
+fn file_sizes(dir: &Path) -> Vec<u64> {
     let mut sizes = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {

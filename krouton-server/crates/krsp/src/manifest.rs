@@ -72,7 +72,7 @@ impl TransferManifest {
     }
 
     #[must_use]
-    pub fn expected_extent_count(&self) -> u64 {
+    pub fn extent_count_from_geometry(&self) -> u64 {
         self.total_sectors.div_ceil(u64::from(self.sectors_per_extent.max(1)))
     }
 
@@ -149,7 +149,7 @@ impl ManifestOffer {
         }
         let leaves: Vec<[u8; 32]> = frame.payload.as_chunks::<32>().0.to_vec();
         let manifest = TransferManifest::new(u32::from(h.sector_size), h.extent_index, h.first_lba, leaves);
-        let expected = manifest.expected_extent_count();
+        let expected = manifest.extent_count_from_geometry();
         if manifest.extent_count() as u64 != expected {
             return Err(ManifestOfferError::LeafCountMismatch { expected, got: manifest.extent_count() as u64 });
         }
@@ -242,7 +242,7 @@ pub const COMMIT_RECORD_LEN: usize = 44;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CommitRecord {
     pub extent_index: u32,
-    pub leaf: [u8; 32],
+    pub leaf_digest: [u8; 32],
 }
 
 impl CommitRecord {
@@ -252,7 +252,7 @@ impl CommitRecord {
         let (body, check) = out.split_at_mut(36);
         let (index, leaf) = body.split_at_mut(4);
         index.copy_from_slice(&self.extent_index.to_be_bytes());
-        leaf.copy_from_slice(&self.leaf);
+        leaf.copy_from_slice(&self.leaf_digest);
         let digest = Sha256::digest(&[body]);
         let (digest_head, _) = digest.split_at(8);
         check.copy_from_slice(digest_head);

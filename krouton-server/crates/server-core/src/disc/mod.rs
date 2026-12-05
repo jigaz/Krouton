@@ -49,7 +49,7 @@ const ALIGN: u64 = 32;
 ///
 /// # Errors
 /// A message for the user, or `Cancelled`. The partial image is removed.
-pub fn master(
+pub fn master_folder(
     request: &MasterRequest<'_>,
     now: u64,
     progress: &mut dyn FnMut(Option<f64>),
@@ -264,7 +264,7 @@ pub fn build(
 
     // Volume recognition: ISO 9660 descriptors first when there is a bridge, then UDF's.
     let mut sector = 16u64;
-    let iso_volume = iso::Volume {
+    let iso_volume = iso::VolumeParams {
         iso_name: &iso_volume_name(label),
         joliet_name: &unicode_volume_name(label, 16),
         sectors: u32_of(total)?,

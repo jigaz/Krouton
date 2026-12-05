@@ -66,7 +66,7 @@ fn manifest_merkle_bitmap_and_journal_match() {
         bitmap.insert(i);
     }
     assert_eq!(hex(bitmap.as_bytes()), v["bitmap.set_0_2_5_25"]);
-    let record = CommitRecord { extent_index: 5, leaf: *manifest.leaf(5).unwrap() }.encode();
+    let record = CommitRecord { extent_index: 5, leaf_digest: *manifest.leaf(5).unwrap() }.encode();
     assert_eq!(hex(&record), v["journal.record_5"]);
 
     // Kind-10 ManifestOffer round-trips and carries the root in the header digest.
@@ -88,7 +88,7 @@ fn identity_and_pins_match() {
 fn session_message_layout_matches() {
     let v = golden();
     let exporter = bytes(&v, "session.exporter");
-    assert_eq!(identity::session_proof_message(&exporter, identity::ROLE_NODE), bytes(&v, "session.message"));
+    assert_eq!(identity::session_proof_message(&exporter, identity::SERVER_ROLE), bytes(&v, "session.message"));
 }
 
 #[test]
@@ -105,7 +105,7 @@ const PAIRING: &str = include_str!("../../../../Vectors/krsp-pairing-v1.txt");
 /// Ed25519): the transcript over the TLS exporter, the code, the key and what each side signs.
 #[test]
 fn pairing_transcript_code_and_key_match() {
-    use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION};
+    use krsp::identity::{CLIENT_ROLE, SERVER_ROLE};
     use krsp::pairing::{PairingHello, derive, transcript_salt, transcript_signature_message};
     let v: BTreeMap<&str, &str> = PAIRING
         .lines()
@@ -126,6 +126,6 @@ fn pairing_transcript_code_and_key_match() {
     let secrets = derive(&shared, &transcript);
     assert_eq!(secrets.code, v["code"]);
     assert_eq!(hex(&secrets.key), v["key"]);
-    assert_eq!(hex(&transcript_signature_message(&transcript, ROLE_NODE)), v["message_node"]);
-    assert_eq!(hex(&transcript_signature_message(&transcript, ROLE_WORKSTATION)), v["message_workstation"]);
+    assert_eq!(hex(&transcript_signature_message(&transcript, SERVER_ROLE)), v["message_node"]);
+    assert_eq!(hex(&transcript_signature_message(&transcript, CLIENT_ROLE)), v["message_workstation"]);
 }

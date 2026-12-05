@@ -18,7 +18,11 @@ pub enum ToolEvent {
 
 /// Runs `command`, streaming stdout and stderr lines to `on_line`, killing the child if `cancel`
 /// is set. Returns the exit code (`None` if killed by a signal or cancelled).
-pub fn run_tool(mut command: Command, cancel: &AtomicBool, on_line: &mut dyn FnMut(&str)) -> io::Result<Option<i32>> {
+pub fn run_streaming(
+    mut command: Command,
+    cancel: &AtomicBool,
+    on_line: &mut dyn FnMut(&str),
+) -> io::Result<Option<i32>> {
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn()?;
     let (tx, rx) = mpsc::channel::<String>();
@@ -66,7 +70,7 @@ pub fn run_tool(mut command: Command, cancel: &AtomicBool, on_line: &mut dyn FnM
 }
 
 /// Runs a short command and returns its combined output (for discovery and status queries).
-pub fn run_capture(mut command: Command) -> io::Result<(Option<i32>, String)> {
+pub fn run_captured(mut command: Command) -> io::Result<(Option<i32>, String)> {
     let output = command.stdin(Stdio::null()).output()?;
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
     text.push_str(&String::from_utf8_lossy(&output.stderr));
@@ -117,7 +121,7 @@ pub struct ToolOutput {
 
 impl ToolOutput {
     /// Records one line of the tool's output; `is_error` marks it as one to show the user.
-    pub fn note(&mut self, line: &str, is_error: bool) {
+    pub fn record_line(&mut self, line: &str, is_error: bool) {
         let line = line.trim();
         if line.is_empty() {
             return;
@@ -142,7 +146,12 @@ impl ToolOutput {
 ///
 /// # Errors
 /// `Cancelled`, the tool's error lines, or a missing image.
-pub fn finish(request: &MasterRequest<'_>, code: Option<i32>, errors: Vec<String>, tool: &str) -> Result<(), String> {
+pub fn check_tool_result(
+    request: &MasterRequest<'_>,
+    code: Option<i32>,
+    errors: Vec<String>,
+    tool: &str,
+) -> Result<(), String> {
     if request.cancel.load(Ordering::SeqCst) {
         let _ = fs::remove_file(request.output);
         return Err("Cancelled".into());
@@ -180,7 +189,7 @@ mod tests {
         let mut lines = Vec::new();
         let mut cmd = Command::new("sh");
         cmd.args(["-c", "printf 'a\\rb\\nc\\n'; printf 'err\\n' >&2; exit 3"]);
-        let code = run_tool(cmd, &AtomicBool::new(false), &mut |l| lines.push(l.to_owned())).unwrap();
+        let code = run_streaming(cmd, &AtomicBool::new(false), &mut |l| lines.push(l.to_owned())).unwrap();
         assert_eq!(code, Some(3));
         lines.sort();
         assert_eq!(lines, ["a", "b", "c", "err"]);
@@ -189,7 +198,7 @@ mod tests {
         let mut cmd = Command::new("sh");
         cmd.args(["-c", "sleep 30"]);
         let started = std::time::Instant::now();
-        assert_eq!(run_tool(cmd, &cancel, &mut |_| {}).unwrap(), None);
+        assert_eq!(run_streaming(cmd, &cancel, &mut |_| {}).unwrap(), None);
         assert!(started.elapsed() < Duration::from_secs(5));
     }
 }

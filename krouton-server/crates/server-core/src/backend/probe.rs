@@ -14,7 +14,7 @@ pub struct DriveProbe {
     pub writes: Option<u32>,
     /// The disc in the tray, such as `DVD+R`.
     pub disc: Option<String>,
-    pub free_bytes: Option<u64>,
+    pub disc_free_bytes: Option<u64>,
 }
 
 impl DriveProbe {
@@ -41,7 +41,7 @@ impl DriveProbe {
             ));
         }
         if matches!(self.media, MediaState::Blank | MediaState::Appendable)
-            && let Some(free) = self.free_bytes
+            && let Some(free) = self.disc_free_bytes
             && free > 0
             && image_bytes > free
         {
@@ -134,7 +134,7 @@ mod tests {
             media: MediaState::Blank,
             writes: Some(caps::WRITES_ANY),
             disc: Some("CD-R".into()),
-            free_bytes: Some(737_280_000),
+            disc_free_bytes: Some(737_280_000),
         };
         assert!(probe.refusal(800_000_000).is_some_and(|r| r.contains("CD-R in the drive holds")));
         assert_eq!(probe.refusal(700_000_000), None);
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn unknown_facts_never_refuse() {
         assert_eq!(DriveProbe::default().refusal(100_000_000_000), None);
-        let no_disc = DriveProbe { media: MediaState::NoDisc, free_bytes: Some(1), ..DriveProbe::default() };
+        let no_disc = DriveProbe { media: MediaState::NoDisc, disc_free_bytes: Some(1), ..DriveProbe::default() };
         assert_eq!(no_disc.refusal(4_000_000_000), None);
     }
 }

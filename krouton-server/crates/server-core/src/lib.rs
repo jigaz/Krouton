@@ -8,7 +8,7 @@
 //! # How the pieces fit
 //!
 //! A connection's bytes go through a [`Transport`] (TLS in the binary, [`PlainTransport`] in
-//! tests). [`drive_connection`] (in [`connection`]) decodes them into `krsp` frames and feeds them to a [`Session`],
+//! tests). [`serve_connection`] (in [`connection`]) decodes them into `krsp` frames and feeds them to a [`Session`],
 //! the per-connection state machine. The session authenticates the peer against [`clients`],
 //! runs pairing with the operator through [`pairing_window`], stages uploads with [`store`], and
 //! hands finished jobs to [`jobs`]. The job manager keeps one queue and worker thread per drive,
@@ -48,7 +48,7 @@ pub mod testutil;
 pub mod time;
 pub mod x509;
 
-pub use connection::{Inbox, Incoming, PlainTransport, Transport, drive_connection, spawn_reader};
+pub use connection::{Inbox, Incoming, PlainTransport, Transport, serve_connection, spawn_reader};
 pub use fsutil::secure_permissions;
 pub use logging::log;
 pub use session::{Ephemeral, NodeCrypto, Peer, ServerContext, Session};

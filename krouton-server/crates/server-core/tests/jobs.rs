@@ -1,7 +1,7 @@
 //! The job manager on its own, with the simulated backend and no workers running.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::panic)]
 
-use krsp::control::{BurnOptions, Content, JobState};
+use krsp::control::{BurnOptions, JobState, UploadContent};
 use krsp::manifest::TransferManifest;
 use server_core::config::{BackendKind, Config};
 use server_core::jobs::{JobManager, Submission, SubmitError, UploadError};
@@ -22,8 +22,14 @@ fn finishing_an_upload_does_not_revive_a_cancelled_job() {
     let image: Vec<u8> = (0..32usize * 2048).map(|i| (i * 31) as u8).collect();
     let manifest = TransferManifest::from_image(&image, 2048, 8).unwrap();
     let options = BurnOptions { speed: 0, verify: false, simulate: false, eject: false };
-    let submission =
-        Submission { owner: "mac", job: "j1", drive: "sim-1", label: "L", content: Content::Image, options: &options };
+    let submission = Submission {
+        owner: "mac",
+        job: "j1",
+        drive: "sim-1",
+        label: "L",
+        content: UploadContent::Image,
+        options: &options,
+    };
     let staged = jobs.begin_upload(&submission, &manifest).unwrap();
     for i in 0..manifest.extent_count() {
         let r = manifest.byte_range(i);
@@ -56,7 +62,7 @@ fn small_image() -> (Vec<u8>, TransferManifest) {
 const OPTIONS: BurnOptions = BurnOptions { speed: 0, verify: false, simulate: false, eject: false };
 
 fn submission<'a>(owner: &'a str, job: &'a str) -> Submission<'a> {
-    Submission { owner, job, drive: "sim-1", label: "L", content: Content::Image, options: &OPTIONS }
+    Submission { owner, job, drive: "sim-1", label: "L", content: UploadContent::Image, options: &OPTIONS }
 }
 
 /// On APFS and NTFS `ABC` and `abc` are one directory: another Mac that knows a job id must not
@@ -84,7 +90,7 @@ fn a_job_id_differing_only_in_case_is_refused() {
     }
     assert!(jobs.job_info("mac-b", "job-1").is_none());
     // Mac A's upload is intact and resumes where it was.
-    assert_eq!(server_core::store::committed_extents(&tmp.path().join("spool/Job-1"), &manifest), 1);
+    assert_eq!(server_core::store::committed_extent_count(&tmp.path().join("spool/Job-1"), &manifest), 1);
     let resumed = jobs.begin_upload(&submission("mac-a", "Job-1"), &manifest).unwrap();
     assert_eq!(resumed.committed().unwrap().committed_count(), 1);
 }
@@ -127,7 +133,7 @@ fn a_newer_connection_takes_over_an_upload_mid_way() {
     assert!(matches!(old.commit(2, &extent(&image, &manifest, 2)), Err(UploadError::TakenOver)));
     assert!(matches!(jobs.finish_upload(&old), Err(UploadError::TakenOver)));
     assert_eq!(jobs.job_info("mac", "j1").unwrap().state, JobState::Receiving);
-    assert_eq!(server_core::store::committed_extents(&tmp.path().join("spool/j1"), &manifest), 2);
+    assert_eq!(server_core::store::committed_extent_count(&tmp.path().join("spool/j1"), &manifest), 2);
 
     for i in 2..manifest.extent_count() {
         new.commit(i, &extent(&image, &manifest, i)).unwrap();
@@ -175,7 +181,7 @@ fn a_takeover_with_a_different_manifest_starts_again() {
     assert!(matches!(old.commit(3, &extent(&image, &manifest, 3)), Err(UploadError::TakenOver)));
     let dir = tmp.path().join("spool/j1");
     assert_eq!(server_core::store::load_manifest(&dir).unwrap(), other_manifest);
-    assert_eq!(server_core::store::committed_extents(&dir, &manifest), 0);
+    assert_eq!(server_core::store::committed_extent_count(&dir, &manifest), 0);
     for i in 0..other_manifest.extent_count() {
         new.commit(i, &extent(&other, &other_manifest, i)).unwrap();
     }
@@ -234,5 +240,5 @@ fn a_finished_upload_is_not_taken_over() {
     }
     jobs.finish_upload(&old).unwrap();
     assert_eq!(jobs.begin_upload(&submission("mac", "j1"), &manifest).err(), Some(SubmitError::AlreadySubmitted));
-    assert!(jobs.holds_upload("mac", "j1", &manifest));
+    assert!(jobs.has_complete_upload("mac", "j1", &manifest));
 }

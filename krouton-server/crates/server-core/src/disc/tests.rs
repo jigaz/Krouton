@@ -91,7 +91,7 @@ fn make(tag: &str, fill: fn(&Path), label: &str) -> (TempDir, PathBuf, PathBuf, 
     let out = tmp.path().join("disc.iso");
     let request = MasterRequest { tree: &tree, output: &out, label, largest_file: 0, cancel: &AtomicBool::new(false) };
     let mut last = None;
-    let systems = master(&request, NOW, &mut |p| last = p).unwrap();
+    let systems = master_folder(&request, NOW, &mut |p| last = p).unwrap();
     assert_eq!(last, Some(1.0));
     if let Ok(keep) = std::env::var("KROUTON_DISC_OUT") {
         let keep = Path::new(&keep).join(tag);
@@ -491,7 +491,7 @@ fn cancelling_removes_the_partial_image() {
     let out = tmp.path().join("x.iso");
     let request =
         MasterRequest { tree: &tree, output: &out, label: "x", largest_file: 0, cancel: &AtomicBool::new(true) };
-    assert_eq!(master(&request, NOW, &mut |_| {}), Err("Cancelled".into()));
+    assert_eq!(master_folder(&request, NOW, &mut |_| {}), Err("Cancelled".into()));
     assert!(!out.exists());
 }
 
@@ -556,7 +556,7 @@ fn check_vector(name: &str, fill: fn(&Path), vector: &str) {
         largest_file: 0,
         cancel: &AtomicBool::new(false),
     };
-    master(&request, NOW, &mut |_| {}).unwrap();
+    master_folder(&request, NOW, &mut |_| {}).unwrap();
     let image = fs::read(&out).unwrap();
     let hex: String = krsp::sha256::Sha256::digest(&[&image]).iter().map(|b| format!("{b:02x}")).collect();
     let line = format!("{hex}  {name}: {} bytes\n", image.len());

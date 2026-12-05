@@ -73,26 +73,26 @@ impl Inbox {
     /// Wakes this connection's thread; used for job events. Never blocks: a full inbox already
     /// means the thread is about to run.
     #[must_use]
-    pub fn notifier(&self) -> jobs::Notify {
+    pub fn waker(&self) -> jobs::Waker {
         let tx = self.tx.clone();
-        jobs::Notify::new(move || {
+        jobs::Waker::new(move || {
             let _ = tx.try_send(Incoming::Wake);
         })
     }
 
     fn give_back(&self, buffer: Vec<u8>) {
-        give_back(&self.pool, buffer);
+        return_to_pool(&self.pool, buffer);
     }
 
     /// Frees the idle read buffers.
-    fn rest(&self) {
+    fn release_idle_buffers(&self) {
         if let Ok(mut pool) = self.pool.lock() {
             *pool = Vec::new();
         }
     }
 }
 
-fn give_back(pool: &std::sync::Mutex<Vec<Vec<u8>>>, buffer: Vec<u8>) {
+fn return_to_pool(pool: &std::sync::Mutex<Vec<Vec<u8>>>, buffer: Vec<u8>) {
     if let Ok(mut pool) = pool.lock()
         && pool.len() < INBOX_DEPTH + 2
     {
@@ -123,7 +123,7 @@ pub fn spawn_reader<R: Read + Send + 'static>(mut reader: R) -> Inbox {
                         return;
                     }
                 }
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => give_back(&pool, buffer),
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => return_to_pool(&pool, buffer),
                 Err(e) => {
                     let _ = tx.send(Incoming::Failed(e));
                     return;
@@ -145,7 +145,7 @@ pub fn spawn_reader<R: Read + Send + 'static>(mut reader: R) -> Inbox {
 /// The thread sleeps until bytes or a job event arrive: an idle connection costs no wake-ups
 /// between the app's pings (only a pairing waiting for the operator is polled). After
 /// `REST_AFTER` of quiet the read and payload buffers are freed.
-pub fn drive_connection<T: Transport>(
+pub fn serve_connection<T: Transport>(
     transport: &mut T,
     inbox: &Inbox,
     mut session: Session,
@@ -156,7 +156,7 @@ pub fn drive_connection<T: Transport>(
     if session.is_closed() {
         return Ok(());
     }
-    session.set_notify(inbox.notifier());
+    session.set_waker(inbox.waker());
     let mut decoder = FrameDecoder::new();
     let mut plaintext = Vec::new();
     let mut last_heard = Instant::now();
@@ -204,8 +204,8 @@ pub fn drive_connection<T: Transport>(
             Ok(Incoming::Failed(e)) => return Err(e),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 if !resting && last_heard.elapsed() >= REST_AFTER {
-                    decoder.reclaim_unused_resources();
-                    inbox.rest();
+                    decoder.release_spare_buffers();
+                    inbox.release_idle_buffers();
                     plaintext = Vec::new();
                     resting = true;
                 }

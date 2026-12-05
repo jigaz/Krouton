@@ -9,15 +9,15 @@ impl JobManager {
     pub fn job_info(&self, owner: &str, job_id: &str) -> Option<JobInfo> {
         let state = self.lock();
         let job = state.jobs.get(job_id).filter(|j| j.owner == owner)?;
-        Some(Self::info(&state, job))
+        Some(Self::job_info_in(&state, job))
     }
 
     #[must_use]
     pub fn jobs_of(&self, owner: &str) -> Vec<JobInfo> {
         let state = self.lock();
         let mut jobs: Vec<&Job> = state.jobs.values().filter(|j| j.owner == owner).collect();
-        jobs.sort_by_key(|j| j.seq);
-        jobs.into_iter().map(|j| Self::info(&state, j)).collect()
+        jobs.sort_by_key(|j| j.queue_order);
+        jobs.into_iter().map(|j| Self::job_info_in(&state, j)).collect()
     }
 
     /// Cancels a job of `owner`. Returns false if there is no such job (or it belongs to someone else).
@@ -48,7 +48,7 @@ impl JobManager {
                     },
                     true,
                 );
-                self.publish_queue(&drive);
+                self.resend_queue_positions(&drive);
                 true
             }
             _ => true,

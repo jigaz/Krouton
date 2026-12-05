@@ -43,7 +43,7 @@ impl ClientRecord {
 
 /// What [`ClientStore::upsert`] did.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Upserted {
+pub enum UpsertOutcome {
     Added,
     /// The same identity's earlier record (an older TLS key, or an older name).
     Replaced(ClientRecord),
@@ -82,7 +82,7 @@ impl ClientStore {
     }
 
     #[must_use]
-    pub fn all(&self) -> Vec<ClientRecord> {
+    pub fn records(&self) -> Vec<ClientRecord> {
         self.records.lock().map(|r| r.clone()).unwrap_or_default()
     }
 
@@ -91,7 +91,7 @@ impl ClientStore {
     /// keyed by identity, stay its own). A record of another identity is never removed: a TLS key
     /// already paired to another identity is refused with `AlreadyExists`, and the file is left as
     /// it was.
-    pub fn upsert(&self, record: ClientRecord) -> std::io::Result<Upserted> {
+    pub fn upsert(&self, record: ClientRecord) -> std::io::Result<UpsertOutcome> {
         let mut records = self.records.lock().map_err(|_| std::io::Error::other("client store poisoned"))?;
         if let Some(other) =
             records.iter().find(|r| ct_eq(&r.tls_pin, &record.tls_pin) && r.identity != record.identity)
@@ -105,7 +105,7 @@ impl ClientStore {
         records.retain(|r| r.identity != record.identity);
         records.push(record);
         Self::save(&self.path, &records)?;
-        Ok(previous.map_or(Upserted::Added, Upserted::Replaced))
+        Ok(previous.map_or(UpsertOutcome::Added, UpsertOutcome::Replaced))
     }
 
     /// Removes clients whose name or pin prefix matches `which`; returns how many were removed.
@@ -162,19 +162,19 @@ mod tests {
         assert!(reloaded.by_pin(&[9; 32]).is_none());
         // Re-pairing the same identity with a new TLS key replaces the old record.
         let replaced = reloaded.upsert(ClientRecord { tls_pin: [7; 32], ..mac.clone() }).unwrap();
-        assert!(matches!(replaced, Upserted::Replaced(old) if old.tls_pin == [1; 32]));
+        assert!(matches!(replaced, UpsertOutcome::Replaced(old) if old.tls_pin == [1; 32]));
         assert!(reloaded.by_pin(&[1; 32]).is_none());
-        assert_eq!(reloaded.all().len(), 2);
+        assert_eq!(reloaded.records().len(), 2);
         // Another identity never pushes a record out: not with the Laptop's TLS key...
         let clash = ClientRecord { tls_pin: [3; 32], identity: [8; 32], paired_at: 9, name: "Intruder".into() };
         assert_eq!(reloaded.upsert(clash).unwrap_err().kind(), std::io::ErrorKind::AlreadyExists);
         assert_eq!(reloaded.by_pin(&[3; 32]).unwrap().identity, [4; 32]);
         // ...and a new identity with a new key is simply added.
         let fresh = ClientRecord { tls_pin: [10; 32], identity: [11; 32], paired_at: 9, name: "iPad".into() };
-        assert_eq!(reloaded.upsert(fresh).unwrap(), Upserted::Added);
-        assert_eq!(reloaded.all().len(), 3);
+        assert_eq!(reloaded.upsert(fresh).unwrap(), UpsertOutcome::Added);
+        assert_eq!(reloaded.records().len(), 3);
         assert_eq!(reloaded.remove("ipad").unwrap(), 1);
         assert_eq!(reloaded.remove("laptop").unwrap(), 1);
-        assert_eq!(ClientStore::load(tmp.path()).0.all().len(), 1);
+        assert_eq!(ClientStore::load(tmp.path()).0.records().len(), 1);
     }
 }

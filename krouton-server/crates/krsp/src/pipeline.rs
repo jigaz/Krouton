@@ -44,7 +44,7 @@ impl StagingReceiver {
     }
 
     /// Drops any half-received frame. Committed extents survive.
-    pub fn connection_reset(&mut self) {
+    pub fn connection_lost(&mut self) {
         self.decoder.reset();
     }
 
@@ -180,7 +180,7 @@ impl UploadSender {
         vec![Frame::new(FrameHeader::new(FrameKind::BitmapQuery), self.manifest.root.to_vec())]
     }
 
-    pub fn disconnected(&mut self) {
+    pub fn connection_lost(&mut self) {
         self.reset_connection_state();
         if matches!(self.phase, SenderPhase::AwaitingBitmap | SenderPhase::Streaming) {
             self.phase = SenderPhase::Disconnected;
@@ -225,10 +225,10 @@ impl UploadSender {
                 _ => {}
             }
         }
-        Ok(self.pump(&mut extent))
+        Ok(self.send_ready_extents(&mut extent))
     }
 
-    fn pump(&mut self, extent: &mut impl FnMut(usize) -> Vec<u8>) -> Vec<Frame> {
+    fn send_ready_extents(&mut self, extent: &mut impl FnMut(usize) -> Vec<u8>) -> Vec<Frame> {
         if self.phase != SenderPhase::Streaming {
             return Vec::new();
         }

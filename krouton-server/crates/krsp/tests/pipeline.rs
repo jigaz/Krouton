@@ -36,8 +36,8 @@ fn transfer(seed: u64, faults: Faults) -> (Vec<u8>, SenderPhase, u32) {
         if !link.connected {
             reconnects += 1;
             link.reconnect();
-            receiver.connection_reset();
-            sender.disconnected();
+            receiver.connection_lost();
+            sender.connection_lost();
             outbound = encode(&sender.connect());
         }
         let mut replies = Vec::new();

@@ -57,12 +57,12 @@ impl RingCrypto {
 
     #[must_use]
     pub fn node_id(&self) -> String {
-        krsp::identity::node_id(&self.identity_public())
+        krsp::identity::node_id(&self.identity_public_key())
     }
 }
 
 impl NodeCrypto for RingCrypto {
-    fn identity_public(&self) -> [u8; 32] {
+    fn identity_public_key(&self) -> [u8; 32] {
         let mut out = [0u8; 32];
         out.copy_from_slice(self.identity.public_key().as_ref());
         out
@@ -78,7 +78,7 @@ impl NodeCrypto for RingCrypto {
         ring::signature::UnparsedPublicKey::new(&ED25519, public).verify(message, signature).is_ok()
     }
 
-    fn ephemeral(&self) -> Box<dyn Ephemeral> {
+    fn new_ephemeral(&self) -> Box<dyn Ephemeral> {
         match EphemeralPrivateKey::generate(&X25519, &self.rng) {
             Ok(secret) => {
                 let mut public = [0u8; 32];
@@ -92,7 +92,7 @@ impl NodeCrypto for RingCrypto {
         }
     }
 
-    fn random16(&self) -> Option<[u8; 16]> {
+    fn random_nonce(&self) -> Option<[u8; 16]> {
         random16_from(|bytes| self.rng.fill(bytes))
     }
 }
@@ -179,7 +179,7 @@ pub fn load_identity(state_dir: &Path) -> Result<RingCrypto, String> {
 #[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::cast_possible_truncation)]
 mod tests {
     use super::*;
-    use krsp::identity::{ROLE_NODE, session_proof_message};
+    use krsp::identity::{SERVER_ROLE, session_proof_message};
 
     const GOLDEN: &str = include_str!("../../../../Vectors/krsp-golden-v1.txt");
 
@@ -192,20 +192,20 @@ mod tests {
     fn ed25519_matches_cryptokit_vectors() {
         let seed: [u8; 32] = golden("identity.bob_seed").try_into().unwrap();
         let bob = RingCrypto::from_seed(&seed).unwrap();
-        assert_eq!(bob.identity_public().to_vec(), golden("identity.bob_public"));
+        assert_eq!(bob.identity_public_key().to_vec(), golden("identity.bob_public"));
         let exporter = golden("session.exporter");
-        let message = session_proof_message(&exporter, ROLE_NODE);
+        let message = session_proof_message(&exporter, SERVER_ROLE);
         assert_eq!(message, golden("session.message"));
         let signature = bob.sign(&message);
         assert_eq!(signature.to_vec(), golden("session.signature_bob_node"));
-        assert!(bob.verify(&bob.identity_public(), &message, &signature));
-        assert!(!bob.verify(&bob.identity_public(), &session_proof_message(&exporter, "workstation"), &signature));
+        assert!(bob.verify(&bob.identity_public_key(), &message, &signature));
+        assert!(!bob.verify(&bob.identity_public_key(), &session_proof_message(&exporter, "workstation"), &signature));
     }
 
     #[test]
     fn x25519_agreement_is_symmetric() {
         let a = RingCrypto::from_seed(&[1; 32]).unwrap();
-        let (ea, eb) = (a.ephemeral(), a.ephemeral());
+        let (ea, eb) = (a.new_ephemeral(), a.new_ephemeral());
         let (pa, pb) = (ea.public(), eb.public());
         assert_eq!(ea.agree(&pb), eb.agree(&pa));
     }
@@ -221,7 +221,7 @@ mod tests {
             Some([7; 16])
         );
         let a = RingCrypto::from_seed(&[1; 32]).unwrap();
-        assert_ne!(a.random16().unwrap(), a.random16().unwrap());
+        assert_ne!(a.random_nonce().unwrap(), a.random_nonce().unwrap());
     }
 
     #[test]
