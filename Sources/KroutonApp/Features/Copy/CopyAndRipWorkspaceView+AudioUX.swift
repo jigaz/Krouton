@@ -4,7 +4,7 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - CopyAndRipWorkspaces — AudioUX
+// MARK: - CopyAndRipWorkspaceView — AudioUX
 
 extension CopyAndRipWorkspaceView {
     var cdInfoEditorPopoverView: some View {

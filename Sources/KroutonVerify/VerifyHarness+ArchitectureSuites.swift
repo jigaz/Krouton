@@ -96,7 +96,7 @@ extension VerifyHarness {
             let shellURL = sourcesURL.appendingPathComponent("KroutonApp/Shell")
             let featuresURL = sourcesURL.appendingPathComponent("KroutonApp/Features")
             let shellSubdirs = (try? fm.contentsOfDirectory(atPath: shellURL.path))?.filter { !($0.hasPrefix(".")) } ?? []
-            h.lint(shellSubdirs.count == 8 && !shellSubdirs.contains("ThemeAndChrome"), "KroutonApp/Shell must maintain its 8 canonical subdirectories without legacy folders")
+            h.lint(shellSubdirs.count == 10 && !shellSubdirs.contains("ThemeAndChrome") && !shellSubdirs.contains("ModalsAndSettings") && !shellSubdirs.contains("NavigationAndRack"), "KroutonApp/Shell must maintain its 10 canonical subdirectories without legacy folders")
 
             let topPrimaryDeclRegex = try! NSRegularExpression(pattern: #"(?m)^(?:@[A-Za-z0-9_().,\s]+\s+)*(?:public\s+|internal\s+|private\s+|fileprivate\s+|final\s+)*(?:struct|class|enum|actor|protocol)\s+[A-Za-z0-9_]+"#)
             let topExtDeclRegex = try! NSRegularExpression(pattern: #"(?m)^(?:@[A-Za-z0-9_().,\s]+\s+)*(?:public\s+|internal\s+|private\s+|fileprivate\s+)*extension\s+[A-Za-z0-9_.]+"#)
@@ -120,7 +120,8 @@ extension VerifyHarness {
             } ?? []
             h.lint(topFeatureDirs.count >= 7, "Expected at least 7 modular feature domains under KroutonApp/Features")
             for fDir in topFeatureDirs {
-                let dirFiles = filesByDir[fDir.path] ?? []
+                // Subfolders count: Features/AudioCD keeps its workspace view in AudioCD/RedBook.
+                let dirFiles = filesByDir.filter { $0.key == fDir.path || $0.key.hasPrefix(fDir.path + "/") }.flatMap { $0.value }
                 h.lint(dirFiles.contains { $0.contains("Workspace") }, "Feature domain \(fDir.lastPathComponent) must contain at least one primary *Workspace*.swift file")
             }
             // Pure-SwiftUI Gate: Features/ and Shell/ use SwiftUI only. The one exception is
@@ -141,7 +142,7 @@ extension VerifyHarness {
                 let shortCluster = URL(fileURLWithPath: clusterKey).lastPathComponent
                 let isAuthoringWorkspaceCluster = shortCluster.contains("Workspace")
                     && !clusterKey.contains("/Features/Depot/")
-                    && !clusterKey.contains("/Features/Rip/")
+                    && !clusterKey.contains("/Features/Copy/")
                     && !clusterKey.contains("/Features/Label/")
                     && !clusterKey.contains("/Splice/")
                 if isAuthoringWorkspaceCluster && combinedSrc.contains(": View") {
@@ -177,7 +178,15 @@ extension VerifyHarness {
                 if fileName.contains("+") {
                     h.lint(hasExtension, "\(relPath) uses '+' extension naming and must declare at least one extension")
                     let baseFile = fileName.components(separatedBy: "+")[0] + ".swift"
-                    h.lint(filesByDir[dirPath]?.contains(baseFile) == true, "\(relPath) must pair with sibling base file \(baseFile) in the same directory")
+                    // The base file sits in the same directory or in an ancestor one, so the subject
+                    // folders under Shell/StateAndModels can hold StateStore extensions next to their subject.
+                    var searchDir = fileURL.deletingLastPathComponent()
+                    var foundBase = false
+                    while searchDir.path.count >= sourcesURL.path.count {
+                        if filesByDir[searchDir.path]?.contains(baseFile) == true { foundBase = true; break }
+                        searchDir = searchDir.deletingLastPathComponent()
+                    }
+                    h.lint(foundBase, "\(relPath) must pair with base file \(baseFile) in the same directory or one above it")
                 }
 
                 // 4. Alphabetical & deduplicated import headers
@@ -226,7 +235,7 @@ extension VerifyHarness {
                 // KroutonApp is a library only so the Xcode app target can start it: the entry point and the App
                 // Intents package that target names are its only public symbols.
                 let publicEntryFiles = ["Sources/KroutonApp/Shell/CLI/CLIRunner.swift",
-                                        "Sources/KroutonApp/Shell/Services/KroutonAppIntents.swift"]
+                                        "Sources/KroutonApp/Shell/Services/SystemSurfaces/KroutonAppIntents.swift"]
                 if (relPath.hasPrefix("Sources/KroutonApp/") && !publicEntryFiles.contains(relPath)) || relPath.hasPrefix("Sources/KroutonVerify/") {
                     let hasPublicDecl = lines.contains {
                         $0.range(of: #"^\s*(?:@[A-Za-z0-9_()]+\s+)*public\s+(?:final\s+|static\s+|class\s+|override\s+|mutating\s+|nonisolated\s+)*(?:struct|class|enum|actor|protocol|extension|func|var|let|init|typealias)\b"#, options: .regularExpression) != nil
@@ -242,10 +251,10 @@ extension VerifyHarness {
 
                 // 9. Typed Preferences Gate (zero raw UserDefaults.standard or krouton.pref.* outside AppearancePreferences)
                 if relPath.hasPrefix("Sources/KroutonApp/")
-                    && relPath != "Sources/KroutonApp/Shell/StateAndModels/AppearancePreferences.swift"
-                    && relPath != "Sources/KroutonApp/Shell/NavigationAndRack/BurnSetSheetView.swift"
-                    && relPath != "Sources/KroutonApp/Shell/Services/NotificationPoster.swift"
-                    && relPath != "Sources/KroutonApp/Shell/Services/OSDesktopBridge.swift" {
+                    && relPath != "Sources/KroutonApp/Shell/StateAndModels/Preferences/AppearancePreferences.swift"
+                    && relPath != "Sources/KroutonApp/Shell/DestinationQueue/BurnSetSheetView.swift"
+                    && relPath != "Sources/KroutonApp/Shell/Services/Sound/NotificationPoster.swift"
+                    && relPath != "Sources/KroutonApp/Shell/Services/System/OSDesktopBridge.swift" {
                     let hasRawDefaults = lines.contains { $0.contains("UserDefaults.standard") || $0.contains("krouton.pref.") }
                     h.lint(!hasRawDefaults, "\(relPath) must route preferences through typed Defaults")
                 }
@@ -264,8 +273,8 @@ extension VerifyHarness {
                 }
 
                 // 10. Boundary check: UI target must delegate ISO-9660 synthesis to ImageKit
-                if relPath == "Sources/KroutonApp/Shell/StateAndModels/StateStore+DepotCache.swift" {
-                    h.lint(!src.contains("Primary Volume Descriptor"), "StateStore+DepotCache must delegate raw ISO synthesis to ImageKit")
+                if relPath == "Sources/KroutonApp/Shell/StateAndModels/Depot/StateStore+InternetArchive.swift" {
+                    h.lint(!src.contains("Primary Volume Descriptor"), "StateStore+InternetArchive must delegate raw ISO synthesis to ImageKit")
                 }
             }
 
@@ -352,7 +361,7 @@ extension VerifyHarness {
 
         // Verify that every interactive workspace / rack cluster with contextual menus includes keyboardShortcut badges
         let contextMenuClusters = clusterSourceByPrefix.filter { key, src in
-            (key.contains("/KroutonApp/Features/") || key.contains("/KroutonApp/Shell/NavigationAndRack/")) && src.contains(".contextMenu")
+            (key.contains("/KroutonApp/Features/") || key.contains("/KroutonApp/Shell/DestinationQueue/") || key.contains("/KroutonApp/Shell/Workspace/")) && src.contains(".contextMenu")
         }
         h.lint(contextMenuClusters.count >= 6, "Expected at least 6 workspace/rack view clusters providing contextual menus")
         // Verify zero duplicate .keyboardShortcut(...) bindings across WorkspaceCommands cluster

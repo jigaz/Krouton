@@ -67,6 +67,6 @@ All code written or proposed for Krouton is automatically linted by **Suite 1, S
 - **Swift 6 Strict Concurrency & Observation:**
   - All cross-isolation models must conform to `Sendable`.
   - UI state uses `@Observable` with leaf-granular sub-stores (`let` child store + `ReferenceWritableKeyPath`, Suite 24).
-  - Workspace and rack views in `Features/` and `Shell/NavigationAndRack/` provide right-click `.contextMenu`s; `krouton-verify` Suite 3 requires at least 6 such view clusters, so do not remove them.
+  - Workspace and rack views in `Features/`, `Shell/DestinationQueue/` and `Shell/Workspace/` provide right-click `.contextMenu`s; `krouton-verify` Suite 3 requires at least 6 such view clusters, so do not remove them.
 
 ---

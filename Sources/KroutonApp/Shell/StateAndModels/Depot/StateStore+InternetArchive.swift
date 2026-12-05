@@ -1,7 +1,7 @@
 import Foundation
 import OpticalCore
 
-// MARK: - StateStore — DepotCache
+// MARK: - StateStore — Internet Archive
 
 extension StateStore {
     /// Downloads an Internet Archive search result's disc image. Depot feed items go through

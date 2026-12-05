@@ -3,7 +3,7 @@ import OpticalCore
 import RescueKit
 import SwiftUI
 
-// MARK: - CopyAndRipWorkspaces — RescueUX
+// MARK: - CopyAndRipWorkspaceView — RescueUX
 
 extension CopyAndRipWorkspaceView {
     /// Copies a damaged data disc to an image, the way GNU ddrescue does, and shows the disc's map.

@@ -4,7 +4,7 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - DataAndArchivalWorkspaces
+// MARK: - DataAndArchivalWorkspaceView
 
 struct DataAndArchivalWorkspaceView: View {
     var store: StateStore
