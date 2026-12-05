@@ -12,7 +12,7 @@ import Persistence
 import RescueKit
 import VideoKit
 
-// MARK: - VerifyHarness — LabelAndPersistenceSuites
+// MARK: - VerifyHarness — SpliceLabelPersistenceAndSpanningSuites
 
 extension VerifyHarness {
     mutating func runVerifyLabelAndPersistenceSuites() {
