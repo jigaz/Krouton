@@ -156,7 +156,6 @@ extension VerifyHarness {
                 let lines = src.components(separatedBy: .newlines)
                 let relPath = fileURL.path.replacingOccurrences(of: rootURL.path + "/", with: "")
                 let fileName = fileURL.lastPathComponent
-                let dirPath = fileURL.deletingLastPathComponent().path
 
                 // 1. Strict 400-LOC ceiling for KroutonApp & KroutonVerify, 500-LOC ceiling for all Kit/Core targets
                 let maxLOC = (relPath.hasPrefix("Sources/KroutonApp/") || relPath.hasPrefix("Sources/KroutonVerify/")) ? 400 : 500
