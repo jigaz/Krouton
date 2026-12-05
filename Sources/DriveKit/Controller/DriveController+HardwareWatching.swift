@@ -3,7 +3,7 @@ import OpticalCore
 
 // MARK: - Fallback Poll Schedule
 
-/// How often the drive bank asks DiscRecording again when no notification came. Notifications
+/// How often the drive controller asks DiscRecording again when no notification came. Notifications
 /// (`DriveHardwareWatcher`) cover drives coming and going, media published or gone and volumes
 /// mounting; what they may miss is a drive's own state moving on without a new IOKit object,
 /// such as a blank disc settling after the tray closes. So the poll is quick only while
@@ -62,7 +62,7 @@ extension DriveController {
     func hardwareDidChange() {
         lastHardwareEvent = Date()
         volumeScanGeneration &+= 1
-        if !isExecutingQueue { refreshDrives() }
+        if !isBusy { refreshDrives() }
         scheduleNextDrivePoll()
     }
 
@@ -77,7 +77,7 @@ extension DriveController {
         let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if !self.isExecutingQueue { self.refreshDrives() }
+                if !self.isBusy { self.refreshDrives() }
                 self.scheduleNextDrivePoll()
             }
         }

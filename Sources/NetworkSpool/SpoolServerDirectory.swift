@@ -170,7 +170,7 @@ public enum SpoolPairedServerStore {
 // MARK: - Discovered & Burnable Servers
 
 /// A server shown in pickers: either paired (burnable) or seen nearby via Bonjour (pairable).
-public struct SpoolDiscoveredNode: Identifiable, Hashable, Sendable {
+public struct SpoolServerChoice: Identifiable, Hashable, Sendable {
     /// The node ID for paired servers; the Bonjour instance name for unpaired ones.
     public let id: String
     /// The server's name.
@@ -188,10 +188,10 @@ public struct SpoolDiscoveredNode: Identifiable, Hashable, Sendable {
     public let isPaired: Bool
     /// The Bonjour `caps` hint, unauthenticated.
     // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
-    public let capabilities: SpoolNodeCapabilities
+    public let capabilities: SpoolServerCapabilities
 
     public init(id: String, name: String, hostPort: String, bonjourName: String? = nil, nodeID: String? = nil,
-                isPaired: Bool, capabilities: SpoolNodeCapabilities = []) {
+                isPaired: Bool, capabilities: SpoolServerCapabilities = []) {
         self.id = id
         self.name = name
         self.hostPort = hostPort

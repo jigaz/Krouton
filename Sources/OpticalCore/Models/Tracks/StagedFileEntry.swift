@@ -63,7 +63,7 @@ public struct StagedFileEntry: Identifiable, Hashable, Sendable {
     /// for each file (`itemCount`) and one directory sector, so the estimate never comes out
     /// smaller than the folder. Path tables and the Joliet, HFS+ and UDF copies of the
     /// directories are not counted.
-    public var sectorsLBA: Int64 {
+    public var dataSectorCount: Int64 {
         let wholeTotal = max(1, (byteSize + 2047) / 2048)
         if let measuredSectors { return max(1, measuredSectors) }
         guard isDirectory else { return wholeTotal }

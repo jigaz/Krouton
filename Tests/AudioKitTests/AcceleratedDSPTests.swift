@@ -85,24 +85,24 @@ final class AcceleratedDSPTests: XCTestCase {
         let ramp = (0..<frames).map { Double($0) / Double(frames - 1) }
         let expected = ScalarDSPReference.mix(sources: [a, b], gains: [[Double](repeating: 1, count: frames), ramp])
 
-        let buffers = MixBuffers(frames: frames)
-        buffers.clear(frames: frames)
+        let buffers = MixBuffers(sampleFrames: frames)
+        buffers.clear(sampleFrames: frames)
         for k in 0..<(frames * 2) { buffers.scratch[k] = Float(a[k]) }
-        buffers.add(at: 0, frames: frames)
+        buffers.add(at: 0, sampleFrames: frames)
         for k in 0..<(frames * 2) { buffers.scratch[k] = Float(b[k]) }
         for k in 0..<frames { buffers.gains[k] = Float(ramp[k]) }
-        buffers.addScaled(at: 0, frames: frames)
-        let mixed = Array(buffers.quantized(frames: frames).bindMemory(to: Int16.self))
+        buffers.addScaled(at: 0, sampleFrames: frames)
+        let mixed = Array(buffers.quantized(sampleFrames: frames).bindMemory(to: Int16.self))
         XCTAssertEqual(mixed.count, expected.count)
         // Within one step of the scalar mix, plus the TPDF dither (under one step) on the faded frames.
         XCTAssertTrue(zip(mixed, expected).allSatisfy { abs(Int($0) - Int($1)) <= 2 })
         XCTAssertTrue(mixed.contains(32_767) && mixed.contains(-32_768))   // clipped, not wrapped
 
         // One source at unity gain comes out bit for bit (what DTS-CD relies on).
-        buffers.clear(frames: frames)
+        buffers.clear(sampleFrames: frames)
         for k in 0..<(frames * 2) { buffers.scratch[k] = Float(a[k]) }
-        buffers.add(at: 0, frames: frames)
-        XCTAssertEqual(Array(buffers.quantized(frames: frames).bindMemory(to: Int16.self)), a)
+        buffers.add(at: 0, sampleFrames: frames)
+        XCTAssertEqual(Array(buffers.quantized(sampleFrames: frames).bindMemory(to: Int16.self)), a)
     }
 
     // MARK: - AccurateRip
@@ -137,8 +137,8 @@ final class AcceleratedDSPTests: XCTestCase {
 
         let head = try StereoPCM.window(of: url, seconds: 1, fromEnd: false)
         let tail = try StereoPCM.window(of: url, seconds: 1, fromEnd: true)
-        XCTAssertLessThan(abs(head.frameCount - 44_100), 64)
-        XCTAssertLessThan(abs(tail.frameCount - 44_100), 64)
+        XCTAssertLessThan(abs(head.sampleFrameCount - 44_100), 64)
+        XCTAssertLessThan(abs(tail.sampleFrameCount - 44_100), 64)
         XCTAssertGreaterThan(head.left.map(abs).max() ?? 0, 0.45)
         XCTAssertGreaterThan(tail.right.map(abs).max() ?? 0, 0.45)
     }

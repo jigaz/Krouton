@@ -8,7 +8,7 @@ extension VerifyHarness {
     /// show, so a title can change without changing what is saved.
     static func checkSavedDestinationKinds(_ h: inout VerifyHarness) {
         let modelsURL = VerifyHarness.repositoryRoot
-            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/DestinationCard.swift")
+            .appendingPathComponent("Sources/KroutonApp/Shell/StateAndModels/Destinations/DestinationCard.swift")
         let modelsSrc = (try? String(contentsOf: modelsURL, encoding: .utf8)) ?? ""
         let body = modelsSrc.components(separatedBy: "enum DestinationKind").dropFirst().first?
             .components(separatedBy: "var id: String").first ?? ""

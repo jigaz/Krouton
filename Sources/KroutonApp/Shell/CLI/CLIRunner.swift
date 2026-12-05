@@ -49,7 +49,7 @@ enum CLIRunner {
             return (0, "krouton \(versionString) (macOS Optical Media Mastering Suite)")
 
         case "formats":
-            let specs = OpticalWorkflowCatalog.defaultFormats
+            let specs = FormatCatalog.all
             if wantsJSON {
                 let items = specs.map { s -> [String: Any] in
                     let media = SpanningDiscMedium.allowedMedia(forFormatID: s.id).map(\.rawValue)
@@ -75,9 +75,9 @@ enum CLIRunner {
             return (0, (["ID                  TECHNICAL FORMAT                        LASER & SIZES"] + lines).joined(separator: "\n"))
 
         case "drives":
-            let bank = DriveController()
-            bank.refreshDrives()
-            let drives = bank.availableDrives
+            let driveController = DriveController()
+            driveController.refreshDrives()
+            let drives = driveController.availableDrives
             if wantsJSON {
                 let items = drives.map { d -> [String: Any] in
                     [
@@ -88,7 +88,7 @@ enum CLIRunner {
                         "mediaType": d.mediaType,
                         "isMediaPresent": d.isMediaPresent,
                         "isMediaBlank": d.isMediaBlank,
-                        "freeSectorsLBA": d.freeSectorsLBA,
+                        "freeSectorsLBA": d.freeSectors,
                         "freeBytes": d.freeBytes,
                         "mediaManufacturer": d.mediaManufacturer
                     ]
@@ -102,7 +102,7 @@ enum CLIRunner {
                 return (0, "No optical drives detected.")
             }
             let lines = drives.map { d in
-                "\(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)) — \(d.statusBadgeText) • Free: \(d.freeSectorsLBA) LBA • MID: \(d.mediaManufacturer)"
+                "\(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)) — \(d.statusBadgeText) • Free: \(d.freeSectors) LBA • MID: \(d.mediaManufacturer)"
             }
             return (0, lines.joined(separator: "\n"))
 
@@ -210,7 +210,7 @@ enum CLIRunner {
             let srcURL = URL(fileURLWithPath: (src as NSString).expandingTildeInPath)
             let outURL = URL(fileURLWithPath: (outPath as NSString).expandingTildeInPath)
             do {
-                let bytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(sourceDirectory: srcURL, outputISOURL: outURL, volumeName: volName)
+                let bytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(sourceDirectory: srcURL, outputISOURL: outURL, volumeLabel: volName)
                 return (0, "Mastered \(outURL.path) (\(bytes) bytes, \(bytes / 2048) LBA)")
             } catch {
                 return (1, "Error: \(error.localizedDescription)")

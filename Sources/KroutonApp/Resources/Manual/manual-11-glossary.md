@@ -22,4 +22,5 @@
 - **Red Book**: the standard for audio CDs. 75 frames per second, each 2352 bytes of 44.1 kHz 16-bit stereo sound.
 - **SHA-256**: a checksum. Two files with the same SHA-256 are identical.
 - **Spanning**: splitting a collection of files across several discs.
+- **Track Montage Editor**: the crossfade editor. It shows the end of one track and the start of the next, with the fades, the INDEX 01 mark and the loudness of both sides (Window › Track Montage Editor, ⇧⌘M).
 - **UDF**: the file system of DVDs and Blu-ray discs. Version 2.50 and later hold files of any size.

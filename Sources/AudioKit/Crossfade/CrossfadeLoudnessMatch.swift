@@ -68,10 +68,10 @@ public enum CrossfadeLoudnessMatch {
         case tooShort
     }
 
-    /// How many dB the first `frames` of `pcm` can rise before their peak reaches `clipCeiling`;
+    /// How many dB the first `sampleFrames` of `pcm` can rise before their peak reaches `clipCeiling`;
     /// nil for silence.
-    static func headroomDB(_ pcm: StereoPCM, frames: Int) -> Double? {
-        let n = min(frames, pcm.frameCount)
+    static func headroomDB(_ pcm: StereoPCM, sampleFrames: Int) -> Double? {
+        let n = min(sampleFrames, pcm.sampleFrameCount)
         var peak: Float = 0
         for i in 0..<n { peak = max(peak, abs(pcm.left[i]), abs(pcm.right[i])) }
         guard peak > 0 else { return nil }
@@ -88,10 +88,10 @@ public enum CrossfadeLoudnessMatch {
     /// Measures the regions around `spec`'s overlap. Runs a full BS.1770 pass over up to 35 s
     /// per track: call it off the main actor.
     public static func measure(_ edges: Edges, spec: TrackTransitionSpec) -> Outcome {
-        let frames = Int(((Double(spec.overlapRedBookFrames) / 75.0 + contextSeconds) * sampleRate).rounded())
+        let sampleFrames = Int(((Double(spec.overlapRedBookFrames) / 75.0 + contextSeconds) * sampleRate).rounded())
         let minimum = Int(minimumSeconds * sampleRate)
         let tail = edges.outgoingTail, head = edges.incomingHead
-        let tailCount = min(frames, tail.frameCount), headCount = min(frames, head.frameCount)
+        let tailCount = min(sampleFrames, tail.sampleFrameCount), headCount = min(sampleFrames, head.sampleFrameCount)
         guard tailCount >= minimum, headCount >= minimum else { return .tooShort }
         let tailChannels = [Array(tail.left.suffix(tailCount)), Array(tail.right.suffix(tailCount))]
         let headChannels = [Array(head.left.prefix(headCount)), Array(head.right.prefix(headCount))]
@@ -104,8 +104,8 @@ public enum CrossfadeLoudnessMatch {
         var (offsetDB, limited) = offset(outgoingLUFS: outLUFS, incomingLUFS: inLUFS)
         // After the overlap only the match raises the incoming track, for the ease-back, where a
         // trim can't help: a boost stops where the head's own peaks would reach the ceiling.
-        let easeFrames = Int(spec.overlapRedBookFrames * 588) + Int(TrackTransitionSpec.gainMatchEaseSeconds * sampleRate)
-        if offsetDB > 0, let headroom = headroomDB(head, frames: easeFrames), offsetDB > headroom {
+        let easeSampleFrames = Int(spec.overlapRedBookFrames * 588) + Int(TrackTransitionSpec.gainMatchEaseSeconds * sampleRate)
+        if offsetDB > 0, let headroom = headroomDB(head, sampleFrames: easeSampleFrames), offsetDB > headroom {
             offsetDB = max(0, (headroom * 10).rounded(.down) / 10)
             limited = true
         }
@@ -120,7 +120,7 @@ public enum CrossfadeLoudnessMatch {
     public static func overlapPeak(_ edges: Edges, spec: TrackTransitionSpec) -> Double {
         guard spec.isCrossfading else { return 0 }
         let wanted = Int(spec.overlapRedBookFrames * 588)
-        let n = min(wanted, edges.outgoingTail.frameCount, edges.incomingHead.frameCount)
+        let n = min(wanted, edges.outgoingTail.sampleFrameCount, edges.incomingHead.sampleFrameCount)
         guard n > 1 else { return 0 }
         // The gains once, shared by both channels; `predictedOverlapPeak` asks for them at i / (n - 1).
         let params = CrossfadeRenderParams(spec: spec, sampleRate: sampleRate, suppressedAtDiscBoundary: false)

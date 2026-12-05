@@ -28,20 +28,20 @@ public final class DriveController: DriveTelemetryStore {
     public var hardwareStatusLog: String = "Scanning IOKit / DiscRecording bus..."
 
     /// True while a job runs, or a burn is being prepared; polling pauses meanwhile.
-    public var isExecutingQueue: Bool = false
+    public var isBusy: Bool = false
     /// How many times Abort was chosen (`abortActiveBurn`); see `beginPreparingBurn`.
     public internal(set) var abortRequestCount = 0
-    /// Work holding the bank that Abort can't stop at once (`beginBankWork`): an image being
+    /// Work holding the drives that Abort can't stop at once (`beginDriveWork`): an image being
     /// built, a sector image converted, tracks ripped.
-    var bankWorkCount = 0
-    /// What Abort calls to stop bank work part-way (`cancelOnAbort`): a running `hdiutil`, or
+    var driveWorkCount = 0
+    /// What Abort calls to stop drive work part-way (`cancelOnAbort`): a running `hdiutil`, or
     /// the task building a disc image.
     var abortHandlers: [UUID: @MainActor () -> Void] = [:]
-    /// Per drive, `abortRequestCount` when an Auto-Load copy started waiting for the bank.
+    /// Per drive, `abortRequestCount` when an Auto-Load copy started waiting for the drives.
     var batchWaitAbortCounts: [String: Int] = [:]
     /// The drives with an Auto-Load multi-copy run in progress: from the first copy's end until the
     /// last copy ends or the run is cancelled, including while a copy waits for a blank or for
-    /// the bank. Run All doesn't give these drives to another card (`isInCopyRun`).
+    /// the drive controller. Run All doesn't give these drives to another card (`isInCopyRun`).
     public internal(set) var copyRunDriveIDs: Set<String> = []
     /// Per drive, what to call when its multi-copy run ends without its next copy starting.
     var batchCancelHandlers: [String: @MainActor () -> Void] = [:]
@@ -62,7 +62,7 @@ public final class DriveController: DriveTelemetryStore {
     public var averageSpeedX: Double = 0.0
     public var currentSpindleRPM: Int = 0
     public var currentSectorLBA: Int64 = 0
-    var totalTargetSectorsLBA: Int64 = 0
+    var totalTargetSectors: Int64 = 0
     var driveBufferFillPercent: Double = 0.0
     public var laserWavelengthText: String = "780 nm IR (CD)"
     public var writeStrategyText: String = "P-CAV / CLV"
@@ -277,7 +277,7 @@ public final class DriveController: DriveTelemetryStore {
                     interconnect: interconnect,
                     bsdDeviceNode: bsdNode,
                     capabilitiesSummary: capSummary,
-                    isNetworkNode: false,
+                    isOnServer: false,
                     hostName: "Local \(interconnect)",
                     mediaState: humanState,
                     mediaType: mType,
@@ -288,9 +288,9 @@ public final class DriveController: DriveTelemetryStore {
                     isMediaAppendable: isAppendable,
                     sessionCount: sessions,
                     trackCount: tracks,
-                    freeSectorsLBA: freeBlocks,
+                    freeSectors: freeBlocks,
                     freeBytes: freeByteCount,
-                    usedSectorsLBA: usedBlocks,
+                    usedSectors: usedBlocks,
                     usedBytes: usedByteCount,
                     mediaManufacturer: manufacturer,
                     bookStandard: bookSpec,
@@ -328,7 +328,7 @@ public final class DriveController: DriveTelemetryStore {
         for driveID: String,
         driveName: String,
         eventTitle: String,
-        totalSectorsLBA: Int64,
+        totalSectors: Int64,
         laserText: String,
         strategyText: String,
         pinInlineOverride: Bool? = nil
@@ -351,7 +351,7 @@ public final class DriveController: DriveTelemetryStore {
             targetSpeedX: nil,
             currentSpindleRPM: 0,
             currentSectorLBA: 0,
-            totalSectorsLBA: max(0, totalSectorsLBA),
+            totalSectors: max(0, totalSectors),
             bufferFillPercent: 0.0,
             laserWavelengthText: laserText,
             writeStrategyText: strategyText,

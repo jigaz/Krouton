@@ -21,7 +21,7 @@ final class RescueKitTests: XCTestCase {
             c2ErrorCount: 4,
             retryAttempt: 1,
             maxRetries: 5,
-            fastSkipStepLBA: 16
+            fastSkipSectors: 16
         )
         XCTAssertEqual(retry.action, .downshiftRetry2xCLV)
 

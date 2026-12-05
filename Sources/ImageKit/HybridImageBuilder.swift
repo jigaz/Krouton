@@ -12,8 +12,8 @@ import Foundation
 
 /// What `hdiutil makehybrid` puts in the image.
 public struct HybridImageOptions: Sendable, Equatable {
-    /// The volume name; clipped to each file system's limit.
-    public var volumeName: String
+    /// The volume label; clipped to each file system's limit.
+    public var volumeLabel: String
     /// Adds an ISO 9660 tree.
     public var includeISO9660: Bool
     /// Adds a Joliet tree (long Unicode names for Windows).
@@ -27,14 +27,14 @@ public struct HybridImageOptions: Sendable, Equatable {
     public var finderLayout: FinderLayoutBlueprint?
 
     public init(
-        volumeName: String,
+        volumeLabel: String,
         includeISO9660: Bool = true,
         includeJoliet: Bool = true,
         includeUDF: Bool = true,
         includeHFSPlus: Bool = false,
         finderLayout: FinderLayoutBlueprint? = nil
     ) {
-        self.volumeName = volumeName
+        self.volumeLabel = volumeLabel
         self.includeISO9660 = includeISO9660
         self.includeJoliet = includeJoliet
         self.includeUDF = includeUDF
@@ -96,22 +96,22 @@ public enum HybridImageBuilder {
         guard options.includeISO9660 || options.includeJoliet || options.includeUDF || options.includeHFSPlus else {
             throw HybridImageError.noFilesystemSelected
         }
-        let name = options.volumeName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let volumeName = name.isEmpty ? "KROUTON_DISC" : name
+        let name = options.volumeLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let volumeLabel = name.isEmpty ? "KROUTON_DISC" : name
 
-        var args = ["makehybrid", "-o", outputURL.path, "-default-volume-name", volumeName]
+        var args = ["makehybrid", "-o", outputURL.path, "-default-volume-name", volumeLabel]
         if options.includeISO9660 {
             // ECMA-119 volume identifiers: 32 characters from A-Z, 0-9 and underscore.
-            args += ["-iso", "-iso-volume-name", HybridImagePlanner.sanitizeVolumeIdentifier(volumeName)]
+            args += ["-iso", "-iso-volume-name", HybridImagePlanner.sanitizeVolumeIdentifier(volumeLabel)]
         }
         if options.includeJoliet {
-            args += ["-joliet", "-joliet-volume-name", clippedVolumeName(volumeName, limit: 16)]
+            args += ["-joliet", "-joliet-volume-name", clippedVolumeName(volumeLabel, limit: 16)]
         }
         if options.includeUDF {
-            args += ["-udf", "-udf-version", "1.02", "-udf-volume-name", clippedVolumeName(volumeName, limit: 30)]
+            args += ["-udf", "-udf-version", "1.02", "-udf-volume-name", clippedVolumeName(volumeLabel, limit: 30)]
         }
         if options.includeHFSPlus {
-            args += ["-hfs", "-hfs-volume-name", clippedVolumeName(volumeName, limit: 27)]
+            args += ["-hfs", "-hfs-volume-name", clippedVolumeName(volumeLabel, limit: 27)]
         }
         args.append(sourceDirectory.path)
         return args

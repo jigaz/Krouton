@@ -8,7 +8,7 @@ import XCTest
 /// and how an answer is cut to fit.
 final class LabelSuggesterPromptTests: XCTestCase {
     @MainActor func testPromptCarriesTheNamesInOrder() {
-        let prompt = LabelSuggester.prompt(volumeName: "SUMMER_2026_FINAL", performer: "",
+        let prompt = LabelSuggester.prompt(volumeLabel: "SUMMER_2026_FINAL", performer: "",
                                            itemNames: ["01 beach.mp4", "  ", "02 pier.mp4"])
         XCTAssertTrue(prompt.contains("Volume name: SUMMER_2026_FINAL"))
         XCTAssertTrue(prompt.contains("Performer: (unknown)"))
@@ -16,7 +16,7 @@ final class LabelSuggesterPromptTests: XCTestCase {
     }
 
     @MainActor func testEmptyVolumeNameIsSaidToBeNone() {
-        XCTAssertTrue(LabelSuggester.prompt(volumeName: " ", performer: "ABBA", itemNames: []).contains("Volume name: (none)"))
+        XCTAssertTrue(LabelSuggester.prompt(volumeLabel: " ", performer: "ABBA", itemNames: []).contains("Volume name: (none)"))
     }
 
     @MainActor func testPromptItemsStayInsideTheBudget() {

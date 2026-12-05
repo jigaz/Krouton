@@ -7,7 +7,7 @@ import OpticalCore
 /// A mounted video disc or folder, as Extract Video Disc lists it.
 public struct ScannedOpticalVideoDisc: Sendable, Equatable {
     /// The volume's name.
-    public var volumeTitle: String
+    public var volumeLabel: String
     /// Where it is mounted.
     public var mountPath: String
     /// "DVD-Video (VIDEO_TS)", "Blu-ray (BDMV)" or "Optical Data Volume".
@@ -15,7 +15,7 @@ public struct ScannedOpticalVideoDisc: Sendable, Equatable {
     /// The volume's size in bytes.
     public var totalBytes: Int64
     /// The volume's size in 2,048-byte sectors.
-    public var totalSectorsLBA: Int64
+    public var totalSectors: Int64
     /// The titles found.
     public var titles: [VideoExtractTitleItem]
     /// The files that make up each title, by title ID, in play order.
@@ -161,11 +161,11 @@ public enum OpticalDiscVolumeScanner {
             : volumeRoot.lastPathComponent
 
         return ScannedOpticalVideoDisc(
-            volumeTitle: volName,
+            volumeLabel: volName,
             mountPath: volumeRoot.path,
             discKind: "DVD-Video (VIDEO_TS)",
             totalBytes: totalBytes,
-            totalSectorsLBA: (totalBytes + 2047) / 2048,
+            totalSectors: (totalBytes + 2047) / 2048,
             titles: titles,
             titleSegmentURLs: segmentMap
         )
@@ -229,11 +229,11 @@ public enum OpticalDiscVolumeScanner {
         }
 
         return ScannedOpticalVideoDisc(
-            volumeTitle: volumeRoot.lastPathComponent,
+            volumeLabel: volumeRoot.lastPathComponent,
             mountPath: volumeRoot.path,
             discKind: "Blu-ray (BDMV)",
             totalBytes: totalBytes,
-            totalSectorsLBA: (totalBytes + 2047) / 2048,
+            totalSectors: (totalBytes + 2047) / 2048,
             titles: titles,
             titleSegmentURLs: segmentMap
         )
@@ -274,11 +274,11 @@ public enum OpticalDiscVolumeScanner {
         }
 
         return ScannedOpticalVideoDisc(
-            volumeTitle: volumeRoot.lastPathComponent,
+            volumeLabel: volumeRoot.lastPathComponent,
             mountPath: volumeRoot.path,
             discKind: "Optical Volume",
             totalBytes: totalBytes,
-            totalSectorsLBA: (totalBytes + 2047) / 2048,
+            totalSectors: (totalBytes + 2047) / 2048,
             titles: titles,
             titleSegmentURLs: segmentMap
         )
@@ -298,7 +298,7 @@ public enum OpticalDiscVolumeScanner {
     public static func extractTitleSegments(
         titleID: String,
         segments: [URL],
-        volumeTitle: String,
+        volumeLabel: String,
         outputDirectory: URL,
         shouldCancel: () -> Bool,
         onProgress: (Double) -> Void
@@ -307,7 +307,7 @@ public enum OpticalDiscVolumeScanner {
         try fm.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
         let ext = segments.first?.pathExtension.lowercased() == "m2ts" ? "m2ts" : "mpg"
-        let safeVol = volumeTitle.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: " ", with: "_")
+        let safeVol = volumeLabel.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: " ", with: "_")
         let outURL = outputDirectory.appendingPathComponent("\(safeVol)_\(titleID).\(ext)")
         if fm.fileExists(atPath: outURL.path) {
             try? fm.removeItem(at: outURL)
@@ -389,7 +389,7 @@ public enum OpticalDiscVolumeScanner {
     public static func buildOpticalISOImage(
         sourceDirectory: URL,
         outputISOURL: URL,
-        volumeName: String
+        volumeLabel: String
     ) throws -> Int64 {
         let fm = FileManager.default
         try fm.createDirectory(at: outputISOURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -397,9 +397,9 @@ public enum OpticalDiscVolumeScanner {
             try? fm.removeItem(at: outputISOURL)
         }
 
-        let cleanVol = volumeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let cleanVol = volumeLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? sourceDirectory.lastPathComponent
-            : volumeName
+            : volumeLabel
 
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")

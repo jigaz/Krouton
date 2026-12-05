@@ -48,7 +48,7 @@ public struct MountedDiscVolume: Identifiable, Hashable, Sendable {
     }
 }
 
-/// One drive and the disc in it, as the drive bank last saw them.
+/// One drive and the disc in it, as the drive controller last saw them.
 ///
 /// Several descriptive fields (`mediaManufacturer`, `bookStandard`, `dyeChemistry`,
 /// `laserWavelengthNA`, `sectorBlockSize`, `copyProtectionStatus`) are filled in by
@@ -70,7 +70,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
     /// The media the drive can write, for display.
     public let capabilitiesSummary: String
     /// True for a drive on a Krouton Server.
-    public let isNetworkNode: Bool
+    public let isOnServer: Bool
     /// The computer the drive is attached to.
     public let hostName: String
     /// One line about the disc, for display ("Blank DVD+R Ready").
@@ -96,11 +96,11 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
     // periphery:ignore - read from the disc, drive or file and kept with its record; no view shows it yet.
     public let trackCount: Int
     /// Free 2,048-byte blocks.
-    public let freeSectorsLBA: Int64
+    public let freeSectors: Int64
     /// Free bytes.
     public let freeBytes: Int64
     /// Used 2,048-byte blocks.
-    public let usedSectorsLBA: Int64
+    public let usedSectors: Int64
     /// Used bytes.
     public let usedBytes: Int64
     public let mediaManufacturer: String
@@ -123,7 +123,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         interconnect: String = "USB",
         bsdDeviceNode: String = "/dev/rdisk",
         capabilitiesSummary: String = "DVD±R DL • CD-R/RW • CD-TEXT",
-        isNetworkNode: Bool = false,
+        isOnServer: Bool = false,
         hostName: String = "Local Mac",
         mediaState: String = "Slot Empty",
         mediaType: String = "No Disc",
@@ -134,9 +134,9 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         isMediaAppendable: Bool = false,
         sessionCount: Int = 0,
         trackCount: Int = 0,
-        freeSectorsLBA: Int64 = 0,
+        freeSectors: Int64 = 0,
         freeBytes: Int64 = 0,
-        usedSectorsLBA: Int64 = 0,
+        usedSectors: Int64 = 0,
         usedBytes: Int64 = 0,
         mediaManufacturer: String = "Unknown ATIP/MID",
         bookStandard: String = "ISO/IEC Standard",
@@ -154,7 +154,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         self.interconnect = interconnect
         self.bsdDeviceNode = bsdDeviceNode
         self.capabilitiesSummary = capabilitiesSummary
-        self.isNetworkNode = isNetworkNode
+        self.isOnServer = isOnServer
         self.hostName = hostName
         self.mediaState = mediaState
         self.mediaType = mediaType
@@ -165,9 +165,9 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
         self.isMediaAppendable = isMediaAppendable
         self.sessionCount = sessionCount
         self.trackCount = trackCount
-        self.freeSectorsLBA = freeSectorsLBA
+        self.freeSectors = freeSectors
         self.freeBytes = freeBytes
-        self.usedSectorsLBA = usedSectorsLBA
+        self.usedSectors = usedSectors
         self.usedBytes = usedBytes
         self.mediaManufacturer = mediaManufacturer
         self.bookStandard = bookStandard
@@ -181,7 +181,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
 
     /// Vendor and model, plus the host for a network drive.
     public var displayName: String {
-        isNetworkNode ? "\(vendor) \(product) (\(hostName))" : "\(vendor) \(product)"
+        isOnServer ? "\(vendor) \(product) (\(hostName))" : "\(vendor) \(product)"
     }
 
     /// A short status for drive lists, such as "Blank DVD-R (4.70 GB)".
@@ -210,7 +210,7 @@ public struct OpticalDriveInfo: Identifiable, Hashable, Sendable {
 
     /// The disc's total blocks as a CD time (minutes:seconds:frames). Only meaningful for CDs.
     public var redBookTimecodeCapacity: String {
-        let totalSectors = max(freeSectorsLBA + usedSectorsLBA, 1)
+        let totalSectors = max(freeSectors + usedSectors, 1)
         let totalSeconds = Int(totalSectors / 75)
         let mins = totalSeconds / 60
         let secs = totalSeconds % 60

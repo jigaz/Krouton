@@ -39,7 +39,7 @@ final class WindowRouter {
     func openMainWindow() { openWindowAction?(id: "main") }
 
     func openTrackMontageWindow() {
-        SpliceWindowState.shared.isFloatingWindowOpen = true
+        MontageWindowState.shared.isFloatingWindowOpen = true
         openWindowAction?(id: "track-montage")
         AppKitBridge.activate()
     }

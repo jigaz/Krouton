@@ -11,7 +11,7 @@ public enum VideoTargetMedium: String, Codable, Sendable, CaseIterable {
 
     /// User data sectors (2,048 bytes) on the medium: ECMA-267 figures for DVD, the Blu-ray
     /// Disc Association's for BD.
-    public var totalSectorsLBA: Int64 {
+    public var totalSectors: Int64 {
         switch self {
         case .dvd5SingleLayer: return 2_295_104
         case .dvd9DualLayer:   return 4_173_824
@@ -20,9 +20,9 @@ public enum VideoTargetMedium: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    /// `totalSectorsLBA` in bytes.
+    /// `totalSectors` in bytes.
     public var capacityBytes: Int64 {
-        totalSectorsLBA * 2048
+        totalSectors * 2048
     }
 
     /// The highest video bitrate the format allows, in kbps (DVD-Video 9,800, BD 40,000).
@@ -179,14 +179,14 @@ public struct DVD9CellDescriptor: Sendable, Equatable, Identifiable {
     // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let originalStartSectorLBA: Int64
     /// Its length in sectors.
-    public let originalSectorCountLBA: Int64
+    public let originalSectorCount: Int64
     /// True on the cell where the DVD-9's layer break was.
     public let hadDualLayerBreakPause: Bool
 
-    public init(cellID: Int, originalStartSectorLBA: Int64, originalSectorCountLBA: Int64, hadDualLayerBreakPause: Bool = false) {
+    public init(cellID: Int, originalStartSectorLBA: Int64, originalSectorCount: Int64, hadDualLayerBreakPause: Bool = false) {
         self.cellID = cellID
         self.originalStartSectorLBA = max(0, originalStartSectorLBA)
-        self.originalSectorCountLBA = max(1, originalSectorCountLBA)
+        self.originalSectorCount = max(1, originalSectorCount)
         self.hadDualLayerBreakPause = hadDualLayerBreakPause
     }
 }
@@ -201,7 +201,7 @@ public struct ShrunkDVD5CellEntry: Sendable, Equatable, Identifiable {
     /// Its last sector after the shrink.
     public let relinkedEndSectorLBA: Int64
     // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
-    let shrunkSectorCountLBA: Int64
+    let shrunkSectorCount: Int64
     /// Always true in the estimate: a single-layer disc has no layer break.
     public let seamlessPlaybackFlagSet: Bool
 }
@@ -244,7 +244,7 @@ extension VideoDiscPlanner {
         preserveMenus: Bool = true,
         sourceCells: [DVD9CellDescriptor]
     ) -> DVD9MenuShrinkBlueprint {
-        let sourceMainSectors = sourceCells.reduce(Int64(0)) { $0 + $1.originalSectorCountLBA }
+        let sourceMainSectors = sourceCells.reduce(Int64(0)) { $0 + $1.originalSectorCount }
         let sourceMainBytes = sourceMainSectors * 2048
         let corePlan = planDVD9ToDVD5Shrink(
             mainFeatureBytes: sourceMainBytes,
@@ -261,7 +261,7 @@ extension VideoDiscPlanner {
         var clearedLayerBreak = false
 
         for cell in sourceCells {
-            let scaledSectors = max(1, Int64((Double(cell.originalSectorCountLBA) * corePlan.requantizationRatio).rounded(.down)))
+            let scaledSectors = max(1, Int64((Double(cell.originalSectorCount) * corePlan.requantizationRatio).rounded(.down)))
             let startLBA = cellCursorLBA
             let endLBA = startLBA + scaledSectors - 1
             if cell.hadDualLayerBreakPause {
@@ -272,7 +272,7 @@ extension VideoDiscPlanner {
                     cellID: cell.cellID,
                     relinkedStartSectorLBA: startLBA,
                     relinkedEndSectorLBA: endLBA,
-                    shrunkSectorCountLBA: scaledSectors,
+                    shrunkSectorCount: scaledSectors,
                     seamlessPlaybackFlagSet: true
                 )
             )

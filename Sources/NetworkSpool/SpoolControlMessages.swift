@@ -45,14 +45,14 @@ public struct SpoolDriveInfo: Sendable, Equatable, Identifiable {
     /// True while it burns or verifies.
     public let busy: Bool
     /// The disc families the drive writes; nil when the server can't tell.
-    public let writes: SpoolNodeCapabilities?
+    public let writes: SpoolServerCapabilities?
     /// The disc in the tray, such as "DVD+R"; nil when there is none or it isn't known.
     public let disc: String?
     /// Free space on that disc; nil when unknown.
     public let freeBytes: Int64?
 
     public init(id: String, name: String, media: SpoolMediaState, queue: Int, busy: Bool,
-                writes: SpoolNodeCapabilities? = nil, disc: String? = nil, freeBytes: Int64? = nil) {
+                writes: SpoolServerCapabilities? = nil, disc: String? = nil, freeBytes: Int64? = nil) {
         self.id = id
         self.name = name
         self.media = media
@@ -346,7 +346,7 @@ extension SpoolControl {
         let drives: [SpoolDriveInfo] = list.compactMap { d in
             guard let id = d["id"] as? String, let name = d["name"] as? String, let media = d["media"] as? String,
                   let queue = (d["queue"] as? NSNumber)?.intValue, let busy = d["busy"] as? Bool else { return nil }
-            let writes = (d["writes"] as? NSNumber).map { SpoolNodeCapabilities(rawValue: $0.uint32Value).intersection(.writesAny) }
+            let writes = (d["writes"] as? NSNumber).map { SpoolServerCapabilities(rawValue: $0.uint32Value).intersection(.writesAny) }
             let disc = (d["disc"] as? String).flatMap { $0.count <= 256 ? $0 : nil }
             let free = (d["freeBytes"] as? NSNumber)?.int64Value
             return SpoolDriveInfo(id: id, name: name, media: SpoolMediaState(wire: media), queue: queue, busy: busy,

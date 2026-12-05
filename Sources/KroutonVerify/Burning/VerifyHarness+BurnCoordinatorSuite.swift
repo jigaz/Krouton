@@ -17,19 +17,19 @@ extension VerifyHarness {
         let sources = VerifyHarness.repositoryRoot.appendingPathComponent("Sources")
         let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
-        var bankCallers: [String] = []
+        var burnCallers: [String] = []
         var imageBurnerCallers: [String] = []
         var setController = ""
         for url in files {
             let path = url.path.components(separatedBy: "/Sources/").last ?? url.lastPathComponent
             let source = try String(contentsOf: url, encoding: .utf8)
             if path.hasPrefix("DriveKit/") || path.hasPrefix("KroutonVerify/") { continue }
-            if source.contains(".startPhysicalDataBurn(") { bankCallers.append(path) }
+            if source.contains(".startPhysicalDataBurn(") { burnCallers.append(path) }
             if source.contains("DiscImageBurner.burn(") && !path.hasPrefix("BurnKit/") { imageBurnerCallers.append(path) }
             if path.hasSuffix("BurnSetController.swift") { setController = source }
         }
-        h.lint(bankCallers == ["BurnKit/BurnCoordinator.swift"],
-               "Only BurnCoordinator may start a drive bank burn; also called from: \(bankCallers.filter { !$0.hasPrefix("BurnKit/") })")
+        h.lint(burnCallers == ["BurnKit/BurnCoordinator.swift"],
+               "Only BurnCoordinator may start a burn on a drive of this Mac; also called from: \(burnCallers.filter { !$0.hasPrefix("BurnKit/") })")
         h.lint(imageBurnerCallers.isEmpty, "Only BurnKit's set scheduler may burn images directly: \(imageBurnerCallers)")
         h.lint(setController.contains("beginSet(") && setController.contains("endSet()"),
                "BurnSetController must claim the drives from BurnCoordinator before a set and give them back after")

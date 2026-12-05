@@ -9,7 +9,7 @@ back to the app.
 Krouton (Mac)                                    Krouton Server (any OS, burner attached)
 ┌───────────────────────────┐  TLS 1.3, both     ┌──────────────────────────────────────────┐
 │ NetworkSpool              │  keys pinned,      │ krouton-server   TLS, keys, CLI           │
-│  SpoolRemoteNodeClient    │◀── Ed25519 ───────▶│ server-core      sessions, staging, jobs, │
+│  SpoolServerClient        │◀── Ed25519 ───────▶│ server-core      sessions, staging, jobs, │
 │  SpoolUploadSender        │  session proof     │                  drive workers, backends  │
 │  SpoolTransferManifest    │  KRSP v1 frames    │ krsp             protocol (no deps)       │
 └───────────────────────────┘                    └──────────────────────────────────────────┘

@@ -19,7 +19,7 @@ private struct Stores {
     var storage: PreferenceStorage { PreferenceStorage(local: local, cloud: { [cloud] in cloud }) }
 }
 
-private let catalog = OpticalWorkflowCatalog.defaultFormats
+private let catalog = FormatCatalog.all
 
 /// One format the catalog shows and one it hides, so a test can flip both.
 private let shownByDefault = catalog.first { $0.showInTaskChooser }!.id
@@ -28,7 +28,7 @@ private let hiddenByDefault = catalog.first { !$0.showInTaskChooser }!.id
 // MARK: - Which Formats Are Shown
 
 final class FormatVisibilityStorageTests: XCTestCase {
-    private func flipped(_ ids: [String]) -> [OpticalWorkflowSpec] {
+    private func flipped(_ ids: [String]) -> [FormatSpec] {
         catalog.map { format in
             var copy = format
             if ids.contains(format.id) { copy.showInTaskChooser.toggle() }
@@ -103,7 +103,7 @@ final class FormatChooserSortAndFilterStorageTests: XCTestCase {
     func testFilterRoundTripsAndDefaultsToAll() {
         let s = Stores()
         XCTAssertEqual(s.storage.formatChooserFilter(), .all)
-        for group in WorkflowFilterGroup.allCases {
+        for group in FormatFilterGroup.allCases {
             s.storage.saveFormatChooserFilter(group)
             XCTAssertEqual(s.storage.formatChooserFilter(), group)
         }
@@ -219,7 +219,7 @@ final class FormatChooserPreferencesTests: XCTestCase {
 
     func testAnUnknownSortIsIgnored() {
         let prefs = FormatChooserPreferences(storage: Stores().storage)
-        prefs.setSort(from: [KeyPathComparator(\OpticalWorkflowSpec.id, order: .reverse)])
+        prefs.setSort(from: [KeyPathComparator(\FormatSpec.id, order: .reverse)])
         XCTAssertEqual(prefs.sortColumn, .format)
         prefs.setSort(from: [])
         XCTAssertTrue(prefs.sortAscending)

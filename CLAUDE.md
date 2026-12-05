@@ -24,15 +24,15 @@ This file provides canonical architectural context, build/verification commands,
 Krouton is a native macOS optical disc mastering, extraction, bad-sector rescue, and distributed burn-pool suite written in **Swift 6** (`swift-tools-version: 6.0`, macOS 14+), built and checked with **Xcode 27.2 / Swift 6.4** (CI selects it with `Scripts/ci-select-xcode.sh` on the `xcode-27` runner image):
 
 ### 11 Core Architectural Modules (`KroutonDomainIdentity.Module`, 24 SPM Targets in `Package.swift`)
-1. `OpticalCore` — Pure domain models, `KroutonDomainIdentity`, 29 optical format recipes, `BurnClaimLedger`, `SpanManifest`. Zero external dependencies.
+1. `OpticalCore` — Pure domain models, `KroutonDomainIdentity`, the format catalog (`FormatCatalog`, 29 formats), `BurnClaimLedger`, `SpanManifest`. Zero external dependencies.
 2. `DriveKit` — Optical hardware discovery & low-level I/O. **Strictly isolated:** never import UI or networking frameworks here.
 3. `BurnKit` — `BurnSetScheduler`, `BusArbitrationState`, `BurnPowerAndBandwidthArbiter`, APFS CoW staging.
 4. `ImageKit` — Hybrid ISO-9660 / Joliet / UDF / El Torito LBA planner (PVD LBA 16, El Torito LBA 17, UDF LBA 256), `.cue/.bin` parser, SHA-256 sector inspector, `UDFImageWriter` (UDF 2.50 for Blu-ray/AVCHD and large-file data; ISO 9660 + UDF 1.02 in player order for DVD-Video), `HFSImageWriter` (classic HFS for Mac OS 9).
-5. `AudioKit` — Red Book CD-DA 75 fps (2352 B/frame) engine, lock-free `CrossfadeParameterMailbox`, `SpliceOverlapMath`, CD-Text CRC-16, CUE compiler.
+5. `AudioKit` — Red Book CD-DA 75 fps (2352 B/frame) engine, lock-free `CrossfadeParameterMailbox`, `MontageOverlapMath`, CD-Text CRC-16, CUE compiler.
 6. `VideoKit` — DVD-5/DVD-9/BD-25/BD-50 bitrate budgeting, menu-preserving DVD-9 -> DVD-5 shrink & `.IFO` relinking, AVCHD authoring (M2TS analysis, BDMV/MPLS/CLPI writers).
 7. `RescueKit` — Bad-sector optical rescue copy engine & archival disc quality grading.
 8. `LabelKit` — 300-DPI polar disc geometry & 1:1 vector PDF print sheet engine.
-9. `NetworkSpool` — Client for **Krouton Server** (`krouton-server/`, Rust): KRSP v1 frames (`SpoolWireFrame`), Merkle manifests and the resumable `SpoolUploadSender`, pairing and session proofs (`SpoolPairing`), pinned mutual TLS (`SpoolTLS`, `SpoolServerConnection`), keys (`SpoolClientIdentity`), control messages (`SpoolControl`), folder bundles for server-side mastering (`SpoolBundleWriter`), and `SpoolRemoteNodeClient` (`burnImage`, `burnFolder`). The server side of the protocol lives only in Rust. Depends only on `OpticalCore`.
+9. `NetworkSpool` — Client for **Krouton Server** (`krouton-server/`, Rust): KRSP v1 frames (`SpoolWireFrame`), Merkle manifests and the resumable `SpoolUploadSender`, pairing and session proofs (`SpoolPairing`), pinned mutual TLS (`SpoolTLS`, `SpoolServerConnection`), keys (`SpoolClientIdentity`), control messages (`SpoolControl`), folder bundles for server-side mastering (`SpoolBundleWriter`), and `SpoolServerClient` (`burnImage`, `burnFolder`). The server side of the protocol lives only in Rust. Depends only on `OpticalCore`.
 10. `Persistence` — `SessionStore`, `RunLock` crash recovery.
 11. `KroutonApp` — the macOS app as a library, split into `Shell/` and `Features/`; `KroutonMain` (`swift run Krouton`) and the Xcode project's app target (`XcodeHost/project.yml`) both start it (plus `KroutonVerify` and 11 test targets = 24 SPM targets total).
 
@@ -67,6 +67,6 @@ All code written or proposed for Krouton is automatically linted by **Suite 1, S
 - **Swift 6 Strict Concurrency & Observation:**
   - All cross-isolation models must conform to `Sendable`.
   - UI state uses `@Observable` with leaf-granular sub-stores (`let` child store + `ReferenceWritableKeyPath`, Suite 24).
-  - Workspace and rack views in `Features/` and `Shell/NavigationAndRack/` provide right-click `.contextMenu`s; `krouton-verify` Suite 3 requires at least 6 such view clusters, so do not remove them.
+  - Workspace and rack views in `Features/`, `Shell/DestinationQueue/` and `Shell/Workspace/` provide right-click `.contextMenu`s; `krouton-verify` Suite 3 requires at least 6 such view clusters, so do not remove them.
 
 ---

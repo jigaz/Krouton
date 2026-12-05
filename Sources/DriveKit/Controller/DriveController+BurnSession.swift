@@ -26,7 +26,7 @@ extension DriveController {
     public func startPhysicalDataBurn(
         driveID: String? = nil,
         stagedFiles: [StagedFileEntry],
-        volumeTitle: String,
+        volumeLabel: String,
         requestedSpeedLabel: String,
         simulationMode: Bool,
         verifyDisc: Bool,
@@ -44,7 +44,7 @@ extension DriveController {
         func refuse(title: String, summary: String, media: String, advice: String) {
             let report = BurnSessionReport(
                 isSuccess: false, title: title, summary: summary, driveModel: driveName, firmwareRevision: fwRev,
-                mediaFormattedName: media, volumeName: volumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
+                mediaFormattedName: media, subject: volumeLabel, sectorsWritten: 0, bytesWritten: 0,
                 averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice
             )
             completionReport = report
@@ -106,10 +106,10 @@ extension DriveController {
             firmware: fwRev,
             mediaType: mediaType,
             isErasable: isErasable,
-            volumeTitle: volumeTitle,
+            volumeLabel: volumeLabel,
             itemCount: stagedFiles.count,
             totalBytes: stagedFiles.reduce(0) { $0 + $1.byteSize },
-            totalLBA: max(1, stagedFiles.reduce(0) { $0 + $1.sectorsLBA }),
+            totalSectors: max(1, stagedFiles.reduce(0) { $0 + $1.dataSectorCount }),
             requestedSpeedLabel: requestedSpeedLabel,
             simulationMode: simulationMode,
             verifyDisc: verifyDisc,
@@ -124,14 +124,14 @@ extension DriveController {
 
         device.acquireMediaReservation()
         activeBurnSession = session
-        isExecutingQueue = true
+        isBusy = true
         jobStartTime = Date()
         elapsedSeconds = 0
         peakSpeedX = 0.0
         averageSpeedX = 0.0
         activeJobProgress = 0.01
         activeJobPhase = "Staging \(stagedFiles.count) Item(s) for \(driveName)..."
-        activeJobDetail = "\(driveName) • \(volumeTitle)"
+        activeJobDetail = "\(driveName) • \(volumeLabel)"
 
         // Audio tracks are produced straight from their rendered PCM; nothing to stage.
         if let audioDisc {
@@ -178,7 +178,7 @@ extension DriveController {
             return
         }
         rootFolder.makeVirtual()
-        rootFolder.setBaseName(context.volumeTitle)
+        rootFolder.setBaseName(context.volumeLabel)
 
         let pcMask: UInt32 = context.mediaType.contains("CD")
             ? UInt32(DRFilesystemInclusionMaskISO9660 | DRFilesystemInclusionMaskJoliet)
@@ -244,14 +244,14 @@ extension DriveController {
             for: context.driveKey,
             driveName: context.driveName,
             eventTitle: eventLabel,
-            totalSectorsLBA: context.totalLBA,
+            totalSectors: context.totalSectors,
             laserText: context.laserText,
             strategyText: context.strategyText
         )
         // The speed asked for, as a multiple of 1x (0 for the drive's maximum), for the phase scope.
         let requestedKBs = Self.requestedSpeedKBs(from: context.requestedSpeedLabel)
         driveTelemetry[context.driveKey]?.targetSpeedX = requestedKBs < 65535 ? Double(requestedKBs) / context.speedDivisor : 0
-        totalTargetSectorsLBA = context.totalLBA
+        totalTargetSectors = context.totalSectors
         laserWavelengthText = context.laserText
         writeStrategyText = context.strategyText
         activeJobPhase = context.simulationMode ? "Simulating Burn (Laser Test Only)..." : "Calibrating Laser & Writing to \(context.mediaType)..."
@@ -309,8 +309,8 @@ extension DriveController {
                 title: context.simulationMode ? "Simulation Burn Completed" : "Optical Disc Burn Complete",
                 summary: context.simulationMode
                     ? "Completed a full laser simulation pass on \(context.driveName). Because Simulation Mode was enabled, no sectors were permanently written."
-                    : "Successfully wrote and closed '\(context.volumeTitle)' (\(context.itemCount) items) onto \(context.mediaType) using \(context.driveName).",
-                sectors: context.totalLBA,
+                    : "Successfully wrote and closed '\(context.volumeLabel)' (\(context.itemCount) items) onto \(context.mediaType) using \(context.driveName).",
+                sectors: context.totalSectors,
                 bytes: context.totalBytes,
                 advice: advice
             ))
@@ -356,7 +356,7 @@ extension DriveController {
         currentSpeedX = speedX
         if speedX > peakSpeedX { peakSpeedX = speedX }
         currentSpindleRPM = 0
-        currentSectorLBA = Int64(Double(context.totalLBA) * clampedPct)
+        currentSectorLBA = Int64(Double(context.totalSectors) * clampedPct)
         activeTrackNumber = (bStatus[DRStatusCurrentTrackKey] as? NSNumber)?.intValue ?? 1
         elapsedSeconds = max(1, Int(Date().timeIntervalSince(jobStartTime)))
         driveBufferFillPercent = 0.0
@@ -382,7 +382,7 @@ extension DriveController {
         dTel.averageSpeedX = averageSpeedX
         dTel.currentSpindleRPM = currentSpindleRPM
         dTel.currentSectorLBA = currentSectorLBA
-        dTel.totalSectorsLBA = context.totalLBA
+        dTel.totalSectors = context.totalSectors
         dTel.bufferFillPercent = driveBufferFillPercent
         dTel.laserWavelengthText = laserWavelengthText
         dTel.writeStrategyText = writeStrategyText
@@ -405,7 +405,7 @@ extension DriveController {
             try? FileManager.default.removeItem(at: stageURL)
         }
 
-        isExecutingQueue = bankIsHeld
+        isBusy = drivesAreHeld
         if var dTel = driveTelemetry[session.context.driveKey] {
             dTel.isActive = false
             driveTelemetry[session.context.driveKey] = dTel
@@ -420,8 +420,8 @@ extension DriveController {
 
     /// Asks the drive to stop. The session stays open until the drive confirms (or the
     /// grace period runs out), so the reservation and staged files are not pulled out
-    /// from under a drive that is still writing. With no burn, an erase or other bank work keeps
-    /// the bank busy until it ends. Called by `abortActiveBurn`.
+    /// from under a drive that is still writing. With no burn, an erase or other drive work keeps
+    /// the drive controller busy until it ends. Called by `abortActiveBurn`.
     func stopActiveOperation() {
         guard let session = activeBurnSession else {
             if let eraseSession = activeEraseSession {
@@ -429,16 +429,16 @@ extension DriveController {
                 activeJobDetail = "An erase cannot be interrupted. Waiting for \(eraseSession.driveName) to finish."
                 return
             }
-            if bankWorkCount > 0 {
+            if driveWorkCount > 0 {
                 // `abortActiveBurn` has already stopped what can stop part-way (`hdiutil`, an
-                // image being built). A conversion or a rip stops at its next step; the bank stays
+                // image being built). A conversion or a rip stops at its next step; the drive controller stays
                 // busy until the work ends.
                 activeJobPhase = "Stopping — Waiting for the Current Step to Finish..."
                 activeJobDetail = "Nothing more starts after it."
                 return
             }
             burnMonitorTimer?.invalidate()
-            isExecutingQueue = false
+            isBusy = false
             activeJobPhase = "Operation Aborted by User"
             return
         }
