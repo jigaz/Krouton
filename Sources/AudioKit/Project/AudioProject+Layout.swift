@@ -36,7 +36,7 @@ extension AudioProject {
                         issues.append(.overlapTrimmed(trackID: previous.id, requested: requested, used: overlap))
                     }
                     audioStart = previousEnd - overlap
-                    index01 = audioStart + Int64((Double(overlap) * transition.spliceIndex01Ratio).rounded())
+                    index01 = audioStart + Int64((Double(overlap) * transition.index01Ratio).rounded())
                 } else {
                     let gap = transition.preGapRedBookFrames
                     audioStart = previousEnd + gap

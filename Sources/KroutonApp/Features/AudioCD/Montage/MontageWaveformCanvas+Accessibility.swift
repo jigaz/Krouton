@@ -1,11 +1,11 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceWaveformCanvas — VoiceOver
+// MARK: - MontageWaveformCanvas — VoiceOver
 
-extension SpliceWaveformCanvas {
+extension MontageWaveformCanvas {
     /// "2.5-second crossfade: equal-power fade out, S-curve fade in" or "2-second pause".
-    nonisolated static func spokenDescription(_ spec: TrackTransitionSpec, mode: SpliceTransitionMode) -> String {
+    nonisolated static func spokenDescription(_ spec: TrackTransitionSpec, mode: MontageTransitionMode) -> String {
         switch mode {
         case .crossfade:
             let curve = { (c: CrossfadeCurve) in c.rawValue.components(separatedBy: " (").first ?? c.rawValue }

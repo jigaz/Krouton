@@ -129,7 +129,7 @@ extension View {
 // After:
 //
 //   PillPicker(
-//       options: SpliceTransitionMode.allCases.map { .init(value: $0, title: $0.rawValue) },
+//       options: MontageTransitionMode.allCases.map { .init(value: $0, title: $0.rawValue) },
 //       selection: mode,
 //       onSelect: setMode
 //   )

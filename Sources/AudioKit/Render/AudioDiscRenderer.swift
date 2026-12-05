@@ -41,10 +41,10 @@ public enum AudioRenderError: Error, LocalizedError, Sendable, Equatable {
 
 /// Renders an `AudioProject` exactly as the disc will play: the project's layout gives every
 /// track's start, pause and crossfade, and crossfades are mixed with `CrossfadeRenderParams` —
-/// the same gains the Splice editor's live audition uses — so what you previewed is what is
+/// the same gains the montage editor's live audition uses — so what you previewed is what is
 /// burned. The program is cut at each track's INDEX 01: a pause becomes the next track's
 /// pregap, which the drive writes as digital silence, and a crossfade's mixed audio up to the
-/// splice point stays at the end of the earlier track.
+/// join point stays at the end of the earlier track.
 ///
 /// Programmer's notes: the render walks the program a second at a time. Each track is streamed
 /// from its file only while that second touches it (`TrackFeed`, at most three open at once for

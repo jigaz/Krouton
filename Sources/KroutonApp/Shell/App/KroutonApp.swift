@@ -66,7 +66,7 @@ struct KroutonApp: App {
         .defaultSize(width: 780, height: 520)
 
         Window("Track Montage Editor", id: "track-montage") {
-            SpliceFloatingWindowView(store: wm.store)
+            MontageFloatingWindowView(store: wm.store)
                 .modifier(SceneActionBinder())
         }
         .defaultSize(width: 960, height: 280)

@@ -1,11 +1,11 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceControlsBar
+// MARK: - MontageControlsBar
 
-struct SpliceControlsBar: View {
-    let snapshot: SpliceCanvasSnapshot
-    var palette: SplicePalette = SplicePalette()
+struct MontageControlsBar: View {
+    let snapshot: MontageCanvasSnapshot
+    var palette: MontagePalette = MontagePalette()
     @Binding var superimposed: Bool
     @Binding var showSum: Bool
     @Binding var highlightLoudFrames: Bool
@@ -14,7 +14,7 @@ struct SpliceControlsBar: View {
     let onCommit: (TrackTransitionSpec) -> Void
     let onAudition: () -> Void
 
-    @State private var auditioner = SpliceAudioAuditioner.shared
+    @State private var auditioner = MontageAudioAuditioner.shared
     @State private var isSlidingXFade = false
     private var spec: TrackTransitionSpec { snapshot.spec }
 

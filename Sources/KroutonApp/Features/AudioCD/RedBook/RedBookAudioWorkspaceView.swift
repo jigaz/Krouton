@@ -4,7 +4,7 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Red Book workspace: track list, gaps, crossfades (Splice editor with live audition),
+/// The Red Book workspace: track list, gaps, crossfades (Track Montage Editor with live audition),
 /// CD-Text and the compiled CUE preview.
 ///
 /// The burn renders this editor's `AudioProject` (`AudioDiscRenderer`) and writes it
@@ -12,8 +12,8 @@ import UniformTypeIdentifiers
 /// session in the same burn.
 struct RedBookAudioWorkspaceView: View {
     var store: StateStore
-    var auditioner = SpliceAudioAuditioner.shared
-    var montageState = SpliceWindowState.shared
+    var auditioner = MontageAudioAuditioner.shared
+    var montageState = MontageWindowState.shared
     @Environment(\.undoManager) var undoManager
 
     let spec: OpticalWorkflowSpec

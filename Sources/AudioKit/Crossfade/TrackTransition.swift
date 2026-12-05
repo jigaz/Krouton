@@ -59,7 +59,7 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
     /// Bends both curves, -1 (dips) to 1 (bulges); 0 leaves them as they are.
     public var curveTension: Double
     /// Where in the overlap the next track's INDEX 01 falls, 0.15 to 0.85.
-    public var spliceIndex01Ratio: Double
+    public var index01Ratio: Double
     /// Gain on the outgoing track, -12 to +6 dB.
     public var outgoingTrimDB: Double
     /// Gain on the incoming track, -12 to +6 dB.
@@ -73,9 +73,9 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
     var spectralTransientTint: Bool
     /// Loudness matching: dB added to the incoming trim so the incoming track's head is as loud
     /// as the outgoing track's tail (`CrossfadeLoudnessMatch` measures it); nil is off. It applies
-    /// during the overlap, like the trim, in the burn and in the Splice editor's audition.
+    /// during the overlap, like the trim, in the burn and in the montage editor's audition.
     public var gainMatchOffsetDB: Double?
-    /// Extra index marks (INDEX 02 and on) placed in the splice editor around this boundary, as
+    /// Extra index marks (INDEX 02 and on) placed in the montage editor around this boundary, as
     /// fractions (0.05 to 0.95) of its view, sorted. The cue sheet maps marks before INDEX 01
     /// into this track and marks after it into the next.
     public var subIndexRatios: [Double]
@@ -88,6 +88,15 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
     /// 3/4-point (t = 0.75) handle trim on the Fade-In curve (-0.45 ... +0.45)
     public var fadeInMidTrim: Double?
 
+    /// The saved keys. Projects keep the names these properties had when they were first saved.
+    enum CodingKeys: String, CodingKey {
+        case id, overlapSeconds, preGapSeconds, fadeOutCurve, fadeInCurve, curveTension
+        case index01Ratio = "spliceIndex01Ratio"
+        case outgoingTrimDB, incomingTrimDB, asymmetricUnlinked, fadeOutStartRatio, fadeInEndRatio
+        case spectralTransientTint, gainMatchOffsetDB, subIndexRatios
+        case fadeOutMidTrim, fadeOutThreeQuarterTrim, fadeInQuarterTrim, fadeInMidTrim
+    }
+
     public init(
         id: UUID = UUID(),
         overlapSeconds: Double = 0.0,
@@ -95,7 +104,7 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
         fadeOutCurve: CrossfadeCurve = .equalPower,
         fadeInCurve: CrossfadeCurve = .equalPower,
         curveTension: Double = 0.0,
-        spliceIndex01Ratio: Double = 0.50,
+        index01Ratio: Double = 0.50,
         outgoingTrimDB: Double = 0.0,
         incomingTrimDB: Double = 0.0,
         asymmetricUnlinked: Bool = false,
@@ -115,7 +124,7 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
         self.fadeOutCurve = fadeOutCurve
         self.fadeInCurve = fadeInCurve
         self.curveTension = max(-1.0, min(1.0, curveTension))
-        self.spliceIndex01Ratio = max(0.15, min(0.85, spliceIndex01Ratio))
+        self.index01Ratio = max(0.15, min(0.85, index01Ratio))
         self.outgoingTrimDB = max(-12.0, min(6.0, outgoingTrimDB))
         self.incomingTrimDB = max(-12.0, min(6.0, incomingTrimDB))
         self.asymmetricUnlinked = asymmetricUnlinked
@@ -189,10 +198,10 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
     public var preGapRedBookFrames: Int64 { isCrossfading ? 0 : Int64((preGapSeconds * 75.0).rounded()) }
 }
 
-// MARK: - Splice Editor Transition Modes
+// MARK: - Montage Editor Transition Modes
 
-/// The three kinds of transition the splice editor offers.
-public enum SpliceTransitionMode: String, CaseIterable, Identifiable, Sendable {
+/// The three kinds of transition the montage editor offers.
+public enum MontageTransitionMode: String, CaseIterable, Identifiable, Sendable {
     case gap = "Gap"
     case gapless = "Gapless"
     case crossfade = "Crossfade"
@@ -202,7 +211,7 @@ public enum SpliceTransitionMode: String, CaseIterable, Identifiable, Sendable {
 extension TrackTransitionSpec {
     /// This transition changed to `mode`, keeping what still applies: a 2 s pause for a gap, 2.5 s
     /// of overlap for a new crossfade.
-    public func switched(to mode: SpliceTransitionMode) -> TrackTransitionSpec {
+    public func switched(to mode: MontageTransitionMode) -> TrackTransitionSpec {
         var updated = self
         switch mode {
         case .gap:

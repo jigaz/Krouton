@@ -1,11 +1,11 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceCanvasArea
+// MARK: - MontageCanvasArea
 
-struct SpliceCanvasArea: View {
-    let snapshot: SpliceCanvasSnapshot
-    let palette: SplicePalette
+struct MontageCanvasArea: View {
+    let snapshot: MontageCanvasSnapshot
+    let palette: MontagePalette
     let trackNumber: Int
     let outgoingTitle: String
     let incomingTitle: String
@@ -16,24 +16,24 @@ struct SpliceCanvasArea: View {
     let onCommit: (TrackTransitionSpec) -> Void
 
     @Environment(\.colorSchemeContrast) private var contrast
-    @State private var auditioner = SpliceAudioAuditioner.shared
+    @State private var auditioner = MontageAudioAuditioner.shared
     @State private var hoverPoint: CGPoint?
-    @State private var activeTarget: SpliceDragTarget?
-    @State private var hoveredHiddenMidTarget: SpliceDragTarget?
+    @State private var activeTarget: MontageDragTarget?
+    @State private var hoveredHiddenMidTarget: MontageDragTarget?
 
     var body: some View {
         GeometryReader { proxy in
-            let geometry = SpliceCanvasGeometry(
+            let geometry = MontageCanvasGeometry(
                 size: proxy.size,
                 spec: snapshot.spec,
                 horizontalZoom: snapshot.horizontalZoom,
                 rubberBandSpan: rubberBandSpan
             )
             ZStack(alignment: .topLeading) {
-                SpliceWaveformCanvas(snapshot: snapshot, geometry: geometry, palette: palette)
+                MontageWaveformCanvas(snapshot: snapshot, geometry: geometry, palette: palette)
                     .equatable()
 
-                SpliceHandleOverlay(
+                MontageHandleOverlay(
                     snapshot: snapshot,
                     geometry: geometry,
                     palette: palette,
@@ -48,7 +48,7 @@ struct SpliceCanvasArea: View {
                     playheadProgress: auditioner.isPlaying ? auditioner.playheadProgress : nil
                 )
             }
-            .modifier(SpliceDragModifier(
+            .modifier(MontageDragModifier(
                 spec: snapshot.spec,
                 hoverPoint: $hoverPoint,
                 activeTarget: $activeTarget,
@@ -69,24 +69,24 @@ struct SpliceCanvasArea: View {
     }
 }
 
-// MARK: - SpliceHandleOverlay (Bezier Diamond Curve Nodes & BPM Track Badges)
+// MARK: - MontageHandleOverlay (Bezier Diamond Curve Nodes & BPM Track Badges)
 
-private struct SpliceHandleOverlay: View {
-    let snapshot: SpliceCanvasSnapshot
-    let geometry: SpliceCanvasGeometry
-    let palette: SplicePalette
+private struct MontageHandleOverlay: View {
+    let snapshot: MontageCanvasSnapshot
+    let geometry: MontageCanvasGeometry
+    let palette: MontagePalette
     let trackNumber: Int
     let outgoingTitle: String
     let incomingTitle: String
     let outgoingBPM: Double?
     let incomingBPM: Double?
     let hoverPoint: CGPoint?
-    let activeTarget: SpliceDragTarget?
-    let hoveredHiddenMidTarget: SpliceDragTarget?
+    let activeTarget: MontageDragTarget?
+    let hoveredHiddenMidTarget: MontageDragTarget?
     let playheadProgress: Double?
 
     private var spec: TrackTransitionSpec { snapshot.spec }
-    private var topY: CGFloat { SpliceCanvasGeometry.rulerHeight }
+    private var topY: CGFloat { MontageCanvasGeometry.rulerHeight }
 
     private var outgoingBadgeText: String {
         if let bpm = outgoingBPM {
@@ -145,7 +145,7 @@ private struct SpliceHandleOverlay: View {
             }
             .stroke(Color.orange, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
 
-            let idx01Sec = snapshot.mode == .crossfade ? (spec.overlapSeconds * spec.spliceIndex01Ratio) : (snapshot.mode == .gap ? spec.preGapSeconds : 0)
+            let idx01Sec = snapshot.mode == .crossfade ? (spec.overlapSeconds * spec.index01Ratio) : (snapshot.mode == .gap ? spec.preGapSeconds : 0)
             HStack(spacing: 3) {
                 Text(verbatim: String(format: "INDEX 01 • %02d • %@", trackNumber + 1, formatMMSSFF(idx01Sec)))
                     .font(.system(size: 9, weight: .heavy, design: .monospaced))

@@ -104,7 +104,7 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `LaunchVerdict` — `RunLock` · returned
 - `RestoreDecision` — `restoreDecision` · returned by the function
 - `SpanInputFile` — `BurnSetPlanner` · its input
-- `SpliceSubIndexDescriptor` — `SpliceCanvasGeometry` · returned
+- `MontageSubIndexDescriptor` — `MontageCanvasGeometry` · returned
 - `SpoolAddressClass` — `SpoolAddressVerdict` · its cases
 - `SpoolCIDR` — `SpoolEndpointPolicy` · its ranges; could back a trusted-VPN setting
 - `SpoolHostVerdict` — `SpoolEndpointPolicy` · returned by `evaluate(host:)`

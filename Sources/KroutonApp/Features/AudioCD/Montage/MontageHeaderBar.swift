@@ -1,25 +1,25 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceHeaderBar
+// MARK: - MontageHeaderBar
 
-struct SpliceHeaderBar: View {
+struct MontageHeaderBar: View {
     let trackNumber: Int
     let totalTransitions: Int
-    let snapshot: SpliceCanvasSnapshot
+    let snapshot: MontageCanvasSnapshot
     let peakReadout: String
     var bpmReadout: String? = nil
     let activeSlot: ABComparison.Slot
     let primaryColor: Color
     let isFloatingWindow: Bool
-    let onSelectMode: (SpliceTransitionMode) -> Void
+    let onSelectMode: (MontageTransitionMode) -> Void
     let onReset: () -> Void
     let onSelectSlot: (ABComparison.Slot) -> Void
     let onAddSubIndex: () -> Void
     let onStepTransition: (Int) -> Void
     let onToggleFloatingWindow: () -> Void
 
-    @State private var montageState = SpliceWindowState.shared
+    @State private var montageState = MontageWindowState.shared
     private var spec: TrackTransitionSpec { snapshot.spec }
 
     private var isModifiedFromDefault: Bool {
@@ -36,7 +36,7 @@ struct SpliceHeaderBar: View {
                 || spec.fadeOutCurve != .equalPower
                 || spec.fadeInCurve != .equalPower
                 || abs(spec.curveTension) > 0.005
-                || abs(spec.spliceIndex01Ratio - 0.5) > 0.005
+                || abs(spec.index01Ratio - 0.5) > 0.005
         case .gap:
             return abs(spec.preGapSeconds - 2.0) > 0.015
         case .gapless:
@@ -103,7 +103,7 @@ struct SpliceHeaderBar: View {
         }
 
         PillPicker(
-            options: SpliceTransitionMode.allCases.map { .init(value: $0, title: $0.title) },
+            options: MontageTransitionMode.allCases.map { .init(value: $0, title: $0.title) },
             selection: snapshot.mode,
             onSelect: onSelectMode
         )
@@ -165,7 +165,7 @@ struct SpliceHeaderBar: View {
 
 // MARK: - Transition Mode Names
 
-extension SpliceTransitionMode {
+extension MontageTransitionMode {
     /// The mode's name on its pill; the raw values are identifiers.
     var title: String {
         switch self {

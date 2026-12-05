@@ -2,15 +2,15 @@ import AudioKit
 import Foundation
 import Observation
 
-// MARK: - Splice Loudness Model
+// MARK: - Montage Loudness Model
 
-/// The Splice editor's loudness match and clip check for one transition. Both tracks' edges are
+/// The montage editor's loudness match and clip check for one transition. Both tracks' edges are
 /// decoded once off the main actor and kept while the editor shows the same pair; measuring and
 /// the peak prediction run off it too. Edits go back through the editor's commit, so they are
 /// undoable like every other transition edit.
 @MainActor
 @Observable
-final class SpliceLoudnessModel {
+final class MontageLoudnessModel {
     /// True while the edges are decoded or measured for Match Loudness.
     private(set) var isMeasuring = false
     /// Why the last match set nothing, or a note on what it set; already localized.

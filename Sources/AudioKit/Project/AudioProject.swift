@@ -358,7 +358,7 @@ extension AudioProject {
 extension RedBookAudio {
     /// Compiles a Red Book .cue sheet directly from `AudioProject` and `[AudioTrackLayout]`.
     /// Every INDEX 00 and INDEX 01 comes straight from `AudioTrackLayout`, so the transition after track N
-    /// sets track (N+1)'s pregap or overlap splice point.
+    /// sets track (N+1)'s pregap or overlap join point.
     public static func compileCueSheet(
         project: AudioProject,
         layout: [AudioTrackLayout],
@@ -403,7 +403,7 @@ extension RedBookAudio {
             // 1. Sub-indexes dragged into the incoming half (right of INDEX 01) of the PREVIOUS boundary (idx - 1 -> idx)
             if idx > 0 {
                 let prevSpec = project.tracks[idx - 1].transitionToNext
-                let prevPivot = prevSpec.isCrossfading ? prevSpec.spliceIndex01Ratio : 0.50
+                let prevPivot = prevSpec.isCrossfading ? prevSpec.index01Ratio : 0.50
                 for r in prevSpec.subIndexRatios.sorted() where r > prevPivot {
                     let normInTrack = (r - prevPivot) / max(0.05, 1.0 - prevPivot)
                     let f = entry.index01 + Int64((Double(trackLen) * max(0.02, min(0.48, normInTrack * 0.45))).rounded())
@@ -413,7 +413,7 @@ extension RedBookAudio {
 
             // 2. Sub-indexes in the outgoing half (left of INDEX 01) of THIS track's boundary (idx -> idx + 1)
             let curSpec = track.transitionToNext
-            let curPivot = curSpec.isCrossfading ? curSpec.spliceIndex01Ratio : 0.50
+            let curPivot = curSpec.isCrossfading ? curSpec.index01Ratio : 0.50
             for r in curSpec.subIndexRatios.sorted() where r <= curPivot {
                 let f = entry.index01 + Int64((Double(trackLen) * max(0.05, min(0.95, r))).rounded())
                 trackSubFrames.append(f)

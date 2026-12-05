@@ -8,8 +8,8 @@ import os
 
 @Observable
 @MainActor
-final class SpliceAudioAuditioner {
-    static let shared = SpliceAudioAuditioner()
+final class MontageAudioAuditioner {
+    static let shared = MontageAudioAuditioner()
     var isPlaying: Bool = false
     var playheadProgress: Double = 0.0
     var activeTrackID: UUID? = nil

@@ -12,7 +12,7 @@ import Persistence
 import RescueKit
 import VideoKit
 
-// MARK: - VerifyHarness — SpliceLabelPersistenceAndSpanningSuites
+// MARK: - VerifyHarness — MontageLabelPersistenceAndSpanningSuites
 
 extension VerifyHarness {
     mutating func runVerifyLabelAndPersistenceSuites() {
@@ -21,7 +21,7 @@ extension VerifyHarness {
     }
 
     private mutating func runVerifyLabelAndSessionSuitesPart() {
-    self.runSuite("19. AudioKit Splice Overlap Math, Equal-Power Crossfade & CD-Text CRC-16") { h in
+    self.runSuite("19. AudioKit Montage Overlap Math, Equal-Power Crossfade & CD-Text CRC-16") { h in
         let gainMid = RedBookAudio.equalPowerCrossfadeGains(progress: 0.5)
         let powerSum = gainMid.fadeOut * gainMid.fadeOut + gainMid.fadeIn * gainMid.fadeIn
         h.check(abs(powerSum - 1.0) < 1e-6, "Equal-power crossfade midpoint must preserve unity acoustic power (sin^2 + cos^2 == 1.0)")

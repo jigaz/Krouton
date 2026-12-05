@@ -144,7 +144,7 @@ extension VerifyHarness {
                     && !clusterKey.contains("/Features/Depot/")
                     && !clusterKey.contains("/Features/Copy/")
                     && !clusterKey.contains("/Features/Label/")
-                    && !clusterKey.contains("/Splice/")
+                    && !clusterKey.contains("/Montage/")
                 if isAuthoringWorkspaceCluster && combinedSrc.contains(": View") {
                     h.lint(combinedSrc.contains("MasteringDeckCard"), "Authoring workspace cluster \(shortCluster) must adopt MasteringDeckCard")
                     h.lint(combinedSrc.contains("EmptyDropZoneView"), "Authoring workspace cluster \(shortCluster) must adopt EmptyDropZoneView")

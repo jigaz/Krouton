@@ -276,7 +276,7 @@ extension RedBookAudioWorkspaceView {
         let outTitle = track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title
         let inTitle = nextTrack.map { $0.title.isEmpty ? $0.source.deletingPathExtension().lastPathComponent : $0.title } ?? "Lead-Out"
 
-        SpliceWorkspaceView(
+        MontageWorkspaceView(
             trackNumber: trackNum,
             totalTransitions: max(1, project.tracks.count - 1),
             outgoingTitle: outTitle,

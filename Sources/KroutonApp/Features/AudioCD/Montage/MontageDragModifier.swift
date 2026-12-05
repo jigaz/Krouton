@@ -1,20 +1,20 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - Splice Drag Modifier
+// MARK: - Montage Drag Modifier
 
-struct SpliceDragModifier: ViewModifier {
+struct MontageDragModifier: ViewModifier {
     let spec: TrackTransitionSpec
     @Binding var hoverPoint: CGPoint?
-    @Binding var activeTarget: SpliceDragTarget?
-    @Binding var hoveredHiddenMidTarget: SpliceDragTarget?
-    let geometry: SpliceCanvasGeometry
+    @Binding var activeTarget: MontageDragTarget?
+    @Binding var hoveredHiddenMidTarget: MontageDragTarget?
+    let geometry: MontageCanvasGeometry
     @Binding var rubberBandSpan: Double?
     let onPreview: (TrackTransitionSpec) -> Void
     let onCommit: (_ old: TrackTransitionSpec, _ new: TrackTransitionSpec) -> Void
 
-    @State private var session: SpliceDragSession?
-    @State private var hovered: SpliceDragTarget?
+    @State private var session: MontageDragSession?
+    @State private var hovered: MontageDragTarget?
     @State private var fineControl = false
 
     func body(content: Content) -> some View {
@@ -54,7 +54,7 @@ struct SpliceDragModifier: ViewModifier {
             .onChanged { value in
                 hoverPoint = value.location
                 if session == nil {
-                    session = SpliceDragSession(start: value.startLocation, spec: spec, geometry: geometry)
+                    session = MontageDragSession(start: value.startLocation, spec: spec, geometry: geometry)
                     if let t = session?.target, (t == .fadeOutRail || t == .fadeInRail) {
                         rubberBandSpan = max(0.75, spec.overlapSeconds)
                     }
@@ -119,7 +119,7 @@ struct SpliceDragModifier: ViewModifier {
                 case .fadeInMidHandle?:
                     updated.fadeInMidTrim = nil
                 case .indexFlag?:
-                    updated.spliceIndex01Ratio = 0.50
+                    updated.index01Ratio = 0.50
                 case .subIndexFlag(let idx)?:
                     if updated.subIndexRatios.indices.contains(idx) {
                         updated.subIndexRatios.remove(at: idx)
@@ -129,7 +129,7 @@ struct SpliceDragModifier: ViewModifier {
                     else if updated.preGapSeconds > 0.01 { updated.preGapSeconds = 2.0 }
                 case .curveBody?, nil:
                     updated.curveTension = 0.0
-                    updated.spliceIndex01Ratio = 0.50
+                    updated.index01Ratio = 0.50
                 }
                 if updated != old {
                     onCommit(old, updated)
@@ -138,7 +138,7 @@ struct SpliceDragModifier: ViewModifier {
     }
 
     @available(macOS 15.0, *)
-    private func pointerStyle(for target: SpliceDragTarget?) -> PointerStyle? {
+    private func pointerStyle(for target: MontageDragTarget?) -> PointerStyle? {
         switch target {
         case .indexFlag?, .subIndexFlag?, .fadeOutRail?, .fadeInRail?: return .columnResize
         case .fadeOutMidHandle?, .fadeOutQ3Handle?, .fadeInQ1Handle?, .fadeInMidHandle?: return .rowResize
