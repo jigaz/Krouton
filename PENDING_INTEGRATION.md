@@ -96,7 +96,6 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `DecoderPath` — `MediaProbeResult` · a property
 - `HybridExtent` — `HybridLayoutPlan` · its extents
 - `MasteringWorkspaceKind` — `OpticalWorkflowSpec` · a property
-- `PolarArcGlyphPlacement` — `LabelGeometry` · returned
 - `RawSectorMode` — `DiscImageCueTrack` · a property
 - `RippedTrackResult` — `MountedAudioCDReader` · returned
 - `ShrunkDVD5CellEntry` — `DVD9MenuShrinkBlueprint` · its cells
