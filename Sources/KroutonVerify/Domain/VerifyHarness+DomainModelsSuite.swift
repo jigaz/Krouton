@@ -12,7 +12,7 @@ import Persistence
 import RescueKit
 import VideoKit
 
-// MARK: - VerifyHarness — MasteringDomainSuites
+// MARK: - VerifyHarness — DomainModelsSuite
 
 extension VerifyHarness {
     mutating func runVerifyMasteringDomainModelsSuite() {
