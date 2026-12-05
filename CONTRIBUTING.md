@@ -63,7 +63,7 @@ CI runs all of this on every pull request to `main`. `ci.yml` builds, tests and 
 
 - **[`dev-notes/open-questions.md`](dev-notes/open-questions.md)** lists investigations and decisions waiting for an answer: hardware tests, correctness checks and architecture questions. Each says what is known, where to look and who decides. Entries marked **Owner decides** need the owner's agreement before you change code; write up what you found first.
 - **[`PENDING_INTEGRATION.md`](PENDING_INTEGRATION.md)** lists public library types that nothing calls yet. Wiring one in, or making the case to delete it, is a self-contained task.
-- Issues labelled `good first issue` or `help wanted`.
+- Issues labeled `good first issue` or `help wanted`.
 - For anything large, open an issue first so we can agree on the approach.
 - Questions and ideas go in [Discussions](https://github.com/jigaz/Krouton/discussions).
 

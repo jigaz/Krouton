@@ -80,8 +80,8 @@ def picture_aurora(w, h):
         out = bytearray()
         g = grain.row(y)
         for x in range(w):
-            centre = 0.35 + 0.12 * wave_a[x] + 0.04 * wave_b[x]
-            band = max(0.0, 1.0 - abs(t - centre) * 6.0) ** 2
+            center = 0.35 + 0.12 * wave_a[x] + 0.04 * wave_b[x]
+            band = max(0.0, 1.0 - abs(t - center) * 6.0) ** 2
             r = 8 + 40 * t + 90 * band * (0.5 + 0.5 * wave_b[x])
             gg = 18 + 30 * t + 220 * band
             b = 45 + 70 * (1 - t) + 80 * band
@@ -166,15 +166,15 @@ def picture_rings(w, h):
 
 
 def picture_tiles(w, h):
-    """Coloured rectangles split recursively, in the spirit of a geometric painting."""
+    """Colored rectangles split recursively, in the spirit of a geometric painting."""
     rng = random.Random(5)
     rects = []
 
     def split(x0, y0, x1, y1, depth):
         if depth > 4 or (x1 - x0) < 160 or (y1 - y0) < 120 or (depth > 1 and rng.random() < 0.25):
-            colour = rng.choice([(222, 52, 44), (245, 200, 40), (30, 70, 160), (245, 242, 232), (245, 242, 232),
+            color = rng.choice([(222, 52, 44), (245, 200, 40), (30, 70, 160), (245, 242, 232), (245, 242, 232),
                                  (245, 242, 232), (40, 150, 110)])
-            rects.append((x0, y0, x1, y1, colour))
+            rects.append((x0, y0, x1, y1, color))
             return
         if (x1 - x0) > (y1 - y0):
             m = rng.randint(x0 + (x1 - x0) // 3, x1 - (x1 - x0) // 3)
@@ -190,9 +190,9 @@ def picture_tiles(w, h):
 
     def row(y):
         line = [(20, 20, 24)] * w
-        for x0, y0, x1, y1, colour in rects:
+        for x0, y0, x1, y1, color in rects:
             if y0 + 6 <= y < y1 - 6:
-                line[x0 + 6:x1 - 6] = [colour] * (x1 - x0 - 12)
+                line[x0 + 6:x1 - 6] = [color] * (x1 - x0 - 12)
         g = grain.row(y)
         out = bytearray()
         for x in range(w):
@@ -206,10 +206,10 @@ def picture_tiles(w, h):
 
 PICTURES = [
     ("Aurora Over the Fjord.png", 1600, 1000, picture_aurora),
-    ("Harbour Sunset.png", 1600, 1067, picture_sunset),
+    ("Harbor Sunset.png", 1600, 1067, picture_sunset),
     ("Plasma Study.png", 1280, 960, picture_plasma),
     ("Ripples.png", 1280, 960, picture_rings),
-    ("Composition in Primary Colours.png", 1200, 1200, picture_tiles),
+    ("Composition in Primary Colors.png", 1200, 1200, picture_tiles),
 ]
 
 # MARK: - WAV
@@ -245,7 +245,7 @@ def render_bar(notes, bass, seconds, arpeggio_steps):
             s = 0.07 * env * (math.sin(step * i) + 0.5 * math.sin(detune * i))
             left[i] += s * (1 - pan)
             right[i] += s * pan
-    # Bass: a sine with its octave, centred.
+    # Bass: a sine with its octave, centered.
     step = two_pi * bass / RATE
     for i in range(n):
         env = min(1.0, i / (0.02 * RATE)) * math.exp(-i / (1.2 * RATE))
@@ -303,7 +303,7 @@ ABOUT = """# Krouton Demo Files
 
 Sample content for showing Krouton without bringing your own files. Every file here was generated
 by `Scripts/demo/make-demo-files.py` in the Krouton repository: the pictures are drawn by code
-and the music is synthesised, so there is nothing to license and nothing private.
+and the music is synthesized, so there is nothing to license and nothing private.
 
 | Folder | What's in it | Try it as |
 |---|---|---|
@@ -315,7 +315,7 @@ and the music is synthesised, so there is nothing to license and nothing private
 The whole folder is about {size} MB, so it fits on a CD.
 """
 
-TRACKLIST_HEADER = "Krouton Demo Files: Music\n\nAll tracks synthesised by make-demo-files.py; free to use.\n\n"
+TRACKLIST_HEADER = "Krouton Demo Files: Music\n\nAll tracks synthesized by make-demo-files.py; free to use.\n\n"
 
 DOCUMENTS = {
     "Documents/Welcome.txt": (

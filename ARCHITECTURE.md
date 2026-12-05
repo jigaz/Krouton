@@ -39,7 +39,7 @@ CI builds and checks everything with Xcode 27.2 and Swift 6.4 on the `xcode-27` 
 | `DiscVolumeMetadata` | OpticalCore | Per-disc titles, catalog number and volume label in a workspace; `resolvedVolumeLabel` is the label the workspace shows. |
 | `BurnFolderStager` | DriveKit | Not spanning: copies one ordinary burn's items into a temporary folder, without hashing. |
 
-A burn set (**Burn as Multi-Disc Set…** in the destination column) goes: `BurnSetController` (app) → `BurnSetPlanner.expand` and `.plan` (which calls `DiscPlanner`) → `BurnSetStager.freezeAndStageSet` (hashes, `SpanManifest` files, one image per disc) → the frozen `BurnSet` is journalled (`BurnEventJournal`) → `BurnSetScheduler` burns each disc on a free drive and retries only what failed. A workspace that needs more than one disc (data or Audio CD) shows the plan from `DiscPlanner(dataMedium:)` or `discPlan()` and hands each disc to the destination queue and burn pool as its own burn, without set manifests.
+A burn set (**Burn as Multi-Disc Set…** in the destination column) goes: `BurnSetController` (app) → `BurnSetPlanner.expand` and `.plan` (which calls `DiscPlanner`) → `BurnSetStager.freezeAndStageSet` (hashes, `SpanManifest` files, one image per disc) → the frozen `BurnSet` is journaled (`BurnEventJournal`) → `BurnSetScheduler` burns each disc on a free drive and retries only what failed. A workspace that needs more than one disc (data or Audio CD) shows the plan from `DiscPlanner(dataMedium:)` or `discPlan()` and hands each disc to the destination queue and burn pool as its own burn, without set manifests.
 
 ## 2. Dependency rules
 
