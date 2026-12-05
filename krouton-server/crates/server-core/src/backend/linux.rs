@@ -148,7 +148,7 @@ impl Backend for LinuxBackend {
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
     ) -> Result<Vec<&'static str>, String> {
-        crate::disc::master(request, crate::pairing_window::unix_now(), progress)
+        crate::disc::master(request, crate::time::unix_now(), progress)
     }
 
     fn diagnose(&self) -> Vec<String> {

@@ -129,7 +129,7 @@ impl ClientStore {
             text.push_str(&r.line());
             text.push('\n');
         }
-        crate::store::write_atomically(path, text.as_bytes())?;
+        crate::fsutil::write_atomically(path, text.as_bytes())?;
         crate::secure_permissions(path);
         Ok(())
     }

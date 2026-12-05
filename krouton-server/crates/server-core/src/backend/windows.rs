@@ -148,7 +148,7 @@ impl WindowsBackend {
     fn script(&self) -> Result<PathBuf, String> {
         let path = self.state_dir.join(SCRIPT_NAME);
         if std::fs::read_to_string(&path).ok().as_deref() != Some(IMAPI2_SCRIPT) {
-            crate::store::write_atomically(&path, IMAPI2_SCRIPT.as_bytes())
+            crate::fsutil::write_atomically(&path, IMAPI2_SCRIPT.as_bytes())
                 .map_err(|e| format!("Could not write {}: {e}", path.display()))?;
         }
         Ok(path)
@@ -323,7 +323,7 @@ impl Backend for WindowsBackend {
         progress: &mut dyn FnMut(Option<f64>),
     ) -> Result<Vec<&'static str>, String> {
         if crate::disc::needs_builtin(request.tree) {
-            return crate::disc::master(request, crate::pairing_window::unix_now(), progress);
+            return crate::disc::master(request, crate::time::unix_now(), progress);
         }
         let _ = std::fs::remove_file(request.output);
         // ISO 9660 and Joliet cannot hold a file of 4 GiB or more; IMAPI2FS then refuses the

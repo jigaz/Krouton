@@ -16,6 +16,9 @@
 //! disk. Replay stops at the first torn record and truncates the journal there; anything after it
 //! is simply sent again (extent writes are idempotent).
 
+use crate::fsutil::sync_dir;
+/// Kept here for callers that still name them through `store` (the binary crate).
+pub use crate::fsutil::{remove_if_exists, write_atomically};
 use krsp::frame::{FrameDecoder, MAX_PAYLOAD};
 use krsp::manifest::{COMMIT_RECORD_LEN, CommitRecord, ExtentBitmap, ManifestOffer, TransferManifest};
 use std::fs::{self, File, OpenOptions};
@@ -192,38 +195,6 @@ fn valid_journal_prefix(journal: &[u8]) -> usize {
         len += COMMIT_RECORD_LEN;
     }
     len
-}
-
-pub fn remove_if_exists(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
-}
-
-/// Writes `bytes` to `path` via a temporary file and rename, so readers never see half a file.
-pub fn write_atomically(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let tmp = path.with_extension("tmp");
-    {
-        let mut file = File::create(&tmp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-    }
-    fs::rename(&tmp, path)?;
-    if let Some(parent) = path.parent() {
-        sync_dir(parent);
-    }
-    Ok(())
-}
-
-/// Best-effort directory fsync so a rename survives power loss (a no-op where unsupported).
-fn sync_dir(dir: &Path) {
-    #[cfg(unix)]
-    if let Ok(d) = File::open(dir) {
-        let _ = d.sync_all();
-    }
-    #[cfg(not(unix))]
-    let _ = dir;
 }
 
 #[cfg(unix)]

@@ -9,7 +9,8 @@
 
 use crate::clients::{ClientRecord, ClientStore, Upserted};
 use crate::jobs::{Event, JobManager, Notify, Submission, SubmitError, UploadError, UploadHandle};
-use crate::pairing_window::{PairingWindow, unix_now};
+use crate::pairing_window::PairingWindow;
+use crate::time::unix_now;
 use krsp::control::{BurnOptions, Content, Control, ErrorCode, telemetry_frame};
 use krsp::frame::{Frame, FrameKind};
 use krsp::identity::{ROLE_NODE, ROLE_WORKSTATION, session_proof_message};

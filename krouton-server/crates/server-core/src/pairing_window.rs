@@ -11,17 +11,14 @@
 //! | `decision` | CLI | `yes` or `no` |
 //! | `result` | service | a one-line outcome for the CLI to print |
 
+use crate::fsutil::{remove_if_exists, write_atomically};
+use crate::time::unix_now;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 #[derive(Clone, Debug)]
 pub struct PairingWindow {
     dir: PathBuf,
-}
-
-#[must_use]
-pub fn unix_now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 impl PairingWindow {
@@ -41,7 +38,7 @@ impl PairingWindow {
     fn write(&self, name: &str, text: &str) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
         crate::secure_permissions(&self.dir);
-        crate::store::write_atomically(&self.file(name), text.as_bytes())
+        write_atomically(&self.file(name), text.as_bytes())
     }
 
     // MARK: CLI side
@@ -73,7 +70,7 @@ impl PairingWindow {
 
     pub fn close(&self) {
         for name in ["open", "request", "decision", "result"] {
-            let _ = crate::store::remove_if_exists(&self.file(name));
+            let _ = remove_if_exists(&self.file(name));
         }
     }
 
@@ -97,9 +94,9 @@ impl PairingWindow {
 
     pub fn post_result(&self, text: &str) {
         let _ = self.write("result", text);
-        let _ = crate::store::remove_if_exists(&self.file("open"));
-        let _ = crate::store::remove_if_exists(&self.file("request"));
-        let _ = crate::store::remove_if_exists(&self.file("decision"));
+        let _ = remove_if_exists(&self.file("open"));
+        let _ = remove_if_exists(&self.file("request"));
+        let _ = remove_if_exists(&self.file("decision"));
     }
 }
 

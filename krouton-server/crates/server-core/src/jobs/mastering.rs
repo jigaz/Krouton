@@ -8,9 +8,10 @@
 //! the job is done, so a retry after a failed burn neither uploads nor masters again; `tree/` is
 //! deleted as soon as the image exists.
 
-use super::{IMAGE_FILE, Job, JobManager, MASTER_TEMP, MASTERED_FILE, TREE_DIR};
+use super::{Job, JobManager, MASTER_TEMP, MASTERED_FILE, TREE_DIR};
 use crate::backend::MasterRequest;
 use crate::extract::extract_bundle;
+use crate::store::IMAGE_FILE;
 use krsp::control::JobState;
 use std::path::Path;
 use std::sync::Arc;
