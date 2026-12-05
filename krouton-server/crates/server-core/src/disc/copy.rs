@@ -4,6 +4,8 @@ use super::ecma::SECTOR_LEN_U64;
 use super::image::Image;
 use super::{PARTITION, Profile, Tree};
 use std::fs::File;
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+use std::io::Write;
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::atomic::{AtomicBool, Ordering};
 
