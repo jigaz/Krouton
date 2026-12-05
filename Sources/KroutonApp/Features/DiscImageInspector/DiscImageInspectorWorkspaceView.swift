@@ -4,7 +4,7 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - DiscImageInspectorWorkspace
+// MARK: - DiscImageInspectorWorkspaceView
 
 struct DiscImageInspectorWorkspaceView: View {
     var store: StateStore

@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VideoKit
 
-// MARK: - CarSafeAudioWorkspace
+// MARK: - CarSafeAudioWorkspaceView
 
 struct CarSafeAudioWorkspaceView: View {
     var store: StateStore

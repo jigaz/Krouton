@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 import VideoKit
 import os
 
-// MARK: - CopyAndRipWorkspaces
+// MARK: - CopyAndRipWorkspaceView
 
 /// Lets the Stop buttons cancel a rip that runs off the main actor: the whole rip, or single tracks.
 final class RipCancelToken: Sendable {
@@ -317,7 +317,7 @@ struct CopyAndRipWorkspaceView: View {
     }
 
     /// What actually happened to each track in the last rip. Audio rips read through the mounted
-    /// volume; sector-level rescue of data discs is its own task (CopyAndRipWorkspaces+RescueUX).
+    /// volume; sector-level rescue of data discs is its own task (CopyAndRipWorkspaceView+RescueUX).
     @ViewBuilder
     func unifiedOpticalRescueMapCard(showVideoHandoff: Bool) -> some View {
         let outcomes = audioRipTracks.map { RipTrackOutcome(status: $0.arStatus) }

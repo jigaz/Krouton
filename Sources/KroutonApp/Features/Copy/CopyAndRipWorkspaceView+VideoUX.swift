@@ -3,7 +3,7 @@ import OpticalCore
 import SwiftUI
 import VideoKit
 
-// MARK: - CopyAndRipWorkspaces — VideoUX
+// MARK: - CopyAndRipWorkspaceView — VideoUX
 
 extension CopyAndRipWorkspaceView {
     func promptForCopySourceOrFolder(isAudioRipTask: Bool) {

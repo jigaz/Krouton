@@ -3,7 +3,7 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - RetroConsoleWorkspaces
+// MARK: - RetroConsoleWorkspaceView
 
 /// Console disc images: Krouton reads each image's own header to say what it is, and tells you
 /// plainly what a burned copy will and won't do on the real console.
