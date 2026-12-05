@@ -155,7 +155,6 @@ extension VerifyHarness {
                 let lines = src.components(separatedBy: .newlines)
                 let relPath = fileURL.path.replacingOccurrences(of: rootURL.path + "/", with: "")
                 let fileName = fileURL.lastPathComponent
-                let dirPath = fileURL.deletingLastPathComponent().path
 
                 // 1. Strict 400-LOC ceiling for KroutonApp & KroutonVerify, 500-LOC ceiling for all Kit/Core targets
                 let maxLOC = (relPath.hasPrefix("Sources/KroutonApp/") || relPath.hasPrefix("Sources/KroutonVerify/")) ? 400 : 500
@@ -177,7 +176,14 @@ extension VerifyHarness {
                 if fileName.contains("+") {
                     h.lint(hasExtension, "\(relPath) uses '+' extension naming and must declare at least one extension")
                     let baseFile = fileName.components(separatedBy: "+")[0] + ".swift"
-                    h.lint(filesByDir[dirPath]?.contains(baseFile) == true, "\(relPath) must pair with sibling base file \(baseFile) in the same directory")
+                    // The base file sits in the same folder or in a parent folder inside the same target.
+                    var searchDir = fileURL.deletingLastPathComponent()
+                    var hasBaseFile = filesByDir[searchDir.path]?.contains(baseFile) == true
+                    while !hasBaseFile && searchDir.deletingLastPathComponent().lastPathComponent != "Sources" && searchDir.path != "/" {
+                        searchDir = searchDir.deletingLastPathComponent()
+                        hasBaseFile = filesByDir[searchDir.path]?.contains(baseFile) == true
+                    }
+                    h.lint(hasBaseFile, "\(relPath) must pair with base file \(baseFile) in the same directory or a parent directory of its target")
                 }
 
                 // 4. Alphabetical & deduplicated import headers
