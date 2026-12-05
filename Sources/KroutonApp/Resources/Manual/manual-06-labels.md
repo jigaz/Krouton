@@ -7,7 +7,7 @@ The Label workspace (⌘4) designs printable disc faces at true size: 120 mm for
 Click **Auto Label** to lay out a label from what's on the disc, in one step that **Edit › Undo** takes back:
 
 - **Title**: the disc's title (for an audio CD, its CD-Text) on the top arc. With Apple Intelligence on, a title that looks like a volume or file name, such as SUMMER_2026_FINAL, is turned into a readable one first.
-- **Artwork**: the first picture it finds: a staged picture, the artwork embedded in a track, or a cover.jpg, cover.png, folder.jpg, front.jpg or artwork.jpg next to a staged file. It fills the disc as the **Cover Artwork** background, moved off-centre when the picture's subject would sit in the hole.
+- **Artwork**: the first picture it finds: a staged picture, the artwork embedded in a track, or a cover.jpg, cover.png, folder.jpg, front.jpg or artwork.jpg next to a staged file. It fills the disc as the **Cover Artwork** background, moved off-center when the picture's subject would sit in the hole.
 - **Colors**: the label's two colors, taken from the artwork's top and bottom halves. They're what the gradient backgrounds use if you switch to one.
 - **Track list**: up to 16 tracks, numbered, with their lengths when Krouton knows them, to the right of the hole.
 - **Rim**: the album and artist, upright along the bottom edge.

@@ -7,7 +7,7 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - StateStore — Staging and the Format Catalogue
+// MARK: - StateStore — Staging and the Format Catalog
 
 /// What a batch of added files turned out to be: what the workspace takes (audio folders
 /// opened up into their tracks), each read as a staged entry, and the names it refused.

@@ -47,7 +47,7 @@ struct SpliceLoudnessBar: View {
                     .kroutonReadout()
             } else if let offset = spec.gainMatchOffsetDB {
                 Text(verbatim: String(format: KroutonL10n.tr("Incoming %+.1f dB to match"), offset))
-                    .kroutonReadout(emphasised: true)
+                    .kroutonReadout(emphasized: true)
                 Button("Measure Again") { measureAndApply() }
                     .buttonStyle(PillButtonStyle(isOn: false))
                     .help("Measure again, for example after changing the crossfade's length")

@@ -84,7 +84,7 @@ extension DiscLabelArtworkCanvas {
         .accessibilityHidden(isExportMode)
     }
 
-    /// "Curved text at 12 o'clock, 52 mm from the centre, 18 point bold".
+    /// "Curved text at 12 o'clock, 52 mm from the center, 18 point bold".
     static func textLayerDescription(_ item: LabelTextElement) -> String {
         let normalized = (item.angleDegrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
         let hour = Int((normalized / 30).rounded()) % 12

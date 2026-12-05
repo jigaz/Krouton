@@ -165,7 +165,7 @@ enum StorageAndReset {
         SpoolPairedServerStore.removeAll()
     }
 
-    /// Forgets the servers and makes this Mac a new identity, so no server recognises it.
+    /// Forgets the servers and makes this Mac a new identity, so no server recognizes it.
     /// - Returns: false if the keychain refused to delete a key.
     @discardableResult
     static func resetServerIdentity() async -> Bool {

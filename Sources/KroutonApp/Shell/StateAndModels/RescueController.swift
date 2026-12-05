@@ -122,7 +122,7 @@ final class RescueController {
             saver.save(map)
             return .success(map)
         } catch {
-            // Cancelled or the drive failed: keep the newest map, not the one from up to 3 s ago.
+            // Canceled or the drive failed: keep the newest map, not the one from up to 3 s ago.
             if let latest = saver.latest {
                 saver.save(latest)
                 progress(latest)

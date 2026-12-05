@@ -120,7 +120,7 @@ struct DepotHeroBannerView: View {
         let activeProgress = store.depotDownloadProgress[item.id]
         let segments = item.blueprintSectorSegments
         VStack(alignment: .leading, spacing: 8) {
-                    // A dark pill behind the header, so it reads on every accent colour.
+                    // A dark pill behind the header, so it reads on every accent color.
                     HStack(spacing: 5) {
                         Image(systemName: item.sfSymbol)
                             .font(.system(size: 10, weight: .bold))

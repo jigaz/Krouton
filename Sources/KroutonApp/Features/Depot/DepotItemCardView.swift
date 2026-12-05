@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 // The Disc Image Depot's cards: one per disc image, in a grid.
 
-// MARK: - Depot Banner and Catalogue Cards
+// MARK: - Depot Banner and Catalog Cards
 
 struct DepotItemCardView: View {
     var store: StateStore

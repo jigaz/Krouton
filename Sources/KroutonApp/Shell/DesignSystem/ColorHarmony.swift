@@ -2,8 +2,8 @@ import OpticalCore
 import SwiftUI
 import os
 
-// The second accent colour ("harmony"): worked out from the chosen accent with SwiftUI's
-// `Color.resolve` and plain colour math (no AppKit), and cached, since views ask for it often.
+// The second accent color ("harmony"): worked out from the chosen accent with SwiftUI's
+// `Color.resolve` and plain color math (no AppKit), and cached, since views ask for it often.
 
 // MARK: - Second Accent Cache
 fileprivate final class ColorHarmonyLUT: Sendable {

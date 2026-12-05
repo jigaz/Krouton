@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - File Thumbnail
 
 /// A file's picture preview from `ThumbnailCache`: `placeholder` until it's decoded (off the
-/// main actor, once per file and size), then `content` with the image. The decode is cancelled
+/// main actor, once per file and size), then `content` with the image. The decode is canceled
 /// when the view goes away, so a grid scrolled quickly past a folder of photos only decodes
 /// what stays on screen.
 struct FileThumbnailView<Content: View, Placeholder: View>: View {

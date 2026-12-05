@@ -34,11 +34,11 @@ extension RedBookAudioWorkspaceView {
         HStack(spacing: 12) {
             if let totalFrames = project.totalFrames, store.showsExpertDetail {
                 Text("\(project.tracks.count) Tracks across \(spans.count) Disc\(spans.count == 1 ? "" : "s") • \(RedBookAudio.formatFramesToMMSSFF(totalFrames)) Total")
-                    .kroutonReadout(emphasised: spans.count > 1)
+                    .kroutonReadout(emphasized: spans.count > 1)
             } else if let totalFrames = project.totalFrames {
                 // The plain interface: "12 Tracks • 49:56 Total", in m:ss (dev-notes/expert-mode.md).
                 Text(verbatim: plainTracklistSummary(trackCount: project.tracks.count, discCount: spans.count, totalFrames: totalFrames))
-                    .kroutonReadout(emphasised: spans.count > 1)
+                    .kroutonReadout(emphasized: spans.count > 1)
             } else {
                 Text("\(project.tracks.count) Tracks • Analyzing length…")
                     .kroutonReadout()

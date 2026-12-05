@@ -200,7 +200,7 @@ extension DiscLabelWorkspaceView {
             }
             .help("Begins the photo at the edge of the hole, so the stretched middle of the planet isn't printed")
             Toggle(isOn: planet.flipHorizontal) {
-                Text("Flip (run the photo anticlockwise)").font(.caption)
+                Text("Flip (run the photo counterclockwise)").font(.caption)
             }
             DisclosureGroup {
                 adjustmentSliderRow(title: "Move Left / Right", valueText: "\(Int((store.labelPlanet.centerOffsetX * 100).rounded()))%",

@@ -88,7 +88,7 @@ struct PreparedBurnInputs: Equatable, Sendable {
 /// Keeps a burner card's prepared disc (a UDF, HFS or Blu-ray image, rendered audio, an MP3 CD's
 /// folder) between its Auto-Load copies, so each copy doesn't build many gigabytes again. A copy
 /// reuses it only while the card's inputs are unchanged; it is deleted when the run ends, is
-/// cancelled or aborted, or the inputs change.
+/// canceled or aborted, or the inputs change.
 @MainActor
 final class PreparedBurnCache {
     private struct Entry {
