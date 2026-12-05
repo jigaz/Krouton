@@ -109,7 +109,7 @@ extension DiscLabelWorkspaceView {
         }
     }
 
-    // MARK: - Export
+    // MARK: - Export Buttons
 
     private var printExportButtons: some View {
         HStack(spacing: 6) {

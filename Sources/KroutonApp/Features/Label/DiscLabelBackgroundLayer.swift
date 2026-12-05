@@ -55,7 +55,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
         if request.isExport { return request.render() }
         if let cached = request.cachedImage() { return cached }
         if let lastRender, lastRender.style == request.style { return lastRender.image }
-        // Artwork is scaled off the main actor (the task); until then the disc shows its colour.
+        // Artwork is scaled off the main actor (the task); until then the disc shows its color.
         if request.kind == .artwork { return nil }
         return request.render()
     }
@@ -74,7 +74,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
                     .scaledToFill()
             }
         } else if request.kind == .planet {
-            // Grey until a photo is chosen.
+            // Gray until a photo is chosen.
             Circle().fill(Color(red: 0.80, green: 0.82, blue: 0.85))
         } else {
             Circle().fill(bgPrimaryColor)

@@ -307,4 +307,28 @@ extension DiscLabelWorkspaceView {
         store.labelTextElements.append(newItem)
         store.labelSelectedTextID = newItem.id
     }
+
+    // MARK: - Text Bindings
+
+    /// A binding to one property of the text layer at `index`: reads `defaultValue` when the layer
+    /// is gone, and records an undo step (coalesced, so a slider drag is one step) when it changes.
+    func textBinding<T: Equatable>(
+        _ index: Int,
+        _ keyPath: WritableKeyPath<LabelTextElement, T>,
+        default defaultValue: T
+    ) -> Binding<T> {
+        Binding(
+            get: {
+                guard store.labelTextElements.indices.contains(index) else { return defaultValue }
+                return store.labelTextElements[index][keyPath: keyPath]
+            },
+            set: { newValue in
+                guard store.labelTextElements.indices.contains(index) else { return }
+                if store.labelTextElements[index][keyPath: keyPath] != newValue {
+                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                    store.labelTextElements[index][keyPath: keyPath] = newValue
+                }
+            }
+        )
+    }
 }

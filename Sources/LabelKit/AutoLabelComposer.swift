@@ -39,10 +39,10 @@ public struct AutoLabelComposition: Sendable {
     public let rimBannerText: String
     /// Up to 16 "01. Title (3:25)" lines.
     public let tracklistLines: [String]
-    /// The harvested artwork, as PNG, and where it sits so its subject clears the hole; nil when
+    /// The artwork found, as PNG, and where it sits so its subject clears the hole; nil when
     /// no item had any.
     public let artwork: LabelArtworkPlacement?
-    /// The two colours taken from the artwork; nil without artwork.
+    /// The two colors taken from the artwork; nil without artwork.
     public let palette: (primary: RGBAColor, secondary: RGBAColor)?
 
     public init(titleText: String, subtitleText: String, rimBannerText: String, tracklistLines: [String],
@@ -107,6 +107,8 @@ public enum AutoLabelComposer {
         artist.isEmpty ? title.uppercased() : "\(title.uppercased()) • \(artist.uppercased())"
     }
 
+    // MARK: - Artwork
+
     /// The first artwork found: an item that is itself a picture, a track's embedded artwork, or
     /// a cover.jpg (or folder.jpg, front.jpg…) next to an item. At most `artworkMaxPixel` on its
     /// longer side, the right way up.
@@ -149,6 +151,22 @@ public enum AutoLabelComposer {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
+    private static func encodePNG(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(dest, image, nil)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+
+    // MARK: - Framing and Colors
+
+    /// How far to shift and scale the artwork so its main subject (Vision's attention-based
+    /// saliency) doesn't land on the spindle hole: unchanged unless the subject's center is
+    /// within 0.16 of the image's side from the image's center, then moved 0.14 up or down and
+    /// enlarged by 8%.
     static func placementClearOfHole(for image: CGImage) -> (offset: CGSize, scale: Double) {
         let handler = VNImageRequestHandler(cgImage: image, options: [:])
         let req = VNGenerateAttentionBasedSaliencyImageRequest()
@@ -162,7 +180,7 @@ public enum AutoLabelComposer {
         let dx = center.x - 0.5
         let dy = center.y - 0.5
         let distFromCenter = hypot(dx, dy)
-        // If primary subject lands inside the 19% spindle center hole radius, shift outward gently
+        // The subject is over the spindle hole: shift the picture outward a little.
         if distFromCenter < 0.16 {
             let shiftY: CGFloat = dy >= 0 ? 0.14 : -0.14
             return (CGSize(width: 0, height: shiftY), 1.08)
@@ -170,7 +188,7 @@ public enum AutoLabelComposer {
         return (.zero, 1.0)
     }
 
-    /// The average colours of the artwork's top and bottom halves, as the label's two colours.
+    /// The average colors of the artwork's top and bottom halves, as the label's two colors.
     static func averageColorsOfHalves(of image: CGImage) -> (primary: RGBAColor, secondary: RGBAColor)? {
         let w = 16, h = 16
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
@@ -204,15 +222,5 @@ public enum AutoLabelComposer {
             return RGBAColor(r: Double(r) / n, g: Double(g) / n, b: Double(b) / n)
         }
         return (color(r1, g1, b1, c1), color(r2, g2, b2, c2))
-    }
-
-    private static func encodePNG(_ image: CGImage) -> Data? {
-        let data = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
-            return nil
-        }
-        CGImageDestinationAddImage(dest, image, nil)
-        guard CGImageDestinationFinalize(dest) else { return nil }
-        return data as Data
     }
 }

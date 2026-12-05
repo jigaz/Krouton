@@ -3,25 +3,15 @@ import CoreImage
 import CoreText
 import Foundation
 import OpticalCore
-import os
 
-// MARK: - Print finishing for printable discs
+// MARK: - Print Finishing
 
+/// What a printable disc needs after the label is drawn: ink density, bleed past the rim and hub,
+/// and the alignment test sheet.
 extension LabelGeometry {
-    /// `CIContext` is not `Sendable`: held behind a lock.
-    private static let finishingContext = OSAllocatedUnfairLock(uncheckedState: CIContext(options: [
-        .workingColorSpace: sRGBColorSpace, .outputColorSpace: sRGBColorSpace,
-    ]))
+    // MARK: - Ink Density
 
-    /// The Adjust tool's corrections, applied to a finished bitmap such as the planet.
-    public static func applyAdjustments(to image: CGImage, _ adjustments: BackgroundAdjustments) -> CGImage {
-        guard !adjustments.isIdentity else { return image }
-        let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        let adjusted = applyAdjustments(to: CIImage(cgImage: image), adjustments: adjustments, extentRect: rect)
-        return finishingContext.withLockUnchecked { $0.createCGImage(adjusted, from: rect) } ?? image
-    }
-
-    /// Lightens the artwork for the disc surface: `density` below 1 moves every colour towards
+    /// Lightens the artwork for the disc surface: `density` below 1 moves every color toward
     /// the white disc, and `blackLift` raises the darkest tones most (a curve, so mid-tones and
     /// highlights barely move) so large dark areas don't flood the coating.
     public static func applyInk(to image: CGImage, density: Double, blackLift: Double) -> CGImage {
@@ -50,7 +40,9 @@ extension LabelGeometry {
         return cgImage(rgbaPixels: pixels, width: w, height: h) ?? image
     }
 
-    /// Carries the artwork past the rim and into the hub so a print a little off centre leaves no
+    // MARK: - Bleed
+
+    /// Carries the artwork past the rim and into the hub so a print a little off center leaves no
     /// white edge: the image is drawn once enlarged (filling the outer bleed with what is at the
     /// rim) and once reduced (filling the inner bleed with what is at the hub's edge), then
     /// itself on top. The result is wider by the outer bleed on each side, at the same scale.
@@ -96,11 +88,11 @@ extension LabelGeometry {
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
-    // MARK: - Alignment test
+    // MARK: - Alignment Test Sheet
 
     /// A one-page PDF of thin rings and crosshairs at 1:1, to print on a spare disc (or paper in
     /// the tray) and read how far the printer is off: the rings are 1 mm apart near the rim and
-    /// the hub, and the crosshair marks the centre the tray offset should hit.
+    /// the hub, and the crosshair marks the center the tray offset should hit.
     public static func alignmentTestPDF(outerMM: Double, innerMM: Double, offsetXMM: Double, offsetYMM: Double) -> Data? {
         guard let data = CFDataCreateMutable(nil, 0), let consumer = CGDataConsumer(data: data) else { return nil }
         var media = CGRect(x: 0, y: 0, width: 612, height: 792)

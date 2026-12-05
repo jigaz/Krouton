@@ -7,9 +7,12 @@ import os
 
 // MARK: - Kaleidoscope Backgrounds
 
+/// The kaleidoscope background (and adjusted gradients): the render entry point and its cache, then
+/// the patterns drawn into the seed's source image and the Core Image filter stage. The seed itself
+/// is in `LabelGeometry+KaleidoscopeSeed.swift`.
 extension LabelGeometry {
 
-    /// `CIContext` is not `Sendable` in the macOS 26 SDK: held behind a lock, as in GPUShaders.
+    /// `CIContext` is not `Sendable` in the macOS 26 SDK: held behind a lock, as `seedContext` is.
     private static let kaleidoscopeContext = OSAllocatedUnfairLock(uncheckedState:
         CIContext(options: [
             .useSoftwareRenderer: false,

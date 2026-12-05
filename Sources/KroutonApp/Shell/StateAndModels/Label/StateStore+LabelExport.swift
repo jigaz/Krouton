@@ -4,8 +4,10 @@ import LabelKit
 import OpticalCore
 import SwiftUI
 
-// MARK: - StateStore Label Export
+// MARK: - Label Export
 
+/// The label's disc geometry and its export to PNG and PDF; the planet photo is in
+/// `StateStore+LabelPlanet.swift`.
 extension StateStore {
     /// The disc geometry in use: the Disc Size override, else the chosen preset.
     @MainActor

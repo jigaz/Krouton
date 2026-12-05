@@ -3,8 +3,9 @@ import Foundation
 
 // MARK: - Label Geometry
 
-/// Label geometry: curved text, shapes, shaders, the PDF print sheet and photo adjustments (see its
-/// extensions).
+/// Label geometry and rendering, all static: curved text layout, vector shapes, the kaleidoscope
+/// background, photo adjustments, print finishing, and the PNG and PDF export (one extension
+/// file each).
 public enum LabelGeometry {
     /// The module version krouton-verify checks.
     public static let version = "0.1.0-alpha.1"
@@ -14,7 +15,7 @@ public enum LabelGeometry {
         CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     }()
 
-    /// Places each character of `text` evenly along an arc of `arcSpanRadians` centred on
+    /// Places each character of `text` evenly along an arc of `arcSpanRadians` centered on
     /// `centerAngleRadians` (the top by default), with the rotation that keeps it tangent.
     public static func polarArcGlyphLayout(
         text: String,

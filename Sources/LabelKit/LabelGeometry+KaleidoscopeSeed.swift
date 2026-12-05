@@ -7,6 +7,7 @@ import os
 
 // MARK: - Kaleidoscope Seed
 
+/// The seed image a kaleidoscope pattern starts from, and the plain kaleidoscope render of it.
 extension LabelGeometry {
     /// `CIContext` is not `Sendable` in the macOS 26 SDK, so the shared context lives behind a lock
     /// (the same pattern `HybridImageBuilder` uses); renders through it are serialized.

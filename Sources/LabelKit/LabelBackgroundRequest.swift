@@ -141,7 +141,7 @@ public struct LabelBackgroundRequest: Hashable, Sendable {
 // MARK: - Rendering Off the Main Actor
 
 /// Renders label backgrounds one at a time, away from the main actor, so dragging a planet or
-/// kaleidoscope slider never blocks the window. A request whose task was cancelled while it
+/// kaleidoscope slider never blocks the window. A request whose task was canceled while it
 /// waited (the slider has moved on) is skipped rather than rendered.
 public actor LabelBackgroundRenderer {
     public static let shared = LabelBackgroundRenderer()

@@ -8,20 +8,24 @@ import SwiftUI
 extension DiscLabelWorkspaceView {
     // MARK: - Text Layers
 
+    /// Adds a curved text layer with the disc's title (or a placeholder) at 44 mm from the center.
     func addCurvedText() {
         store.labelWorkspace.recordUndoSnapshot(from: store)
         let item = LabelTextElement(text: store.discVolumeTitle.isEmpty ? "DISC TITLE" : store.discVolumeTitle, isCurvedArc: true, radiusMM: 44.0, angleDegrees: 0.0, fontSizePoints: 16.0)
         store.labelTextElements.append(item); store.labelSelectedTextID = item.id
     }
 
+    /// Deletes the selected text layer, then selects the last one left.
     func deleteSelectedText() {
         guard let id = store.labelSelectedTextID, let idx = store.labelTextElements.firstIndex(where: { $0.id == id }) else { return }
         store.labelWorkspace.recordUndoSnapshot(from: store)
         store.labelTextElements.remove(at: idx); store.labelSelectedTextID = store.labelTextElements.last?.id
     }
 
-    // MARK: - Contour Tracing and Track List
+    // MARK: - Contour Tracing
 
+    /// Traces the current kaleidoscope seed's high-contrast outlines (with Vision) into up to six
+    /// vector shapes on the disc.
     func traceContours() {
         let (r1, g1, b1, a1) = ColorMath.extractSRGB(store.labelBgPrimaryColor)
         let (r2, g2, b2, a2) = ColorMath.extractSRGB(store.labelBgSecondaryColor)
@@ -45,32 +49,13 @@ extension DiscLabelWorkspaceView {
         showTransientBanner("Traced \(min(6, traced.count)) Vision Vector Contours onto Disc")
     }
 
-    // MARK: - Stamping the Track List or File List
+    // MARK: - Auto-Label
 
+    /// Runs Auto-Label: the track list or file list, artwork and colors onto the label.
     func stampTrackOrFileList() {
         Task { @MainActor in
             let summary = await AutoLabelStoreAdapter.applyAutoLabel(to: store)
             showTransientBanner(summary)
         }
-    }
-
-    func textBinding<T: Equatable>(
-        _ index: Int,
-        _ keyPath: WritableKeyPath<LabelTextElement, T>,
-        default defaultValue: T
-    ) -> Binding<T> {
-        Binding(
-            get: {
-                guard store.labelTextElements.indices.contains(index) else { return defaultValue }
-                return store.labelTextElements[index][keyPath: keyPath]
-            },
-            set: { newValue in
-                guard store.labelTextElements.indices.contains(index) else { return }
-                if store.labelTextElements[index][keyPath: keyPath] != newValue {
-                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
-                    store.labelTextElements[index][keyPath: keyPath] = newValue
-                }
-            }
-        )
     }
 }

@@ -5,6 +5,9 @@ import SwiftUI
 
 // MARK: - Disc Label Canvas
 
+/// The label itself, drawn: the background, the alignment grid, shapes and text, and the spindle
+/// hole. The workspace shows it on screen with its editing callbacks; an export renders it with
+/// `isExportMode` at print size.
 struct DiscLabelArtworkCanvas: View {
     @State var activeDragTargetID: UUID?
     @State var freehandDraftPoints: [LabelPoint] = []
@@ -13,7 +16,7 @@ struct DiscLabelArtworkCanvas: View {
     let isExportMode: Bool
     let diameterPoints: CGFloat
 
-    // Stage 1 explicit reactive inputs (with defaults for backward compatibility)
+    // What to draw (each has a default so a bare canvas is a blank disc)
     var backgroundStyle: VectorBackgroundStyle
     var bgPrimaryColor: Color
     var bgSecondaryColor: Color
@@ -117,7 +120,7 @@ struct DiscLabelArtworkCanvas: View {
             discSurfaceBackground
                 .accessibilityHidden(true)
 
-            // 1B. Soft proof of the print's ink density (lightening towards the white disc)
+            // 1B. Soft proof of the print's ink density (lightening toward the white disc)
             if inkDensityPreview < 0.999 {
                 Color.white.opacity(1 - inkDensityPreview).allowsHitTesting(false)
             }

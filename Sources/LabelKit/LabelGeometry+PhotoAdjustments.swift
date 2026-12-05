@@ -3,10 +3,14 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
 import OpticalCore
+import os
 
 // MARK: - Background Adjustments (Core Image)
 
+/// The Adjust tool's corrections (hue, brightness, contrast, saturation, blur) on a Core Image
+/// image or a finished bitmap, and the gradient the Adjust tool works on while it is active.
 extension LabelGeometry {
+    // MARK: - Applying Adjustments
 
     /// Applies blur, brightness, contrast, hue and saturation with Core Image. The blur radius
     /// scales with the image size, so the preview (360 pt) and a 300 dpi export (1,417 px) look
@@ -59,6 +63,21 @@ extension LabelGeometry {
         }
 
         return current.cropped(to: extentRect)
+    }
+
+    // MARK: - Adjusting a Bitmap
+
+    /// `CIContext` is not `Sendable`: held behind a lock.
+    private static let adjustmentContext = OSAllocatedUnfairLock(uncheckedState: CIContext(options: [
+        .workingColorSpace: sRGBColorSpace, .outputColorSpace: sRGBColorSpace,
+    ]))
+
+    /// The Adjust tool's corrections, applied to a finished bitmap such as the planet.
+    public static func applyAdjustments(to image: CGImage, _ adjustments: BackgroundAdjustments) -> CGImage {
+        guard !adjustments.isIdentity else { return image }
+        let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        let adjusted = applyAdjustments(to: CIImage(cgImage: image), adjustments: adjustments, extentRect: rect)
+        return adjustmentContext.withLockUnchecked { $0.createCGImage(adjusted, from: rect) } ?? image
     }
 
     // MARK: - Gradient Rasterizer (used while adjustments are on)

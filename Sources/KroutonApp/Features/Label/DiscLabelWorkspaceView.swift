@@ -70,12 +70,12 @@ struct DiscLabelWorkspaceView: View {
             Divider()
 
             HStack(spacing: 0) {
-                // 1. Photoshop-Style Left-Hand Vertical Icon Rail
+                // The tool rail, one button per tool
                 toolRail()
 
                 Divider()
 
-                // 2. Center Dark Workspace Pasteboard + Blank Disc Canvas + Bottom Zoom/Grid Bar
+                // The pasteboard with the disc canvas, and the zoom and grid bar below it
                 VStack(spacing: 0) {
                     GeometryReader { geo in
                         ZStack {
@@ -160,7 +160,7 @@ struct DiscLabelWorkspaceView: View {
 
                 Divider()
 
-                // 3. Right Contextual Tool Inspector (Only shows controls for the active tool)
+                // The inspector: the controls of the active tool only
                 ScrollView {
                     toolInspector()
                         .padding(14)

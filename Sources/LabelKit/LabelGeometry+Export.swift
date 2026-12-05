@@ -4,11 +4,70 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// MARK: - PDF Print Sheet and PNG Export
+// MARK: - Label Export Files
 
 extension LabelGeometry {
-    /// PDF points per millimetre (72 points an inch, 25.4 mm an inch).
+    /// PDF points per millimeter (72 points an inch, 25.4 mm an inch).
     static let pointsPerMillimeter: CGFloat = 72.0 / 25.4
+
+    /// Writes the PNG and/or the 1:1 PDF of the label to `outputDirectory`, else ~/Downloads, else
+    /// the temporary folder when there is no Downloads folder.
+    public static func writeDiscLabelExportFiles(
+        discCGImage: CGImage,
+        presetName: String,
+        outerDiameterMM: Double,
+        innerDiameterMM: Double,
+        offsetXMM: Double,
+        offsetYMM: Double,
+        discTitle: String,
+        exportPNG: Bool,
+        exportPDF: Bool,
+        dpi: Double = 300,
+        bleedOuterMM: Double = 0,
+        bleedInnerMM: Double = 0,
+        cropMarks: Bool = true,
+        outputDirectory: URL? = nil
+    ) -> (pngURL: URL?, pdfURL: URL?) {
+        let safeStem = discTitle
+            .replacingOccurrences(of: "[^A-Za-z0-9_-]", with: "_", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+        let baseName = safeStem.isEmpty ? "Krouton_Disc_Label" : safeStem
+        // Downloads unless the caller names a folder (a label destination card does).
+        let outDir = outputDirectory
+            ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+        var writtenPNG: URL? = nil
+        var writtenPDF: URL? = nil
+
+        if exportPNG, let png = pngData(of: discCGImage, dpi: dpi) {
+            let url = outDir.appendingPathComponent("\(baseName)_\(Int(dpi))DPI_Label.png")
+            if (try? png.write(to: url, options: Data.WritingOptions.atomic)) != nil {
+                writtenPNG = url
+            }
+        }
+        if exportPDF, let pdfData = printSheetPDF(
+            discCGImage: discCGImage,
+            presetName: presetName,
+            outerDiameterMM: outerDiameterMM,
+            innerDiameterMM: innerDiameterMM,
+            offsetXMM: offsetXMM,
+            offsetYMM: offsetYMM,
+            discTitle: baseName,
+            includeCalibrationMarks: cropMarks,
+            bleedOuterMM: bleedOuterMM,
+            bleedInnerMM: bleedInnerMM
+        ) {
+            let url = outDir.appendingPathComponent("\(baseName)_1to1_PrintSheet.pdf")
+            if (try? pdfData.write(to: url, options: Data.WritingOptions.atomic)) != nil {
+                writtenPDF = url
+            }
+        }
+        return (writtenPNG, writtenPDF)
+    }
+
+    // MARK: - PNG
 
     /// The image as PNG data that records `dpi` (300 by default) in its metadata.
     static func pngData(of cgImage: CGImage, dpi: Double = 300.0) -> Data? {
@@ -29,6 +88,8 @@ extension LabelGeometry {
         guard CGImageDestinationFinalize(dest) else { return nil }
         return mutableData as Data
     }
+
+    // MARK: - Print Sheet PDF
 
     /// A US Letter (215.9 × 279.4 mm) PDF with the label at 1:1 scale, clipped to the rim and the
     /// hub hole, moved by the tray offsets, with crop marks.
@@ -130,62 +191,5 @@ extension LabelGeometry {
         ctx.endPDFPage()
         ctx.closePDF()
         return pdfData as Data
-    }
-
-    /// Writes the PNG and/or the 1:1 PDF of the label to ~/Downloads, or to the temporary folder
-    /// when there is no Downloads folder.
-    public static func writeDiscLabelExportFiles(
-        discCGImage: CGImage,
-        presetName: String,
-        outerDiameterMM: Double,
-        innerDiameterMM: Double,
-        offsetXMM: Double,
-        offsetYMM: Double,
-        discTitle: String,
-        exportPNG: Bool,
-        exportPDF: Bool,
-        dpi: Double = 300,
-        bleedOuterMM: Double = 0,
-        bleedInnerMM: Double = 0,
-        cropMarks: Bool = true,
-        outputDirectory: URL? = nil
-    ) -> (pngURL: URL?, pdfURL: URL?) {
-        let safeStem = discTitle
-            .replacingOccurrences(of: "[^A-Za-z0-9_-]", with: "_", options: .regularExpression)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
-        let baseName = safeStem.isEmpty ? "Krouton_Disc_Label" : safeStem
-        // Downloads unless the caller names a folder (a label destination card does).
-        let outDir = outputDirectory
-            ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-
-        var writtenPNG: URL? = nil
-        var writtenPDF: URL? = nil
-
-        if exportPNG, let png = pngData(of: discCGImage, dpi: dpi) {
-            let url = outDir.appendingPathComponent("\(baseName)_\(Int(dpi))DPI_Label.png")
-            if (try? png.write(to: url, options: Data.WritingOptions.atomic)) != nil {
-                writtenPNG = url
-            }
-        }
-        if exportPDF, let pdfData = printSheetPDF(
-            discCGImage: discCGImage,
-            presetName: presetName,
-            outerDiameterMM: outerDiameterMM,
-            innerDiameterMM: innerDiameterMM,
-            offsetXMM: offsetXMM,
-            offsetYMM: offsetYMM,
-            discTitle: baseName,
-            includeCalibrationMarks: cropMarks,
-            bleedOuterMM: bleedOuterMM,
-            bleedInnerMM: bleedInnerMM
-        ) {
-            let url = outDir.appendingPathComponent("\(baseName)_1to1_PrintSheet.pdf")
-            if (try? pdfData.write(to: url, options: Data.WritingOptions.atomic)) != nil {
-                writtenPDF = url
-            }
-        }
-        return (writtenPNG, writtenPDF)
     }
 }

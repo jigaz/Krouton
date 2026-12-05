@@ -5,6 +5,8 @@ import Foundation
 import OpticalCore
 import Vision
 
+/// Vector shape layers: freehand recognition, ready-made shapes, moving and transforming them, and
+/// shapes made from an image's contours or by symmetry.
 extension LabelGeometry {
     // MARK: - Freehand Shape Recognition
 
@@ -95,7 +97,7 @@ extension LabelGeometry {
         )
     }
 
-    /// A shape layer of `kind`, centred at (`centerX`, `centerY`) with `radius`, in label
+    /// A shape layer of `kind`, centered at (`centerX`, `centerY`) with `radius`, in label
     /// coordinates.
     public static func makeShape(
         kind: VectorShapeKind,
@@ -210,7 +212,8 @@ extension LabelGeometry {
         }
     }
 
-    /// Scales, rotates, or flips a VectorShapeLayer around its local centroid (Apple Pages Arrange tab)
+    /// Scales, rotates, flips or translates a shape around its own centroid; every point is held
+    /// within 0.98 of the disc's center on each axis.
     public static func transformVectorShape(
         _ shape: VectorShapeLayer,
         scaleFactor: Double = 1.0,
@@ -263,7 +266,9 @@ extension LabelGeometry {
         return min(centroidDist, vertexDist)
     }
 
-    /// Translates a vector shape so its centroid moves to (toNormalizedX, normalizedY) while staying within the disc rim.
+    /// Translates a shape so its centroid moves to (`toNormalizedX`, `normalizedY`). The target is
+    /// held within 0.88 of the disc's center on each axis, so a dragged shape's center stays
+    /// inside the rim; the shape's own points are limited to 0.98 by `transformVectorShape`.
     public static func recenterVectorShape(
         _ shape: VectorShapeLayer,
         toNormalizedX targetNX: Double,
