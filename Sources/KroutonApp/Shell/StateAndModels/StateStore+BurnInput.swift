@@ -201,12 +201,14 @@ extension StateStore {
         let album = project.albumTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let albumArtist = project.albumPerformer.trimmingCharacters(in: .whitespacesAndNewlines)
         // Each track's metadata, keyed by its file; the preparer matches them by file.
-        var trackMetadata: [URL: [CarAudioTrackMetadata]] = [:]
-        for track in project.tracks {
-            trackMetadata[track.source.standardizedFileURL, default: []].append(CarAudioTrackMetadata(
-                title: track.title, artist: track.performer,
-                album: album.isEmpty ? nil : album, albumArtist: albumArtist.isEmpty ? nil : albumArtist))
-        }
+        let trackMetadata = Dictionary(grouping: project.tracks, by: { $0.source.standardizedFileURL })
+            .mapValues { tracks in
+                tracks.map {
+                    CarAudioTrackMetadata(
+                        title: $0.title, artist: $0.performer,
+                        album: album.isEmpty ? nil : album, albumArtist: albumArtist.isEmpty ? nil : albumArtist)
+                }
+            }
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonCarMP3_\(UUID().uuidString)", isDirectory: true)
         // Abort cancels this task, which stops ffmpeg part-way and starts no further file.
