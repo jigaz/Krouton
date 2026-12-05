@@ -8,7 +8,7 @@ person) can pick up a thread cold.
 ## The thread: one issue per review
 
 Each review is one GitHub issue opened from the **Cross-review request** template
-(`.github/ISSUE_TEMPLATE/cross_review.yml`), labelled `cross-review`. The issue holds the whole
+(`.github/ISSUE_TEMPLATE/cross_review.yml`), labeled `cross-review`. The issue holds the whole
 exchange; nothing is agreed in a pull request comment or anywhere else.
 
 1. **Request** (whoever asks; usually Claude, at the owner's request). The issue names the
@@ -21,7 +21,7 @@ exchange; nothing is agreed in a pull request comment or anywhere else.
    out) or `Unclear` (with the question). Confirmed findings get a fix PR that says
    `Fixes cross-review #N, finding K`.
 4. **Follow-up**, only if a verdict is disputed: the reviewer answers that finding alone. Two
-   rounds at most; after that the owner decides, labelled `needs-owner`.
+   rounds at most; after that the owner decides, labeled `needs-owner`.
 5. **Close** when every finding is fixed, rejected with agreement, or decided by the owner.
    The closing comment lists the outcome of each finding.
 
