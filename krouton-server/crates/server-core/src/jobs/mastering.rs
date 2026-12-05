@@ -9,7 +9,7 @@
 //! deleted as soon as the image exists.
 
 use super::{Job, JobManager, MASTER_TEMP, MASTERED_FILE, TREE_DIR};
-use crate::backend::MasterRequest;
+use crate::disc::{FileSystem, MasterRequest};
 use crate::extract::extract_bundle;
 use crate::store::IMAGE_FILE;
 use krsp::control::JobState;
@@ -65,7 +65,8 @@ impl JobManager {
         match outcome {
             Ok(systems) => {
                 let bytes = std::fs::metadata(&disc).map_or(0, |m| m.len());
-                let built = if systems.is_empty() { String::new() } else { format!(" ({})", describe(&systems)) };
+                let built =
+                    if systems.is_empty() { String::new() } else { format!(" ({})", FileSystem::summary(&systems)) };
                 crate::log(&format!("master {}: built {bytes} bytes{built}", job.id));
                 self.update(
                     &job.id,
@@ -97,7 +98,7 @@ impl JobManager {
         self.resend_queue_positions(&job.drive);
     }
 
-    fn build(&self, job: &Job, dir: &Path, cancel: &AtomicBool) -> Result<Vec<&'static str>, String> {
+    fn build(&self, job: &Job, dir: &Path, cancel: &AtomicBool) -> Result<Vec<FileSystem>, String> {
         let tree = dir.join(TREE_DIR);
         let mut last = Instant::now().checked_sub(UPDATE_INTERVAL).unwrap_or_else(Instant::now);
         let extracted = extract_bundle(&dir.join(IMAGE_FILE), &tree, cancel, &mut |fraction, so_far| {
@@ -132,19 +133,4 @@ impl JobManager {
         std::fs::rename(&temp, dir.join(MASTERED_FILE)).map_err(|e| format!("Could not keep the built image: {e}"))?;
         Ok(systems)
     }
-}
-
-/// `ISO 9660 + Joliet + UDF`.
-fn describe(systems: &[&str]) -> String {
-    systems
-        .iter()
-        .map(|s| match *s {
-            "iso9660" => "ISO 9660",
-            "joliet" => "Joliet",
-            "rockridge" => "Rock Ridge",
-            "udf" => "UDF",
-            other => other,
-        })
-        .collect::<Vec<_>>()
-        .join(" + ")
 }

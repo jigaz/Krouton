@@ -9,13 +9,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
-/// One line of tool output. Tools that redraw a progress line with `\r` produce a line per redraw.
-#[derive(Debug)]
-pub enum ToolEvent {
-    Line(String),
-    Exited(Option<i32>),
-}
-
 /// Runs `command`, streaming stdout and stderr lines to `on_line`, killing the child if `cancel`
 /// is set. Returns the exit code (`None` if killed by a signal or cancelled).
 pub fn run_streaming(

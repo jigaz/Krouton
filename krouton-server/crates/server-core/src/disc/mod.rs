@@ -22,9 +22,7 @@ mod request;
 pub mod tree;
 pub mod udf;
 
-pub use request::{
-    ISO_FILE_LIMIT, ISO9660, JOLIET, MasterRequest, ROCK_RIDGE, UDF, iso_volume_name, unicode_volume_name,
-};
+pub use request::{FileSystem, ISO_FILE_LIMIT, MasterRequest, iso_volume_name, unicode_volume_name};
 pub use tree::{Profile, Tree};
 
 use ecma::{Civil, SECTOR, sectors, u32_of};
@@ -53,7 +51,7 @@ pub fn master_folder(
     request: &MasterRequest<'_>,
     now: u64,
     progress: &mut dyn FnMut(Option<f64>),
-) -> Result<Vec<&'static str>, String> {
+) -> Result<Vec<FileSystem>, String> {
     let tree = Tree::scan(request.tree, request.cancel)?;
     let result = build(&tree, request.output, request.label, now, request.cancel, progress);
     if result.is_err() {
@@ -242,7 +240,7 @@ pub fn build(
     now: u64,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(Option<f64>),
-) -> Result<Vec<&'static str>, String> {
+) -> Result<Vec<FileSystem>, String> {
     let profile = tree.profile();
     let layout = Layout::new(tree, profile)?;
     let total = layout.total_sectors();
@@ -338,12 +336,12 @@ pub fn build(
     image.file.sync_all().map_err(|e| format!("Could not write the image: {e}"))?;
     let mut systems = Vec::new();
     if layout.iso.is_some() {
-        systems.push(ISO9660);
+        systems.push(FileSystem::Iso9660);
     }
     if layout.joliet.is_some() {
-        systems.push(JOLIET);
+        systems.push(FileSystem::Joliet);
     }
-    systems.push(UDF);
+    systems.push(FileSystem::Udf);
     Ok(systems)
 }
 

@@ -10,7 +10,7 @@ use super::probe::{self, DriveProbe};
 use super::tool::{ToolOutput, check_tool_result};
 use super::{Backend, BurnRequest, Drive, Progress, Stage, run_captured, run_streaming, verify_readback};
 use crate::config::BackendKind;
-use crate::disc;
+use crate::disc::{self, FileSystem};
 use krsp::control::MediaState;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -314,16 +314,16 @@ impl Backend for WindowsBackend {
         }
     }
 
-    fn file_systems(&self) -> Vec<&'static str> {
+    fn file_systems(&self) -> Vec<FileSystem> {
         // IMAPI2FS ships with every Windows 10/11 install.
-        vec![disc::ISO9660, disc::JOLIET, disc::UDF]
+        vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
     }
 
     fn master(
         &self,
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String> {
+    ) -> Result<Vec<FileSystem>, String> {
         if crate::disc::needs_builtin(request.tree) {
             return crate::disc::master_folder(request, crate::time::unix_now(), progress);
         }
@@ -348,7 +348,11 @@ impl Backend for WindowsBackend {
         })
         .map_err(|e| format!("Could not run PowerShell: {e}"))?;
         check_tool_result(request, code, errors.into_messages(), "IMAPI2FS")?;
-        Ok(if udf_only { vec![disc::UDF] } else { vec![disc::ISO9660, disc::JOLIET, disc::UDF] })
+        Ok(if udf_only {
+            vec![FileSystem::Udf]
+        } else {
+            vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
+        })
     }
 
     fn diagnose(&self) -> Vec<String> {

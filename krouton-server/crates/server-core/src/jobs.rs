@@ -13,6 +13,7 @@
 
 use crate::backend::{Backend, Drive};
 use crate::config::Config;
+use crate::disc::FileSystem;
 use crate::time::unix_now;
 use krsp::control::JobState;
 use std::path::PathBuf;
@@ -54,7 +55,7 @@ pub struct JobManager {
     pub config: Config,
     backend: Box<dyn Backend>,
     drives: Vec<Drive>,
-    file_systems: Vec<String>,
+    file_systems: Vec<FileSystem>,
     state: Mutex<State>,
     wake: Condvar,
     next_queue_order: AtomicU64,
@@ -67,7 +68,7 @@ impl JobManager {
     pub fn new(config: Config, backend: Box<dyn Backend>) -> std::io::Result<Arc<Self>> {
         std::fs::create_dir_all(&config.spool_dir)?;
         let drives = backend.discover();
-        let file_systems = backend.file_systems().into_iter().map(str::to_owned).collect();
+        let file_systems = backend.file_systems();
         let manager = Arc::new(Self {
             config,
             backend,
@@ -93,7 +94,7 @@ impl JobManager {
 
     /// What this server can build from folders (empty: `files` jobs are refused).
     #[must_use]
-    pub fn file_systems(&self) -> &[String] {
+    pub fn file_systems(&self) -> &[FileSystem] {
         &self.file_systems
     }
 

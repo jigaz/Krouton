@@ -6,6 +6,7 @@ use super::probe::{self, DriveProbe};
 use super::tool::first_percent;
 use super::{Backend, BurnRequest, Drive, Progress, Stage, run_captured, run_streaming, verify_readback};
 use crate::config::BackendKind;
+use crate::disc::FileSystem;
 use krsp::control::MediaState;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -140,15 +141,15 @@ impl Backend for LinuxBackend {
     }
 
     /// Built in (`disc`), so no tool is needed: ISO 9660 + Joliet + UDF.
-    fn file_systems(&self) -> Vec<&'static str> {
-        vec![crate::disc::ISO9660, crate::disc::JOLIET, crate::disc::UDF]
+    fn file_systems(&self) -> Vec<FileSystem> {
+        vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
     }
 
     fn master(
         &self,
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String> {
+    ) -> Result<Vec<FileSystem>, String> {
         crate::disc::master_folder(request, crate::time::unix_now(), progress)
     }
 
@@ -297,14 +298,6 @@ pub fn parse_progress_line(line: &str) -> Option<Progress> {
     p.drive_buffer_fill = percent_after("buf").unwrap_or(0.0);
     p.speed_x = speed;
     Some(p)
-}
-
-/// Whether `xorriso` runs at all.
-#[must_use]
-pub fn xorriso_available(xorriso: &str) -> bool {
-    let mut cmd = Command::new(xorriso);
-    cmd.arg("-version");
-    matches!(run_captured(cmd), Ok((Some(0), _)))
 }
 
 #[cfg(test)]

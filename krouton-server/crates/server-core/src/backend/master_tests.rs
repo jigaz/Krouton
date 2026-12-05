@@ -3,7 +3,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use crate::disc::{ISO9660, MasterRequest, UDF};
+use crate::disc::{FileSystem, MasterRequest};
 use crate::testutil::TempDir;
 use std::fs;
 use std::sync::atomic::AtomicBool;
@@ -12,7 +12,7 @@ use std::sync::atomic::AtomicBool;
 /// Runs wherever the tool is installed; set `KROUTON_REQUIRE_MASTERING=1` (CI) to make a
 /// missing tool a failure instead of a skip.
 pub(crate) type MasterFn<'f> =
-    &'f dyn Fn(&MasterRequest<'_>, &mut dyn FnMut(Option<f64>)) -> Result<Vec<&'static str>, String>;
+    &'f dyn Fn(&MasterRequest<'_>, &mut dyn FnMut(Option<f64>)) -> Result<Vec<FileSystem>, String>;
 
 pub(crate) fn check_real_master(tool_available: bool, tool: &str, master: MasterFn<'_>) {
     if !tool_available {
@@ -37,12 +37,12 @@ pub(crate) fn check_real_master(tool_available: bool, tool: &str, master: Master
     let image = fs::read(&output).unwrap();
     assert!(image.len() >= 100_000 && image.len().is_multiple_of(2048), "{} bytes", image.len());
     let has = |needle: &[u8]| image.windows(needle.len()).any(|w| w == needle);
-    if systems.contains(&ISO9660) {
+    if systems.contains(&FileSystem::Iso9660) {
         assert_eq!(&image[16 * 2048 + 1..16 * 2048 + 6], b"CD001", "no ISO 9660 primary volume descriptor");
         let lower = image.to_ascii_lowercase();
         assert!(lower.windows(7).any(|w| w == b"holiday"), "volume name missing");
     }
-    if systems.contains(&UDF) {
+    if systems.contains(&FileSystem::Udf) {
         assert!(has(b"NSR02") || has(b"NSR03"), "no UDF descriptor");
     }
     assert!(has(b"Burned by Krouton.\n"), "file contents missing");

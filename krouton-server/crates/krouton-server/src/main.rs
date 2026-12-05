@@ -372,7 +372,8 @@ fn check(home: &Path) -> Result<(), String> {
     if systems.is_empty() {
         println!("Folders     : not supported (the Mac must send finished disc images)");
     } else {
-        println!("Folders     : built into {}", systems.join(" + "));
+        let names: Vec<&str> = systems.iter().map(|f| f.wire_name()).collect();
+        println!("Folders     : built into {}", names.join(" + "));
     }
     problems.extend(backend.diagnose());
     if problems.is_empty() {

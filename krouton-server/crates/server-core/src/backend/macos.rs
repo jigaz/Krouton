@@ -7,7 +7,7 @@ use super::probe::DriveProbe;
 use super::tool::{ToolOutput, check_tool_result};
 use super::{Backend, BurnRequest, Drive, Progress, Stage, run_captured, run_streaming};
 use crate::config::BackendKind;
-use crate::disc::{ISO_FILE_LIMIT, ISO9660, JOLIET, MasterRequest, UDF, iso_volume_name, unicode_volume_name};
+use crate::disc::{FileSystem, ISO_FILE_LIMIT, MasterRequest, iso_volume_name, unicode_volume_name};
 use krsp::control::MediaState;
 use std::fs;
 use std::process::Command;
@@ -147,9 +147,9 @@ impl Backend for MacBackend {
         }
     }
 
-    fn file_systems(&self) -> Vec<&'static str> {
+    fn file_systems(&self) -> Vec<FileSystem> {
         if std::path::Path::new(&self.hdiutil).exists() {
-            vec![crate::disc::ISO9660, crate::disc::JOLIET, crate::disc::UDF]
+            vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
         } else {
             Vec::new()
         }
@@ -159,7 +159,7 @@ impl Backend for MacBackend {
         &self,
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String> {
+    ) -> Result<Vec<FileSystem>, String> {
         if crate::disc::needs_builtin(request.tree) {
             return crate::disc::master_folder(request, crate::time::unix_now(), progress);
         }
@@ -294,7 +294,7 @@ pub fn hdiutil_master(
     hdiutil: &str,
     request: &MasterRequest<'_>,
     progress: &mut dyn FnMut(Option<f64>),
-) -> Result<Vec<&'static str>, String> {
+) -> Result<Vec<FileSystem>, String> {
     let _ = fs::remove_file(request.output);
     let udf_only = request.largest_file >= ISO_FILE_LIMIT;
     let mut cmd = Command::new(hdiutil);
@@ -316,7 +316,7 @@ pub fn hdiutil_master(
     })
     .map_err(|e| format!("Could not run {hdiutil}: {e}"))?;
     check_tool_result(request, code, errors.into_messages(), "hdiutil makehybrid")?;
-    Ok(if udf_only { vec![UDF] } else { vec![ISO9660, JOLIET, UDF] })
+    Ok(if udf_only { vec![FileSystem::Udf] } else { vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf] })
 }
 
 #[cfg(test)]

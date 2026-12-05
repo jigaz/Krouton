@@ -286,7 +286,7 @@ impl Session {
                         version: SERVER_VERSION.into(),
                         max_image_bytes: jobs.config.max_image_bytes,
                         spool_free_bytes: free.saturating_sub(jobs.config.min_free_bytes),
-                        file_systems: jobs.file_systems().to_vec(),
+                        file_systems: jobs.file_systems().iter().map(|f| f.wire_name().to_owned()).collect(),
                         drives: jobs.drive_infos(),
                     }
                     .to_frame(),

@@ -33,7 +33,7 @@ pub mod tool;
 pub mod verify;
 pub mod windows;
 
-pub use crate::disc::MasterRequest;
+pub use crate::disc::{FileSystem, MasterRequest};
 pub use probe::DriveProbe;
 pub use tool::{run_captured, run_streaming};
 pub use verify::verify_readback;
@@ -103,7 +103,7 @@ pub trait Backend: Send + Sync + std::fmt::Debug {
     fn eject(&self, drive: &Drive) -> Result<(), String>;
     /// File systems [`Backend::master`] builds (see the mastering table above), or empty when the tool it
     /// needs is missing. Called once at startup.
-    fn file_systems(&self) -> Vec<&'static str>;
+    fn file_systems(&self) -> Vec<FileSystem>;
     /// Builds a disc image from a folder for a `files` job. `progress` gets 0…1 (or `None` when
     /// the tool cannot say). Returns the file systems written. Must return promptly once
     /// `request.cancel` is set.
@@ -111,7 +111,7 @@ pub trait Backend: Send + Sync + std::fmt::Debug {
         &self,
         request: &MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String>;
+    ) -> Result<Vec<FileSystem>, String>;
     /// Problems that would stop a burn (missing tool, no permission), for `krouton-server check`.
     fn diagnose(&self) -> Vec<String>;
 }

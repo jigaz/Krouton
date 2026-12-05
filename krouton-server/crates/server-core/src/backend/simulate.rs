@@ -3,7 +3,7 @@
 
 use super::{Backend, BurnRequest, Drive, Progress, Stage};
 use crate::config::BackendKind;
-use crate::disc::{ISO9660, JOLIET, MasterRequest, UDF};
+use crate::disc::{FileSystem, MasterRequest};
 use krsp::control::MediaState;
 use std::fs::{self, File};
 use std::io::{Seek, SeekFrom, Write};
@@ -85,15 +85,15 @@ impl Backend for SimulatedBackend {
         Ok(())
     }
 
-    fn file_systems(&self) -> Vec<&'static str> {
-        vec![crate::disc::ISO9660, crate::disc::JOLIET, crate::disc::UDF]
+    fn file_systems(&self) -> Vec<FileSystem> {
+        vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
     }
 
     fn master(
         &self,
         request: &super::MasterRequest<'_>,
         progress: &mut dyn FnMut(Option<f64>),
-    ) -> Result<Vec<&'static str>, String> {
+    ) -> Result<Vec<FileSystem>, String> {
         simulate_master(request, progress)
     }
 
@@ -110,7 +110,7 @@ impl Backend for SimulatedBackend {
 pub fn simulate_master(
     request: &MasterRequest<'_>,
     progress: &mut dyn FnMut(Option<f64>),
-) -> Result<Vec<&'static str>, String> {
+) -> Result<Vec<FileSystem>, String> {
     let mut bytes = 18 * 2048;
     for entry in file_sizes(request.tree) {
         bytes += entry.div_ceil(2048) * 2048 + 2048;
@@ -127,7 +127,7 @@ pub fn simulate_master(
     out.set_len(bytes).map_err(io)?;
     out.seek(SeekFrom::Start(16 * 2048 + 1)).map_err(io)?;
     out.write_all(b"CD001").map_err(io)?;
-    Ok(vec![ISO9660, JOLIET, UDF])
+    Ok(vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf])
 }
 
 fn file_sizes(dir: &Path) -> Vec<u64> {
@@ -167,7 +167,10 @@ mod tests {
             cancel: &AtomicBool::new(false),
         };
         let mut steps = 0;
-        assert_eq!(simulate_master(&request, &mut |_| steps += 1).unwrap(), vec![ISO9660, JOLIET, UDF]);
+        assert_eq!(
+            simulate_master(&request, &mut |_| steps += 1).unwrap(),
+            vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf]
+        );
         let image = fs::read(&out).unwrap();
         assert_eq!(image.len() % 2048, 0);
         assert!(image.len() > 5000 + 16 * 2048);
