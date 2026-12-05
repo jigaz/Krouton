@@ -12,7 +12,7 @@ import Persistence
 import RescueKit
 import VideoKit
 
-// MARK: - VerifyHarness — AudioAndVideoSuites
+// MARK: - VerifyHarness — MediaProbeRedBookShrinkAndSpanningSuites
 
 extension VerifyHarness {
     mutating func runVerifyAudioAndVideoSuites() {

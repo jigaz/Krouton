@@ -1,7 +1,7 @@
 # Pending integration
 
 Public library types that no other production file uses yet. `krouton-verify` Suite 28 reads
-this file (`Sources/KroutonVerify/VerifyHarness+IntegrationReachabilitySuite.swift`):
+this file (`Sources/KroutonVerify/SourceRules/VerifyHarness+IntegrationReachabilitySuite.swift`):
 
 - A public type that is **not** listed here and has no production caller fails the build.
 - A type that **is** listed here but has gained a caller fails the build until its entry is deleted.
@@ -35,11 +35,11 @@ deleting a type whose plan offers "wire it in" as the first choice.
 
 These need a device or a listening test before they are wired in.
 
-- `ConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Models/ConsoleMasteringConfig.swift)
+- `ConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Console/ConsoleMasteringConfig.swift)
 - `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
-- `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/TrackAutoIdentifier.swift)
-- `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/TrackAutoIdentifier.swift)
-- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/PeakPyramid.swift)
+- `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/Analysis/TrackAutoIdentifier.swift)
+- `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/Analysis/TrackAutoIdentifier.swift)
+- `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/Crossfade/PeakPyramid.swift)
 - `RescuePolicy` — project owner · 2027-01-31 · wire `evaluateSectorRescue` into `DiscRescuer` or delete it (RescueKit/RescuePolicy.swift)
 - `SectorRescueDecision` — project owner · 2027-01-31 · return value of `RescuePolicy.evaluateSectorRescue`; goes with it (RescueKit/RescuePolicy.swift)
 - `SectorRescueAction` — project owner · 2027-01-31 · action enum on `SectorRescueDecision`; goes with it (RescueKit/RescuePolicy.swift)

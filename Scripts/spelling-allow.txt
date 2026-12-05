@@ -4,21 +4,22 @@
 #   path-glob token       allow this exact text in these files only
 # A single field is a path glob when it has "/" or "*". A token is exact, case-sensitive text
 # that must cover the flagged word on its line, so quotes or a leading "." narrow it.
+# "*" also matches "/", so Sources/*/File.swift still matches after the file moves folder.
 # Every entry says why.
 
 # MARK: - Apple's spelling
 
 isCancelled                                                   # Task.isCancelled, and our own flags and closures named after it
-Sources/NetworkSpool/SpoolServerConnection.swift .cancelled:  # NWConnection.State.cancelled (Network.framework)
+Sources/*/SpoolServerConnection.swift .cancelled:  # NWConnection.State.cancelled (Network.framework)
 
 # MARK: - Saved and wire spellings (renamed in code, stored spelling kept)
 
 krouton-server/crates/krsp/src/control.rs "cancelled"                  # KRSP job state on the wire and in job.json
-Sources/NetworkSpool/SpoolControlMessages.swift "cancelled"             # the same KRSP job state, Swift side
+Sources/*/SpoolControlMessages.swift "cancelled"             # the same KRSP job state, Swift side
 krouton-server/crates/krsp/src/telemetry.rs "CANCELLED"                # KRSP telemetry phase on the wire
-Sources/NetworkSpool/SpoolTelemetry.swift "CANCELLED"                   # the same telemetry phase, Swift side
-Sources/Persistence/BurnJournal.swift "cancelled"                       # burn-journal.jsonl phase, saved on disk
-Sources/OpticalCore/Burning/BurnSet.swift "cancelledByUser"             # BurnFailure's Codable key in the saved burn journal
+Sources/*/SpoolTelemetry.swift "CANCELLED"                   # the same telemetry phase, Swift side
+Sources/*/BurnJournal.swift "cancelled"                       # burn-journal.jsonl phase, saved on disk
+Sources/*/BurnSet.swift "cancelledByUser"             # BurnFailure's Codable key in the saved burn journal
 dev-notes/open-questions.md `cancelled`                                 # names the saved journal phase
 
 # MARK: - Old names in the rename record
@@ -32,4 +33,4 @@ dev-notes/naming-and-structure.md DepotCatalogue.swift                  # the ol
 
 # MARK: - Proper names
 
-Sources/KroutonVerify/VerifyHarness+MasteringDomainSuites.swift "RUMOURS"  # Fleetwood Mac's album title, as printed
+Sources/KroutonVerify/* "RUMOURS"  # Fleetwood Mac's album title, as printed

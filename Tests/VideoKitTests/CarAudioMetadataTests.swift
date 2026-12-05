@@ -38,4 +38,50 @@ final class CarAudioMetadataTests: XCTestCase {
         XCTAssertTrue(args.contains("album_artist=Deep Purple"))
         XCTAssertTrue(args.contains("192k"))
     }
+
+    func testTitlesFollowTheirFilesWhenASourceIsSkipped() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = dir.appendingPathComponent("a.mp3"), second = dir.appendingPathComponent("b.mp3")
+        try Data([1]).write(to: first)
+        try Data([2]).write(to: second)
+        let missing = dir.appendingPathComponent("gone.mp3")
+        var opts = CarAudioOptions()
+        opts.profile = .passthrough
+        opts.zeroPadNumbers = false
+        opts.generateM3U = false
+
+        let out = try CarAudioDiscPreparer.prepare(
+            sources: [first, missing, second], options: opts, into: dir.appendingPathComponent("Disc"), ffmpeg: nil,
+            trackMetadata: [
+                first.standardizedFileURL: [CarAudioTrackMetadata(title: "Ay")],
+                missing.standardizedFileURL: [CarAudioTrackMetadata(title: "Gone")],
+                second.standardizedFileURL: [CarAudioTrackMetadata(title: "Bee")],
+            ])
+        let names = try FileManager.default.contentsOfDirectory(atPath: out.path).sorted()
+        XCTAssertEqual(names, ["Ay.mp3", "Bee.mp3"])
+    }
+
+    func testTracksWithTheSameTitleKeepSeparateFiles() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = dir.appendingPathComponent("a.mp3"), second = dir.appendingPathComponent("b.mp3")
+        try Data([1]).write(to: first)
+        try Data([2]).write(to: second)
+        var opts = CarAudioOptions()
+        opts.profile = .passthrough
+        opts.zeroPadNumbers = false
+        opts.generateM3U = false
+
+        let out = try CarAudioDiscPreparer.prepare(
+            sources: [first, second], options: opts, into: dir.appendingPathComponent("Disc"), ffmpeg: nil,
+            trackMetadata: [
+                first.standardizedFileURL: [CarAudioTrackMetadata(title: "Intro")],
+                second.standardizedFileURL: [CarAudioTrackMetadata(title: "intro")],
+            ])
+        let names = try FileManager.default.contentsOfDirectory(atPath: out.path).sorted()
+        XCTAssertEqual(names, ["Intro.mp3", "intro (2).mp3"])
+    }
 }

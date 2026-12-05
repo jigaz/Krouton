@@ -240,7 +240,7 @@ public actor BurnSetScheduler {
 //   Task { await scheduler.run(only: [2]) }                      // retry Disc 2 alone
 //   burn.cancel()                                                // stop at the next safe point
 //
-// `krouton-verify` drives this with a scripted drive (KroutonVerify/ScriptedOpticalDrive.swift):
+// `krouton-verify` drives this with a scripted drive (KroutonVerify/Burning/ScriptedOpticalDrive.swift):
 // a failure on Disc 2 of 3 leaves 1 and 3 done, `run(only: [2])` writes exactly one more attempt,
 // and two drives never receive the same disc.
 //
