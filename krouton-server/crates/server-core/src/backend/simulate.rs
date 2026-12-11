@@ -46,7 +46,7 @@ impl Backend for SimulatedBackend {
     /// A simulated drive writes every family and holds any image.
     fn probe(&self, drive: &Drive) -> super::DriveProbe {
         super::DriveProbe {
-            writes: Some(krsp::identity::caps::WRITES_ANY),
+            writes: Some(krsp::capabilities::WRITES_ANY),
             ..super::DriveProbe::media_only(self.media(drive))
         }
     }

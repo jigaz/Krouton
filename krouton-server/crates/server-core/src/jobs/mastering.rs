@@ -6,7 +6,7 @@
 //! the job is done, so a retry after a failed burn neither uploads nor masters again; `tree/` is
 //! deleted as soon as the image exists.
 
-use super::{Job, JobManager, MASTER_TEMP, MASTERED_FILE, TREE_DIR};
+use super::{Job, JobManager, MASTER_TEMP, MASTERED_FILE, Save, TREE_DIR};
 use crate::disc::{FileSystem, MasterRequest};
 use crate::extract::extract_bundle;
 use crate::store::IMAGE_FILE;
@@ -75,7 +75,7 @@ impl JobManager {
                         j.message = format!("Disc built{built}; waiting for the drive");
                         j.queue_order = self.next_queue_order.fetch_add(1, Ordering::SeqCst);
                     },
-                    true,
+                    Save::Yes,
                 );
                 self.wake.notify_all();
             }
@@ -89,7 +89,7 @@ impl JobManager {
                         j.fraction = None;
                         j.message = if canceled { "Canceled".into() } else { message };
                     },
-                    true,
+                    Save::Yes,
                 );
             }
         }
@@ -103,7 +103,7 @@ impl JobManager {
             if last.elapsed() >= UPDATE_INTERVAL {
                 last = Instant::now();
                 let message = format!("Unpacking: {} files", so_far.files);
-                self.update(&job.id, |j| (j.fraction, j.message) = (Some(fraction * UNPACK_SHARE), message), false);
+                self.update(&job.id, |j| (j.fraction, j.message) = (Some(fraction * UNPACK_SHARE), message), Save::No);
             }
         })?;
         self.update(
@@ -112,7 +112,7 @@ impl JobManager {
                 (j.fraction, j.message) =
                     (Some(UNPACK_SHARE), format!("Building the disc from {} files", extracted.files))
             },
-            true,
+            Save::Yes,
         );
         let temp = dir.join(MASTER_TEMP);
         let request = MasterRequest {
@@ -125,7 +125,7 @@ impl JobManager {
         let systems = self.backend.master(&request, &mut |p| {
             if last.elapsed() >= UPDATE_INTERVAL {
                 last = Instant::now();
-                self.update(&job.id, |j| j.fraction = p.map(|p| UNPACK_SHARE + (1.0 - UNPACK_SHARE) * p), false);
+                self.update(&job.id, |j| j.fraction = p.map(|p| UNPACK_SHARE + (1.0 - UNPACK_SHARE) * p), Save::No);
             }
         })?;
         std::fs::rename(&temp, dir.join(MASTERED_FILE)).map_err(|e| format!("Could not keep the built image: {e}"))?;

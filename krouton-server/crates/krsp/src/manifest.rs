@@ -10,6 +10,8 @@ use std::ops::Range;
 
 pub const DEFAULT_SECTORS_PER_EXTENT: u32 = 2048;
 
+// MARK: - Merkle tree and manifest
+
 /// RFC 6962-style leaf hash: `SHA256(0x00 || extent)`.
 #[must_use]
 pub fn leaf_digest(extent: &[u8]) -> [u8; 32] {
@@ -101,67 +103,7 @@ impl TransferManifest {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Manifest offer (kind 10)
-// ---------------------------------------------------------------------------------------------
-
-/// How the server learns the leaf digests: the client sends this frame after `submit` and before
-/// any extent (`BitmapQuery` carries only the root, which cannot verify a single extent).
-/// Encoding: `extent_index` = sectors per extent, `first_lba` = total sectors, `sector_size` =
-/// sector size, `digest` = Merkle root, payload = the leaves concatenated (≤ 262,144 leaves =
-/// 1 TiB at 4 MiB). Swift: `SpoolTransferManifest.encodeManifestOffer`.
-#[derive(Debug)]
-pub struct ManifestOffer;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ManifestOfferError {
-    WrongKind,
-    UnsupportedSectorSize(u16),
-    BadGeometry,
-    LeafCountMismatch { expected: u64, got: u64 },
-    RootMismatch,
-}
-
-impl ManifestOffer {
-    #[must_use]
-    pub fn encode(manifest: &TransferManifest) -> Option<Frame> {
-        let mut header = FrameHeader::new(FrameKind::ManifestOffer);
-        header.extent_index = manifest.sectors_per_extent;
-        header.first_lba = manifest.total_sectors;
-        header.sector_size = u16::try_from(manifest.sector_size).ok()?;
-        header.digest = manifest.root;
-        let payload: Vec<u8> = manifest.leaves.iter().flatten().copied().collect();
-        (payload.len() <= MAX_PAYLOAD as usize).then(|| Frame::new(header, payload))
-    }
-
-    /// Rebuilds and re-derives everything; nothing in the frame is trusted until the root matches.
-    pub fn decode(frame: &Frame) -> Result<TransferManifest, ManifestOfferError> {
-        let h = &frame.header;
-        if h.kind != FrameKind::ManifestOffer {
-            return Err(ManifestOfferError::WrongKind);
-        }
-        if !SECTOR_SIZES.contains(&h.sector_size) {
-            return Err(ManifestOfferError::UnsupportedSectorSize(h.sector_size));
-        }
-        if h.extent_index == 0 || h.first_lba == 0 || !frame.payload.len().is_multiple_of(32) {
-            return Err(ManifestOfferError::BadGeometry);
-        }
-        let leaves: Vec<[u8; 32]> = frame.payload.as_chunks::<32>().0.to_vec();
-        let manifest = TransferManifest::new(u32::from(h.sector_size), h.extent_index, h.first_lba, leaves);
-        let expected = manifest.extent_count_from_geometry();
-        if manifest.extent_count() as u64 != expected {
-            return Err(ManifestOfferError::LeafCountMismatch { expected, got: manifest.extent_count() as u64 });
-        }
-        if manifest.root != h.digest {
-            return Err(ManifestOfferError::RootMismatch);
-        }
-        Ok(manifest)
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Committed-extent bitmap
-// ---------------------------------------------------------------------------------------------
+// MARK: - Committed-extent bitmap
 
 /// One bit per extent, LSB-first: `bytes[i / 8] & (1 << (i % 8))`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -231,9 +173,7 @@ impl ExtentBitmap {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// 44-byte commit journal
-// ---------------------------------------------------------------------------------------------
+// MARK: - 44-byte commit journal
 
 pub const COMMIT_RECORD_LEN: usize = 44;
 
@@ -276,5 +216,61 @@ impl CommitRecord {
             }
         }
         bitmap
+    }
+}
+
+// MARK: - Manifest offer (kind 10)
+
+/// How the server learns the leaf digests: the client sends this frame after `submit` and before
+/// any extent (`BitmapQuery` carries only the root, which cannot verify a single extent).
+/// Encoding: `extent_index` = sectors per extent, `first_lba` = total sectors, `sector_size` =
+/// sector size, `digest` = Merkle root, payload = the leaves concatenated (≤ 262,144 leaves =
+/// 1 TiB at 4 MiB). Swift: `SpoolTransferManifest.encodeManifestOffer`.
+#[derive(Debug)]
+pub struct ManifestOffer;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ManifestOfferError {
+    WrongKind,
+    UnsupportedSectorSize(u16),
+    BadGeometry,
+    LeafCountMismatch { expected: u64, got: u64 },
+    RootMismatch,
+}
+
+impl ManifestOffer {
+    #[must_use]
+    pub fn encode(manifest: &TransferManifest) -> Option<Frame> {
+        let mut header = FrameHeader::new(FrameKind::ManifestOffer);
+        header.extent_index = manifest.sectors_per_extent;
+        header.first_lba = manifest.total_sectors;
+        header.sector_size = u16::try_from(manifest.sector_size).ok()?;
+        header.digest = manifest.root;
+        let payload: Vec<u8> = manifest.leaves.iter().flatten().copied().collect();
+        (payload.len() <= MAX_PAYLOAD as usize).then(|| Frame::new(header, payload))
+    }
+
+    /// Rebuilds and re-derives everything; nothing in the frame is trusted until the root matches.
+    pub fn decode(frame: &Frame) -> Result<TransferManifest, ManifestOfferError> {
+        let h = &frame.header;
+        if h.kind != FrameKind::ManifestOffer {
+            return Err(ManifestOfferError::WrongKind);
+        }
+        if !SECTOR_SIZES.contains(&h.sector_size) {
+            return Err(ManifestOfferError::UnsupportedSectorSize(h.sector_size));
+        }
+        if h.extent_index == 0 || h.first_lba == 0 || !frame.payload.len().is_multiple_of(32) {
+            return Err(ManifestOfferError::BadGeometry);
+        }
+        let leaves: Vec<[u8; 32]> = frame.payload.as_chunks::<32>().0.to_vec();
+        let manifest = TransferManifest::new(u32::from(h.sector_size), h.extent_index, h.first_lba, leaves);
+        let expected = manifest.extent_count_from_geometry();
+        if manifest.extent_count() as u64 != expected {
+            return Err(ManifestOfferError::LeafCountMismatch { expected, got: manifest.extent_count() as u64 });
+        }
+        if manifest.root != h.digest {
+            return Err(ManifestOfferError::RootMismatch);
+        }
+        Ok(manifest)
     }
 }

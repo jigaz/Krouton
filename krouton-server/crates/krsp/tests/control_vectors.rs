@@ -16,7 +16,7 @@ fn canonical() -> Vec<(&'static str, Control)> {
         media: MediaState::Blank,
         queued_jobs: 1,
         busy: true,
-        writes: Some(krsp::identity::caps::WRITES_ANY),
+        writes: Some(krsp::capabilities::WRITES_ANY),
         disc: Some("BD-R".into()),
         free_bytes: Some(25_025_314_816),
     };
