@@ -91,7 +91,7 @@ extension DriveController {
         }
         var tracks: [DRTrack] = []
         for item in disc.tracks {
-            guard let producer = PCMTrackProducer(url: item.pcm, frames: item.frames) else {
+            guard let producer = PCMTrackProducer(url: item.pcm, frames: item.frames, name: item.title) else {
                 fail("Could Not Prepare Burn", "Krouton couldn't open the rendered audio for \(item.title).",
                      "Nothing was written. Try the burn again.")
                 return
@@ -188,34 +188,83 @@ extension DriveController {
     }
 }
 
+// MARK: - Reading a track's source
+
+/// Fills burn buffers from a track's source file, for the producers DiscRecording calls on its
+/// own burn thread: no locks and no allocation.
+enum TrackSourceRead {
+    /// Reads `length` bytes at `offset` into `buffer`, retrying interrupted and partial reads.
+    /// Only when the file ends past byte `padsAfter` (inside the track's last frame) is the rest
+    /// filled with silence. A read error, or a file that ends anywhere else, returns false: the
+    /// producer then returns 0, which is how a producer tells DiscRecording to fail the burn.
+    static func fill(_ buffer: UnsafeMutablePointer<CChar>, length: Int, from descriptor: Int32,
+                     at offset: Int64, padsAfter: Int64) -> Bool {
+        var got = 0
+        while got < length {
+            let read = pread(descriptor, buffer + got, length - got, off_t(offset + Int64(got)))
+            if read > 0 {
+                got += read
+            } else if read < 0 && errno == EINTR {
+                continue
+            } else if read == 0 && offset + Int64(got) > padsAfter {
+                memset(buffer + got, 0, length - got)
+                return true
+            } else {
+                return false
+            }
+        }
+        return true
+    }
+}
+
+/// A track producer that remembers when its source could not be read, so the burn's report
+/// names the cause instead of DiscRecording's generic error (see `makeBurnReport`).
+protocol TrackSourceReporting: AnyObject {
+    /// What the user knows the source as: the track's title, or the image's file name.
+    var sourceName: String { get }
+    /// True once a read for this track failed and the burn was told to stop.
+    var sourceReadFailed: Bool { get }
+}
+
 // MARK: - PCM producer
 
 /// Feeds one track's PCM to DiscRecording, which calls it from its own burn thread.
 ///
 /// Programmer's notes: the methods are found by Objective-C selector (`initWithProducer:` takes
 /// an `id`), so each one is named with `@objc(...)` exactly as `DRTrackDataProduction` declares
-/// it. DiscRecording asks for data in order, so a locked running offset is enough; a short read
-/// at the end is padded with silence to fill the last frame.
-final class PCMTrackProducer: NSObject, Sendable {
+/// it. DiscRecording asks for data in order, so a locked running offset is enough; `address`
+/// is the on-disc address, not an offset into this file, so it isn't used. Only the track's
+/// last frame may come up short and be padded with silence; any other short read or read
+/// error returns 0, which fails the burn, so a disc never gets silence in place of audio.
+final class PCMTrackProducer: NSObject, Sendable, TrackSourceReporting {
+    private struct Progress: Sendable {
+        var offset: Int64 = 0
+        var readFailed = false
+    }
+
     private let descriptor: Int32
     private let frames: Int64
-    private let offset = OSAllocatedUnfairLock(initialState: Int64(0))
+    let sourceName: String
+    private let progress = OSAllocatedUnfairLock(initialState: Progress())
 
-    init?(url: URL, frames: Int64) {
+    init?(url: URL, frames: Int64, name: String) {
         let fd = open(url.path, O_RDONLY)
         guard fd >= 0 else { return nil }
         descriptor = fd
         self.frames = frames
+        sourceName = name
     }
 
     deinit { close(descriptor) }
+
+    var sourceReadFailed: Bool { progress.withLock { $0.readFailed } }
 
     @objc(estimateLengthOfTrack:)
     func estimateLength(of track: DRTrack) -> UInt64 { UInt64(frames) }
 
     @objc(prepareTrack:forBurn:toMedia:)
     func prepare(_ track: DRTrack, burn: DRBurn, media: NSDictionary) -> Bool {
-        offset.withLock { $0 = 0 }
+        progress.withLock { $0 = Progress() }
         return true
     }
 
@@ -232,14 +281,21 @@ final class PCMTrackProducer: NSObject, Sendable {
     @objc(produceDataForTrack:intoBuffer:length:atAddress:blockSize:ioFlags:)
     func produceData(_ track: DRTrack, buffer: UnsafeMutablePointer<CChar>, length: UInt32,
                      address: UInt64, blockSize: UInt32, flags: UnsafeMutablePointer<UInt32>) -> UInt32 {
-        let start = offset.withLock { value in
-            let current = value
-            value += Int64(length)
+        produce(into: buffer, length: length)
+    }
+
+    /// The track's next `length` bytes, or 0 when the file can't supply them.
+    func produce(into buffer: UnsafeMutablePointer<CChar>, length: UInt32) -> UInt32 {
+        let start = progress.withLock { state in
+            let current = state.offset
+            state.offset += Int64(length)
             return current
         }
-        let read = pread(descriptor, buffer, Int(length), off_t(start))
-        let got = max(0, read)
-        if got < Int(length) { memset(buffer + got, 0, Int(length) - got) }
+        let lastFrameStart = max(0, frames - 1) * 2352
+        guard TrackSourceRead.fill(buffer, length: Int(length), from: descriptor, at: start, padsAfter: lastFrameStart) else {
+            progress.withLock { $0.readFailed = true }
+            return 0
+        }
         return length
     }
 
