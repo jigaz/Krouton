@@ -109,7 +109,7 @@ are errors, so a typo cannot silently fall back to a default. Restart the servic
 
 * **Uploads resume.** The image travels as content-addressed extents (2048 sectors each,
   checked against a Merkle manifest). If the Wi-Fi drops, or either side restarts, only the
-  missing extents are sent again. Every extent is on disk and journalled before it is
+  missing extents are sent again. Every extent is on disk and journaled before it is
   acknowledged, so a power cut can never cause a corrupt extent to be burned.
 * **Queues per drive.** Several Macs can share a server. Each drive burns its jobs in order, and
   every Mac sees its own jobs' positions in the queue.

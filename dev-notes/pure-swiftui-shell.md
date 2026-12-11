@@ -17,7 +17,7 @@ We kept the exception rather than drop the features, because some of them protec
 |---|---|---|---|
 | **Block Quit while a disc is burning.** Quitting mid-burn ruins the disc. | `NSApplicationDelegate.applicationShouldTerminate` returns `.terminateCancel` while a burn runs. | No app-level equivalent. SwiftUI's `dialogPreventsAppTermination(_:)` (and its sheet counterpart) stops Quit only while a dialog or sheet is shown. Burns run inline in the window, not in a sheet. | Would a burn-progress sheet that blocks termination be acceptable UX? Does each new SDK add an app-level termination hook? |
 | **Dock badge** showing burn % or "BURN". | `NSApplication.shared.dockTile.badgeLabel` | None in SwiftUI. The notifications framework's `UNUserNotificationCenter.setBadgeCount` isn't AppKit, but it shows numbers only and needs notification permission. | Is a number-only badge acceptable? Check whether it works for a Mac app without notifications enabled. |
-| **Tinted / dark / clear Dock icon styles** | `NSApplication.shared.applicationIconImage`, `NSImage`, `NSColor` | None. Default-style icons already come from the asset catalog with no code. | Could the custom styles be dropped in favour of macOS's own icon appearance settings? |
+| **Tinted / dark / clear Dock icon styles** | `NSApplication.shared.applicationIconImage`, `NSImage`, `NSColor` | None. Default-style icons already come from the asset catalog with no code. | Could the custom styles be dropped in favor of macOS's own icon appearance settings? |
 | **Copy buttons** (14 call sites) | `NSPasteboard.general` | `copyable(_:)` and `onCopyCommand(perform:)` respond to the Copy command (⌘C) on a selection, not to a button tap. | Could each copy button become a selectable value with ⌘C or a context-menu Copy? That's a UX change, and it needs agreement first. |
 | **Select files in Finder** (Reveal in Finder) | `NSWorkspace.activateFileViewerSelecting` | `openURL` opens a folder but can't select a file in it. | Is opening the containing folder good enough? |
 | **Bring the app forward** after opening a window | `NSApplication.shared.activate(ignoringOtherApps:)` | None found. | Check whether `openWindow` brings the app forward on its own in current macOS. If it does, these calls can go. |
@@ -35,7 +35,7 @@ We kept the exception rather than drop the features, because some of them protec
 ## How to work on this
 
 1. **Check one feature at a time.** For each new macOS SDK, check the SwiftUI release notes and that year's "What's new in SwiftUI" for each row above.
-2. **Move what SwiftUI can do.** When SwiftUI covers a row without losing behaviour, move it out of `AppKitBridge.swift`, delete the AppKit code, and update the table here. The quit protection must never be lost silently.
-3. **Ask before changing behaviour.** If going SwiftUI-only means changing behaviour (copy buttons becoming ⌘C, number-only badges, opening the folder instead of selecting the file), propose it to the project owner first.
+2. **Move what SwiftUI can do.** When SwiftUI covers a row without losing behavior, move it out of `AppKitBridge.swift`, delete the AppKit code, and update the table here. The quit protection must never be lost silently.
+3. **Ask before changing behavior.** If going SwiftUI-only means changing behavior (copy buttons becoming ⌘C, number-only badges, opening the folder instead of selecting the file), propose it to the project owner first.
 4. **Bridge emptied:** delete the file and remove its exception from Suite 2 (`VerifyHarness+ArchitectureSuites.swift`) and from `CLAUDE.md`.
 5. **Don't grow the bridge** unless SwiftUI genuinely can't do the job, and never get around the gate with runtime lookups.

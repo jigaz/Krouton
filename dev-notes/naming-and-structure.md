@@ -40,7 +40,7 @@ renames below from `Scripts/renames.tsv`, one module per PR (see [Sequencing](#s
      `ColorMath`), not `…Engine`.
 5. **Files are named for their main type**, and `Type+Role.swift` holds an extension of `Type`
    (Suite 2 checks the pairing). A file that holds several unrelated types is split, each into
-   `TypeName.swift`. A file holds one subject: `MediaProbe.swift` doesn't also hold colour maths.
+   `TypeName.swift`. A file holds one subject: `MediaProbe.swift` doesn't also hold color math.
 6. **Everything is spelled in US English**: identifiers, comments, docs, the manual and interface
    text (`color`, `center`, `analyze`, `catalog`, `behavior`, `gray`, `license`, `labeled`).
    The one exception follows Apple's own API spelling, so names read like the APIs they sit next
@@ -72,7 +72,7 @@ renames below from `Scripts/renames.tsv`, one module per PR (see [Sequencing](#s
 | `KroutonKitchenEventRow` | `NotificationEventSetting` | a row of Settings › Notifications |
 | `KroutonRoastAppearanceMode` | `AppearanceMode` | Light/Dark/Auto |
 | `KroutonGarnishStyleMode` | `IconStyle` | the icon style setting |
-| `KroutonCroutonLabelStyle` | `LabelTemplate` | label template; also misspelt |
+| `KroutonCroutonLabelStyle` | `LabelTemplate` | label template; also misspelled |
 | `KroutonStage1Tool` | `LabelTool` | the label designer's tools |
 | `KroutonLabelGeometryEngine` | `LabelGeometry` | matches its eight `LabelGeometry+…` files |
 | `KroutonDiscImageDepot` / `DiscImageDepotOperations` | `DiscImageClassifier` / `DiscImageInspector` | ImageKit's cue parser and image inspection, unrelated to the Depot downloads |
@@ -146,7 +146,7 @@ The *Hazards* column is what `apply-renames.py --report` found for each row, che
 | 42 | 2 | `KroutonObservableFeatureStores.swift` → `FeatureStores.swift` | file | KroutonApp/Shell/StateAndModels/KroutonObservableFeatureStores.swift | The sub-stores | — |
 | 43 | 2 | `KroutonAuxModalsAndScopes.swift` → `MasteringReportSheet.swift` | file | KroutonApp/Shell/ModalsAndSettings/KroutonAuxModalsAndScopes.swift | Holds the report sheet, disc artwork and media popover; no scopes | — |
 | 44 | 2 | `KroutonSettingsControlsAndDocuments.swift` → `SettingsControls.swift` | file | KroutonApp/Shell/ModalsAndSettings/KroutonSettingsControlsAndDocuments.swift | Settings' small controls | — |
-| 45 | 2 | `KroutonThemeEngine.swift` → `ColorHarmony.swift` | file | KroutonApp/Shell/DesignSystem/KroutonThemeEngine.swift | Colour harmony table and Color helpers; no engine | — |
+| 45 | 2 | `KroutonThemeEngine.swift` → `ColorHarmony.swift` | file | KroutonApp/Shell/DesignSystem/KroutonThemeEngine.swift | Color harmony table and Color helpers; no engine | — |
 | 46 | 2 | `KroutonLabelWorkspaceSubStore` → `LabelWorkspaceStore` | type | KroutonApp/Shell/StateAndModels/KroutonObservableFeatureStores.swift | Store suffix like the others; "Sub" is implied by being a child | — |
 | 47 | 2 | `KroutonBurnQueueSubStore` → `BurnQueueStore` | type | KroutonApp/Shell/StateAndModels/KroutonObservableFeatureStores.swift | As above | — |
 | 48 | 2 | `KroutonGuidedTutorialController` → `TutorialController` | type | KroutonApp/Shell/ModalsAndSettings/KroutonGuidedTutorialController.swift | Shorter, same meaning | — |
@@ -164,7 +164,7 @@ The *Hazards* column is what `apply-renames.py --report` found for each row, che
 | 2 | 1 | `KroutonStreamProbeResult` → `MediaProbeResult` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | What MediaProbe found | — |
 | 3 | 1 | `KroutonHeatTier` → `DecoderPath` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | Which decoder path a file takes (VideoToolbox, vDSP, passthrough) | — |
 | 4 | 1 | `KroutonElToritoBootInspector` → `SectorInspector` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | Hex dumps and SHA-256 of sectors, not just El Torito | — |
-| 5 | 1 | `KroutonPureColorMath` → `ColorMath` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | sRGB/HSB/P3 colour maths | — |
+| 5 | 1 | `KroutonPureColorMath` → `ColorMath` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | sRGB/HSB/P3 color maths | — |
 | 6 | 1 | `KroutonKrutSecurityEngine` → `KrutSecurity` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | .krut project path safety and payload sealing | — |
 | 7 | 1 | `DiscSpanningEngine` → `ManualDiscBreaks` | type | OpticalCore/Spanning/DiscSpanningEngine.swift | Toggles manual disc breaks; DiscPlanner does the spanning | name in verify messages or strings (rewritten) |
 | 8 | 1 | `BurnPoolQueue.swift` → `BurnPoolTickets.swift` | file | OpticalCore/Burning/BurnPoolQueue.swift | Tickets, dispatch mode, drive state and the claim ledger | — |
@@ -663,7 +663,7 @@ KroutonApp/KroutonVerify `SpliceWaveformCanvas.swift` 396, `VerifyHarness+LabelA
   `fclonefileat` with an `fstat` check that the source didn't change, then hashes the staged bytes
   (or copies and hashes in one pass), because the hashes go into the set's manifests; it throws.
   `BurnFolderStager` copies whole files and folders with `FileManager.copyItem` (cloned on APFS),
-  reads nothing, checks for case-insensitive name clashes, stops between items when cancelled, and
+  reads nothing, checks for case-insensitive name clashes, stops between items when canceled, and
   returns a message for the burn report. Using the hashing copy for one burn would read every byte
   for nothing and needs a folder walk; there's no shared step worth a common home (it could only be
   DriveKit, since BurnKit depends on it). Their doc comments now say which to use when.

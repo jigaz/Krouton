@@ -34,7 +34,7 @@ A project in iCloud refers to its source files where they are. On another Mac th
 
 ## Checking it
 
-1. On Mac A, turn on **Keep these settings in iCloud** and change the accent colour. On Mac B, turn it on, choose **Use the Settings in iCloud**, and check the colour matches. Change the colour on B; A should follow within a minute while Krouton is open.
+1. On Mac A, turn on **Keep these settings in iCloud** and change the accent color. On Mac B, turn it on, choose **Use the Settings in iCloud**, and check the color matches. Change the color on B; A should follow within a minute while Krouton is open.
 2. Add a disc label size on A. It should appear on B.
 3. Turn on **Open and save projects in Krouton's iCloud Drive folder**, then save a project. It should be in Finder › iCloud Drive › Krouton, and open from B.
 4. Run **Reset Settings** with sync on. B should go back to the defaults too: the copy in iCloud mirrors saved settings, and a key missing after a Mac has saved there means the default.

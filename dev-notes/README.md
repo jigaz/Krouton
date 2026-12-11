@@ -35,6 +35,6 @@ history, use `git log` and `CHANGELOG.md`.
 ## Writing a note
 
 - Put the date and a status line at the top: open, current, plan, or archived.
-- Say what is true today, and check the code before describing behaviour.
+- Say what is true today, and check the code before describing behavior.
 - Add the note to the table above. When a note's work is done, move what's still useful into the
   code, the manual or `CHANGELOG.md`, then move the note to the archive or delete it.
