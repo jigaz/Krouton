@@ -9,7 +9,7 @@
 //! | `image.part` | The image being written, extent by extent, at its final offsets. |
 //! | `image.iso` | The same file after every extent is committed (renamed, then fsynced). |
 //!
-//! Every extent is written at its offset, flushed to disk, and only then journalled and
+//! Every extent is written at its offset, flushed to disk, and only then journaled and
 //! acknowledged, so after a crash or power cut the journal never claims an extent that is not on
 //! disk. Replay stops at the first torn record and truncates the journal there; anything after it
 //! is simply sent again (extent writes are idempotent).

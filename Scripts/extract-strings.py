@@ -2,7 +2,7 @@
 """Keep Sources/KroutonApp/Resources/Localizable.xcstrings in step with the code.
 
 Collects the interface text in Sources/KroutonApp: string literals passed to KroutonL10n.tr
-and to SwiftUI's localizable initialisers and modifiers (Text, Button, Label, Toggle, .help,
+and to SwiftUI's localizable initializers and modifiers (Text, Button, Label, Toggle, .help,
 .accessibilityLabel and the like), and to Krouton's own helpers that take a LocalizedStringKey
 first (settingsCard, pillToggleButton).
 
@@ -23,7 +23,7 @@ and Button(verbatim: x) { … } (Shell/Services/System/KroutonL10n.swift); a Pic
 Text(verbatim: x) as its label (Picker(selection:) { … } label: { Text(verbatim: x) }).
 Use a literal, KroutonL10n.tr("…") or a LocalizedStringResource for interface text. A
 variable declared as LocalizedStringKey, LocalizedStringResource or AttributedString passes,
-and so does a labelled first argument (Button(action:), Picker(selection:), Label(title:)).
+and so does a labeled first argument (Button(action:), Picker(selection:), Label(title:)).
 When the script can't see that a value is localized, end the line with the comment
 `// extract-strings: localized` (the escape hatch).
 
@@ -135,7 +135,7 @@ PARAMETER = re.compile(r"(?:^|[(,])\s*(?:\w+\s+)?(\w+)\s*:\s*([A-Z]\w*)\??\s*(?=
 def declared_types():
     """Names mapped to the types they most likely have, per file and for the whole package:
     from a type annotation, a function's return type, a loop or closure over integers, or the
-    expression a `let` or `var` is initialised with. A name is looked up in its own file first,
+    expression a `let` or `var` is initialized with. A name is looked up in its own file first,
     since the same name can mean different things in different files."""
     decl, func, parameter = DECL, FUNC, PARAMETER
     init = re.compile(r"\b(?:let|var)\s+(\w+)\s*=\s*([^\n]+?)\s*(?:\{|else\s*\{)?\s*$", re.M)
@@ -147,7 +147,7 @@ def declared_types():
         re.compile(r"ForEach\([^\n{]*\.indices[^\n{]*\{\s*(\w+)\s+in"),
         re.compile(r"\.enumerated\(\)[^\n{]*\{\s*\(?(\w+),\s*\w+\)?\s+in"),
     ]
-    package, per_file, initialisers = {}, {}, {}
+    package, per_file, initializers = {}, {}, {}
     for path in REPO_SOURCES.rglob("*.swift"):
         text = path.read_text(encoding="utf-8")
         local = per_file.setdefault(path, {})
@@ -156,14 +156,14 @@ def declared_types():
         for name, kind in found:
             local.setdefault(name, Counter())[kind] += 1
             package.setdefault(name, Counter())[kind] += 1
-        initialisers[path] = init.findall(text)
+        initializers[path] = init.findall(text)
     package_types = {name: most_likely(kinds) for name, kinds in package.items()}
     file_types = {}
     for path, local in per_file.items():
         types = dict(package_types)
         types.update({name: most_likely(kinds) for name, kinds in local.items()})
         guesses = {}
-        for name, expression in initialisers[path]:
+        for name, expression in initializers[path]:
             if name not in local:
                 guesses.setdefault(name, Counter())[value_type(expression, types, {name})] += 1
         types.update({name: most_likely(kinds) for name, kinds in guesses.items()})
@@ -448,7 +448,7 @@ def is_localized_value(expr, local, package):
 
 def unlocalized_text_calls():
     """Text(x), Label(x, …), Button(x, …) and Picker(x, …) where x is a String the catalog
-    never sees. Accepted: a labelled first argument (Text(verbatim:), Button(action:)), a literal
+    never sees. Accepted: a labeled first argument (Text(verbatim:), Button(action:)), a literal
     (or a ternary of literals), KroutonL10n.tr and other localized calls (or a ternary of
     them), Text(value, format:) and Text(date, style:), values declared as LocalizedStringKey,
     LocalizedStringResource or AttributedString, and lines ending in the escape hatch."""

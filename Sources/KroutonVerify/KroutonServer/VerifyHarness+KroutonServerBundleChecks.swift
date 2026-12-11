@@ -141,7 +141,7 @@ extension VerifyHarness {
             } catch let error as SpoolBundleError {
                 return error
             } catch {
-                return .cancelled
+                return .canceled
             }
         }
         let link = attempt { folder in

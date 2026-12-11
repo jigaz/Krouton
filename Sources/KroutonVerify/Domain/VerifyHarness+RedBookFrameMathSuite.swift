@@ -10,7 +10,7 @@ extension VerifyHarness {
                 url: URL(fileURLWithPath: "/tmp/test.wav"),
                 title: "Track 01",
                 performer: "Krouton Trio",
-                songWriter: "Greybeard",
+                songWriter: "Graybeard",
                 isrcCode: "USKRO2600001",
                 durationSeconds: 10.0,
                 pregapSeconds: 2.0,

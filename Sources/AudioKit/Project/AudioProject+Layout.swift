@@ -5,7 +5,7 @@ import Foundation
 extension AudioProject {
     /// Integer frame layout for the cue sheet and the burn stream, plus anything
     /// that had to be adjusted or that blocks burning. `layout` is nil when a
-    /// track has not been analysed yet.
+    /// track has not been analyzed yet.
     public func layout(capacityFrames: Int64? = nil) -> (layout: [AudioTrackLayout]?, issues: [AudioProjectIssue]) {
         var issues: [AudioProjectIssue] = []
         if tracks.isEmpty { return (nil, [.noTracks]) }
@@ -55,7 +55,7 @@ extension AudioProject {
         return (result, issues)
     }
 
-    /// Total program length in frames, or nil while any track is unanalysed.
+    /// Total program length in frames, or nil while any track is unanalyzed.
     public var totalFrames: Int64? {
         guard let layout = layout().layout, let last = layout.last, let frames = tracks.last?.frameCount else { return nil }
         return last.audioStart + frames

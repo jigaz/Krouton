@@ -35,7 +35,7 @@ extension VerifyHarness {
                     url: URL(fileURLWithPath: "/tmp/01.wav"),
                     title: "Solar Overture",
                     performer: "Krouton Studio Ensemble",
-                    songWriter: "Greybeard",
+                    songWriter: "Graybeard",
                     isrcCode: "USKRO2600001",
                     durationSeconds: 10.0,
                     pregapSeconds: 2.0,

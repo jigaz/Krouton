@@ -73,7 +73,7 @@ struct PillPicker<Value: Hashable>: View {
     }
 }
 
-/// An on/off pill with a state dot, so state never depends on colour alone.
+/// An on/off pill with a state dot, so state never depends on color alone.
 struct TogglePill: View {
     let title: String
     let isOn: Bool
@@ -95,20 +95,20 @@ struct TogglePill: View {
 
 /// The small monospaced readout used for timecodes, frame counts and dB values.
 struct ReadoutStyle: ViewModifier {
-    var emphasised = false
+    var emphasized = false
 
     func body(content: Content) -> some View {
         content
-            .font(.system(size: 9.5, weight: emphasised ? .bold : .semibold, design: .monospaced))
-            .foregroundStyle(emphasised ? .primary : .secondary)
+            .font(.system(size: 9.5, weight: emphasized ? .bold : .semibold, design: .monospaced))
+            .foregroundStyle(emphasized ? .primary : .secondary)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
     }
 }
 
 extension View {
-    func kroutonReadout(emphasised: Bool = false) -> some View {
-        modifier(ReadoutStyle(emphasised: emphasised))
+    func kroutonReadout(emphasized: Bool = false) -> some View {
+        modifier(ReadoutStyle(emphasized: emphasized))
     }
 }
 

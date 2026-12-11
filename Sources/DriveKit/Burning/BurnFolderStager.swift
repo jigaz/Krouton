@@ -22,7 +22,7 @@ public struct BurnStageItem: Sendable, Equatable {
 public enum BurnFolderStager {
     /// Copies `items` into a new directory at `stageURL`, off the caller's actor.
     /// Returns nil on success, otherwise a message suitable for the burn report.
-    /// Cancelling the calling task stops the copy before the next item.
+    /// Canceling the calling task stops the copy before the next item.
     public static func stage(_ items: [BurnStageItem], into stageURL: URL) async -> String? {
         let worker = Task.detached(priority: .userInitiated) { () -> String? in
             let fm = FileManager.default
@@ -30,7 +30,7 @@ public enum BurnFolderStager {
                 try fm.createDirectory(at: stageURL, withIntermediateDirectories: true)
                 var usedNames = Set<String>()
                 for item in items {
-                    if Task.isCancelled { return "Staging was cancelled." }
+                    if Task.isCancelled { return "Staging was canceled." }
                     // HFS+ and Joliet are case-insensitive, so "a.txt" and "A.TXT" collide on disc.
                     guard usedNames.insert(item.name.lowercased()).inserted else {
                         return "Two staged items are both named \"\(item.name)\". Rename or remove one of them."

@@ -26,7 +26,7 @@ public struct PeakPyramid: Sendable {
     /// when a file is staged, off the main actor, and cache it next to the session.
     ///
     /// Accelerate does the scanning: `vDSP_minv`/`vDSP_maxv` per 588-sample bucket, then
-    /// `vDSP_vmin`/`vDSP_vmax` over neighbouring pairs for each coarser level.
+    /// `vDSP_vmin`/`vDSP_vmax` over neighboring pairs for each coarser level.
     public init(mono: [Float]) {
         let size = Self.samplesPerRedBookFrame
         let bucketCount = (mono.count + size - 1) / size

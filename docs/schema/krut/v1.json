@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://krouton.app/schema/krut/v1.json",
   "title": "Krouton project file (.krut), version 1",
-  "description": "A saved Krouton project: what goes on the disc, where it goes, and the label. JSON, at most 16 MiB. Files are referenced where they are, not copied in. Krouton reads every required field and ignores fields it doesn't recognise.",
+  "description": "A saved Krouton project: what goes on the disc, where it goes, and the label. JSON, at most 16 MiB. Files are referenced where they are, not copied in. Krouton reads every required field and ignores fields it doesn't recognize.",
   "type": "object",
   "required": [
     "schemaURL",
@@ -122,7 +122,7 @@
     },
     "discLabel": {
       "type": "object",
-      "description": "The label design: text, colours, background and printer offsets. Its fields follow the label studio and may grow."
+      "description": "The label design: text, colors, background and printer offsets. Its fields follow the label studio and may grow."
     },
     "labelDiscTitle": {
       "type": "string"

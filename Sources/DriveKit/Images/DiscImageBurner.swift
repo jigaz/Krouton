@@ -13,7 +13,7 @@ import os
 //
 // Failures are reported as `BurnFailure` (OpticalCore), the type the burn journal records.
 
-/// A user-initiated stop. Cancelling a task only stops a drive from taking another
+/// A user-initiated stop. Canceling a task only stops a drive from taking another
 /// disc; this switch is what interrupts a disc that is already being written.
 public final class BurnAbortSwitch: Sendable {
     private let requested = OSAllocatedUnfairLock(initialState: false)
@@ -72,7 +72,7 @@ public enum DiscImageBurner {
     }
 
     /// Waits until a blank disc is in the drive. A disc that is not blank is ejected and
-    /// the wait continues. Ends with `.cancelledByUser` when the task is cancelled or the
+    /// the wait continues. Ends with `.canceledByUser` when the task is canceled or the
     /// abort switch is thrown, and `.driveDisconnected` when the drive goes away.
     public static func waitForBlank(
         driveID: String,
@@ -81,7 +81,7 @@ public enum DiscImageBurner {
     ) async throws -> BlankDiscInfo {
         var ejectedCurrentDisc = false
         while true {
-            if Task.isCancelled || abort.isRequested { throw BurnFailure.cancelledByUser }
+            if Task.isCancelled || abort.isRequested { throw BurnFailure.canceledByUser }
             let device = try device(for: driveID)
             if let media = presentMedia(in: device) {
                 let mediaType = DriveController.formatHumanMediaType(media[DRDeviceMediaTypeKey] as? String ?? "Disc")
@@ -144,11 +144,11 @@ public enum DiscImageBurner {
 
             if state == DRStatusStateDone {
                 let reachedEnd = ((status[DRStatusPercentCompleteKey] as? NSNumber)?.doubleValue ?? 0.0) >= 0.999
-                if abortSentAt != nil && !reachedEnd { throw BurnFailure.cancelledByUser }
+                if abortSentAt != nil && !reachedEnd { throw BurnFailure.canceledByUser }
                 return
             }
             if state == DRStatusStateFailed {
-                if abortSentAt != nil { throw BurnFailure.cancelledByUser }
+                if abortSentAt != nil { throw BurnFailure.canceledByUser }
                 if !DriveController.identifiedDevices().contains(where: { $0.id == driveID }) {
                     throw BurnFailure.driveDisconnected
                 }
@@ -158,7 +158,7 @@ public enum DiscImageBurner {
                 throw BurnFailure.writeError(sense: sense.isEmpty ? message : "\(message) (\(sense))")
             }
             if let sent = abortSentAt, Date().timeIntervalSince(sent) > abortGraceSeconds {
-                throw BurnFailure.cancelledByUser
+                throw BurnFailure.canceledByUser
             }
 
             let closingStates = [DRStatusStateTrackClose, DRStatusStateSessionClose, DRStatusStateFinishing]
@@ -182,7 +182,7 @@ public enum DiscImageBurner {
         // After the burn the drive re-reads the disc; the device node appears a few seconds later.
         var bsdName: String?
         for _ in 0..<remountWaitSeconds {
-            if abort.isRequested { throw BurnFailure.cancelledByUser }
+            if abort.isRequested { throw BurnFailure.canceledByUser }
             let device = try device(for: driveID)
             if let media = presentMedia(in: device),
                let name = media[DRDeviceMediaBSDNameKey] as? String, !name.isEmpty {
@@ -230,7 +230,7 @@ public enum DiscImageBurner {
         return status[DRDeviceMediaInfoKey] as? [String: Any] ?? [:]
     }
 
-    /// A delay that task cancellation does not cut short, so a cancelled task that is
+    /// A delay that task cancellation does not cut short, so a canceled task that is
     /// waiting for the drive to stop does not spin.
     private static func pause(seconds: Double) async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

@@ -55,7 +55,7 @@ final class ImageToolProcessTests: XCTestCase {
         XCTAssertLessThan(waited, 20)
     }
 
-    func testCancellingTheCallingTaskStopsTheTool() async throws {
+    func testCancelingTheCallingTaskStopsTheTool() async throws {
         let token = ImageBuildCancellation()
         let run = Task {
             try await ImageToolProcess.runInBackground(executableURL: Self.sleepURL, arguments: ["30"], cancellation: token)

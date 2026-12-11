@@ -22,7 +22,7 @@ enum KroutonL10n {
 
 // MARK: - Data as a control's title
 
-/// `Text(verbatim:)` for a control that has no `verbatim:` initialiser of its own: shows a name,
+/// `Text(verbatim:)` for a control that has no `verbatim:` initializer of its own: shows a name,
 /// a path or text already localized as it is, without a catalog lookup. `extract-strings.py
 /// --check` fails on `Button(someString)` and `Label(someString, …)`; write these instead.
 extension Button where Label == Text {

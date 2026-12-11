@@ -70,7 +70,7 @@ public enum HFSImageWriter {
     /// Writes `folder` as an HFS volume named `label` inside an Apple Partition Map at `output`.
     /// `now` and `timeZone` set the volume's dates, so tests are repeatable. `isCancelled` is
     /// checked before each file and each 4 MiB; by default it is the calling task's
-    /// cancellation, so cancelling the task stops the build, removes the partial image and
+    /// cancellation, so canceling the task stops the build, removes the partial image and
     /// throws `CancellationError`.
     @discardableResult
     public static func build(folder: URL, output: URL, label: String,

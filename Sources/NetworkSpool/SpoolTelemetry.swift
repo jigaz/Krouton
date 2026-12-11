@@ -10,7 +10,7 @@ public enum SpoolTelemetryPhase: String, Codable, Sendable, Equatable {
     case verifyingSectors   = "VERIFYING_SECTORS"
     case burnCompleted   = "BURN_COMPLETED"
     case burnFailed       = "BURN_FAILED"
-    case cancelled        = "CANCELLED"
+    case canceled         = "CANCELLED"  // the wire keeps KRSP v1's spelling
 }
 
 /// One telemetry frame from the server about a running job. The field names are on the wire.
@@ -79,8 +79,8 @@ public enum SpoolTelemetrySanitizer {
         let cleanDrive = incomingFrame.driveBufferFill.isFinite ? max(0.0, min(1.0, incomingFrame.driveBufferFill)) : 0.0
         let rawFrac = incomingFrame.fraction.isFinite ? max(0.0, min(1.0, incomingFrame.fraction)) : previousFraction
 
-        // Terminal states (BURN_COMPLETED, BURN_FAILED, CANCELLED) cannot regress to BURNING_PROGRESS
-        let isPrevTerminal = (previousState == .burnCompleted || previousState == .burnFailed || previousState == .cancelled)
+        // Terminal states (burnCompleted, burnFailed, canceled) cannot regress to BURNING_PROGRESS
+        let isPrevTerminal = (previousState == .burnCompleted || previousState == .burnFailed || previousState == .canceled)
         if isPrevTerminal && (incomingFrame.state == .burningProgress || incomingFrame.state == .preheating) {
             return (previousState, previousFraction, cleanFifo, cleanDrive)
         }

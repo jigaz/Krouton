@@ -27,7 +27,7 @@ public struct AudioTrack: DiscBreakableItem, Identifiable, Equatable, Codable, S
     /// Empty, or 12 validated characters. Never generated.
     public private(set) var isrc: String
     /// Exact length in CD frames (1/75 s), from the full decode. Nil until the file has been
-    /// analysed; a nil length blocks the layout rather than being guessed.
+    /// analyzed; a nil length blocks the layout rather than being guessed.
     public var frameCount: Int64?
     /// Length from the quick header probe, used for provisional spanning while `frameCount` is nil.
     public var probedFrameCount: Int64? = nil
@@ -176,7 +176,7 @@ public struct AudioProject: Equatable, Codable, Sendable {
 
     // MARK: - Mutation (every edit goes through one of these)
 
-    /// Appends files not already present. Returns the new tracks so the caller can analyse them.
+    /// Appends files not already present. Returns the new tracks so the caller can analyze them.
     @discardableResult
     public mutating func append(_ urls: [URL]) -> [AudioTrack] {
         let existing = Set(tracks.map(\.source))
@@ -324,7 +324,7 @@ extension AudioProject {
 
 extension AudioProject {
     /// Compiles a frame-accurate Red Book .cue sheet directly from `AudioProject` and `[AudioTrackLayout]`.
-    /// Returns nil when any track has not been analysed yet (`layout().layout == nil`).
+    /// Returns nil when any track has not been analyzed yet (`layout().layout == nil`).
     public func compileCueSheet(masterBinFilename: String = "KROUTON_AUDIO_MASTER.BIN") -> String? {
         guard let resolvedLayout = layout().layout else { return nil }
         return RedBookAudio.compileCueSheet(

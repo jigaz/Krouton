@@ -34,10 +34,10 @@ extension DriveController {
         abortHandlers[token] = nil
     }
 
-    /// Runs `work` in a task of its own that Abort cancels, and waits for it. Cancelling that
+    /// Runs `work` in a task of its own that Abort cancels, and waits for it. Canceling that
     /// task stops `hdiutil` run through ImageKit (`HybridImageBuilder.build`,
     /// `ImageToolProcess.runInBackground`) and Krouton's image writers part-way, when their
-    /// workers pass the cancellation on. Cancelling the calling task cancels `work` too.
+    /// workers pass the cancellation on. Canceling the calling task cancels `work` too.
     public func cancelOnAbort<T: Sendable>(_ work: @escaping @MainActor @Sendable () async -> T) async -> T {
         let task = Task { @MainActor in await work() }
         let token = addAbortHandler { task.cancel() }

@@ -77,7 +77,14 @@ public enum BurnFailure: Error, Codable, Sendable, Equatable {
     case verifyMismatch(firstBadSector: Int64)
     case driveDisconnected
     case interrupted                              // Krouton exited mid-attempt
-    case cancelledByUser
+    case canceledByUser
+
+    /// The keys in the saved burn journal: `canceledByUser` keeps the spelling journals were
+    /// written with.
+    private enum CodingKeys: String, CodingKey {
+        case mediaRejected, writeError, verifyMismatch, driveDisconnected, interrupted
+        case canceledByUser = "cancelledByUser"
+    }
 }
 
 /// The stage a disc attempt is in.

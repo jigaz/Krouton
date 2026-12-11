@@ -12,7 +12,7 @@ import os
 final class RipCancelToken: Sendable {
     private struct State: Sendable {
         var isCancelled: Bool = false
-        var cancelledTracks: Set<Int> = []
+        var canceledTracks: Set<Int> = []
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -21,9 +21,9 @@ final class RipCancelToken: Sendable {
         set { state.withLock { $0.isCancelled = newValue } }
     }
 
-    var cancelledTracks: Set<Int> {
-        get { state.withLock { $0.cancelledTracks } }
-        set { state.withLock { $0.cancelledTracks = newValue } }
+    var canceledTracks: Set<Int> {
+        get { state.withLock { $0.canceledTracks } }
+        set { state.withLock { $0.canceledTracks = newValue } }
     }
 
     init() {}
@@ -323,7 +323,7 @@ struct CopyAndRipWorkspaceView: View {
         let outcomes = audioRipTracks.map { RipTrackOutcome(status: $0.arStatus) }
         let ripped = outcomes.filter { $0 == .ripped }.count
         let failed = outcomes.filter { $0 == .readError }.count
-        let cancelled = outcomes.filter { $0 == .cancelled }.count
+        let canceled = outcomes.filter { $0 == .canceled }.count
         let waiting = outcomes.filter { $0 == .notRipped }.count
         MasteringDeckCard(store: store) {
             VStack(alignment: .leading, spacing: 6) {
@@ -355,11 +355,11 @@ struct CopyAndRipWorkspaceView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Track rip results")
-                    .accessibilityValue("\(ripped) ripped, \(failed) read errors, \(cancelled) canceled, \(waiting) not ripped")
+                    .accessibilityValue("\(ripped) ripped, \(failed) read errors, \(canceled) canceled, \(waiting) not ripped")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], spacing: 4) {
                         Label("Ripped: \(ripped)/\(outcomes.count)", systemImage: "checkmark.circle.fill").foregroundStyle(.green).lineLimit(1)
                         Label("Read Errors: \(failed)", systemImage: "exclamationmark.octagon.fill").foregroundStyle(.red).lineLimit(1)
-                        Label("Canceled: \(cancelled)", systemImage: "xmark.circle").foregroundStyle(.orange).lineLimit(1)
+                        Label("Canceled: \(canceled)", systemImage: "xmark.circle").foregroundStyle(.orange).lineLimit(1)
                         Label("Not Ripped: \(waiting)", systemImage: "circle").foregroundStyle(.secondary).lineLimit(1)
                     }.font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                 }
@@ -372,14 +372,14 @@ struct CopyAndRipWorkspaceView: View {
 enum RipTrackOutcome: Equatable {
     case ripped
     case readError
-    case cancelled
+    case canceled
     case notRipped
 
     init(status: String) {
         if status.contains("Read Error") {
             self = .readError
         } else if status.contains("Canceled") {
-            self = .cancelled
+            self = .canceled
         } else if status.hasPrefix("CRC ") {
             self = .ripped
         } else {
@@ -391,7 +391,7 @@ enum RipTrackOutcome: Equatable {
         switch self {
         case .ripped: return .green
         case .readError: return .red
-        case .cancelled: return .orange
+        case .canceled: return .orange
         case .notRipped: return .gray
         }
     }

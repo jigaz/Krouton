@@ -34,7 +34,7 @@ final class BurnJournalInterruptedBurnTests: XCTestCase {
         try await journal.append(record(finished, .started))
         try await journal.append(record(finished, .succeeded))
         try await journal.append(record(aborted, .started))
-        try await journal.append(record(aborted, .cancelled))
+        try await journal.append(record(aborted, .canceled))
         try await journal.append(record(cutShort, .started))
         let interrupted = await journal.interruptedJobs()
         XCTAssertEqual(interrupted.map(\.jobID), [cutShort])

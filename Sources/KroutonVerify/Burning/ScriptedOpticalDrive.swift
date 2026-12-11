@@ -41,7 +41,7 @@ actor ScriptedOpticalDrive: OpticalDrive {
         case .failWrite, .disconnectMidWrite:
             return BlankMedia(mediaID: "TEST-BLANK", capacityBytes: max(request.minimumBytes + 4096, 737_280_000))
         case .cancelAtPrompt:
-            throw BurnFailure.cancelledByUser
+            throw BurnFailure.canceledByUser
         }
     }
 

@@ -17,7 +17,7 @@ final class ImageToolAbortTests: XCTestCase {
         return folder
     }
 
-    func testCancellingACapturedRunStopsTheTool() async throws {
+    func testCancelingACapturedRunStopsTheTool() async throws {
         let token = ImageBuildCancellation()
         let started = Date()
         let run = Task.detached {

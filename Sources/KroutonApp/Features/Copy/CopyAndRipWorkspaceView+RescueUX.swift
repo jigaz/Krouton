@@ -68,7 +68,7 @@ extension CopyAndRipWorkspaceView {
         }
     }
 
-    /// The disc from centre to edge, as 160 slices coloured by the worst state inside each.
+    /// The disc from center to edge, as 160 slices colored by the worst state inside each.
     @ViewBuilder
     func rescueMapBar(_ map: RescueMap?) -> some View {
         let slices = Self.rescueSlices(map, count: 160)

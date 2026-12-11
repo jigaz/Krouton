@@ -5,7 +5,7 @@ import os
 
 // MARK: - Depot Feed (depot.krouton.app/v1/manifest.json)
 
-/// The Disc Image Depot's catalogue, as published at depot.krouton.app. Every downloadable item
+/// The Disc Image Depot's catalog, as published at depot.krouton.app. Every downloadable item
 /// was fetched and checksummed by the depot; Krouton refuses a download whose SHA-256 differs.
 /// Format: https://krouton.app/schema/depot-feed/v1.json. Unknown fields are ignored.
 struct DepotFeed: Codable, Hashable, Sendable {
