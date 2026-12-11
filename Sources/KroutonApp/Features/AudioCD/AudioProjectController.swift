@@ -31,6 +31,9 @@ final class AudioProjectController {
     @ObservationIgnored private let service: AudioAnalysisService
     @ObservationIgnored private let persist: @MainActor (AudioProject) -> Void
     @ObservationIgnored private var analysisTasks: [UUID: Task<Void, Never>] = [:]
+    /// What the header probe found for each track, kept so an undo to a project from before the
+    /// probe returned can put it back.
+    @ObservationIgnored private var probes: [UUID: ItemCost] = [:]
 
     init(
         project: AudioProject = AudioProject(),
@@ -204,6 +207,7 @@ final class AudioProjectController {
         for (id, result) in results {
             switch result {
             case .success(let cost):
+                probes[id] = cost
                 project.update(id) {
                     $0.probedFrameCount = cost.units
                     if cost.isExact && $0.frameCount == nil {
@@ -328,6 +332,7 @@ final class AudioProjectController {
         analysisTasks.values.forEach { $0.cancel() }
         analysisTasks.removeAll()
         analysis.removeAll()
+        probes.removeAll()
         project = restored
         for track in project.tracks { startAnalysis(of: track) }
     }
@@ -336,6 +341,7 @@ final class AudioProjectController {
         analysisTasks.values.forEach { $0.cancel() }
         analysisTasks.removeAll()
         analysis.removeAll()
+        probes.removeAll()
         project = AudioProject()
     }
 
@@ -346,11 +352,40 @@ final class AudioProjectController {
         undoManager.registerUndo(withTarget: self) { controller in
             let current = controller.project
             controller.project = snapshot
+            // The snapshot may be from before a probe or an analysis finished; those aren't
+            // edits, so undo keeps what they measured.
+            controller.reapplyMeasurements()
             controller.liveTransition = nil
             controller.registerUndo(restoring: current, actionName: actionName)
-            controller.persist(snapshot)
+            controller.persist(controller.project)
         }
         undoManager.setActionName(actionName)
+    }
+
+    /// Puts back what the header probe and the analysis found (lengths, and the scanned tags,
+    /// never over what the user typed) on every track they have finished for.
+    private func reapplyMeasurements() {
+        for track in project.tracks {
+            if let cost = probes[track.id] {
+                project.update(track.id) {
+                    $0.probedFrameCount = cost.units
+                    if cost.isExact && $0.frameCount == nil { $0.frameCount = cost.units }
+                }
+            }
+            if let result = readyAnalysis(track.id) {
+                project.update(track.id) { AudioProjectController.apply(result, to: &$0) }
+            }
+        }
+    }
+
+    /// An analysis's length and scanned tags on `track`; tags the user typed are kept.
+    nonisolated private static func apply(_ result: TrackAnalysis, to track: inout AudioTrack) {
+        track.frameCount = result.redBookFrames
+        track.applyScanned(
+            title: result.title.map { AudioProject.sanitizeCDTextField($0) },
+            performer: result.performer.map { AudioProject.sanitizeCDTextField($0) },
+            isrc: result.isrc
+        )
     }
 
     // MARK: - Analysis (off the main actor)
@@ -362,14 +397,7 @@ final class AudioProjectController {
                 let result = try await service.analysis(for: url)
                 guard !Task.isCancelled, let self else { return }
                 self.analysis[id] = .ready(result)
-                self.project.update(id) {
-                    $0.frameCount = result.redBookFrames
-                    $0.applyScanned(
-                        title: result.title.map { AudioProject.sanitizeCDTextField($0) },
-                        performer: result.performer.map { AudioProject.sanitizeCDTextField($0) },
-                        isrc: result.isrc
-                    )
-                }
+                self.project.update(id) { AudioProjectController.apply(result, to: &$0) }
                 self.fillAlbumFieldsIfEmpty(
                     album: result.album.map { AudioProject.sanitizeCDTextField($0) },
                     performer: result.performer.map { AudioProject.sanitizeCDTextField($0) }
