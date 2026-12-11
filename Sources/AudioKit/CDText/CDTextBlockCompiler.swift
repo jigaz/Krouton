@@ -58,11 +58,11 @@ struct CDTextInput: Sendable {
 }
 
 /// A compiled CD-Text block: 18-byte packs, plus warnings for text that couldn't be kept exactly.
-public struct CDTextBlock: Sendable, Equatable {
+struct CDTextBlock: Sendable, Equatable {
     /// 18-byte packs in block order.
-    public let packs: [[UInt8]]
+    let packs: [[UInt8]]
     /// Fields whose text could not be represented exactly in ISO 8859-1.
-    public let warnings: [String]
+    let warnings: [String]
 
 }
 
@@ -85,7 +85,8 @@ enum CDTextBlockCompiler {
         let block = blockNumber & 0x07
         var warnings: [String] = []
         var packs: [[UInt8]] = []
-        var packCounts = [UInt8](repeating: 0, count: 16)
+        // Int, not UInt8: one type can need more than 255 packs before the block is refused below.
+        var packCounts = [Int](repeating: 0, count: 16)
         var sequence = 0
 
         // Ascending pack-type order is required.
@@ -137,7 +138,7 @@ enum CDTextBlockCompiler {
             input.firstTrackNumber + UInt8(input.tracks.count - 1),
             0x00,                                                  // no Mode 2 packs, no copyright flags
         ]
-        sizeInfo += packCounts                                     // counts for 0x80...0x8F
+        sizeInfo += packCounts.map { UInt8($0) }                   // counts for 0x80...0x8F (each at most 252 here)
         var lastSequenceOfBlock = [UInt8](repeating: 0, count: 8)
         lastSequenceOfBlock[Int(block)] = UInt8(totalPacks - 1)
         var languageOfBlock = [UInt8](repeating: 0, count: 8)
