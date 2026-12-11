@@ -217,14 +217,16 @@ public struct AudioProject: Equatable, Codable, Sendable {
         tracks.insert(item, at: clampedTo)
     }
 
-    /// Enforces Red Book CD-TEXT constraints (ISO 8859-1 printable, max 60 chars, no control chars).
+    /// Cleans a title, artist or album field as it is typed or read from a tag: control characters
+    /// are dropped and the text is cut to `maxLength` characters. The letters stay as they were
+    /// (the MP3 CD names its files and tags after them). What CD-Text can carry is decided where
+    /// the CD-Text is packed (`CDTextSanitizer.sanitize`, `CDTextBlockCompiler.encodeLatin1`).
     public static func sanitizeCDTextField(_ raw: String, maxLength: Int = 60) -> String {
         let strippedControls = raw.unicodeScalars.filter { scalar in
             let v = scalar.value
             return v >= 0x20 && !(0x7F...0x9F).contains(v)
         }
-        let clean = CDTextSanitizer.sanitize(String(String.UnicodeScalarView(strippedControls)))
-        return String(clean.prefix(maxLength))
+        return String(String(String.UnicodeScalarView(strippedControls)).prefix(maxLength))
     }
 
     /// Enforces 12/13-digit numeric EAN/UPC catalog code.
