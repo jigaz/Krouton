@@ -202,8 +202,14 @@ public enum AudioDiscRenderer {
 
     /// Stops a burn the layout says would be wrong or impossible.
     static func check(issues: [AudioProjectIssue], project: AudioProject) throws {
-        if project.discPlan().discs.count > 1 {
+        let plan = project.discPlan()
+        if plan.discs.count > 1 {
             throw AudioRenderError.blocked("This project needs more than one CD. Remove tracks or split it into separate projects, then burn each.")
+        }
+        // A single track longer than the disc still plans to one disc; the plan reports it.
+        for case .itemExceedsDisc(let id, let frames, let capacity) in plan.issues {
+            let name = project.track(id)?.title ?? ""
+            throw AudioRenderError.blocked("\(name.isEmpty ? "A track" : name) runs \(frames / 4500) minutes, longer than the whole disc (\(capacity / 4500) minutes). Choose a larger disc size or shorten the track.")
         }
         for issue in issues {
             switch issue {
