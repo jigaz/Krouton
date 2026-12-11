@@ -69,6 +69,43 @@ public struct AudioTrack: DiscBreakableItem, Identifiable, Equatable, Codable, S
         if let performer, !performer.isEmpty, !userEdited.contains(.performer) { self.performer = performer }
         if let isrc, !userEdited.contains(.isrc) { setISRC(isrc) }
     }
+
+    // MARK: - Reading a Saved Track
+
+    /// The longest length a saved track may claim, in CD frames (about 331 days). A length
+    /// beyond it, or below zero, can't come from an analysis; reading it as "not analyzed"
+    /// keeps the layout's sums from overflowing, and the analysis that runs when a project is
+    /// restored measures the file again.
+    static let maximumSavedFrameCount = Int64(Int32.max)
+
+    enum CodingKeys: String, CodingKey {
+        case id, source, title, performer, isrc, frameCount, probedFrameCount, transitionToNext
+        case userEdited, startsNewDisc, manualDiscMetadata
+    }
+
+    /// Reads a saved track, dropping what the editor and the analysis can't produce: a length
+    /// out of range (see `maximumSavedFrameCount`) and an ISRC that isn't well formed. A
+    /// missing field is still refused.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        source = try c.decode(URL.self, forKey: .source)
+        title = try c.decode(String.self, forKey: .title)
+        performer = try c.decode(String.self, forKey: .performer)
+        isrc = ""
+        frameCount = Self.savedLength(try c.decodeIfPresent(Int64.self, forKey: .frameCount))
+        probedFrameCount = Self.savedLength(try c.decodeIfPresent(Int64.self, forKey: .probedFrameCount))
+        transitionToNext = try c.decode(TrackTransitionSpec.self, forKey: .transitionToNext)
+        userEdited = try c.decode(Set<Field>.self, forKey: .userEdited)
+        startsNewDisc = try c.decode(Bool.self, forKey: .startsNewDisc)
+        manualDiscMetadata = try c.decodeIfPresent(DiscVolumeMetadata.self, forKey: .manualDiscMetadata)
+        setISRC(try c.decode(String.self, forKey: .isrc))
+    }
+
+    /// A saved length, or nil when it is out of range.
+    private static func savedLength(_ value: Int64?) -> Int64? {
+        value.flatMap { (0...maximumSavedFrameCount).contains($0) ? $0 : nil }
+    }
 }
 
 /// Where one track sits in the master stream, in Red Book frames from the first

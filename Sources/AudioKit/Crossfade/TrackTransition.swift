@@ -207,6 +207,38 @@ public struct TrackTransitionSpec: Identifiable, Hashable, Codable, Sendable {
     public var pregapRedBookFrames: Int64 { isCrossfading ? 0 : Int64((pregapSeconds * 75.0).rounded()) }
 }
 
+// MARK: - Reading a Saved Transition
+
+extension TrackTransitionSpec {
+    /// Reads a saved transition through the clamping initializer, so a value the editor can't
+    /// make (a hand edit, a damaged file) is brought into its range instead of reaching the
+    /// layout, where a huge overlap would trap. A missing field is still refused.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(UUID.self, forKey: .id),
+            overlapSeconds: try c.decode(Double.self, forKey: .overlapSeconds),
+            pregapSeconds: try c.decode(Double.self, forKey: .pregapSeconds),
+            fadeOutCurve: try c.decode(CrossfadeCurve.self, forKey: .fadeOutCurve),
+            fadeInCurve: try c.decode(CrossfadeCurve.self, forKey: .fadeInCurve),
+            curveTension: try c.decode(Double.self, forKey: .curveTension),
+            index01Ratio: try c.decode(Double.self, forKey: .index01Ratio),
+            outgoingTrimDB: try c.decode(Double.self, forKey: .outgoingTrimDB),
+            incomingTrimDB: try c.decode(Double.self, forKey: .incomingTrimDB),
+            asymmetricUnlinked: try c.decode(Bool.self, forKey: .asymmetricUnlinked),
+            fadeOutStartRatio: try c.decode(Double.self, forKey: .fadeOutStartRatio),
+            fadeInEndRatio: try c.decode(Double.self, forKey: .fadeInEndRatio),
+            spectralTransientTint: try c.decode(Bool.self, forKey: .spectralTransientTint),
+            gainMatchOffsetDB: try c.decodeIfPresent(Double.self, forKey: .gainMatchOffsetDB),
+            subIndexRatios: try c.decode([Double].self, forKey: .subIndexRatios),
+            fadeOutQuarterTrim: try c.decodeIfPresent(Double.self, forKey: .fadeOutQuarterTrim),
+            fadeOutThreeQuarterTrim: try c.decodeIfPresent(Double.self, forKey: .fadeOutThreeQuarterTrim),
+            fadeInQuarterTrim: try c.decodeIfPresent(Double.self, forKey: .fadeInQuarterTrim),
+            fadeInThreeQuarterTrim: try c.decodeIfPresent(Double.self, forKey: .fadeInThreeQuarterTrim)
+        )
+    }
+}
+
 // MARK: - Montage Editor Transition Modes
 
 /// The three kinds of transition the montage editor offers.
