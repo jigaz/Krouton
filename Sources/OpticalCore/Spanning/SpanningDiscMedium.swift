@@ -18,10 +18,12 @@ public enum SpanningDiscMedium: String, CaseIterable, Identifiable, Codable, Sen
 
     public var id: String { rawValue }
 
-    /// Audio capacity in CD frames (75 a second). Media that aren't CDs report an 80-minute CD.
+    /// Audio capacity in CD frames (75 a second), after track 1's 2-second pregap, which the
+    /// plan doesn't count. 74 and 80 minutes keep 3 s back, so the pregap fits before the
+    /// blank's nominal lead-out. Media that aren't CDs report an 80-minute CD.
     public var maxRedBookFrames: Int64 {
         switch self {
-        case .cd74Min650MB:  return 74 * 60 * 75          // 333,000 frames (74:00:00)
+        case .cd74Min650MB:  return (73 * 60 + 57) * 75   // 332,775 frames (73:57:00)
         case .cd80Min700MB:  return (79 * 60 + 57) * 75   // 359,775 frames (79:57:00)
         case .cd90Min800MB:  return 89 * 60 * 75          // 400,500 frames (89:00:00)
         case .miniDVD80mm:   return 150_000
