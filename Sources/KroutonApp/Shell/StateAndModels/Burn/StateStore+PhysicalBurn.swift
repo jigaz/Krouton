@@ -87,7 +87,8 @@ extension StateStore {
             return
         }
         if let audioDisc, !audioDisc.dataSessionFiles.isEmpty,
-           let tooBig = cdExtraTooBigMessage(audioDisc, driveID: target.targetDriveID, driveController: driveController) {
+           let tooBig = cdExtraTooBigMessage(audioDisc, dataFiles: disc.cdExtraDataFiles,
+                                             driveID: target.targetDriveID, driveController: driveController) {
             driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
@@ -104,7 +105,7 @@ extension StateStore {
             allowOverwriteOfWrittenMedia: !isAutoLoadedCopy,
             leaveDiscOpen: self.leaveDiscOpenForMoreSessions,
             audioDisc: audioDisc,
-            isoLevel1: activeBurnSupport != nil && activeFormatSpec().formatID == .dataRetroISO)
+            isoLevel1: disc.format.support != nil && disc.format.formatID == .dataRetroISO)
         burnStarted = true
         let report = await BurnCoordinator.shared.burnOnThisMac(request, driveController: driveController)
         let step = withBurnPool { pool in
@@ -193,12 +194,12 @@ extension StateStore {
     /// What this burn of `disc` is built from, read now. Another disc of the set differs, so a
     /// card's kept image is only reused for another copy of the same disc.
     private func preparedBurnInputs(_ disc: PlannedBurnDisc) async -> PreparedBurnInputs {
-        let support = activeBurnSupport
-        let format = activeFormatSpec().formatID
+        let support = disc.format.support
+        let format = disc.format.formatID
         let sources = await PreparedBurnInputs.sources(of: disc.files.map { (url: $0.url, name: $0.name) })
         var cdExtraSources: [PreparedBurnInputs.Source] = []
         if format == .cdExtra {
-            cdExtraSources = await PreparedBurnInputs.sources(of: cdExtraDataFiles.map { (url: $0.url, name: $0.name) })
+            cdExtraSources = await PreparedBurnInputs.sources(of: disc.cdExtraDataFiles.map { (url: $0.url, name: $0.name) })
         }
         return PreparedBurnInputs(
             support: support, formatID: format, volumeLabel: disc.volumeLabel, sources: sources,
@@ -209,12 +210,24 @@ extension StateStore {
 
     /// What a local burn writes, built from `disc` (the deck, or one disc of a split deck): the
     /// files (or one image), or an audio CD's rendered tracks. Blu-ray video becomes a UDF 2.50
-    /// image first. On failure it says why in the drive controller's report, removes what it made and
-    /// returns nil.
+    /// image first. The format is the one `disc` was planned with, not the one the sidebar shows
+    /// once the minutes of preparation are over. On failure it says why in the drive controller's
+    /// report, removes what it made and returns nil.
     private func preparePhysicalBurn(_ disc: PlannedBurnDisc, driveController: DriveController) async -> PreparedPhysicalBurn? {
+        // An audio CD is the disc's part of the project rendered to one PCM file per track.
+        if disc.format.support == .audioCD {
+            do {
+                let rendered = try await renderAudioTracks(disc.audioProject)
+                return PreparedPhysicalBurn(files: [], audioDisc: audioBurnDisc(rendered.tracks, for: disc),
+                                            temporaryFolder: rendered.folder)
+            } catch {
+                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Audio CD")
+                return nil
+            }
+        }
         var prepared: PreparedPhysicalBurn
         do {
-            let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel)
+            let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format)
             prepared = PreparedPhysicalBurn(files: input.files, audioDisc: nil, temporaryFolder: input.folder)
         } catch {
             driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
@@ -223,21 +236,8 @@ extension StateStore {
         let removeInputFolder = { [folder = prepared.temporaryFolder] in
             if let folder { try? FileManager.default.removeItem(at: folder) }
         }
-        // An audio CD is the disc's part of the project rendered to one PCM file per track.
-        if activeBurnSupport == .audioCD {
-            do {
-                let rendered = try await renderAudioTracks(disc.audioProject)
-                removeInputFolder()
-                let audio = audioBurnDisc(rendered.tracks, disc: disc.audioProject, volumeLabel: disc.volumeLabel)
-                prepared = PreparedPhysicalBurn(files: [], audioDisc: audio, temporaryFolder: rendered.folder)
-            } catch {
-                removeInputFolder()
-                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Audio CD")
-                return nil
-            }
-        }
         // Blu-ray video becomes a UDF 2.50 image first; the drive controller then burns that image.
-        if activeBurnSupport == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
+        if disc.format.support == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
             do {
                 let image = try await buildBluRayImage(root: root)
                 removeInputFolder()
@@ -267,13 +267,13 @@ extension StateStore {
     /// Nothing is said when the drive hasn't reported its free space (`freeBytes` is then 0).
     /// CD-Extra: the audio, the second session's overhead and the data against the blank's
     /// room (80 minutes when the drive doesn't say).
-    private func cdExtraTooBigMessage(_ disc: AudioBurnDisc, driveID: String,
+    private func cdExtraTooBigMessage(_ disc: AudioBurnDisc, dataFiles: [StagedFileEntry], driveID: String,
                                       driveController: DriveController) -> String? {
         let drive = driveController.availableDrives.first { $0.id == driveID } ?? driveController.selectedDrive
         let known = drive.map { $0.isMediaBlank && $0.freeBytes > 0 } ?? false
         let capacityFrames = known ? (drive?.freeBytes ?? 0) / 2_048 : 360_000
         return CDExtraLayout.overflowMessage(
-            audioFrames: disc.totalFrames, dataBytes: cdExtraDataFiles.reduce(0) { $0 + $1.byteSize },
+            audioFrames: disc.totalFrames, dataBytes: dataFiles.reduce(0) { $0 + $1.byteSize },
             capacityFrames: capacityFrames)
     }
 

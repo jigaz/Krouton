@@ -19,13 +19,17 @@ extension StateStore {
     /// - Parameters:
     ///   - files: the files of one disc of a split deck; the whole deck when nil.
     ///   - volumeLabel: that disc's volume label; the deck's title when nil.
+    ///   - burnFormat: the format the burn started with (`PlannedBurnDisc.format`); the
+    ///     workspace's format now when nil.
     func burnInputFiles(
-        files: [StagedFileEntry]? = nil, volumeLabel: String? = nil
+        files: [StagedFileEntry]? = nil, volumeLabel: String? = nil, burnFormat: BurnFormatChoice? = nil
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let deck = files ?? stagedFiles
         let label = volumeLabel ?? discVolumeTitle
-        guard activeBurnSupport != nil else { return (deck, nil) }
-        let format = activeFormatSpec().formatID
+        // Read once, before anything is awaited: the sidebar may change while the files are prepared.
+        let choice = burnFormat ?? currentBurnFormat
+        guard choice.support != nil else { return (deck, nil) }
+        let format = choice.formatID
         var input: (files: [StagedFileEntry], folder: URL?)
         switch format {
         // The MP3 CD is the audio list of Audio CD, in its order; a split deck's disc is as given.
@@ -37,7 +41,7 @@ extension StateStore {
         case .mdiscVault where mdiscParityPercent > 0: input = try await filesWithParity(deck)
         default: input = try await Self.asISONamedImage((deck, nil))
         }
-        if activeBurnSupport == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
+        if choice.support == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
             input = try await withFinderLayout(input)
         }
         if format?.writesUDF250DataImage == true { input = try await asUDFImage(input, profile: .bluRay, label: label) }
