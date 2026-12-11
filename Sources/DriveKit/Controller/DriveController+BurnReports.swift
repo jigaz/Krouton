@@ -41,10 +41,13 @@ extension DriveController {
         advice: String
     ) -> BurnSessionReport {
         let elapsed = max(0, Int(Date().timeIntervalSince(jobStartTime)))
+        // A burn with a track whose source couldn't be read is never reported as good, and
+        // its report names the track instead of DiscRecording's generic error.
+        let unreadable = unreadableSourceReport(context)
         return BurnSessionReport(
-            isSuccess: isSuccess,
-            title: title,
-            summary: summary,
+            isSuccess: isSuccess && unreadable == nil,
+            title: unreadable?.title ?? title,
+            summary: unreadable?.summary ?? summary,
             driveModel: context.driveName,
             firmwareRevision: context.firmware,
             mediaFormattedName: context.mediaType,
@@ -54,7 +57,27 @@ extension DriveController {
             averageSpeedText: averageSpeedX > 0 ? String(format: "%.1fx (%.0f KB/s)", averageSpeedX, averageSpeedX * context.speedDivisor) : "—",
             peakSpeedText: peakSpeedX > 0 ? String(format: "%.1fx (%.0f KB/s)", peakSpeedX, peakSpeedX * context.speedDivisor) : "—",
             elapsedDurationText: String(format: "%02d:%02d", elapsed / 60, elapsed % 60),
-            diagnosticAdvice: advice
+            diagnosticAdvice: unreadable?.advice ?? advice
+        )
+    }
+
+    /// The report's text when a track producer of the active burn could not read its source.
+    private func unreadableSourceReport(_ context: BurnJobContext) -> (title: String, summary: String, advice: String)? {
+        guard let source = activeBurnSession?.audioProducers
+            .compactMap({ $0 as? any TrackSourceReporting })
+            .first(where: { $0.sourceReadFailed })?.sourceName else { return nil }
+        let advice: String
+        if context.simulationMode {
+            advice = "Nothing was written to the disc: this was a simulation. Check that the source files are still there and readable, then try again."
+        } else if context.isErasable {
+            advice = "The disc was partly written. Erase it, check that the source files are still there and readable, then burn again."
+        } else {
+            advice = "The disc was partly written; a CD-R that stopped mid-burn can't be reused. Check that the source files are still there and readable, then burn again on a new disc."
+        }
+        return (
+            title: "Source Could Not Be Read",
+            summary: "Krouton couldn't read the source for \u{201C}\(source)\u{201D}, so it stopped the burn on \(context.driveName) rather than write anything else in its place.",
+            advice: advice
         )
     }
 }

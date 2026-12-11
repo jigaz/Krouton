@@ -97,7 +97,8 @@ extension DriveController {
                            track: DiscJugglerImage.Track, layout: SectorLayout) -> DRTrack? {
         guard let producer = SectorTrackProducer(
             url: imageURL, firstByte: track.fileOffset, stride: track.sectorSize,
-            offsetInSector: layout.offsetInSector, blockSize: layout.blockSize, blocks: track.frames),
+            offsetInSector: layout.offsetInSector, blockSize: layout.blockSize, blocks: track.frames,
+            name: imageURL.lastPathComponent),
               let drTrack = DRTrack(producer: producer),
               let length = DRMSF(frames: UInt32(track.frames)),
               let pregap = DRMSF(frames: UInt32(track.pregapFrames)) else { return nil }
@@ -119,17 +120,25 @@ extension DriveController {
 // MARK: - Sector producer
 
 /// Feeds one track from an image file: `blocks` blocks of `blockSize` bytes, each taken from
-/// `offsetInSector` within a `stride`-byte sector, starting at `firstByte`.
-final class SectorTrackProducer: NSObject, Sendable {
+/// `offsetInSector` within a `stride`-byte sector, starting at `firstByte`. As with
+/// `PCMTrackProducer`, only the track's last block may come up short and be padded; any other
+/// short read or read error returns 0, which fails the burn.
+final class SectorTrackProducer: NSObject, Sendable, TrackSourceReporting {
+    private struct Progress: Sendable {
+        var nextBlock: Int64 = 0
+        var readFailed = false
+    }
+
     private let descriptor: Int32
     private let firstByte: Int64
     private let stride: Int
     private let offsetInSector: Int
     private let blockSize: Int
     private let blocks: Int64
-    private let nextBlock = OSAllocatedUnfairLock(initialState: Int64(0))
+    let sourceName: String
+    private let progress = OSAllocatedUnfairLock(initialState: Progress())
 
-    init?(url: URL, firstByte: Int64, stride: Int, offsetInSector: Int, blockSize: Int, blocks: Int64) {
+    init?(url: URL, firstByte: Int64, stride: Int, offsetInSector: Int, blockSize: Int, blocks: Int64, name: String) {
         guard offsetInSector + blockSize <= stride else { return nil }
         let fd = open(url.path, O_RDONLY)
         guard fd >= 0 else { return nil }
@@ -139,16 +148,19 @@ final class SectorTrackProducer: NSObject, Sendable {
         self.offsetInSector = offsetInSector
         self.blockSize = blockSize
         self.blocks = blocks
+        sourceName = name
     }
 
     deinit { close(descriptor) }
+
+    var sourceReadFailed: Bool { progress.withLock { $0.readFailed } }
 
     @objc(estimateLengthOfTrack:)
     func estimateLength(of track: DRTrack) -> UInt64 { UInt64(blocks) }
 
     @objc(prepareTrack:forBurn:toMedia:)
     func prepare(_ track: DRTrack, burn: DRBurn, media: NSDictionary) -> Bool {
-        nextBlock.withLock { $0 = 0 }
+        progress.withLock { $0 = Progress() }
         return true
     }
 
@@ -165,17 +177,26 @@ final class SectorTrackProducer: NSObject, Sendable {
     @objc(produceDataForTrack:intoBuffer:length:atAddress:blockSize:ioFlags:)
     func produceData(_ track: DRTrack, buffer: UnsafeMutablePointer<CChar>, length: UInt32,
                      address: UInt64, blockSize: UInt32, flags: UnsafeMutablePointer<UInt32>) -> UInt32 {
+        produce(into: buffer, length: length)
+    }
+
+    /// The track's next blocks, as many as fit in `length`, or 0 when the image can't supply them.
+    func produce(into buffer: UnsafeMutablePointer<CChar>, length: UInt32) -> UInt32 {
         let count = Int(length) / self.blockSize
-        let first = nextBlock.withLock { value in
-            let current = value
-            value += Int64(count)
+        let first = progress.withLock { state in
+            let current = state.nextBlock
+            state.nextBlock += Int64(count)
             return current
         }
         for i in 0..<count {
+            let block = first + Int64(i)
             let target = buffer + i * self.blockSize
-            let at = firstByte + (first + Int64(i)) * Int64(stride) + Int64(offsetInSector)
-            let got = max(0, pread(descriptor, target, self.blockSize, off_t(at)))
-            if got < self.blockSize { memset(target + got, 0, self.blockSize - got) }
+            let at = firstByte + block * Int64(stride) + Int64(offsetInSector)
+            let padsAfter = block == blocks - 1 ? at : Int64.max
+            guard TrackSourceRead.fill(target, length: self.blockSize, from: descriptor, at: at, padsAfter: padsAfter) else {
+                progress.withLock { $0.readFailed = true }
+                return 0
+            }
         }
         return UInt32(count * self.blockSize)
     }
