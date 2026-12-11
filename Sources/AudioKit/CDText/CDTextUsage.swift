@@ -1,0 +1,24 @@
+import Foundation
+
+// MARK: - CD-Text Usage
+
+/// How much of one disc's CD-Text space its titles and performers take.
+///
+/// The count is what `CDTextBlockCompiler` needs for the strings DiscRecording receives (the disc's
+/// and each track's title and performer), including the three size packs. ISRC and UPC codes are
+/// not counted: they go to the disc's subcode, not to CD-Text.
+public struct CDTextUsage: Sendable, Equatable {
+    /// The most packs one CD-Text block holds.
+    public static let capacity = 255
+
+    /// Packs the disc needs. Above `capacity` it doesn't fit.
+    public let packs: Int
+    /// Fields whose text has characters Latin-1 doesn't have, so a drive gets an approximation.
+    public let foldedFields: Int
+
+    /// True when the text needs more packs than a disc holds.
+    public var isOver: Bool { packs > Self.capacity }
+
+    /// How many packs too many (0 when it fits).
+    public var overBy: Int { max(0, packs - Self.capacity) }
+}

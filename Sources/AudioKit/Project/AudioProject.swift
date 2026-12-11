@@ -335,26 +335,6 @@ extension AudioProject {
             masterBinFilename: masterBinFilename
         )
     }
-
-    /// Compiles the 18-byte Sony/Philips CD-TEXT block directly from `AudioProject` via `CDTextBlockCompiler`.
-    public func compileCDTextBlock() -> CDTextBlock? {
-        guard writeCDText, !tracks.isEmpty else { return nil }
-        var albumFields: [CDTextField: String] = [:]
-        if !albumTitle.isEmpty { albumFields[.title] = albumTitle }
-        if !albumPerformer.isEmpty { albumFields[.performer] = albumPerformer }
-        if !upc.isEmpty { albumFields[.upcOrISRC] = upc }
-        let trackFields: [[CDTextField: String]] = tracks.map { trk in
-            var dict: [CDTextField: String] = [:]
-            let effTitle = trk.title.isEmpty ? trk.source.deletingPathExtension().lastPathComponent : trk.title
-            if !effTitle.isEmpty { dict[.title] = effTitle }
-            let effPerf = trk.performer.isEmpty ? albumPerformer : trk.performer
-            if !effPerf.isEmpty { dict[.performer] = effPerf }
-            if !trk.isrc.isEmpty { dict[.upcOrISRC] = trk.isrc }
-            return dict
-        }
-        let input = CDTextInput(album: albumFields, tracks: trackFields)
-        return try? CDTextBlockCompiler.compile(input)
-    }
 }
 
 extension RedBookAudio {

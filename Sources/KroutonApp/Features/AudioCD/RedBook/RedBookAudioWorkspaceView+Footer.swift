@@ -75,14 +75,15 @@ extension RedBookAudioWorkspaceView {
 
     @ViewBuilder
     var footerCDTextStatus: some View {
-        let cdTextBlock = project.compileCDTextBlock()
-        let packCount = cdTextBlock?.packs.count ?? 0
-        let warningCount = cdTextBlock?.warnings.count ?? 0
+        // The fullest disc's count: each disc of a split project has its own 255 packs.
+        let usage = project.fullestCDTextUsage()
+        let packCount = usage?.packs ?? 0
+        let warningCount = usage?.foldedFields ?? 0
         // The pack count is Expert Mode detail; the deck header warns above 240 packs in both modes.
         if project.writeCDText, store.showsExpertDetail {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(packCount > 240 ? Color.orange : Color.green)
+                    .fill(usage?.isOver == true ? Color.red : (packCount > 240 ? Color.orange : Color.green))
                     .frame(width: 6, height: 6)
                 Text("CD-TEXT: \(packCount)/255 Packs • ISO-8859-1\(warningCount > 0 ? " (\(warningCount) folded)" : "")")
                     .kroutonReadout()

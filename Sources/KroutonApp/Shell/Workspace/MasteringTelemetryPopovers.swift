@@ -131,7 +131,7 @@ struct AudioCuePopoverView: View {
     var body: some View {
         let (_, issues) = project.layout()
         let cueText = project.compileCueSheet()
-        let packCount = project.compileCDTextBlock()?.packs.count ?? 0
+        let packCount = project.fullestCDTextUsage()?.packs ?? 0
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
