@@ -3,11 +3,11 @@ import OpticalCore
 import SwiftUI
 import os
 
-// MARK: - Disc Label Canvas Curved Text Glyphs, Spindle Cutout & Vector Shapes
+// MARK: - Text and Shape Layers
 
 extension DiscLabelArtworkCanvas {
     @ViewBuilder
-    func renderTextElementView(_ item: LabelTextElement) -> some View {
+    func textElementView(_ item: LabelTextElement) -> some View {
         let pointsPerMM = diameterPoints / CGFloat(outerMM)
         let radiusPts = max(holeDiameter * 0.54, min(diameterPoints * 0.48, CGFloat(item.radiusMM) * pointsPerMM))
         let scaledFontPt = max(7.0, CGFloat(item.fontSizePoints) * (diameterPoints / 360.0))
@@ -24,7 +24,7 @@ extension DiscLabelArtworkCanvas {
             }
 
             if item.isCurvedArc {
-                let glyphs = Self.computeProportionalArcGlyphs(
+                let glyphs = Self.arcGlyphPlacements(
                     text: item.text,
                     radiusPts: Double(radiusPts),
                     angleDegrees: item.angleDegrees,
@@ -84,7 +84,7 @@ extension DiscLabelArtworkCanvas {
         .accessibilityHidden(isExportMode)
     }
 
-    /// "Curved text at 12 o'clock, 52 mm from the centre, 18 point bold".
+    /// "Curved text at 12 o'clock, 52 mm from the center, 18 point bold".
     static func textLayerDescription(_ item: LabelTextElement) -> String {
         let normalized = (item.angleDegrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
         let hour = Int((normalized / 30).rounded()) % 12
@@ -100,7 +100,7 @@ extension DiscLabelArtworkCanvas {
         let rotationRad: Double
     }
 
-    static func computeProportionalArcGlyphs(
+    static func arcGlyphPlacements(
         text: String,
         radiusPts: Double,
         angleDegrees: Double,
@@ -225,7 +225,7 @@ extension DiscLabelArtworkCanvas {
         }
     }
 
-    static func blendColors(_ c1: Color, _ c2: Color, fraction: Double) -> Color {
+    static func blendedColor(_ c1: Color, _ c2: Color, fraction: Double) -> Color {
         let f = max(0.0, min(1.0, fraction))
         let (r1, g1, b1, a1) = ColorMath.extractSRGB(c1)
         let (r2, g2, b2, a2) = ColorMath.extractSRGB(c2)
@@ -256,7 +256,7 @@ extension DiscLabelArtworkCanvas {
     }
 
     @ViewBuilder
-    func renderVectorShapeView(_ shape: VectorShapeLayer) -> some View {
+    func vectorShapeView(_ shape: VectorShapeLayer) -> some View {
         let halfD = diameterPoints * 0.5
         let scalePts = Double(diameterPoints) / 240.0
         let path = Path { p in

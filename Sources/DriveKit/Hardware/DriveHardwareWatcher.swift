@@ -4,7 +4,7 @@ import IOKit
 
 // MARK: - Drive Hardware Watcher
 
-/// Tells the drive bank when the drives or their discs may have changed, from the services that
+/// Tells the drive controller when the drives or their discs may have changed, from the services that
 /// already watch them, so it doesn't have to ask DiscRecording every 2 seconds:
 ///
 /// - IOKit matching notifications for `IOSCSIPeripheralDeviceType05` (the driver of every

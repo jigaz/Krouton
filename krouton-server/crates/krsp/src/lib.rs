@@ -15,7 +15,7 @@
 //! | Wire format | [`frame`] (the 64-byte header), [`json`] (a strict JSON codec), [`control`] (every JSON control message and the session sequence) |
 //! | Uploads | [`manifest`] (content-addressed extents, Merkle root, commit journal), [`pipeline`] (the receiver and sender state machines) |
 //! | Folders | [`bundle`] (the tar subset a client uses to send a folder) |
-//! | Trust | [`identity`] (node ID, key pins, session proofs), [`pairing`] (commit-then-reveal code comparison), [`endpoint`] (which source addresses may connect) |
+//! | Trust | [`identity`] (node ID, key pins, session proofs), [`capabilities`] (what a node can do), [`discovery`] (Bonjour record), [`pairing`] (commit-then-reveal code comparison), [`endpoint`] (which source addresses may connect) |
 //! | Helpers | [`sha256`] (portable SHA-256), [`hkdf`] (HMAC, HKDF, constant-time compare), [`telemetry`] (burn progress samples and their frame) |
 //! | Not used by the server yet | [`lease`] (fenced drive leases), `telemetry::TelemetryConflator` |
 //!
@@ -30,7 +30,9 @@
 //! The tests in `crates/krsp/tests/` check them here, and `krouton-verify` checks them in Swift.
 
 pub mod bundle;
+pub mod capabilities;
 pub mod control;
+pub mod discovery;
 pub mod endpoint;
 pub mod frame;
 pub mod hkdf;

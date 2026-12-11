@@ -24,7 +24,7 @@ impl JobManager {
     /// backend cannot tell counts as writing every family.
     #[must_use]
     pub fn writable_families(&self) -> u32 {
-        self.drive_infos().iter().fold(0, |writes, d| writes | d.writes.unwrap_or(krsp::identity::caps::WRITES_ANY))
+        self.drive_infos().iter().fold(0, |writes, d| writes | d.writes.unwrap_or(krsp::capabilities::WRITES_ANY))
     }
 
     #[must_use]

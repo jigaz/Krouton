@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Puts everything `AutoLabelComposer` makes on the label, as one step Undo takes back: the
 /// title (tidied on this Mac when it's a raw volume or file name), the artwork framed clear of
-/// the hole as the background, the colours taken from it, the track list and the rim line.
+/// the hole as the background, the colors taken from it, the track list and the rim line.
 @MainActor
 enum AutoLabelStoreAdapter {
     /// What Auto-Label set, for the line it shows afterwards.
@@ -26,7 +26,7 @@ enum AutoLabelStoreAdapter {
     nonisolated static let trackListLayerID = UUID(uuidString: "A0701ABE-0000-4000-8000-000000000003")!
 
     @discardableResult
-    static func generateAndApply(to store: StateStore) async -> String {
+    static func applyAutoLabel(to store: StateStore) async -> String {
         let items = inputItems(store)
         var currentTitle = store.discVolumeTitle.isEmpty ? store.labelDiscTitle : store.discVolumeTitle
         var currentArtist = store.discPerformer.isEmpty ? store.labelSubtitle : store.discPerformer
@@ -35,7 +35,7 @@ enum AutoLabelStoreAdapter {
         var tidied = false
         let typedByPerson = store.discVolumeTitle.isEmpty && !store.labelDiscTitle.isEmpty
         if !typedByPerson, LabelSuggester.needsTidying(currentTitle),
-           let suggestion = await LabelSuggester.suggest(volumeName: currentTitle, performer: currentArtist,
+           let suggestion = await LabelSuggester.suggest(volumeLabel: currentTitle, performer: currentArtist,
                                                                 itemNames: items.map(\.title)) {
             if !suggestion.title.isEmpty { currentTitle = suggestion.title }
             if currentArtist.isEmpty { currentArtist = suggestion.subtitle }
@@ -48,7 +48,7 @@ enum AutoLabelStoreAdapter {
         var artwork: LabelArtwork? = nil
         if let placement = composed.artwork { artwork = await LabelArtwork.decode(placement) }
 
-        store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+        store.labelWorkspace.recordUndoSnapshot(from: store)
         let applied = apply(composed, artwork: artwork, to: store)
         return summary(applied, titleTidied: tidied)
     }

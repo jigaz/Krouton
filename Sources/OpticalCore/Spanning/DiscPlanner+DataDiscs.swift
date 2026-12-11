@@ -15,7 +15,7 @@ extension DiscPlanner where Item == StagedFileEntry {
             capacity: capacity,
             startsNewDisc: { $0.startsNewDisc }
         ) { entry, _ in
-            ItemCost(units: max(1, entry.sectorsLBA), isExact: true)
+            ItemCost(units: max(1, entry.dataSectorCount), isExact: true)
         }
     }
 }

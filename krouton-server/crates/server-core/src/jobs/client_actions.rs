@@ -1,6 +1,6 @@
 //! What a client may ask about its own jobs: their state, the list, and canceling one.
 
-use super::{Job, JobManager};
+use super::{Job, JobManager, Save};
 use krsp::control::{JobInfo, JobState};
 use std::sync::atomic::Ordering;
 
@@ -46,7 +46,7 @@ impl JobManager {
                         j.fraction = None;
                         j.message = "Canceled".into();
                     },
-                    true,
+                    Save::Yes,
                 );
                 self.resend_queue_positions(&drive);
                 true

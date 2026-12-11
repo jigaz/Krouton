@@ -12,8 +12,8 @@ import VideoKit
 /// every setting the interface shows. There is one, owned by `WindowRouter.shared`
 /// and passed to the views.
 ///
-/// Most feature state lives in sub-stores held as `let` properties (`appearance`, `label`,
-/// `depot`, `rip`, `rescue`, `avchd`), so a view that reads one of them is only redrawn when
+/// Most feature state lives in sub-stores held as `let` properties (`appearance`, `depot`,
+/// `label`, `labelWorkspace`, `rip`, `rescue`, `avchd`, `preparedBurnCache`, `formatChooser`), so a view that reads one of them is only redrawn when
 /// that sub-store changes. `@dynamicMemberLookup` lets callers write `store.appLanguage`
 /// for `store.appearance.appLanguage` (see `StateStore+SubStoreForwarding.swift`).
 /// The work itself (staging, burning, exports, the queue) is in the `StateStore+*.swift`
@@ -23,11 +23,11 @@ import VideoKit
 @dynamicMemberLookup
 final class StateStore {
     // MARK: - Sub-Stores
-    let labelWorkspaceSubStore = LabelWorkspaceStore()
-
     let appearance = AppearancePreferences()
     let depot = DepotCatalog()
     let label = LabelDocument()
+    /// The label designer's undo history and transient state (the document itself is `label`).
+    let labelWorkspace = LabelWorkspaceStore()
     let rip = RipSettings()
     let rescue = RescueController()
     let avchd = AVCHDController()
@@ -108,10 +108,10 @@ final class StateStore {
     var finderLayoutBlueprint = FinderLayoutBlueprint()
     /// The format catalog. Which formats are shown in the Format Chooser is saved at every change
     /// (`FormatChooserStorage.swift`), so it is the same after a relaunch.
-    var discFormats: [OpticalWorkflowSpec] = OpticalWorkflowCatalog.defaultFormats {
+    var discFormats: [FormatSpec] = FormatCatalog.all {
         didSet {
             guard !isHydratingPreferences, discFormats.map(\.showInTaskChooser) != oldValue.map(\.showInTaskChooser) else { return }
-            Defaults.saveFormatVisibility(discFormats, defaults: OpticalWorkflowCatalog.defaultFormats)
+            Defaults.saveFormatVisibility(discFormats, defaults: FormatCatalog.all)
         }
     }
 
@@ -225,7 +225,7 @@ final class StateStore {
 
     var activeLocale: Locale { appearance.activeLocale }
     var totalStagedBytes: Int64 { stagedFiles.reduce(0) { $0 + $1.byteSize } }
-    var totalStagedSectorsLBA: Int64 { stagedFiles.reduce(0) { $0 + $1.sectorsLBA } }
+    var totalStagedSectors: Int64 { stagedFiles.reduce(0) { $0 + $1.dataSectorCount } }
 
     // MARK: - Session Saving
 
@@ -263,7 +263,7 @@ final class StateStore {
         labelSuggestionsEnabled = Defaults.bool(for: .labelSuggestions, default: true)
         label.labelPresets = LabelDocument.savedLabelPresets()
         label.selectedLabelPresetIndex = min(label.selectedLabelPresetIndex, max(0, label.labelPresets.count - 1))
-        discFormats = Defaults.formatVisibility(applyingTo: OpticalWorkflowCatalog.defaultFormats)
+        discFormats = Defaults.formatVisibility(applyingTo: FormatCatalog.all)
         formatChooser.load(knownIDs: Set(discFormats.map(\.id)))
         menuBarStatusMode = Defaults.string(for: .menuBarStatus).flatMap(LiveStatus.MenuBarMode.init(rawValue:)) ?? .whileWorking
         if let rawTpl = Defaults.string(for: .labelTemplate),

@@ -8,7 +8,7 @@ server would. Only the drive is pretend.
 | File | What it does |
 |---|---|
 | `Scripts/demo/start-demo-server.sh` | builds `krouton-server`, sets up a separate demo home, writes its `server.conf` (`backend = simulate`, 3 drives, 40 s per burn, name "Demo Burner") and runs the server in the foreground |
-| `Scripts/demo/make-demo-files.py` | writes ~39 MB of original sample content: 5 generated PNG pictures, 5 synthesised WAV tracks (44.1 kHz 16-bit stereo, 2:40 in all), text, Markdown, a CSV and nested folders. Same bytes on every run |
+| `Scripts/demo/make-demo-files.py` | writes ~39 MB of original sample content: 5 generated PNG pictures, 5 synthesized WAV tracks (44.1 kHz 16-bit stereo, 2:40 in all), text, Markdown, a CSV and nested folders. Same bytes on every run |
 
 ## Commands (on the Mac, from the repository root)
 

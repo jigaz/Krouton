@@ -4,7 +4,7 @@ import SwiftUI
 //
 // The packet repeats the same capsule button (font, fixedSize, padding, active or
 // inactive fill, black or secondary text, Capsule clip, plain style) eight times
-// across AudioCrossfadeCanvasView and AudioMasteringWorkspaces, with small drifts
+// across AudioCrossfadeCanvasView and RedBookAudioWorkspaceView, with small drifts
 // in padding and font size. These three pieces replace all of them and give every
 // workspace the same on/off look.
 //
@@ -129,7 +129,7 @@ extension View {
 // After:
 //
 //   PillPicker(
-//       options: SpliceTransitionMode.allCases.map { .init(value: $0, title: $0.rawValue) },
+//       options: MontageTransitionMode.allCases.map { .init(value: $0, title: $0.rawValue) },
 //       selection: mode,
 //       onSelect: setMode
 //   )

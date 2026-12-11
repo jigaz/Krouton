@@ -150,8 +150,8 @@ pub fn advertise(name: &str, port: u16, node_id: &str, writes: u32) -> Option<st
     ];
     let port = port.to_string();
     let attempts: [(&str, Vec<&str>); 2] = [
-        ("dns-sd", vec!["-R", name, krsp::identity::SERVICE_TYPE, "local", &port]),
-        ("avahi-publish", vec!["-s", name, krsp::identity::SERVICE_TYPE, &port]),
+        ("dns-sd", vec!["-R", name, krsp::discovery::SERVICE_TYPE, "local", &port]),
+        ("avahi-publish", vec!["-s", name, krsp::discovery::SERVICE_TYPE, &port]),
     ];
     for (tool, args) in attempts {
         let child = std::process::Command::new(tool)
@@ -162,7 +162,7 @@ pub fn advertise(name: &str, port: u16, node_id: &str, writes: u32) -> Option<st
             .stderr(std::process::Stdio::null())
             .spawn();
         if let Ok(child) = child {
-            log(&format!("advertising {} via {tool}", krsp::identity::SERVICE_TYPE));
+            log(&format!("advertising {} via {tool}", krsp::discovery::SERVICE_TYPE));
             return Some(child);
         }
     }

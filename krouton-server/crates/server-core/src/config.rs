@@ -82,8 +82,8 @@ pub struct Config {
     pub spool_dir: PathBuf,
     /// The burn backend (`backend`).
     pub backend: BackendKind,
-    /// Explicit drive device paths/letters; empty = discover.
-    pub drives: Vec<String>,
+    /// Only these drive device paths or letters are used (`drive` lines in `server.conf`); empty = every drive found.
+    pub only_drives: Vec<String>,
     /// The largest image a client may submit (`max_image_gib`).
     pub max_image_bytes: u64,
     /// Free space kept on the spool disk after an upload (`min_free_gib`).
@@ -114,11 +114,11 @@ impl Config {
     pub fn defaults(state_dir: &Path) -> Self {
         Self {
             name: default_name(),
-            listen: vec![SocketAddr::from(([0, 0, 0, 0], krsp::identity::DEFAULT_PORT))],
+            listen: vec![SocketAddr::from(([0, 0, 0, 0], krsp::discovery::DEFAULT_PORT))],
             state_dir: state_dir.to_owned(),
             spool_dir: state_dir.join("spool"),
             backend: BackendKind::Auto,
-            drives: Vec::new(),
+            only_drives: Vec::new(),
             max_image_bytes: 128 * GIB,
             min_free_bytes: 2 * GIB,
             allow_cgnat: false,
@@ -174,7 +174,7 @@ impl Config {
                     c.backend = BackendKind::parse(value)
                         .ok_or_else(|| err("backend must be auto, macos, linux, windows or simulate"))?;
                 }
-                "drive" => c.drives.push(value.to_owned()),
+                "drive" => c.only_drives.push(value.to_owned()),
                 "max_image_gib" => c.max_image_bytes = number()?.saturating_mul(GIB),
                 "min_free_gib" => c.min_free_bytes = number()?.saturating_mul(GIB),
                 "allow_cgnat" => c.allow_cgnat = boolean()?,
@@ -233,7 +233,7 @@ impl Config {
              # Connections served at once (1 to 256):\n\
              # max_connections = 16\n",
             default_name(),
-            krsp::identity::DEFAULT_PORT,
+            krsp::discovery::DEFAULT_PORT,
             backend.name()
         )
     }
@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(c.listen.len(), 2);
         assert!(c.allow_cgnat);
         assert_eq!(c.allow_ranges.len(), 1);
-        assert_eq!(c.drives, ["/dev/sr1"]);
+        assert_eq!(c.only_drives, ["/dev/sr1"]);
         assert_eq!(c.max_image_bytes, GIB);
         assert_eq!(c.spool_dir, PathBuf::from("/mnt/usb/spool"));
     }
@@ -309,7 +309,7 @@ mod tests {
         assert_eq!(c.spool_dir, defaults.spool_dir);
         assert_eq!(c.keep_incomplete_hours, defaults.keep_incomplete_hours);
         assert_eq!(c.max_connections, defaults.max_connections);
-        assert_eq!(c.drives, ["/dev/sr0"]);
+        assert_eq!(c.only_drives, ["/dev/sr0"]);
     }
 
     #[test]

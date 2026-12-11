@@ -33,7 +33,7 @@ extension VerifyHarness {
     h.check(entry.exceedsJoliet64CharLimit, "74-char filename must flag Joliet 64-char limit")
     h.check(entry.exceedsISO9660ThirtyOneCharLimit, "74-char filename must flag ISO-9660 31-char limit")
     h.check(entry.isConvertibleBinOrIso, ".iso extension must flag convertible sector image")
-    h.check(entry.sectorsLBA == fiveGiB / 2048, "LBA sector math must equal byteSize / 2048")
+    h.check(entry.dataSectorCount == fiveGiB / 2048, "LBA sector math must equal byteSize / 2048")
     }
 
     self.runSuite("5. ImageKit Hybrid Data LBA Planner (PVD LBA 16, El Torito LBA 17, UDF LBA 256 & Deduplication)") { h in
@@ -80,7 +80,7 @@ extension VerifyHarness {
     h.check(plan.jolietSVDSectorLBA == 18, "Joliet SVD must shift to LBA 18 when El Torito is at LBA 17")
     h.check(plan.udfAnchorAVDPLBA == 256, "ECMA-167 UDF Anchor Volume Descriptor Pointer must sit at LBA 256")
     h.check(plan.sharedHybridExtents.count == 2, "Shared Mac+PC files must deduplicate into single physical LBA extents")
-    h.check(plan.sharedHybridExtents[0].startLBA == 288 && plan.sharedHybridExtents[0].sectorCountLBA == 2, "First file starts at LBA 288 (2 sectors)")
+    h.check(plan.sharedHybridExtents[0].startLBA == 288 && plan.sharedHybridExtents[0].sectorCount == 2, "First file starts at LBA 288 (2 sectors)")
     h.check(plan.sharedHybridExtents[1].startLBA == 290 && plan.sharedHybridExtents[1].requiresUDFMultiExtent, "Second file (>4GiB) starts monotonically at LBA 290 and flags UDF multi-extent")
     h.check(!plan.warnings.isEmpty, ">4GiB file must emit UDF multi-extent advisory")
     }

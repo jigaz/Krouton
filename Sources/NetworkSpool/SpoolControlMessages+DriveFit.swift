@@ -7,9 +7,9 @@ import OpticalCore
 /// `freeBytes`), and the client checks that a job fits before it uploads anything, so a Blu-ray
 /// image never travels to a CD/DVD burner. The server checks again before it burns (krouton-server
 /// `DriveProbe::refusal`); the two follow the same rule.
-extension SpoolNodeCapabilities {
+extension SpoolServerCapabilities {
     /// CD, DVD and Blu-ray.
-    public static let writesAny: SpoolNodeCapabilities = [.writesCD, .writesDVD, .writesBD]
+    public static let writesAny: SpoolServerCapabilities = [.writesCD, .writesDVD, .writesBD]
 
     /// The largest image each family holds: a 99-minute CD-R, a dual-layer DVD±R, a quad-layer
     /// BD-R XL. The same values as krsp `identity::caps`.
@@ -18,8 +18,8 @@ extension SpoolNodeCapabilities {
     public static let bdMaxBytes: Int64 = 128_001_769_472
 
     /// The families whose largest disc holds an image of `bytes`.
-    public static func holding(bytes: Int64) -> SpoolNodeCapabilities {
-        var families: SpoolNodeCapabilities = []
+    public static func holding(bytes: Int64) -> SpoolServerCapabilities {
+        var families: SpoolServerCapabilities = []
         if bytes <= cdMaxBytes { families.insert(.writesCD) }
         if bytes <= dvdMaxBytes { families.insert(.writesDVD) }
         if bytes <= bdMaxBytes { families.insert(.writesBD) }
@@ -27,7 +27,7 @@ extension SpoolNodeCapabilities {
     }
 
     /// The families a format's discs come in, or nil when the format takes any disc.
-    public static func families(of media: [SpanningDiscMedium]) -> SpoolNodeCapabilities? {
+    public static func families(of media: [SpanningDiscMedium]) -> SpoolServerCapabilities? {
         guard !media.isEmpty else { return nil }
         return media.reduce(into: []) { families, medium in
             if medium.rawValue.hasPrefix("CD") { families.insert(.writesCD) }
@@ -37,7 +37,7 @@ extension SpoolNodeCapabilities {
     }
 
     /// The family of a disc named the way the server names it ("CD-R", "DVD+R DL", "BD-RE").
-    public static func family(ofDisc disc: String) -> SpoolNodeCapabilities? {
+    public static func family(ofDisc disc: String) -> SpoolServerCapabilities? {
         if disc.hasPrefix("CD") { return .writesCD }
         if disc.hasPrefix("DVD") { return .writesDVD }
         if disc.hasPrefix("BD") { return .writesBD }
@@ -46,7 +46,7 @@ extension SpoolNodeCapabilities {
 
     /// "CD and DVD", or with `or`, "DVD or Blu-ray".
     public func discNames(joinedBy word: String = "and") -> String {
-        let names = [(SpoolNodeCapabilities.writesCD, "CD"), (.writesDVD, "DVD"), (.writesBD, "Blu-ray")]
+        let names = [(SpoolServerCapabilities.writesCD, "CD"), (.writesDVD, "DVD"), (.writesBD, "Blu-ray")]
             .filter { contains($0.0) }.map(\.1)
         switch names.count {
         case 0: return "no discs"
@@ -59,9 +59,9 @@ extension SpoolNodeCapabilities {
 extension SpoolDriveInfo {
     /// Why an image of `imageBytes` that needs a disc of `needs` (nil: any) can't burn on this
     /// drive now, or nil when nothing known stands in the way. Unknown facts never refuse.
-    public func refusal(imageBytes: Int64, needs: SpoolNodeCapabilities?) -> String? {
+    public func refusal(imageBytes: Int64, needs: SpoolServerCapabilities?) -> String? {
         let size = ByteCountFormatter.string(fromByteCount: imageBytes, countStyle: .file)
-        let fitting = SpoolNodeCapabilities.holding(bytes: imageBytes).intersection(needs ?? .writesAny)
+        let fitting = SpoolServerCapabilities.holding(bytes: imageBytes).intersection(needs ?? .writesAny)
         if fitting.isEmpty {
             return "A \(size) image doesn't fit on a \((needs ?? .writesAny).discNames(joinedBy: "or")) disc. Nothing was uploaded."
         }
@@ -69,7 +69,7 @@ extension SpoolDriveInfo {
             return "\(name) writes \(writes.discNames()), and this needs a \(fitting.discNames(joinedBy: "or")) disc. Nothing was uploaded."
         }
         guard media == .blank || media == .appendable else { return nil }
-        if let disc, let family = SpoolNodeCapabilities.family(ofDisc: disc), !fitting.contains(family) {
+        if let disc, let family = SpoolServerCapabilities.family(ofDisc: disc), !fitting.contains(family) {
             return "The \(disc) in \(name) can't hold this; insert a \(fitting.discNames(joinedBy: "or")) disc. Nothing was uploaded."
         }
         if let freeBytes, freeBytes > 0, imageBytes > freeBytes {
@@ -82,7 +82,7 @@ extension SpoolDriveInfo {
     /// The drive a job goes to: the one asked for, or the first that can burn it, preferring a
     /// blank disc in an idle drive. Fails with the reason when none can.
     public static func choose(from drives: [SpoolDriveInfo], requested: String?, imageBytes: Int64,
-                              needs: SpoolNodeCapabilities?) -> Result<SpoolDriveInfo, SpoolRemoteError> {
+                              needs: SpoolServerCapabilities?) -> Result<SpoolDriveInfo, SpoolRemoteError> {
         guard !drives.isEmpty else {
             return .failure(SpoolRemoteError(code: .unknownDrive, message: "The server has no optical drives"))
         }

@@ -14,7 +14,7 @@ extension Notification.Name {
 }
 
 /// The menu bar: Settings in the Krouton menu, then File, Edit, View, Format, Disc, Window and
-/// Help. Most items call the state store or the drive bank directly; the few that act on a
+/// Help. Most items call the state store or the drive controller directly; the few that act on a
 /// workspace's own view state post one of the notifications above, which that view receives.
 /// Every keyboard shortcut here must be listed in `manual-09-keyboard-shortcuts.md`
 /// (`Scripts/build-manual.py --check` fails otherwise).
@@ -50,7 +50,7 @@ struct WorkspaceCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(KroutonL10n.tr("New Blank Project")) {
                 wm.store.clearStagedFiles()
-                wm.store.labelWorkspaceSubStore.recordUndoSnapshot(from: wm.store)
+                wm.store.labelWorkspace.recordUndoSnapshot(from: wm.store)
                 wm.store.labelTextElements.removeAll()
                 wm.store.labelVectorShapes.removeAll()
                 wm.store.labelBackgroundStyle = .templateDefault
@@ -175,13 +175,13 @@ struct WorkspaceCommands: Commands {
                 wm.store.executeDestinationQueue(driveController: dm, primarySelectedDrive: primaryDrive)
             }
             .keyboardShortcut("b", modifiers: .command)
-            .disabled(wm.driveController.isExecutingQueue || wm.store.destinationQueue.isEmpty)
+            .disabled(wm.driveController.isBusy || wm.store.destinationQueue.isEmpty)
 
             Button(KroutonL10n.tr("Abort Active Operation")) {
                 wm.driveController.abortActiveBurn()
             }
             .keyboardShortcut(".", modifiers: .command)
-            .disabled(!wm.driveController.isExecutingQueue)
+            .disabled(!wm.driveController.isBusy)
 
             Divider()
 
@@ -242,7 +242,7 @@ struct WorkspaceCommands: Commands {
                     ) { _ in }
                 }
             }
-            .disabled(wm.driveController.availableDrives.isEmpty || wm.driveController.isExecutingQueue)
+            .disabled(wm.driveController.availableDrives.isEmpty || wm.driveController.isBusy)
         }
     }
 

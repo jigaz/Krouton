@@ -19,7 +19,7 @@ catalog never sees, such as Text(drive.name), Label(title, systemImage: "disc") 
 Button(cond ? "A" : name) { … }: SwiftUI shows a String as it is, so a sentence there stays in
 English. Write Text(verbatim: x) for data (names, paths, numbers, text the user typed) and for
 text already localized, and for Label and Button the app's Label(verbatim: x, systemImage:)
-and Button(verbatim: x) { … } (Shell/Services/KroutonL10n.swift); a Picker takes
+and Button(verbatim: x) { … } (Shell/Services/System/KroutonL10n.swift); a Picker takes
 Text(verbatim: x) as its label (Picker(selection:) { … } label: { Text(verbatim: x) }).
 Use a literal, KroutonL10n.tr("…") or a LocalizedStringResource for interface text. A
 variable declared as LocalizedStringKey, LocalizedStringResource or AttributedString passes,

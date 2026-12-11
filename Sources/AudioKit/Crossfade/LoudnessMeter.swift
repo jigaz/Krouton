@@ -112,7 +112,7 @@ func predictedOverlapPeak(
                          vDSP.multiply(vDSP.floatToDouble(incoming[0..<n]), gIn))
     return vDSP.maximumMagnitude(mixed)
 }
-// The Splice editor shows "Overlap clips by +x.x dB" above `CrossfadeLoudnessMatch.clipCeiling`
+// The Track Montage Editor shows "Overlap clips by +x.x dB" above `CrossfadeLoudnessMatch.clipCeiling`
 // and offers a one-click trim of both sides. The burn's render adds TPDF dither wherever a gain
 // other than unity is applied (`MixBuffers`), since undithered gain changes on 16-bit audio
 // add distortion at low levels.

@@ -28,7 +28,7 @@ public struct RedBookTrack: Identifiable, Hashable, Sendable, Codable {
     /// The track's length in seconds.
     public var durationSeconds: Double
     /// The pause before the track (INDEX 00), in seconds.
-    public var preGapSeconds: Double
+    public var pregapSeconds: Double
     /// How long the track overlaps the one before it, for `.jamCrossfade`.
     public var crossfadeSeconds: Double
     /// How the track starts.
@@ -42,6 +42,13 @@ public struct RedBookTrack: Identifiable, Hashable, Sendable, Codable {
     /// The source's bits per sample.
     public var bitDepth: Int
 
+    /// The saved keys. Projects keep the names these properties had when they were first saved.
+    enum CodingKeys: String, CodingKey {
+        case id, url, title, performer, songWriter, isrcCode, durationSeconds
+        case pregapSeconds = "preGapSeconds"
+        case crossfadeSeconds, transitionStyle, preEmphasisEnabled, copyPermittedSCMS, sampleRateHz, bitDepth
+    }
+
     public init(
         id: UUID = UUID(),
         url: URL,
@@ -50,7 +57,7 @@ public struct RedBookTrack: Identifiable, Hashable, Sendable, Codable {
         songWriter: String = "",
         isrcCode: String = "",
         durationSeconds: Double = 215.0,
-        preGapSeconds: Double = 2.0,
+        pregapSeconds: Double = 2.0,
         crossfadeSeconds: Double = 0.0,
         transitionStyle: TrackPregapStyle = .standard2s,
         preEmphasisEnabled: Bool = false,
@@ -65,7 +72,7 @@ public struct RedBookTrack: Identifiable, Hashable, Sendable, Codable {
         self.songWriter = songWriter
         self.isrcCode = isrcCode
         self.durationSeconds = durationSeconds
-        self.preGapSeconds = preGapSeconds
+        self.pregapSeconds = pregapSeconds
         self.crossfadeSeconds = crossfadeSeconds
         self.transitionStyle = transitionStyle
         self.preEmphasisEnabled = preEmphasisEnabled
@@ -77,7 +84,7 @@ public struct RedBookTrack: Identifiable, Hashable, Sendable, Codable {
     /// Frames the track takes on the disc, including its pause unless it is gapless or crossfaded;
     /// at least one second.
     public var totalRedBookFrames: Int64 {
-        let activeGap = (transitionStyle == .gapless0s || transitionStyle == .jamCrossfade) ? 0.0 : preGapSeconds
+        let activeGap = (transitionStyle == .gapless0s || transitionStyle == .jamCrossfade) ? 0.0 : pregapSeconds
         return max(75, Int64(round((durationSeconds + activeGap) * 75.0)))
     }
 

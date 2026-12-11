@@ -7,7 +7,7 @@ import Foundation
 final class DiscImageArgumentsTests: XCTestCase {
     func testISOOutputBuildsAHybridWithUDF() {
         let args = DiscImageArguments.make(
-            outputPath: "/Users/me/Desktop/Backup.ISO", sourcePath: "/tmp/Stage Tree", volumeTitle: "My Backup", compress: true
+            outputPath: "/Users/me/Desktop/Backup.ISO", sourcePath: "/tmp/Stage Tree", volumeLabel: "My Backup", compress: true
         )
         XCTAssertEqual(args.first ?? "", "makehybrid")
         for flag in ["-iso", "-joliet", "-udf", "-hfs"] {
@@ -24,8 +24,8 @@ final class DiscImageArgumentsTests: XCTestCase {
     }
 
     func testDMGOutputHonorsCompression() {
-        let compressed = DiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: true)
-        let plain = DiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeTitle: "V", compress: false)
+        let compressed = DiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeLabel: "V", compress: true)
+        let plain = DiscImageArguments.make(outputPath: "/tmp/a.dmg", sourcePath: "/tmp/s", volumeLabel: "V", compress: false)
         XCTAssertEqual(compressed.first ?? "", "create")
         XCTAssertEqual(compressed[(compressed.firstIndex(of: "-format") ?? 0) + 1], "UDZO")
         XCTAssertEqual(plain[(plain.firstIndex(of: "-format") ?? 0) + 1], "UDRW")

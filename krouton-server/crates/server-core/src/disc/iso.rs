@@ -3,7 +3,7 @@
 //! extents, path tables and volume descriptors. File contents are shared with UDF, so only the
 //! directories here take space of their own.
 
-use super::ecma::{Civil, SECTOR, SECTOR_BYTES, iso_volume_unset, put_both_u16, put_both_u32, put_u32};
+use super::ecma::{Civil, SECTOR_LEN, SECTOR_LEN_U64, iso_volume_unset, put_both_u16, put_both_u32, put_u32};
 use super::tree::Tree;
 use std::collections::HashSet;
 
@@ -60,10 +60,10 @@ impl Names {
         let mut dir_bytes = vec![0; count];
         for &dir in &path_order {
             let mut used = 0u64;
-            let mut size = SECTOR;
+            let mut size = SECTOR_LEN_U64;
             for len in [34u64, 34].into_iter().chain(order[dir].iter().map(|&c| record_len(ids[c].len()))) {
-                if used + len > SECTOR {
-                    size += SECTOR;
+                if used + len > SECTOR_LEN_U64 {
+                    size += SECTOR_LEN_U64;
                     used = 0;
                 }
                 used += len;
@@ -101,8 +101,8 @@ impl Names {
                 self.record(&self.ids[c], location, size, n.is_dir(), Civil::from_unix(n.mtime).iso_record())
             }));
             for record in records {
-                if at % SECTOR_BYTES + record.len() > SECTOR_BYTES {
-                    at = at.next_multiple_of(SECTOR_BYTES);
+                if at % SECTOR_LEN + record.len() > SECTOR_LEN {
+                    at = at.next_multiple_of(SECTOR_LEN);
                 }
                 extent[at..at + record.len()].copy_from_slice(&record);
                 at += record.len();
@@ -164,7 +164,7 @@ impl Names {
         m_table: u32,
     ) -> Vec<u8> {
         let joliet = self.flavor == Flavor::Joliet;
-        let mut d = vec![0u8; SECTOR_BYTES];
+        let mut d = vec![0u8; SECTOR_LEN];
         d[0] = if joliet { 2 } else { 1 };
         d[1..6].copy_from_slice(b"CD001");
         d[6] = 1;
@@ -230,7 +230,7 @@ pub struct VolumeParams<'a> {
 /// The descriptor-set terminator that ends the ISO 9660 descriptors.
 #[must_use]
 pub fn terminator() -> Vec<u8> {
-    let mut d = vec![0u8; SECTOR_BYTES];
+    let mut d = vec![0u8; SECTOR_LEN];
     d[0] = 255;
     d[1..6].copy_from_slice(b"CD001");
     d[6] = 1;

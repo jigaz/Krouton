@@ -297,7 +297,7 @@ public enum BurnSetStager {
             let built = try HybridImageBuilder.buildBlocking(
                 sourceDirectory: dir,
                 outputURL: outputURL,
-                options: HybridImageOptions(volumeName: volumeLabel),
+                options: HybridImageOptions(volumeLabel: volumeLabel),
                 cancellation: cancellation
             )
             return (built.byteCount, built.sha256Hex)

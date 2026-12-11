@@ -17,7 +17,7 @@ public func XCTAssertLessThan<T: Comparable>(_ a: T, _ b: T) { precondition(a < 
 final class LabelKitTests: XCTestCase {
     func testPolar300DPILayoutAndGlyphArc() {
         XCTAssertEqual(DiscHubGeometry.fullFace120mmHub22mm.canvasPixelDimension(dpi: 300.0), 1417)
-        let glyphs = LabelGeometry.computePolarArcGlyphLayout(
+        let glyphs = LabelGeometry.polarArcGlyphLayout(
             text: "KROUTON",
             centerX: 180.0,
             centerY: 180.0,

@@ -1,6 +1,6 @@
 //! The per-drive worker: takes the drive's queued jobs in order and burns them.
 
-use super::{Event, Job, JobManager, MASTERED_FILE, TELEMETRY_INTERVAL, unix_now};
+use super::{Event, Job, JobManager, MASTERED_FILE, Save, TELEMETRY_INTERVAL, unix_now};
 use crate::backend::{BurnRequest, Drive, Progress, Stage};
 use crate::store::IMAGE_FILE;
 use krsp::control::JobState;
@@ -66,7 +66,7 @@ impl JobManager {
                         j.message.clone_from(&p.message);
                     }
                 },
-                stage_changed,
+                Save::when(stage_changed),
             );
             if last_sent.elapsed() >= TELEMETRY_INTERVAL || stage_changed {
                 last_sent = Instant::now();
@@ -126,7 +126,7 @@ impl JobManager {
                 j.fraction = fraction;
                 j.message = message;
             },
-            true,
+            Save::Yes,
         );
         self.lock().cancels.remove(&job.id);
         self.lock().media.remove(&drive.id);

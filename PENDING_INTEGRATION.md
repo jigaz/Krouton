@@ -36,7 +36,7 @@ deleting a type whose plan offers "wire it in" as the first choice.
 These need a device or a listening test before they are wired in.
 
 - `ConsoleMasteringConfig` — project owner · 2027-01-31 · back the retro-console settings with it, or delete it (OpticalCore/Console/ConsoleMasteringConfig.swift)
-- `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/LabelGeometry.swift)
+- `DiscHubGeometry` — project owner · 2027-01-31 · take the label canvas's hub sizes and print template from it (LabelKit/DiscHubGeometry.swift)
 - `TrackAutoIdentifier` — project owner · 2027-01-31 · suggest track titles when audio files are staged (AudioKit/Analysis/TrackAutoIdentifier.swift)
 - `IdentifiedTrackMetadata` — project owner · 2027-01-31 · what `TrackAutoIdentifier` returns; goes with it (AudioKit/Analysis/TrackAutoIdentifier.swift)
 - `PeakPyramid` — project owner · 2027-01-31 · replace the synthetic waveform bars with pyramids built at staging time (AudioKit/Crossfade/PeakPyramid.swift)
@@ -50,7 +50,7 @@ A record of the networking entries and a few others, settled before the list too
 form. Nothing in this section is parsed.
 
 - **Networking (34 entries): resolved.** The app talks to Krouton Server (`krouton-server/`,
-  Rust) over KRSP. The client-side types are wired in: `SpoolRemoteNodeClient`,
+  Rust) over KRSP. The client-side types are wired in: `SpoolServerClient`,
   `SpoolServerConnection`, `SpoolTLS`, `NWSpoolChannel`, pairing, session proof, the upload
   sender, Bonjour hints, endpoint policy and `SpoolTelemetrySanitizer`. The node-side types
   (`DriveLeaseTable`, `SpoolExtentStore`, `SpoolStagingReceiver`, `SpoolTelemetryConflator`)
@@ -67,7 +67,7 @@ form. Nothing in this section is parsed.
   which duplicated `hdiutil makehybrid`, the builder the app ships.
 
 Moved 2026-11-28: `AudioDiscWarning` was listed as unwired, but the audio workspace already
-shows its `breakSplitsContinuousRun` case (`AudioMasteringWorkspaces.swift`, through
+shows its `breakSplitsContinuousRun` case (`RedBookAudioWorkspaceView.swift`, through
 `AudioDiscPlan.warnings`). It is now in the API section below.
 
 ## Part of a used type's API
@@ -95,8 +95,7 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `FinderBackgroundKind` — `FinderLayoutBlueprint` · a property
 - `DecoderPath` — `MediaProbeResult` · a property
 - `HybridExtent` — `HybridLayoutPlan` · its extents
-- `MasteringWorkspaceKind` — `OpticalWorkflowSpec` · a property
-- `PolarArcGlyphPlacement` — `LabelGeometry` · returned
+- `MasteringWorkspaceKind` — `FormatSpec` · a property
 - `RawSectorMode` — `DiscImageCueTrack` · a property
 - `RippedTrackResult` — `MountedAudioCDReader` · returned
 - `ShrunkDVD5CellEntry` — `DVD9MenuShrinkBlueprint` · its cells
@@ -104,7 +103,7 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `LaunchVerdict` — `RunLock` · returned
 - `RestoreDecision` — `restoreDecision` · returned by the function
 - `SpanInputFile` — `BurnSetPlanner` · its input
-- `SpliceSubIndexDescriptor` — `SpliceCanvasGeometry` · returned
+- `MontageSubIndexDescriptor` — `MontageCanvasGeometry` · returned
 - `SpoolAddressClass` — `SpoolAddressVerdict` · its cases
 - `SpoolCIDR` — `SpoolEndpointPolicy` · its ranges; could back a trusted-VPN setting
 - `SpoolHostVerdict` — `SpoolEndpointPolicy` · returned by `evaluate(host:)`

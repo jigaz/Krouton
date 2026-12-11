@@ -3,7 +3,7 @@
 //! set descriptor, (extended) file entries and file identifier descriptors.
 
 use super::ecma::{
-    Civil, SECTOR_BYTES, charspec, cs0, dstring, finish_tag, implementation_id, put_u16, put_u32, put_u64, regid,
+    Civil, SECTOR_LEN, charspec, cs0, dstring, finish_tag, implementation_id, put_u16, put_u32, put_u64, regid,
     udf_suffix,
 };
 
@@ -108,7 +108,7 @@ pub fn extents(bytes: u64, block: u32) -> Vec<(u32, u32)> {
 /// One sector of the volume recognition sequence: `BEA01`, `NSR02`/`NSR03` or `TEA01`.
 #[must_use]
 pub fn recognition(identifier: &[u8; 5]) -> Vec<u8> {
-    let mut d = vec![0u8; SECTOR_BYTES];
+    let mut d = vec![0u8; SECTOR_LEN];
     d[1..6].copy_from_slice(identifier);
     d[6] = 1;
     d
@@ -344,7 +344,7 @@ pub fn file_entry(v: &Volume, location: u32, extended: bool, e: &Entry) -> Resul
         }
     };
     let head = if extended { 216 } else { 176 };
-    if head + ads.len() > SECTOR_BYTES {
+    if head + ads.len() > SECTOR_LEN {
         return Err("A file is too large for one disc entry".into());
     }
     let blocks: u64 = e.length.div_ceil(2048);

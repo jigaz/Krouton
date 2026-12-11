@@ -6,7 +6,7 @@
 //! [`Session::tick_interval`] while one is asked for), and writes whatever frames come back.
 
 use crate::clients::{ClientRecord, ClientStore, UpsertOutcome};
-use crate::jobs::{Event, JobManager, Submission, SubmitError, UploadError, UploadHandle, Waker};
+use crate::jobs::{Event, JobManager, Save, Submission, SubmitError, UploadError, UploadHandle, Waker};
 use crate::pairing_window::PairingWindow;
 use crate::time::unix_now;
 use krsp::control::{BurnOptions, Control, ErrorCode, UploadContent};
@@ -484,12 +484,12 @@ impl Session {
             }
         } else if upload.last_progress.elapsed() >= PROGRESS_REPORT_INTERVAL {
             upload.last_progress = Instant::now();
-            let persist = upload.last_persist.elapsed() >= PROGRESS_PERSIST;
-            if persist {
+            let save = Save::when(upload.last_persist.elapsed() >= PROGRESS_PERSIST);
+            if save == Save::Yes {
                 upload.last_persist = upload.last_progress;
             }
             if let Some(c) = upload.handle.committed() {
-                self.ctx.jobs.upload_progress(&upload.job, c.committed_count(), c.count(), persist);
+                self.ctx.jobs.upload_progress(&upload.job, c.committed_count(), c.count(), save);
             }
         }
         out

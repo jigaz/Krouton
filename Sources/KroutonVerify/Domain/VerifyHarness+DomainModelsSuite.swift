@@ -43,9 +43,9 @@ extension VerifyHarness {
 
     let coreSpec = KrutCoreSpec(
         formatID: "dvd-video",
-        volumeTitle: "KROUTON_DVD9",
+        volumeLabel: "KROUTON_DVD9",
         sectorSizeBytes: 2048,
-        totalSectorsLBA: 4_173_824,
+        totalSectors: 4_173_824,
         expectedPayloadBytes: 8_547_991_552,
         payloadSHA256Hex: String(repeating: "a", count: 64),
         dualLayerBreakSectorLBA: 2_086_912,
@@ -79,7 +79,7 @@ extension VerifyHarness {
         let ang = Double(i) * (2.0 * Double.pi / 24.0)
         return LabelPoint(nx: 0.25 + cos(ang) * 0.20, ny: -0.20 + sin(ang) * 0.20)
     }
-    let snappedCircle = LabelGeometry.recognizeAndVectorizeDrawnStroke(rawPoints: roughCirclePts, autoSnapGeometry: true)
+    let snappedCircle = LabelGeometry.shapeLayer(fromStroke: roughCirclePts, snapsToGeometry: true)
     h.check(snappedCircle.kind == .circle && snappedCircle.isClosed && snappedCircle.points.count == 36, "Freehand circular stroke must auto-snap to 36-vertex vector circle")
     embeddedLabel.vectorShapeLayers = [snappedCircle]
     embeddedLabel.backgroundStyle = .linearGradient
@@ -88,10 +88,10 @@ extension VerifyHarness {
     h.check(lblDecoded == embeddedLabel && lblDecoded.vectorShapeLayers.count == 1, "EmbeddedLabelSpec round-trip with editable vector shapes & gradient")
 
     // Verify Metal GPU Kaleidoscope Workspace, 360° Tiny Planet Globe & 8x Polar Mandala Symmetry
-    let sym8 = LabelGeometry.replicateShapeWithPolarSymmetry(baseShape: snappedCircle, symmetryCount: 8)
+    let sym8 = LabelGeometry.symmetryCopies(baseShape: snappedCircle, symmetryCount: 8)
     h.check(sym8.count == 8 && sym8[0].points.count == 36, "8x Polar Symmetry must generate 8 radially rotated vector shapes")
 
-    let kalImg = LabelGeometry.renderGPUKaleidoscopeCGImage(
+    let kalImg = LabelGeometry.kaleidoscopeImage(
         style: .gpuKaleidoscope,
         seedPattern: .neonLaserPrism,
         primaryColor: RGBAColor(r: 0.12, g: 0.25, b: 0.85),
@@ -105,7 +105,7 @@ extension VerifyHarness {
     verifyPanoramaPlanet(&h)
 
     // Verify Apple Pages Shape Palette (`capsule`, `arrow`, `diamond`) & Arrange Transform Engine
-    let arrowShape = LabelGeometry.makeParametricVectorShape(kind: .arrow)
+    let arrowShape = LabelGeometry.makeShape(kind: .arrow)
     let scaledRotatedArrow = LabelGeometry.transformVectorShape(arrowShape, scaleFactor: 1.25, rotateDegrees: 45.0, flipHorizontal: true)
     h.check(scaledRotatedArrow.points.count == arrowShape.points.count && scaledRotatedArrow.points != arrowShape.points, "Pages Arrange transform must scale, rotate & flip vector shape")
 
@@ -116,9 +116,9 @@ extension VerifyHarness {
         try RedBookAudio.synthesizeTestToneWAV(at: toneURL, durationSeconds: 0.15)
         let head = try StereoPCM.window(of: toneURL, seconds: 1.0, fromEnd: false)
         let tail = try StereoPCM.window(of: toneURL, seconds: 0.05, fromEnd: true)
-        h.check(head.frameCount == 6_615 && head.left.contains { abs($0) > 0.3 },
+        h.check(head.sampleFrameCount == 6_615 && head.left.contains { abs($0) > 0.3 },
                 "Core Audio streams the whole 0.15 s tone as 44.1 kHz stereo, not silence")
-        h.check(tail.frameCount == 2_205 && tail.right == Array(head.right.suffix(2_205)),
+        h.check(tail.sampleFrameCount == 2_205 && tail.right == Array(head.right.suffix(2_205)),
                 "A window from the end of a file reads the same samples as the head read")
 
         // Phase B Verification: 32-Step Value-Type Undo/Redo Engine & Galette Sub-Store
@@ -138,7 +138,7 @@ extension VerifyHarness {
         for trk in proj.tracks {
             var g = TrackTransitionSpec()
             g.overlapSeconds = 0
-            g.preGapSeconds = 2.0
+            g.pregapSeconds = 2.0
             proj.update(trk.id) { $0.frameCount = 450; $0.transitionToNext = g }
         }
         let (layNoX, issuesNoX) = proj.layout()
@@ -161,22 +161,22 @@ extension VerifyHarness {
     }
 
     private static func verifyMasteringDomainPartB(_ h: inout VerifyHarness) throws {
-        // Verify SpliceOverlapMath Invariants
+        // Verify MontageOverlapMath Invariants
         var xSpec = TrackTransitionSpec()
         xSpec.overlapSeconds = 2.0
-        xSpec.preGapSeconds = 0.0
+        xSpec.pregapSeconds = 0.0
         xSpec.fadeOutCurve = .equalPower
         xSpec.fadeInCurve = .equalPower
         let silentPeaks = FramePeaks(values: [Float](repeating: 0, count: 200))
-        h.check(SpliceOverlapMath.peakUpperBound(outgoingTail: silentPeaks, incomingHead: silentPeaks, spec: xSpec) == 0.0, "Silence on both sides must give 0.0 peak bound")
+        h.check(MontageOverlapMath.peakUpperBound(outgoingTail: silentPeaks, incomingHead: silentPeaks, spec: xSpec) == 0.0, "Silence on both sides must give 0.0 peak bound")
         let unityPeaks = FramePeaks(values: [Float](repeating: 1.0, count: 200))
-        if let eqBound = SpliceOverlapMath.peakUpperBound(outgoingTail: unityPeaks, incomingHead: unityPeaks, spec: xSpec) {
+        if let eqBound = MontageOverlapMath.peakUpperBound(outgoingTail: unityPeaks, incomingHead: unityPeaks, spec: xSpec) {
             h.check(abs(eqBound - sqrt(2.0)) < 0.03, "Full-scale on both sides with equal-power curves must give ~1.414 (+3.0 dB)")
         }
         let shortPeaks = FramePeaks(values: [Float](repeating: 0.8, count: 50))
-        h.check(SpliceOverlapMath.peakUpperBound(outgoingTail: shortPeaks, incomingHead: unityPeaks, spec: xSpec) == nil, "Overlap longer than analysed window must return nil, never a guess")
+        h.check(MontageOverlapMath.peakUpperBound(outgoingTail: shortPeaks, incomingHead: unityPeaks, spec: xSpec) == nil, "Overlap longer than analysed window must return nil, never a guess")
 
-        // Verify AudioProject -> .CUE Compiler (Boundary N -> N+1 Pregap & Crossfade Splice Placement)
+        // Verify AudioProject -> .CUE Compiler (Boundary N -> N+1 Pregap & Crossfade Join Placement)
         var cueProj = AudioProject(albumTitle: "RUMOURS", albumPerformer: "FLEETWOOD MAC", upc: "0075992731324", writeCDText: true)
         let _ = cueProj.append([
             URL(fileURLWithPath: "/tmp/01_Second_Hand_News.wav"),
@@ -188,13 +188,13 @@ extension VerifyHarness {
         cueProj.update(c1) {
             $0.title = "Second Hand News"
             $0.frameCount = 450
-            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 2.0)
+            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 0.0, pregapSeconds: 2.0)
         }
-        // Track 2 (600 frames = 00:08:00) followed by a 2.0s (150 frames) crossfade into Track 3 (50% splice ratio)
+        // Track 2 (600 frames = 00:08:00) followed by a 2.0s (150 frames) crossfade into Track 3 (INDEX 01 at 50% of the overlap)
         cueProj.update(c2) {
             $0.title = "Dreams"
             $0.frameCount = 600
-            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 2.0, preGapSeconds: 0.0, spliceIndex01Ratio: 0.50)
+            $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 2.0, pregapSeconds: 0.0, index01Ratio: 0.50)
         }
         cueProj.update(c3) {
             $0.title = "Never Going Back Again"
@@ -210,7 +210,7 @@ extension VerifyHarness {
         // Verify Track Montage Editor: 30s Crossfade Clamping, 1x/3x Zoom Geometry & Track-Aware INDEX 02..99 .CUE Emission
         let maxFadeSpec = TrackTransitionSpec(
             overlapSeconds: 45.0,
-            preGapSeconds: 0.0,
+            pregapSeconds: 0.0,
             subIndexRatios: [0.75, 0.25, 1.40, 0.01]
         )
         h.check(maxFadeSpec.overlapSeconds == 30.0 && maxFadeSpec.overlapRedBookFrames == 2250,
@@ -221,12 +221,12 @@ extension VerifyHarness {
         let canvasSize = CGSize(width: 600, height: 174)
         let fade4s = TrackTransitionSpec(
             overlapSeconds: 4.0,
-            preGapSeconds: 0.0,
-            spliceIndex01Ratio: 0.50,
+            pregapSeconds: 0.0,
+            index01Ratio: 0.50,
             subIndexRatios: [0.35, 0.15, 0.82, 0.64]
         )
-        let geom1x = SpliceCanvasGeometry(size: canvasSize, spec: fade4s, horizontalZoom: 1.0)
-        let geom3x = SpliceCanvasGeometry(size: canvasSize, spec: fade4s, horizontalZoom: 3.0)
+        let geom1x = MontageCanvasGeometry(size: canvasSize, spec: fade4s, horizontalZoom: 1.0)
+        let geom3x = MontageCanvasGeometry(size: canvasSize, spec: fade4s, horizontalZoom: 3.0)
         h.check(abs(geom1x.effectiveSpanSeconds - 15.0) < 1e-6, "1x horizontal zoom must span 15.0 seconds")
         h.check(abs(geom3x.effectiveSpanSeconds - 5.0) < 1e-6, "3x horizontal zoom must span 5.0 seconds")
         h.check((geom3x.zoneX1 - geom3x.zoneX0) > (geom1x.zoneX1 - geom1x.zoneX0) * 2.2,
@@ -255,8 +255,8 @@ extension VerifyHarness {
             $0.frameCount = 900
             $0.transitionToNext = TrackTransitionSpec(
                 overlapSeconds: 0.0,
-                preGapSeconds: 0.0,
-                spliceIndex01Ratio: 0.50,
+                pregapSeconds: 0.0,
+                index01Ratio: 0.50,
                 subIndexRatios: [0.25, 0.50, 0.75]
             )
         }
@@ -297,38 +297,38 @@ extension VerifyHarness {
 
 
         // Verify On-Demand Mid-Curve Handles (Hidden by default -> Click to Spawn -> Drag -> Double-Click to Remove)
-        var midSpec = TrackTransitionSpec(overlapSeconds: 6.0, preGapSeconds: 0.0)
-        h.check(midSpec.fadeOutMidTrim == nil && midSpec.fadeInMidTrim == nil,
+        var midSpec = TrackTransitionSpec(overlapSeconds: 6.0, pregapSeconds: 0.0)
+        h.check(midSpec.fadeOutQuarterTrim == nil && midSpec.fadeInThreeQuarterTrim == nil,
                 "Mid-curve handles must be nil (hidden) by default")
-        let geomBefore = SpliceCanvasGeometry(size: CGSize(width: 600, height: 174), spec: midSpec, horizontalZoom: 3.0)
-        h.check(geomBefore.fadeOutMidHandle == nil && geomBefore.fadeInMidHandle == nil,
-                "SpliceCanvasGeometry must not expose active mid handles while trims are nil")
-        h.check(geomBefore.hitTestHiddenMidCurveVicinity(geomBefore.fadeOutMidAnchor) == .fadeOutMidHandle,
-                "Clicking near t=0.25 on Fade-Out curve must hit-test hidden .fadeOutMidHandle")
-        h.check(geomBefore.hitTestHiddenMidCurveVicinity(geomBefore.fadeInMidAnchor) == .fadeInMidHandle,
-                "Clicking near t=0.75 on Fade-In curve must hit-test hidden .fadeInMidHandle")
+        let geomBefore = MontageCanvasGeometry(size: CGSize(width: 600, height: 174), spec: midSpec, horizontalZoom: 3.0)
+        h.check(geomBefore.fadeOutQuarterHandle == nil && geomBefore.fadeInThreeQuarterHandle == nil,
+                "MontageCanvasGeometry must not expose active mid handles while trims are nil")
+        h.check(geomBefore.hiddenHandle(near: geomBefore.fadeOutQuarterAnchor) == .fadeOutQuarterHandle,
+                "Clicking near t=0.25 on Fade-Out curve must hit-test hidden .fadeOutQuarterHandle")
+        h.check(geomBefore.hiddenHandle(near: geomBefore.fadeInThreeQuarterAnchor) == .fadeInThreeQuarterHandle,
+                "Clicking near t=0.75 on Fade-In curve must hit-test hidden .fadeInThreeQuarterHandle")
 
         // Spawn only Fade-Out mid handle and drag it upward
         let baseGainOut25 = midSpec.effectiveGainOut(at: 0.25)
         let baseGainIn75  = midSpec.effectiveGainIn(at: 0.75)
-        midSpec.fadeOutMidTrim = 0.0
-        let geomWithOut = SpliceCanvasGeometry(size: CGSize(width: 600, height: 174), spec: midSpec, horizontalZoom: 3.0)
-        h.check(geomWithOut.fadeOutMidHandle != nil && geomWithOut.fadeInMidHandle == nil,
+        midSpec.fadeOutQuarterTrim = 0.0
+        let geomWithOut = MontageCanvasGeometry(size: CGSize(width: 600, height: 174), spec: midSpec, horizontalZoom: 3.0)
+        h.check(geomWithOut.fadeOutQuarterHandle != nil && geomWithOut.fadeInThreeQuarterHandle == nil,
                 "Spawning Fade-Out mid handle must leave Fade-In mid handle hidden")
-        if var outMidSession = SpliceDragSession(start: geomWithOut.fadeOutMidAnchor, spec: midSpec, geometry: geomWithOut) {
-            h.check(outMidSession.target == .fadeOutMidHandle, "Hit-test on spawned Fade-Out mid handle must latch .fadeOutMidHandle")
+        if var outMidSession = MontageDragSession(start: geomWithOut.fadeOutQuarterAnchor, spec: midSpec, geometry: geomWithOut) {
+            h.check(outMidSession.target == .fadeOutQuarterHandle, "Hit-test on spawned Fade-Out mid handle must latch .fadeOutQuarterHandle")
             let bentSpec = outMidSession.spec(
-                location: CGPoint(x: geomWithOut.fadeOutMidAnchor.x, y: geomWithOut.fadeOutMidAnchor.y - 30),
+                location: CGPoint(x: geomWithOut.fadeOutQuarterAnchor.x, y: geomWithOut.fadeOutQuarterAnchor.y - 30),
                 translation: CGSize(width: 0, height: -30)
             )
-            h.check((bentSpec.fadeOutMidTrim ?? 0) > 0.10 && bentSpec.effectiveGainOut(at: 0.25) > baseGainOut25,
+            h.check((bentSpec.fadeOutQuarterTrim ?? 0) > 0.10 && bentSpec.effectiveGainOut(at: 0.25) > baseGainOut25,
                     "Dragging Fade-Out mid handle upward must boost effectiveGainOut(at: 0.25)")
             h.check(abs(bentSpec.effectiveGainIn(at: 0.75) - baseGainIn75) < 1e-9,
                     "Dragging Fade-Out mid handle must not alter Fade-In curve")
             h.check(abs(bentSpec.effectiveGainOut(at: 0.0) - 1.0) < 1e-9 && abs(bentSpec.effectiveGainOut(at: 1.0) - 0.0) < 1e-9,
                     "Mid-curve handle bell modulation must keep t=0 and t=1 endpoints pinned")
         } else {
-            h.check(false, "Expected SpliceDragSession to latch .fadeOutMidHandle")
+            h.check(false, "Expected MontageDragSession to latch .fadeOutQuarterHandle")
         }
 
 

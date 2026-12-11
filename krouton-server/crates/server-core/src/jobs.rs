@@ -30,7 +30,7 @@ mod model;
 mod submission;
 mod uploads;
 
-pub use events::{Event, Waker};
+pub use events::{Event, Save, Waker};
 pub use model::Job;
 use model::{DirReservation, State, dir_key};
 pub use submission::{Submission, SubmitError};
