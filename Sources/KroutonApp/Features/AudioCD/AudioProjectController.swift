@@ -91,6 +91,8 @@ final class AudioProjectController {
         liveTransition = nil
         let before = project
         change(&project)
+        // A loudness match belongs to a pair of tracks; a new neighbor needs a new measurement.
+        project.clearLoudnessMatches(whereNextTrackChangedSince: before)
         guard project != before else { return }
         registerUndo(restoring: before, actionName: actionName)
         persist(project)
