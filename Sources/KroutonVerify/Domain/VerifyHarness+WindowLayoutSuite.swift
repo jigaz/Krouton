@@ -10,7 +10,8 @@ import OpticalCore
 /// held to one line, and that no view goes back to taking a flag through its initializer.
 /// The workspace has no narrow size: `MainWindowColumns` keeps it at 600 pt or more, above the
 /// 510 pt its short labels were sized for, so they were removed (2026-12-01). The suite also
-/// pins the widths at which the side columns step aside.
+/// pins the widths at which the side columns step aside; `OpticalCoreTests/WindowLayoutTests.swift`
+/// pins the edges of each breakpoint.
 extension VerifyHarness {
     mutating func runVerifyWindowLayoutSuite() {
         self.runSuite("39. Window Layout: Breakpoints Carried Over, Labels Held to One Line") { h in
