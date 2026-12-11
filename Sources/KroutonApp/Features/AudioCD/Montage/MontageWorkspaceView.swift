@@ -22,6 +22,9 @@ struct MontageWorkspaceView: View {
     var isFloatingWindow: Bool = false
     /// The track this transition follows; A/B compare is kept per transition.
     var trackID: UUID? = nil
+    /// The transition as it is now in the project; Match Loudness reads it when its measurement
+    /// returns. Without it, the `spec` this view was drawn with.
+    var currentSpec: (() -> TrackTransitionSpec)? = nil
     var onStepTransition: (Int) -> Void = { _ in }
     let onPreview: (TrackTransitionSpec) -> Void
     let onCommit: (TrackTransitionSpec) -> Void
@@ -235,6 +238,7 @@ struct MontageWorkspaceView: View {
                         spec: spec,
                         outgoingURL: outgoingURL,
                         incomingURL: incomingURL,
+                        currentSpec: currentSpec ?? { [spec] in spec },
                         onCommit: onCommit
                     )
                 }

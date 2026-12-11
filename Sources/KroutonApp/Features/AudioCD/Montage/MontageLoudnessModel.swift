@@ -82,6 +82,18 @@ final class MontageLoudnessModel {
         return nil
     }
 
+    /// `latest` with the match measured for `measured`, or nil when the overlap's length changed
+    /// in between and the match must be measured again. Everything else in `latest` (edits made
+    /// while measuring) is kept.
+    nonisolated static func applyingMatch(
+        _ offsetDB: Double?, measuredFor measured: TrackTransitionSpec, to latest: TrackTransitionSpec
+    ) -> TrackTransitionSpec? {
+        guard latest.overlapRedBookFrames == measured.overlapRedBookFrames else { return nil }
+        var applied = latest
+        applied.gainMatchOffsetDB = offsetDB
+        return applied
+    }
+
     /// Forgets the last note, when matching is turned off.
     func clearNote() {
         note = nil

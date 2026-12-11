@@ -289,6 +289,8 @@ extension RedBookAudioWorkspaceView {
             primaryColor: store.activeAccent,
             harmonyColor: store.uiSecondaryAccent,
             isFloatingWindow: false,
+            trackID: trackID,
+            currentSpec: { controller.transition(after: trackID) },
             onPreview: { controller.preview($0, after: trackID) },
             onCommit: { controller.commitTransition($0, after: trackID) },
             onAudition: {
