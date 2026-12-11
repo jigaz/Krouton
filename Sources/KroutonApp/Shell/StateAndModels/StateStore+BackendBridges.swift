@@ -50,7 +50,7 @@ extension StateStore {
         if !albumTitle.isEmpty { discVolumeTitle = albumTitle }
         if !performer.isEmpty { discPerformer = performer }
         Task { @MainActor in
-            _ = await AutoLabelStoreAdapter.generateAndApply(to: self)
+            _ = await AutoLabelStoreAdapter.applyAutoLabel(to: self)
         }
     }
 }

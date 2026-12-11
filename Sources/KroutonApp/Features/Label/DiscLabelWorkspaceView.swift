@@ -5,62 +5,9 @@ import UniformTypeIdentifiers
 
 // MARK: - Disc Label Workspace
 
-/// The label workspace's tools, one per button on the tool rail. `title` is the tool's name
-/// (the button's help tag and VoiceOver label), `railLabel` the short word under its icon.
-enum LabelTool: String, CaseIterable, Identifiable {
-    case select     = "Select"
-    case text       = "Text Tool"
-    case shapes     = "Vector Shapes"
-    case background = "Background"
-    case planet     = "Panorama Planet"
-    case adjust     = "Adjust FX"
-    case discSize   = "Disc Size"
-    case print      = "Print Setup"
-    var id: String { rawValue }
-
-    var iconName: String {
-        switch self {
-        case .select:     return "cursorarrow"
-        case .text:       return "textformat"
-        case .shapes:     return "seal.fill"
-        case .background: return "circle.lefthalf.filled"
-        case .planet:     return "globe.americas.fill"
-        case .adjust:     return "slider.horizontal.3"
-        case .discSize:   return "ruler"
-        case .print:      return "printer"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .select:     return KroutonL10n.tr("Select")
-        case .text:       return KroutonL10n.tr("Text Tool")
-        case .shapes:     return KroutonL10n.tr("Vector Shapes")
-        case .background: return KroutonL10n.tr("Background")
-        case .planet:     return KroutonL10n.tr("Panorama Planet")
-        case .adjust:     return KroutonL10n.tr("Adjust FX")
-        case .discSize:   return KroutonL10n.tr("Disc Size")
-        case .print:      return KroutonL10n.tr("Print Setup")
-        }
-    }
-
-    var railLabel: String {
-        switch self {
-        case .select:     return KroutonL10n.tr("Move")
-        case .text:       return KroutonL10n.tr("Text")
-        case .shapes:     return KroutonL10n.tr("Shapes")
-        case .background: return KroutonL10n.tr("Bg")
-        case .planet:     return KroutonL10n.tr("Planet")
-        case .adjust:     return KroutonL10n.tr("Adjust")
-        case .discSize:   return KroutonL10n.tr("Size")
-        case .print:      return KroutonL10n.tr("Print")
-        }
-    }
-}
-
 /// The Label workspace: the tool rail, the disc canvas at true size, and the chosen tool's
 /// inspector. Its document is `store.label` (`LabelDocument`); undo is in
-/// `store.labelWorkspaceSubStore`.
+/// `store.labelWorkspace`.
 struct DiscLabelWorkspaceView: View {
     var store: StateStore
     @State var activeTool: LabelTool = .background
@@ -77,7 +24,7 @@ struct DiscLabelWorkspaceView: View {
     }
 
     var activePreset: DiscLabelGeometry {
-        if let override = store.labelWorkspaceSubStore.workingGeometryOverride { return override }
+        if let override = store.labelWorkspace.workingGeometryOverride { return override }
         guard !store.labelPresets.isEmpty else {
             return DiscLabelGeometry(
                 name: "Standard 120mm Disc",
@@ -100,7 +47,7 @@ struct DiscLabelWorkspaceView: View {
     var activeGeometryBinding: Binding<DiscLabelGeometry> {
         Binding(
             get: {
-                if let override = store.labelWorkspaceSubStore.workingGeometryOverride { return override }
+                if let override = store.labelWorkspace.workingGeometryOverride { return override }
                 guard !store.labelPresets.isEmpty else {
                     return DiscLabelGeometry(
                         name: "Standard 120mm Disc",
@@ -113,22 +60,22 @@ struct DiscLabelWorkspaceView: View {
                 let idx = min(max(0, store.selectedLabelPresetIndex), store.labelPresets.count - 1)
                 return store.labelPresets[idx]
             },
-            set: { store.labelWorkspaceSubStore.workingGeometryOverride = $0 }
+            set: { store.labelWorkspace.workingGeometryOverride = $0 }
         )
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            topHeaderBar(preset: activePreset)
+            headerBar(preset: activePreset)
             Divider()
 
             HStack(spacing: 0) {
-                // 1. Photoshop-Style Left-Hand Vertical Icon Rail
-                photoshopLeftToolRail()
+                // The tool rail, one button per tool
+                toolRail()
 
                 Divider()
 
-                // 2. Center Dark Workspace Pasteboard + Blank Disc Canvas + Bottom Zoom/Grid Bar
+                // The pasteboard with the disc canvas, and the zoom and grid bar below it
                 VStack(spacing: 0) {
                     GeometryReader { geo in
                         ZStack {
@@ -158,7 +105,7 @@ struct DiscLabelWorkspaceView: View {
                                 selectedTextID: store.labelSelectedTextID,
                                 showAlignmentGrid: store.labelShowAlignmentGrid,
                                 onSelectOrDragText: { targetID, newRadiusMM, newAngleDeg in
-                                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                                     if let idx = store.labelTextElements.firstIndex(where: { $0.id == targetID }) {
                                         store.labelSelectedTextID = targetID
                                         if store.labelTextElements.indices.contains(idx) { store.labelTextElements[idx].radiusMM = newRadiusMM }
@@ -167,7 +114,7 @@ struct DiscLabelWorkspaceView: View {
                                     }
                                 },
                                 onDragVectorShape: (activeTool == .shapes || store.labelTextElements.isEmpty) ? { shapeID, nx, ny in
-                                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                                     if let idx = store.labelVectorShapes.firstIndex(where: { $0.id == shapeID }),
                                        store.labelVectorShapes.indices.contains(idx) {
                                         store.labelVectorShapes[idx] = LabelGeometry.recenterVectorShape(
@@ -178,13 +125,13 @@ struct DiscLabelWorkspaceView: View {
                                         activeTool = .shapes
                                     }
                                 } : nil,
-                                onCommitFreehandStroke: (activeTool == .shapes && store.labelWorkspaceSubStore.isFreehandDrawMode) ? { pts in
-                                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                                onCommitFreehandStroke: (activeTool == .shapes && store.labelWorkspace.isFreehandDrawMode) ? { pts in
+                                    store.labelWorkspace.recordUndoSnapshot(from: store)
                                     let (cr, cg, cb, _) = ColorMath.extractSRGB(store.activeAccent)
                                     let stroke = RGBAColor(r: Double(cr), g: Double(cg), b: Double(cb), a: 0.95)
-                                    let recognized = LabelGeometry.recognizeAndVectorizeDrawnStroke(
-                                        rawPoints: pts,
-                                        autoSnapGeometry: store.labelWorkspaceSubStore.autoSnapFreehandShapes,
+                                    let recognized = LabelGeometry.shapeLayer(
+                                        fromStroke: pts,
+                                        snapsToGeometry: store.labelWorkspace.autoSnapFreehandShapes,
                                         strokeColor: stroke
                                     )
                                     store.labelVectorShapes.append(recognized)
@@ -192,11 +139,11 @@ struct DiscLabelWorkspaceView: View {
                                 } : nil
                             )
                             .contextMenu {
-                                Button(KroutonL10n.tr("Add Curved Text Layer")) { addDefaultCurvedTextLayer() }.keyboardShortcut("l", modifiers: [.command, .shift])
+                                Button(KroutonL10n.tr("Add Curved Text Layer")) { addCurvedText() }.keyboardShortcut("l", modifiers: [.command, .shift])
                                 Button(store.labelShowAlignmentGrid ? "Hide 10mm Alignment Grid" : "Show 10mm Alignment Grid") { store.labelShowAlignmentGrid.toggle() }.keyboardShortcut("'", modifiers: .command)
                                 Button(KroutonL10n.tr("Actual Size (100%)")) { store.labelCanvasZoom = 1.0 }.keyboardShortcut("0", modifiers: [.command, .option])
                                 Divider()
-                                Button(KroutonL10n.tr("Delete Selected Text Layer"), role: .destructive) { deleteSelectedLabelTextLayer() }.keyboardShortcut(.delete, modifiers: .command).disabled(store.labelSelectedTextID == nil)
+                                Button(KroutonL10n.tr("Delete Selected Text Layer"), role: .destructive) { deleteSelectedText() }.keyboardShortcut(.delete, modifiers: .command).disabled(store.labelSelectedTextID == nil)
                             }
                             .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
                         }
@@ -207,15 +154,15 @@ struct DiscLabelWorkspaceView: View {
                     .clipped()
 
                     Divider()
-                    bottomCanvasStatusBar(preset: activePreset)
+                    canvasBar(preset: activePreset)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 Divider()
 
-                // 3. Right Contextual Tool Inspector (Only shows controls for the active tool)
+                // The inspector: the controls of the active tool only
                 ScrollView {
-                    contextualInspectorPanel()
+                    toolInspector()
                         .padding(14)
                 }
                 .frame(width: labelWorkspaceWidth < 760 ? 236 : 296)
@@ -237,14 +184,38 @@ struct DiscLabelWorkspaceView: View {
         }
     }
 
-    // MARK: - Subviews
+    // MARK: - Tool Inspector
+
+    @ViewBuilder
+    func toolInspector() -> some View {
+        switch activeTool {
+        case .background:
+            backgroundToolInspector()
+        case .adjust:
+            adjustmentsToolInspector()
+        case .text:
+            textToolInspector()
+        case .shapes:
+            shapesAndBadgesToolInspector()
+        case .planet:
+            planetToolInspector()
+        case .discSize:
+            discSizeOverrideInspector()
+        case .print:
+            printToolInspector()
+        case .select:
+            selectOverviewInspector()
+        }
+    }
+
+    // MARK: - Status Banner
 
     func showTransientBanner(_ message: String) {
-        store.labelWorkspaceSubStore.transientStatusBanner = message
+        store.labelWorkspace.transientStatusBanner = message
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 3_000_000_000)
-            if store.labelWorkspaceSubStore.transientStatusBanner == message {
-                store.labelWorkspaceSubStore.transientStatusBanner = ""
+            if store.labelWorkspace.transientStatusBanner == message {
+                store.labelWorkspace.transientStatusBanner = ""
             }
         }
     }

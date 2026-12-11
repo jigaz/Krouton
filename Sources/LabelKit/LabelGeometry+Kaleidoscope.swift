@@ -7,14 +7,13 @@ import os
 
 // MARK: - Kaleidoscope Backgrounds
 
+/// The kaleidoscope background (and adjusted gradients): the render entry point and its cache, then
+/// the patterns drawn into the seed's source image and the Core Image filter stage. The seed itself
+/// is in `LabelGeometry+KaleidoscopeSeed.swift`.
 extension LabelGeometry {
 
-    internal static let sRGBColorSpace: CGColorSpace = {
-        CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-    }()
-
-    /// `CIContext` is not `Sendable` in the macOS 26 SDK: held behind a lock, as in GPUShaders.
-    private static let opticalGPUContext = OSAllocatedUnfairLock(uncheckedState:
+    /// `CIContext` is not `Sendable` in the macOS 26 SDK: held behind a lock, as `seedContext` is.
+    private static let kaleidoscopeContext = OSAllocatedUnfairLock(uncheckedState:
         CIContext(options: [
             .useSoftwareRenderer: false,
             .highQualityDownsample: true,
@@ -24,7 +23,7 @@ extension LabelGeometry {
     )
 
     /// A cache key: its fields are only ever compared and hashed as a whole, so Periphery's "assigned but never read" is expected.
-    struct OpticalRenderCacheKey: Hashable, Sendable {
+    struct KaleidoscopeRenderCacheKey: Hashable, Sendable {
         // periphery:ignore
         let style: VectorBackgroundStyle
         // periphery:ignore
@@ -50,11 +49,11 @@ extension LabelGeometry {
     }
 
     /// Four previews at the largest zoom (1,440 pixels square, 8 MB each) fit.
-    static let opticalRenderCache = LabelRenderCache<OpticalRenderCacheKey>(maxEntries: 4, maxBytes: 36 << 20)
+    static let kaleidoscopeRenderCache = LabelRenderCache<KaleidoscopeRenderCacheKey>(maxEntries: 4, maxBytes: 36 << 20)
 
     /// Renders the kaleidoscope background (or an adjusted gradient), caching the last few
     /// renders by their settings so dragging text over it doesn't render it again.
-    public static func renderOpticalPlaygroundCGImage(
+    public static func kaleidoscopeBackground(
         style: VectorBackgroundStyle,
         seedPattern: GPUSeedPattern,
         mirrorRig: KaleidoscopeMirrorRig,
@@ -64,16 +63,16 @@ extension LabelGeometry {
         secondaryColor: RGBAColor,
         angleDegrees: Double,
         facetCount: Int = 8,
-        bgAdjustments: BackgroundAdjustments = BackgroundAdjustments(),
+        adjustments: BackgroundAdjustments = BackgroundAdjustments(),
         dimensionPixels: Int = 460
     ) -> CGImage? {
         let dimInt = max(64, min(1440, dimensionPixels))
-        let key = opticalRenderKey(
+        let key = kaleidoscopeRenderKey(
             style: style, seedPattern: seedPattern, mirrorRig: mirrorRig, chamberTumble: chamberTumble,
             backdropLightness: backdropLightness, primaryColor: primaryColor, secondaryColor: secondaryColor,
-            angleDegrees: angleDegrees, facetCount: facetCount, bgAdjustments: bgAdjustments, dimensionPixels: dimensionPixels)
+            angleDegrees: angleDegrees, facetCount: facetCount, adjustments: adjustments, dimensionPixels: dimensionPixels)
 
-        if let hit = opticalRenderCache.image(for: key) {
+        if let hit = kaleidoscopeRenderCache.image(for: key) {
             return hit
         }
 
@@ -94,7 +93,7 @@ extension LabelGeometry {
                 dimension: dim
             )
         case .gpuKaleidoscope:
-            let chamberCI = makePhysicalObjectChamberCIImage(
+            let chamberCI = makeKaleidoscopeSource(
                 pattern: seedPattern,
                 primaryColor: primaryColor,
                 secondaryColor: secondaryColor,
@@ -113,22 +112,22 @@ extension LabelGeometry {
             )
         }
 
-        let adjustedCI = applyApplePhotosAdjustments(to: baseCI, adjustments: bgAdjustments, extentRect: rect)
-        guard let cgOut = opticalGPUContext.withLockUnchecked({ $0.createCGImage(adjustedCI, from: rect) }) else {
+        let adjustedCI = applyAdjustments(to: baseCI, adjustments: adjustments, extentRect: rect)
+        guard let cgOut = kaleidoscopeContext.withLockUnchecked({ $0.createCGImage(adjustedCI, from: rect) }) else {
             return nil
         }
 
-        opticalRenderCache.insert(cgOut, for: key)
+        kaleidoscopeRenderCache.insert(cgOut, for: key)
         return cgOut
     }
 
-    /// The cache key `renderOpticalPlaygroundCGImage` files its render under.
-    static func opticalRenderKey(
+    /// The cache key `kaleidoscopeBackground` files its render under.
+    static func kaleidoscopeRenderKey(
         style: VectorBackgroundStyle, seedPattern: GPUSeedPattern, mirrorRig: KaleidoscopeMirrorRig, chamberTumble: Double,
         backdropLightness: Double, primaryColor: RGBAColor, secondaryColor: RGBAColor, angleDegrees: Double,
-        facetCount: Int, bgAdjustments: BackgroundAdjustments, dimensionPixels: Int
-    ) -> OpticalRenderCacheKey {
-        OpticalRenderCacheKey(
+        facetCount: Int, adjustments: BackgroundAdjustments, dimensionPixels: Int
+    ) -> KaleidoscopeRenderCacheKey {
+        KaleidoscopeRenderCacheKey(
             style: style,
             seedPattern: seedPattern,
             mirrorRig: mirrorRig,
@@ -138,14 +137,14 @@ extension LabelGeometry {
             secondaryRGBA: [Int(secondaryColor.r * 255), Int(secondaryColor.g * 255), Int(secondaryColor.b * 255)],
             angleQuantized: Int((angleDegrees * 10.0).rounded()),
             facetCount: facetCount,
-            adjustments: bgAdjustments,
+            adjustments: adjustments,
             dimensionPixels: max(64, min(1440, dimensionPixels))
         )
     }
 
     // MARK: - Pattern Dispatch
 
-    static func makePhysicalObjectChamberCIImage(
+    static func makeKaleidoscopeSource(
         pattern: GPUSeedPattern,
         primaryColor: RGBAColor,
         secondaryColor: RGBAColor,

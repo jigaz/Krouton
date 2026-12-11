@@ -10,16 +10,16 @@ extension WorkspaceCommands {
     var editMenuCommands: some Commands {
         CommandGroup(replacing: .undoRedo) {
             Button(KroutonL10n.tr("Undo")) {
-                wm.store.labelWorkspaceSubStore.undo(into: wm.store)
+                wm.store.labelWorkspace.undo(into: wm.store)
             }
             .keyboardShortcut("z", modifiers: .command)
-            .disabled(!wm.store.labelWorkspaceSubStore.canUndo)
+            .disabled(!wm.store.labelWorkspace.canUndo)
 
             Button(KroutonL10n.tr("Redo")) {
-                wm.store.labelWorkspaceSubStore.redo(into: wm.store)
+                wm.store.labelWorkspace.redo(into: wm.store)
             }
             .keyboardShortcut("z", modifiers: [.command, .shift])
-            .disabled(!wm.store.labelWorkspaceSubStore.canRedo)
+            .disabled(!wm.store.labelWorkspace.canRedo)
         }
 
         CommandGroup(after: .pasteboard) {
@@ -32,7 +32,7 @@ extension WorkspaceCommands {
 
             Button(KroutonL10n.tr("Add Curved Text Layer")) {
                 wm.store.selectedCategory = .label
-                wm.store.labelWorkspaceSubStore.recordUndoSnapshot(from: wm.store)
+                wm.store.labelWorkspace.recordUndoSnapshot(from: wm.store)
                 let newItem = LabelTextElement(
                     text: wm.store.discVolumeTitle.isEmpty ? "DISC TITLE" : wm.store.discVolumeTitle,
                     isCurvedArc: true,
@@ -48,7 +48,7 @@ extension WorkspaceCommands {
             Button(KroutonL10n.tr("Duplicate Selected Text Layer")) {
                 guard let selID = wm.store.labelSelectedTextID,
                       let orig = wm.store.labelTextElements.first(where: { $0.id == selID }) else { return }
-                wm.store.labelWorkspaceSubStore.recordUndoSnapshot(from: wm.store)
+                wm.store.labelWorkspace.recordUndoSnapshot(from: wm.store)
                 var copy = orig
                 copy.id = UUID()
                 copy.angleDegrees = fmod(orig.angleDegrees + 180.0, 360.0)
@@ -62,7 +62,7 @@ extension WorkspaceCommands {
             Button(KroutonL10n.tr("Delete Selected Text Layer")) {
                 guard let selID = wm.store.labelSelectedTextID,
                       let idx = wm.store.labelTextElements.firstIndex(where: { $0.id == selID }) else { return }
-                wm.store.labelWorkspaceSubStore.recordUndoSnapshot(from: wm.store)
+                wm.store.labelWorkspace.recordUndoSnapshot(from: wm.store)
                 wm.store.labelTextElements.remove(at: idx)
                 wm.store.labelSelectedTextID = wm.store.labelTextElements.last?.id
             }

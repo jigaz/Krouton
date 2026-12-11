@@ -109,7 +109,7 @@ extension DiscLabelWorkspaceView {
         }
     }
 
-    // MARK: - Export
+    // MARK: - Export Buttons
 
     private var printExportButtons: some View {
         HStack(spacing: 6) {
@@ -128,6 +128,14 @@ extension DiscLabelWorkspaceView {
             .buttonStyle(.bordered)
         }
         .controlSize(.small)
+    }
+
+    // MARK: - Export
+
+    /// Exports the label with the Print tool's settings and shows where it went.
+    @MainActor
+    func exportLabel(_ kind: StateStore.LabelExportKind) {
+        showTransientBanner(store.exportDiscLabel(kind))
     }
 }
 

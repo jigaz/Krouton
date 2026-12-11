@@ -41,7 +41,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
         switch request.kind {
         case .vector:
             vectorFill
-        case .planet, .optical, .artwork:
+        case .planet, .kaleidoscope, .artwork:
             bitmapFill
                 .task(id: request) { await renderOffMainActor() }
         }
@@ -55,7 +55,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
         if request.isExport { return request.render() }
         if let cached = request.cachedImage() { return cached }
         if let lastRender, lastRender.style == request.style { return lastRender.image }
-        // Artwork is scaled off the main actor (the task); until then the disc shows its colour.
+        // Artwork is scaled off the main actor (the task); until then the disc shows its color.
         if request.kind == .artwork { return nil }
         return request.render()
     }
@@ -74,7 +74,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
                     .scaledToFill()
             }
         } else if request.kind == .planet {
-            // Grey until a photo is chosen.
+            // Gray until a photo is chosen.
             Circle().fill(Color(red: 0.80, green: 0.82, blue: 0.85))
         } else {
             Circle().fill(bgPrimaryColor)
@@ -108,7 +108,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
             Circle()
                 .fill(bgPrimaryColor)
         case .radialGradient:
-            let midColor = DiscLabelArtworkCanvas.blendColors(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
+            let midColor = DiscLabelArtworkCanvas.blendedColor(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
             Circle()
                 .fill(
                     RadialGradient(
@@ -123,7 +123,7 @@ struct DiscLabelBackgroundLayer: View, Equatable {
                     )
                 )
         case .linearGradient:
-            let midColor = DiscLabelArtworkCanvas.blendColors(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
+            let midColor = DiscLabelArtworkCanvas.blendedColor(bgPrimaryColor, bgSecondaryColor, fraction: 0.5)
             Circle()
                 .fill(
                     LinearGradient(

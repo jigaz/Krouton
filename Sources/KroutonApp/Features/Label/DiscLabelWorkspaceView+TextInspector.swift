@@ -14,7 +14,7 @@ extension DiscLabelWorkspaceView {
                     .font(.subheadline.bold())
                 Spacer()
                 Button {
-                    stampProjectTracklistOrManifestOnDisc()
+                    stampTrackOrFileList()
                 } label: {
                     Label("Stamp Tracks", systemImage: "music.note.list")
                         .font(.caption.bold())
@@ -93,7 +93,7 @@ extension DiscLabelWorkspaceView {
                             .buttonStyle(.plain)
 
                             Button {
-                                store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                                store.labelWorkspace.recordUndoSnapshot(from: store)
                                 store.labelTextElements.removeAll { $0.id == item.id }
                                 store.labelSelectedTextID = store.labelTextElements.first?.id
                             } label: {
@@ -135,7 +135,7 @@ extension DiscLabelWorkspaceView {
                 let (r, g, b, a) = ColorMath.extractSRGB(newCol)
                 let nextRGBA = RGBAColor(r: Double(r), g: Double(g), b: Double(b), a: Double(a))
                 if store.labelTextElements[index].color != nextRGBA {
-                    store.labelWorkspaceSubStore.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
                     store.labelTextElements[index].color = nextRGBA
                 }
             }
@@ -149,7 +149,7 @@ extension DiscLabelWorkspaceView {
                     Spacer()
                     Button(role: .destructive) {
                         guard store.labelTextElements.indices.contains(index) else { return }
-                        store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                        store.labelWorkspace.recordUndoSnapshot(from: store)
                         store.labelTextElements.remove(at: index)
                         store.labelSelectedTextID = store.labelTextElements.last?.id
                     } label: {
@@ -160,7 +160,7 @@ extension DiscLabelWorkspaceView {
                     .controlSize(.mini)
                 }
 
-                TextField("Enter Disc Text...", text: safeTextElementBinding(index, \.text, default: fallbackElem.text))
+                TextField("Enter Disc Text...", text: textBinding(index, \.text, default: fallbackElem.text))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12, weight: .semibold))
 
@@ -169,19 +169,19 @@ extension DiscLabelWorkspaceView {
                         .labelsHidden()
                         .frame(width: 28)
 
-                    Toggle(KroutonL10n.tr("Bold"), isOn: safeTextElementBinding(index, \.isBold, default: fallbackElem.isBold))
+                    Toggle(KroutonL10n.tr("Bold"), isOn: textBinding(index, \.isBold, default: fallbackElem.isBold))
                         .toggleStyle(.checkbox)
                         .font(.caption.bold())
                         .fixedSize()
 
-                    Toggle(KroutonL10n.tr("Shadow"), isOn: safeTextElementBinding(index, \.hasDropShadow, default: fallbackElem.hasDropShadow))
+                    Toggle(KroutonL10n.tr("Shadow"), isOn: textBinding(index, \.hasDropShadow, default: fallbackElem.hasDropShadow))
                         .toggleStyle(.checkbox)
                         .font(.caption.bold())
                         .fixedSize()
 
                     Spacer(minLength: 2)
 
-                    Picker(KroutonL10n.tr("Font"), selection: safeTextElementBinding(index, \.fontDesignRaw, default: fallbackElem.fontDesignRaw)) {
+                    Picker(KroutonL10n.tr("Font"), selection: textBinding(index, \.fontDesignRaw, default: fallbackElem.fontDesignRaw)) {
                         Text("Sans").tag("Default")
                         Text("Rounded").tag("Rounded")
                         Text("Serif").tag("Serif")
@@ -191,39 +191,39 @@ extension DiscLabelWorkspaceView {
                     .frame(width: 90)
                 }
 
-                Toggle(KroutonL10n.tr("Follow Circular Disc Arc"), isOn: safeTextElementBinding(index, \.isCurvedArc, default: fallbackElem.isCurvedArc))
+                Toggle(KroutonL10n.tr("Follow Circular Disc Arc"), isOn: textBinding(index, \.isCurvedArc, default: fallbackElem.isCurvedArc))
                     .toggleStyle(.checkbox)
                     .font(.caption.bold())
 
                 if currentElem.isCurvedArc {
-                    Toggle(KroutonL10n.tr("Keep Bottom Arc Text Upright (Readable)"), isOn: safeTextElementBinding(index, \.isBottomUpright, default: fallbackElem.isBottomUpright))
+                    Toggle(KroutonL10n.tr("Keep Bottom Arc Text Upright (Readable)"), isOn: textBinding(index, \.isBottomUpright, default: fallbackElem.isBottomUpright))
                         .toggleStyle(.checkbox)
                         .font(.caption)
 
                     HStack(spacing: 6) {
                         Button(KroutonL10n.tr("Top (0°)")) {
                             guard store.labelTextElements.indices.contains(index) else { return }
-                            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                            store.labelWorkspace.recordUndoSnapshot(from: store)
                             store.labelTextElements[index].angleDegrees = 0
                             store.labelTextElements[index].isBottomUpright = false
                         }.buttonStyle(.bordered).controlSize(.mini)
 
                         Button(KroutonL10n.tr("Bottom (180°)")) {
                             guard store.labelTextElements.indices.contains(index) else { return }
-                            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                            store.labelWorkspace.recordUndoSnapshot(from: store)
                             store.labelTextElements[index].angleDegrees = 180
                             store.labelTextElements[index].isBottomUpright = true
                         }.buttonStyle(.bordered).controlSize(.mini)
 
                         Button(KroutonL10n.tr("Left (270°)")) {
                             guard store.labelTextElements.indices.contains(index) else { return }
-                            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                            store.labelWorkspace.recordUndoSnapshot(from: store)
                             store.labelTextElements[index].angleDegrees = 270
                         }.buttonStyle(.bordered).controlSize(.mini)
 
                         Button(KroutonL10n.tr("Right (90°)")) {
                             guard store.labelTextElements.indices.contains(index) else { return }
-                            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                            store.labelWorkspace.recordUndoSnapshot(from: store)
                             store.labelTextElements[index].angleDegrees = 90
                         }.buttonStyle(.bordered).controlSize(.mini)
                     }
@@ -238,7 +238,7 @@ extension DiscLabelWorkspaceView {
                         Text("\(Int(currentElem.fontSizePoints)) pt")
                             .font(.caption2.monospaced())
                     }
-                    Slider(value: safeTextElementBinding(index, \.fontSizePoints, default: fallbackElem.fontSizePoints), in: 8.0...38.0)
+                    Slider(value: textBinding(index, \.fontSizePoints, default: fallbackElem.fontSizePoints), in: 8.0...38.0)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -251,7 +251,7 @@ extension DiscLabelWorkspaceView {
                             .font(.caption2.monospaced())
                     }
                     Slider(
-                        value: safeTextElementBinding(index, \.radiusMM, default: fallbackElem.radiusMM),
+                        value: textBinding(index, \.radiusMM, default: fallbackElem.radiusMM),
                         in: max(12.0, activePreset.innerDiameterMM * 0.55)...(activePreset.outerDiameterMM * 0.47)
                     )
                 }
@@ -265,7 +265,7 @@ extension DiscLabelWorkspaceView {
                         Text("\(Int(currentElem.angleDegrees))°")
                             .font(.caption2.monospaced())
                     }
-                    Slider(value: safeTextElementBinding(index, \.angleDegrees, default: fallbackElem.angleDegrees), in: 0.0...360.0)
+                    Slider(value: textBinding(index, \.angleDegrees, default: fallbackElem.angleDegrees), in: 0.0...360.0)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -277,7 +277,7 @@ extension DiscLabelWorkspaceView {
                         Text(verbatim: String(format: "%.2f×", currentElem.letterTracking))
                             .font(.caption2.monospaced())
                     }
-                    Slider(value: safeTextElementBinding(index, \.letterTracking, default: fallbackElem.letterTracking), in: 0.70...1.80)
+                    Slider(value: textBinding(index, \.letterTracking, default: fallbackElem.letterTracking), in: 0.70...1.80)
                 }
             }
         }
@@ -303,30 +303,32 @@ extension DiscLabelWorkspaceView {
             isBold: true,
             color: defaultColor
         )
-        store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+        store.labelWorkspace.recordUndoSnapshot(from: store)
         store.labelTextElements.append(newItem)
         store.labelSelectedTextID = newItem.id
     }
 
-    @MainActor
-    /// Exports the label with the Print tool's settings and shows where it went.
-    func exportLabel(_ kind: StateStore.LabelExportKind) {
-        showTransientBanner(store.exportDiscLabel(kind))
-    }
+    // MARK: - Text Bindings
 
-    func workspaceSwatchButton(_ label: String, c1: Color, c2: Color) -> some View {
-        Button {
-            store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
-            store.labelBgPrimaryColor = c1
-            store.labelBgSecondaryColor = c2
-        } label: {
-            HStack(spacing: 4) {
-                Circle().fill(LinearGradient(colors: [c1, c2], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 10, height: 10)
-                Text(verbatim: label).font(.system(size: 10, weight: .semibold))
+    /// A binding to one property of the text layer at `index`: reads `defaultValue` when the layer
+    /// is gone, and records an undo step (coalesced, so a slider drag is one step) when it changes.
+    func textBinding<T: Equatable>(
+        _ index: Int,
+        _ keyPath: WritableKeyPath<LabelTextElement, T>,
+        default defaultValue: T
+    ) -> Binding<T> {
+        Binding(
+            get: {
+                guard store.labelTextElements.indices.contains(index) else { return defaultValue }
+                return store.labelTextElements[index][keyPath: keyPath]
+            },
+            set: { newValue in
+                guard store.labelTextElements.indices.contains(index) else { return }
+                if store.labelTextElements[index][keyPath: keyPath] != newValue {
+                    store.labelWorkspace.recordUndoSnapshot(from: store, coalesceWindow: 0.45)
+                    store.labelTextElements[index][keyPath: keyPath] = newValue
+                }
             }
-            .padding(.horizontal, 7).padding(.vertical, 4)
-            .background(Color.primary.opacity(0.07)).clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
+        )
     }
 }

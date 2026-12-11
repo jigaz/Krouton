@@ -90,11 +90,11 @@ final class LabelRenderCacheTests: XCTestCase {
 
     func testKindFollowsTheCanvasRules() {
         XCTAssertEqual(Self.request(.tinyPlanetGlobe).kind, .planet)
-        XCTAssertEqual(Self.request(.gpuKaleidoscope).kind, .optical)
+        XCTAssertEqual(Self.request(.gpuKaleidoscope).kind, .kaleidoscope)
         XCTAssertEqual(Self.request(.linearGradient).kind, .vector)
         var adjusted = BackgroundAdjustments()
         adjusted.brightness = 0.2
-        XCTAssertEqual(Self.request(.linearGradient, adjustments: adjusted).kind, .optical)
+        XCTAssertEqual(Self.request(.linearGradient, adjustments: adjusted).kind, .kaleidoscope)
         XCTAssertEqual(Self.request(.templateDefault, adjustments: adjusted).kind, .vector)
         XCTAssertNil(Self.request(.linearGradient).render())
         XCTAssertNil(Self.request(.tinyPlanetGlobe).render(), "no photo yet")
@@ -108,10 +108,10 @@ final class LabelRenderCacheTests: XCTestCase {
         XCTAssertTrue(request.cachedImage() === rendered, "the render is found in the cache afterwards")
         LabelGeometry.purgeRenderCaches()
         // What the canvas called before: 240 points on screen renders 336 pixels.
-        let direct = try XCTUnwrap(LabelGeometry.renderOpticalPlaygroundCGImage(
+        let direct = try XCTUnwrap(LabelGeometry.kaleidoscopeBackground(
             style: .gpuKaleidoscope, seedPattern: .holographicFoil, mirrorRig: .twoMirrorRosette, chamberTumble: 0.35,
             backdropLightness: 0.5, primaryColor: RGBAColor(r: 0.9, g: 0.2, b: 0.4), secondaryColor: RGBAColor(r: 0.1, g: 0.3, b: 0.8),
-            angleDegrees: 45, facetCount: 8, bgAdjustments: BackgroundAdjustments(), dimensionPixels: 336))
+            angleDegrees: 45, facetCount: 8, adjustments: BackgroundAdjustments(), dimensionPixels: 336))
         XCTAssertEqual(rendered.width, 336)
         XCTAssertEqual(Self.bytes(rendered), Self.bytes(direct))
     }

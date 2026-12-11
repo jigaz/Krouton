@@ -9,7 +9,7 @@ extension DiscLabelWorkspaceView {
 
     /// One row while it fits (the preset line truncates); otherwise the preset picker and the
     /// buttons go below the title and wrap.
-    func topHeaderBar(preset: DiscLabelGeometry) -> some View {
+    func headerBar(preset: DiscLabelGeometry) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 headerTitleBlock(preset: preset)
@@ -69,7 +69,7 @@ extension DiscLabelWorkspaceView {
 
         Button {
             Task { @MainActor in
-                let summary = await AutoLabelStoreAdapter.generateAndApply(to: store)
+                let summary = await AutoLabelStoreAdapter.applyAutoLabel(to: store)
                 showTransientBanner(summary)
             }
         } label: {
@@ -114,7 +114,7 @@ extension DiscLabelWorkspaceView {
     // MARK: - Tool Rail
 
     /// The rail scrolls when the window is too short for all its buttons.
-    func photoshopLeftToolRail() -> some View {
+    func toolRail() -> some View {
         ViewThatFits(in: .vertical) {
             toolRailContent
             ScrollView(.vertical, showsIndicators: false) {
@@ -174,7 +174,7 @@ extension DiscLabelWorkspaceView {
             // bordered buttons were wider than the rail's 46 pt inside.
             HStack(spacing: 4) {
                 Button {
-                    store.labelWorkspaceSubStore.undo(into: store)
+                    store.labelWorkspace.undo(into: store)
                     showTransientBanner("Undid Last Canvas Edit")
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
@@ -182,12 +182,12 @@ extension DiscLabelWorkspaceView {
                 .accessibilityLabel("Undo")
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-                .disabled(!store.labelWorkspaceSubStore.canUndo)
+                .disabled(!store.labelWorkspace.canUndo)
                 .keyboardShortcut("z", modifiers: .command)
                 .help("Undo Label Canvas Edit (Cmd+Z)")
 
                 Button {
-                    store.labelWorkspaceSubStore.redo(into: store)
+                    store.labelWorkspace.redo(into: store)
                     showTransientBanner("Redid Canvas Edit")
                 } label: {
                     Image(systemName: "arrow.uturn.forward")
@@ -195,13 +195,13 @@ extension DiscLabelWorkspaceView {
                 .accessibilityLabel("Redo")
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-                .disabled(!store.labelWorkspaceSubStore.canRedo)
+                .disabled(!store.labelWorkspace.canRedo)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .help("Redo Label Canvas Edit (Cmd+Shift+Z)")
             }
 
             Button {
-                store.labelWorkspaceSubStore.recordUndoSnapshot(from: store)
+                store.labelWorkspace.recordUndoSnapshot(from: store)
                 store.labelBackgroundStyle = .templateDefault
                 store.labelBgAdjustments = BackgroundAdjustments()
                 store.labelVectorShapes.removeAll()
@@ -229,7 +229,7 @@ extension DiscLabelWorkspaceView {
     // MARK: - Canvas Bar (Zoom, Grid, Alignment Test)
 
     /// One line when it fits; otherwise the zoom controls above the grid toggle and status line.
-    func bottomCanvasStatusBar(preset: DiscLabelGeometry) -> some View {
+    func canvasBar(preset: DiscLabelGeometry) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 canvasZoomControls
@@ -281,13 +281,13 @@ extension DiscLabelWorkspaceView {
         }
         .toggleStyle(.button)
         .controlSize(.small)
-        .onChange(of: store.selectedLabelPresetIndex) { _, _ in store.labelWorkspaceSubStore.workingGeometryOverride = nil }
+        .onChange(of: store.selectedLabelPresetIndex) { _, _ in store.labelWorkspace.workingGeometryOverride = nil }
     }
 
     @ViewBuilder
     private func canvasStatusAndTest(preset: DiscLabelGeometry) -> some View {
-        if !store.labelWorkspaceSubStore.transientStatusBanner.isEmpty {
-            Text(verbatim: store.labelWorkspaceSubStore.transientStatusBanner)
+        if !store.labelWorkspace.transientStatusBanner.isEmpty {
+            Text(verbatim: store.labelWorkspace.transientStatusBanner)
                 .font(.caption2.bold())
                 .foregroundStyle(.green)
                 .lineLimit(1)
