@@ -63,6 +63,9 @@ public struct BurnPool<Card: BurnPoolCard> {
     /// is empty: `completedTicketCount` is the count.
     public var snapshot: BurnPoolSnapshot { ledger().snapshot }
 
+    /// Tickets not finished yet: waiting, or held, offered or pending on a burner card.
+    var unfinishedTicketCount: Int { ticketsBySequence().count }
+
     // MARK: - Filling
 
     /// Offers each burner card, in the cards' order, the next ticket; the rest wait. Clears

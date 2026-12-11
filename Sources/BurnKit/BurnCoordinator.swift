@@ -153,9 +153,12 @@ public final class BurnCoordinator {
         let current = pool.cards.first { $0.id == card.id } ?? card
         if !pool.waiting.isEmpty || current.assignedPoolTicket != nil {
             let next = pool.advanceAfterBurn(cardID: card.id, mode: mode)
-            if let next, mode == .autoAssign, autoLoadNextDisc {
-                return .waitForNextBlank(completedCopy: max(1, next.sequenceNumber - 1),
-                                         totalCopies: max(next.totalCopies, next.totalSpannedDiscs))
+            if next != nil, mode == .autoAssign, autoLoadNextDisc {
+                // Counted in the pool's discs (every disc of the set, every copy), by all its
+                // burners: a ticket's sequence number skips when another burner takes one.
+                let done = max(1, pool.completedTicketCount)
+                return .waitForNextBlank(completedCopy: done,
+                                         totalCopies: max(done + 1, pool.completedTicketCount + pool.unfinishedTicketCount))
             }
             return .finished
         }
@@ -229,7 +232,8 @@ public struct LocalBurnRequest: Sendable {
 public enum AfterBurnStep: Equatable, Sendable {
     /// Nothing more for this card now.
     case finished
-    /// Eject, wait for the next blank in the same drive, then burn this card again.
+    /// Eject, wait for the next blank in the same drive, then burn this card again. With a pool,
+    /// the counts are the pool's discs: finished by any burner, and in all.
     case waitForNextBlank(completedCopy: Int, totalCopies: Int)
 }
 
