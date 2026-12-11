@@ -164,7 +164,7 @@ The *Hazards* column is what `apply-renames.py --report` found for each row, che
 | 2 | 1 | `KroutonStreamProbeResult` → `MediaProbeResult` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | What MediaProbe found | — |
 | 3 | 1 | `KroutonHeatTier` → `DecoderPath` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | Which decoder path a file takes (VideoToolbox, vDSP, passthrough) | — |
 | 4 | 1 | `KroutonElToritoBootInspector` → `SectorInspector` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | Hex dumps and SHA-256 of sectors, not just El Torito | — |
-| 5 | 1 | `KroutonPureColorMath` → `ColorMath` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | sRGB/HSB/P3 color maths | — |
+| 5 | 1 | `KroutonPureColorMath` → `ColorMath` | type | OpticalCore/InspectorsAndPrep/KroutonMediaPrepAndColorEngine.swift | sRGB/HSB/P3 color math | — |
 | 6 | 1 | `KroutonKrutSecurityEngine` → `KrutSecurity` | type | OpticalCore/Models/OpticalMasteringDomainModels.swift | .krut project path safety and payload sealing | — |
 | 7 | 1 | `DiscSpanningEngine` → `ManualDiscBreaks` | type | OpticalCore/Spanning/DiscSpanningEngine.swift | Toggles manual disc breaks; DiscPlanner does the spanning | name in verify messages or strings (rewritten) |
 | 8 | 1 | `BurnPoolQueue.swift` → `BurnPoolTickets.swift` | file | OpticalCore/Burning/BurnPoolQueue.swift | Tickets, dispatch mode, drive state and the claim ledger | — |
@@ -207,7 +207,7 @@ The *Hazards* column is what `apply-renames.py --report` found for each row, che
 
 | # | Tier | Old → New | Kind | Declared in | Why | Hazards |
 |---|---|---|---|---|---|---|
-| 1 | 1 | `AudioEngine.swift` → `RedBookAudio.swift` | file | AudioKit/AudioEngine.swift | The file holds Red Book maths, CD-Text packs and the cue compiler | — |
+| 1 | 1 | `AudioEngine.swift` → `RedBookAudio.swift` | file | AudioKit/AudioEngine.swift | The file holds Red Book math, CD-Text packs and the cue compiler | — |
 | 2 | 1 | `KroutonAudioEngine` → `RedBookAudio` | type | AudioKit/AudioEngine.swift | Timecode, crossfade gains, CD-Text packs, cue sheet: Red Book helpers, not an engine | — |
 | 3 | 1 | `KroutonRealCDExtractor` → `MountedAudioCDReader` | type | AudioKit/AudioSampleDecoder.swift | Reads tracks from the audio CD macOS has mounted; "Real" says nothing | name in verify messages or strings (rewritten); NSError domain string changes |
 | 4 | 2 | `HonestTrackData.swift` → `TrackMetadata.swift` | file | AudioKit/HonestTrackData.swift | Named for its main type | — |

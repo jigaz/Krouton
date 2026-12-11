@@ -5,7 +5,7 @@ import Persistence
 // MARK: - Queue Burn Journal
 
 /// Writes the destination queue's burns to Persistence's `BurnJournal` for `BurnCoordinator`: a
-/// `started` record before the drive is touched and a `succeeded`, `failed` or `cancelled` one
+/// `started` record before the drive is touched and a `succeeded`, `failed` or `canceled` one
 /// after. A burn whose last record is `started` was cut short by a crash or power loss, and the
 /// next launch shows it (`CrashRecoveryBannerView`).
 struct QueueBurnJournalWriter: QueueBurnJournaling {
@@ -20,7 +20,7 @@ struct QueueBurnJournalWriter: QueueBurnJournaling {
         var detail: String?
         switch outcome {
         case .succeeded: phase = .succeeded
-        case .aborted: phase = .cancelled
+        case .aborted: phase = .canceled
         case .failed(let reason):
             phase = .failed
             detail = reason

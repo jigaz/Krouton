@@ -184,7 +184,7 @@ public struct DiscPlanner<Item: Identifiable & Sendable> where Item.ID: Sendable
 /// running `DiscPlanner.plan` gives exactly these discs. So "Repack to use fewer
 /// discs" is one undoable list edit, not a second layout mode.
 ///
-/// Only valid where cost does not depend on neighbours and order carries no
+/// Only valid where cost does not depend on neighbors and order carries no
 /// meaning. Never offer it for audio, video or playlists.
 public enum DiscRepacker {
     /// A new order for the list, and how many discs it plans to.

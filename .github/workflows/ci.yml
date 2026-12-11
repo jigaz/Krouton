@@ -20,6 +20,8 @@ jobs:
         run: python3 Scripts/test-local-review.py
       - name: String Catalog has every interface string
         run: python3 Scripts/extract-strings.py --check
+      - name: US English spelling (Scripts/check-spelling.py)
+        run: python3 Scripts/check-spelling.py --check
       - name: String Catalog compiles
         run: |
           out="$(mktemp -d)"

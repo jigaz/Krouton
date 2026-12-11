@@ -3,8 +3,8 @@ import SwiftUI
 
 // MARK: - Appearance Options
 
-/// One accent colour in Settings › General, with its shades for dark and light mode and the
-/// text colour that reads on it. `id` is what the preference stores; -1 is Multicolor, which
+/// One accent color in Settings › General, with its shades for dark and light mode and the
+/// text color that reads on it. `id` is what the preference stores; -1 is Multicolor, which
 /// follows the system accent.
 struct AccentColorPreset: Identifiable, Hashable, Sendable {
     let id: Int

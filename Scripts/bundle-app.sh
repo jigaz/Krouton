@@ -96,7 +96,7 @@ fi
 
 echo "=== 3. Signing ==="
 DEV_ID_CERT="$(security find-identity -v -p codesigning 2>/dev/null | grep "Developer ID Application" | grep "$TEAM_ID" | head -n 1 | awk -F '"' '{print $2}' || true)"
-# Settings in iCloud need the key-value entitlement, which macOS only honours with a Developer
+# Settings in iCloud need the key-value entitlement, which macOS only honors with a Developer
 # ID provisioning profile that grants it (an app claiming it without one won't launch). Put the
 # profile for app.krouton, with iCloud enabled, at Packaging/Krouton.provisionprofile.
 ENTITLEMENTS="XcodeHost/Krouton.entitlements"

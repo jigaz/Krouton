@@ -150,7 +150,7 @@ public struct DiscVolumeMetadata: Equatable, Codable, Sendable {
     /// otherwise the title as typed (or `fallback`), with `_D01`, `_D02`… when there is more than
     /// one disc. The text is kept as the user wrote it.
     ///
-    /// A burn set's discs are labelled by `SpanManifest.volumeLabel` instead, which makes an
+    /// A burn set's discs are labeled by `SpanManifest.volumeLabel` instead, which makes an
     /// ISO 9660 identifier (A-Z, 0-9, underscore, at most 32 characters).
     public static func resolvedVolumeLabel(
         baseTitle: String,

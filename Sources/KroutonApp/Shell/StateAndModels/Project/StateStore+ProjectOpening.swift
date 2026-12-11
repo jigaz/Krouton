@@ -147,7 +147,7 @@ extension StateStore {
         self.labelPlanet = lbl.planet
         self.labelArtwork = nil
         if let placement = lbl.artwork {
-            // Decoded off the main actor; the disc shows its colour until it arrives.
+            // Decoded off the main actor; the disc shows its color until it arrives.
             Task { @MainActor in
                 let artwork = await LabelArtwork.decode(placement)
                 if self.labelArtwork == nil { self.labelArtwork = artwork }

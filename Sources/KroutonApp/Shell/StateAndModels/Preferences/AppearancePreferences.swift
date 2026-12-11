@@ -139,7 +139,7 @@ enum Defaults {
 // MARK: - AppearancePreferences
 
 /// The sub-store for Settings › General and Accessibility & Language: appearance, accent
-/// colour, icon style, language, units, VoiceOver and contrast, and whether the last session
+/// color, icon style, language, units, VoiceOver and contrast, and whether the last session
 /// reopens at launch. Loaded from and saved to `Defaults`.
 @Observable
 @MainActor

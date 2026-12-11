@@ -85,7 +85,7 @@ extension StateStore {
 
     /// Renders the Audio CD editor's project, or `disc` (one disc of a split project), off the
     /// main actor into a new temporary folder the caller removes. Throws the renderer's own
-    /// explanation when the project can't be a single CD (tracks unanalysed, too long, too
+    /// explanation when the project can't be a single CD (tracks unanalyzed, too long, too
     /// short, more than 99).
     func renderAudioTracks(_ disc: AudioProject? = nil) async throws -> (tracks: [RenderedAudioTrack], folder: URL) {
         let project = disc ?? audioController.project

@@ -177,7 +177,7 @@ extension CopyAndRipWorkspaceView {
 
             if isActiveTrack {
                 Button {
-                    ripCancelToken.cancelledTracks.insert(item.num)
+                    ripCancelToken.canceledTracks.insert(item.num)
                 } label: {
                     Image(systemName: "stop.circle")
                         .font(.system(size: 14, weight: .semibold))

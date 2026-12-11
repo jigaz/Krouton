@@ -43,7 +43,7 @@ public struct RescueMap: Sendable, Equatable {
         public var end: Int64 { position + size }
     }
 
-    /// The blocks in disc order, covering the whole disc, with neighbours in the same state merged.
+    /// The blocks in disc order, covering the whole disc, with neighbors in the same state merged.
     public private(set) var blocks: [Block]
     /// Where the rescue is reading now, in bytes.
     public var currentPosition: Int64 = 0
@@ -74,7 +74,7 @@ public struct RescueMap: Sendable, Equatable {
     // MARK: - Marking
 
     /// Sets `status` on the byte range, splitting and merging blocks as needed. Only the blocks
-    /// the range touches (and one neighbour each side, for merging) are rebuilt, found by binary
+    /// the range touches (and one neighbor each side, for merging) are rebuilt, found by binary
     /// search: rebuilding and sorting the whole list on every read made a rescue of a badly
     /// scratched disc (tens of thousands of blocks) quadratic.
     public mutating func mark(_ range: Range<Int64>, as status: Status) {

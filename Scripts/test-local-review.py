@@ -85,7 +85,7 @@ class HostParsing(unittest.TestCase):
         self.assertEqual((hosts[0].model, hosts[0].slots), (lr.MODEL, 1))
 
 
-class FleetBehaviour(unittest.TestCase):
+class FleetBehavior(unittest.TestCase):
     def setUp(self):
         self.fakes = []
 

@@ -231,7 +231,7 @@ extension StateStore {
 }
 
 extension StateStore {
-    /// Runs `work` on a background thread. Cancelling the calling task (Abort, through
+    /// Runs `work` on a background thread. Canceling the calling task (Abort, through
     /// `DriveController.cancelOnAbort`) cancels the worker too, so Krouton's image writers,
     /// which check `Task.isCancelled`, stop part-way and remove their partial image, and
     /// cancels `stopping`, which stops a tool run through `ImageToolProcess` (par2, ffmpeg).

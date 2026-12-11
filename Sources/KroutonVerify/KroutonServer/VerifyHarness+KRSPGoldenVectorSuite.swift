@@ -9,7 +9,7 @@ import NetworkSpool
 // and the Rust tests both pass, the app and the server agree byte for byte.
 
 extension VerifyHarness {
-    mutating func runVerifySpooldGoldenVectorSuite() {
+    mutating func runVerifyKRSPGoldenVectorSuite() {
         let url = Self.repositoryRoot.appendingPathComponent("Vectors/krsp-golden-v1.txt")
         let vectors = Self.goldenVectors(at: url)
         self.runSuite("29. KRSP Golden Vectors: Byte Parity With Krouton Server (Rust)") { h in

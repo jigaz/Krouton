@@ -59,7 +59,7 @@ enum HybridImageError: Error, LocalizedError, Sendable, Equatable {
     case noFilesystemSelected
     case hdiutilFailed(status: Int32, message: String)
     case outputMissing(String)
-    case cancelled
+    case canceled
 
     var errorDescription: String? {
         switch self {
@@ -68,7 +68,7 @@ enum HybridImageError: Error, LocalizedError, Sendable, Equatable {
         case .hdiutilFailed(let status, let message):
             return message.isEmpty ? "hdiutil makehybrid failed with status \(status)." : message
         case .outputMissing(let path): return "hdiutil reported success but no image was written at \(path)."
-        case .cancelled: return "Image mastering was cancelled."
+        case .canceled: return "Image mastering was canceled."
         }
     }
 }
@@ -168,11 +168,11 @@ public enum HybridImageBuilder {
                 executableURL: hdiutilURL, arguments: args, standardError: errorLog, cancellation: cancellation)
         } catch is CancellationError {
             for partial in [outputURL] + alternates { try? fm.removeItem(at: partial) }
-            throw HybridImageError.cancelled
+            throw HybridImageError.canceled
         }
         if cancellation.isCancelled {
             for partial in [outputURL] + alternates { try? fm.removeItem(at: partial) }
-            throw HybridImageError.cancelled
+            throw HybridImageError.canceled
         }
         guard status == 0 else {
             let message = (try? String(contentsOf: errorLogURL, encoding: .utf8))?
@@ -191,7 +191,7 @@ public enum HybridImageBuilder {
         return BuiltDiscImage(url: outputURL, byteCount: digest.byteCount, sha256Hex: digest.hex)
     }
 
-    /// Builds the image on a background thread. Cancelling the calling task stops `hdiutil`
+    /// Builds the image on a background thread. Canceling the calling task stops `hdiutil`
     /// and removes the partial image.
     public static func build(
         sourceDirectory: URL,

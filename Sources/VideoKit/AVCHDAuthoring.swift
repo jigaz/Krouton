@@ -18,7 +18,7 @@ public enum AVCHDError: Error, LocalizedError, Sendable, Equatable {
     case noSources
     case tooLong(minutes: Int)
     case encodeFailed(file: String, message: String)
-    case cancelled
+    case canceled
 
     public var errorDescription: String? {
         switch self {
@@ -30,7 +30,7 @@ public enum AVCHDError: Error, LocalizedError, Sendable, Equatable {
             return "\(minutes) minutes of high-definition video won't fit this disc at a watchable quality. Use a dual-layer DVD or fewer clips."
         case .encodeFailed(let file, let message):
             return "ffmpeg couldn't convert \(file): \(message)"
-        case .cancelled:
+        case .canceled:
             return "Canceled."
         }
     }
@@ -273,7 +273,7 @@ public enum AVCHDAuthoring {
             if isCancelled() {
                 process.terminate()
                 process.waitUntilExit()
-                throw AVCHDError.cancelled
+                throw AVCHDError.canceled
             }
             let data = reader.availableData
             if data.isEmpty { break }

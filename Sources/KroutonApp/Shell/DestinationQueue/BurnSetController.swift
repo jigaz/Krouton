@@ -10,7 +10,7 @@ import SwiftUI
 /// Runs a multi-disc set for the Burn as Multi-Disc Set window (`BurnSetSheetView`):
 /// plan, stage and freeze the files, run `BurnSetScheduler` on every connected burner, and show
 /// each disc's status. Everything shown is derived from the scheduler's events, which are
-/// journalled first, so a set survives a quit and resumes with its finished discs still finished.
+/// journaled first, so a set survives a quit and resumes with its finished discs still finished.
 @Observable
 @MainActor
 final class BurnSetController {
@@ -248,7 +248,7 @@ final class BurnSetController {
                 if case .finished = event { break }
             }
         }
-        // Runs inside this task, so cancelling `workTask` reaches every drive's loop.
+        // Runs inside this task, so canceling `workTask` reaches every drive's loop.
         _ = await scheduler.run()
         await listener.value
         connected = []
@@ -332,7 +332,7 @@ final class BurnSetController {
         case .verifyMismatch(let sector): return "The disc did not read back the same as the image (first difference at sector \(sector))."
         case .driveDisconnected: return "The drive was disconnected."
         case .interrupted: return "Krouton quit while this disc was being burned."
-        case .cancelledByUser: return "Stopped before it finished."
+        case .canceledByUser: return "Stopped before it finished."
         }
     }
 

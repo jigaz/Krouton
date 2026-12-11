@@ -42,7 +42,7 @@ extension SpoolBundleWriter {
                 .map { (onDisk: $0, nfc: $0.precomposedStringWithCanonicalMapping) }
                 .sorted { $0.nfc.utf8.lexicographicallyPrecedes($1.nfc.utf8) }
             for (onDisk, name) in names {
-                if isCancelled() { throw SpoolBundleError.cancelled }
+                if isCancelled() { throw SpoolBundleError.canceled }
                 let url = directory.appendingPathComponent(onDisk)
                 let path = prefix.isEmpty ? name : prefix + "/" + name
                 guard seen.insert(SpoolBundleFormat.collisionKey(path)).inserted else { throw SpoolBundleError.duplicate(path) }

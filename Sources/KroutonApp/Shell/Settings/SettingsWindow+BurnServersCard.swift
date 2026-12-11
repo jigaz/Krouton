@@ -156,7 +156,7 @@ extension SettingsWindowView {
         case .verifying: "checkmark.magnifyingglass"
         case .done: "checkmark.circle.fill"
         case .failed: "exclamationmark.triangle.fill"
-        case .cancelled: "xmark.circle"
+        case .canceled: "xmark.circle"
         }
     }
 
