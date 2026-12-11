@@ -104,7 +104,8 @@ public final class BurnCoordinator {
                 allowOverwriteOfWrittenMedia: request.allowOverwriteOfWrittenMedia,
                 leaveDiscOpen: request.leaveDiscOpen,
                 audioDisc: request.audioDisc,
-                isoLevel1: request.isoLevel1
+                isoLevel1: request.isoLevel1,
+                burnAsImage: request.burnAsImage
             ) { report in
                 continuation.resume(returning: report)
             }
@@ -203,10 +204,13 @@ public struct LocalBurnRequest: Sendable {
     public var audioDisc: AudioBurnDisc?
     /// Restricts names to ISO 9660 Level 1 (8.3, upper case).
     public var isoLevel1: Bool
+    /// Writes `stagedFiles`, when it is one disc image file, sector for sector as that image.
+    /// False puts the file on a data disc as a file. The app decides; see `DriveController.soleDiscImage`.
+    public var burnAsImage: Bool
 
     public init(driveID: String?, stagedFiles: [StagedFileEntry], volumeLabel: String, speedLabel: String,
                 simulationMode: Bool, verifyDisc: Bool, allowOverwriteOfWrittenMedia: Bool, leaveDiscOpen: Bool,
-                audioDisc: AudioBurnDisc?, isoLevel1: Bool) {
+                audioDisc: AudioBurnDisc?, isoLevel1: Bool, burnAsImage: Bool) {
         self.driveID = driveID
         self.stagedFiles = stagedFiles
         self.volumeLabel = volumeLabel
@@ -217,6 +221,7 @@ public struct LocalBurnRequest: Sendable {
         self.leaveDiscOpen = leaveDiscOpen
         self.audioDisc = audioDisc
         self.isoLevel1 = isoLevel1
+        self.burnAsImage = burnAsImage
     }
 }
 

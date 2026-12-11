@@ -82,7 +82,9 @@ extension StateStore {
         driveController.refreshDrives()
         let filesToBurn = prepared.files
         let audioDisc = prepared.audioDisc
-        if audioDisc == nil, let tooBig = discTooSmallMessage(filesToBurn, driveID: target.targetDriveID, driveController: driveController) {
+        let burnAsImage = Self.burnsAsImage(filesToBurn, discTotal: disc.total, format: disc.format)
+        if audioDisc == nil, let tooBig = discTooSmallMessage(filesToBurn, asImage: burnAsImage,
+                                                              driveID: target.targetDriveID, driveController: driveController) {
             driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
@@ -105,7 +107,8 @@ extension StateStore {
             allowOverwriteOfWrittenMedia: !isAutoLoadedCopy,
             leaveDiscOpen: self.leaveDiscOpenForMoreSessions,
             audioDisc: audioDisc,
-            isoLevel1: disc.format.support != nil && disc.format.formatID == .dataRetroISO)
+            isoLevel1: disc.format.support != nil && disc.format.formatID == .dataRetroISO,
+            burnAsImage: burnAsImage)
         burnStarted = true
         let report = await BurnCoordinator.shared.burnOnThisMac(request, driveController: driveController)
         let step = withBurnPool { pool in
@@ -253,6 +256,18 @@ extension StateStore {
         return prepared
     }
 
+    /// Whether a burner card writes `files` sector for sector as one disc image: when the deck
+    /// as a whole is one disc image (manual ch. 2), or when the disc is an image Krouton built
+    /// (UDF 2.50, classic HFS, DVD-Video, Blu-ray video). One disc of a split data set that holds
+    /// only an image file carries that file instead.
+    static func burnsAsImage(_ files: [StagedFileEntry], discTotal: Int, format: BurnFormatChoice) -> Bool {
+        guard DriveController.soleDiscImage(in: files) != nil else { return false }
+        if discTotal <= 1 { return true }
+        if format.support == .discImage || format.support == .bluRayVideo { return true }
+        let id = format.formatID
+        return id?.writesUDF250DataImage == true || id == .macos9HFS || id == .dvdVideo
+    }
+
     /// Auto-Load has ejected a finished copy and waits for the next blank. `discTitle` is that
     /// disc's own label: in a multi-disc set, "Album (Disc 2)" rather than the set's title.
     private func notifyInsertNextBlank(discTitle: String, driveName: String) {
@@ -277,12 +292,11 @@ extension StateStore {
             capacityFrames: capacityFrames)
     }
 
-    private func discTooSmallMessage(_ files: [StagedFileEntry], driveID: String,
+    private func discTooSmallMessage(_ files: [StagedFileEntry], asImage isImage: Bool, driveID: String,
                                      driveController: DriveController) -> String? {
         let drive = driveController.availableDrives.first { $0.id == driveID } ?? driveController.selectedDrive
         guard let drive, drive.isMediaPresent, drive.isMediaBlank, drive.freeBytes > 0 else { return nil }
         let content = files.reduce(Int64(0)) { $0 + $1.byteSize }
-        let isImage = DriveController.soleDiscImage(in: files) != nil
         let needed = isImage ? content : content + content / 50 + 4_194_304
         guard needed > drive.freeBytes else { return nil }
         let format = { (n: Int64) in ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
