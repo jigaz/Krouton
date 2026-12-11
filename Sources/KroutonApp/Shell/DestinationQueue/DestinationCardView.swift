@@ -1,4 +1,5 @@
 import AudioKit
+import BurnKit
 import DriveKit
 import Foundation
 import NetworkSpool
@@ -22,6 +23,12 @@ struct DestinationCardView: View {
     let primarySelectedDrive: OpticalDriveInfo?
 
     @State var activeDiscPopoverCardID: UUID? = nil
+
+    /// Erase and Eject wait while the drive controller is busy or a multi-disc set holds the drives.
+    var driveActionsLocked: Bool {
+        StateStore.cardDriveActionsLocked(driveIsBusy: driveController.isBusy, coordinator: .shared,
+                                          setController: .shared)
+    }
 
     var body: some View {
         let cardID = item.id
@@ -175,18 +182,24 @@ struct DestinationCardView: View {
                         driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
                     }
                 }
+                // Read again on click: the menu may have been opened before a set started.
                 Button(KroutonL10n.tr("Eject Disc")) {
+                    guard !driveActionsLocked else { return }
                     driveController.ejectDrive(id: activeCardDriveID)
-                }.keyboardShortcut("e", modifiers: .command)
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(driveActionsLocked)
                 Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                     Button(KroutonL10n.tr("Quick Erase")) {
+                        guard !driveActionsLocked else { return }
                         driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: false) { _ in }
                     }
                     Button(KroutonL10n.tr("Full Erase")) {
+                        guard !driveActionsLocked else { return }
                         driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: true) { _ in }
                     }
                 }
-                .disabled(driveController.isBusy)
+                .disabled(driveActionsLocked)
             }
             Divider()
             Button(KroutonL10n.tr("Copy Drive or Path")) {
