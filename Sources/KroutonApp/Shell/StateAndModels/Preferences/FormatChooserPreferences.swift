@@ -11,22 +11,22 @@ enum FormatChooserColumn: String, CaseIterable, Sendable {
     case show, format, year, capacity, laser, platform, status, standard
 
     /// The table's comparator for this column.
-    func comparator(ascending: Bool) -> KeyPathComparator<OpticalWorkflowSpec> {
+    func comparator(ascending: Bool) -> KeyPathComparator<FormatSpec> {
         let order: SortOrder = ascending ? .forward : .reverse
         switch self {
-        case .show: return KeyPathComparator(\OpticalWorkflowSpec.visibilitySortKey, order: order)
-        case .format: return KeyPathComparator(\OpticalWorkflowSpec.technicalName, order: order)
-        case .year: return KeyPathComparator(\OpticalWorkflowSpec.launchYear, order: order)
-        case .capacity: return KeyPathComparator(\OpticalWorkflowSpec.capacityGB, order: order)
-        case .laser: return KeyPathComparator(\OpticalWorkflowSpec.laserType, order: order)
-        case .platform: return KeyPathComparator(\OpticalWorkflowSpec.platform, order: order)
-        case .status: return KeyPathComparator(\OpticalWorkflowSpec.deprecationStatus, order: order)
-        case .standard: return KeyPathComparator(\OpticalWorkflowSpec.bookOrFileSystem, order: order)
+        case .show: return KeyPathComparator(\FormatSpec.visibilitySortKey, order: order)
+        case .format: return KeyPathComparator(\FormatSpec.technicalName, order: order)
+        case .year: return KeyPathComparator(\FormatSpec.launchYear, order: order)
+        case .capacity: return KeyPathComparator(\FormatSpec.capacityGB, order: order)
+        case .laser: return KeyPathComparator(\FormatSpec.laserType, order: order)
+        case .platform: return KeyPathComparator(\FormatSpec.platform, order: order)
+        case .status: return KeyPathComparator(\FormatSpec.deprecationStatus, order: order)
+        case .standard: return KeyPathComparator(\FormatSpec.bookOrFileSystem, order: order)
         }
     }
 
     /// The column a comparator from the table sorts, nil for one that isn't a column of the pane.
-    init?(comparator: KeyPathComparator<OpticalWorkflowSpec>) {
+    init?(comparator: KeyPathComparator<FormatSpec>) {
         let path: AnyKeyPath = comparator.keyPath
         guard let match = Self.allCases.first(where: { $0.comparator(ascending: true).keyPath as AnyKeyPath == path }) else { return nil }
         self = match
@@ -41,7 +41,7 @@ enum FormatChooserColumn: String, CaseIterable, Sendable {
 @Observable
 @MainActor
 final class FormatChooserPreferences {
-    var filter: WorkflowFilterGroup = .all {
+    var filter: FormatFilterGroup = .all {
         didSet { if !isLoading, filter != oldValue { storage.saveFormatChooserFilter(filter) } }
     }
     var sortColumn: FormatChooserColumn = .format {
@@ -62,12 +62,12 @@ final class FormatChooserPreferences {
     }
 
     /// The comparators the table sorts by.
-    var sortComparators: [KeyPathComparator<OpticalWorkflowSpec>] {
+    var sortComparators: [KeyPathComparator<FormatSpec>] {
         [sortColumn.comparator(ascending: sortAscending)]
     }
 
     /// Takes the sort the table reports after a click on a column header.
-    func setSort(from comparators: [KeyPathComparator<OpticalWorkflowSpec>]) {
+    func setSort(from comparators: [KeyPathComparator<FormatSpec>]) {
         guard let first = comparators.first, let column = FormatChooserColumn(comparator: first) else { return }
         sortColumn = column
         sortAscending = first.order == .forward

@@ -353,7 +353,7 @@ extension FloatingPhaseScopeView {
                 : (KroutonL10n.tr("TARGET SPEED"), telemetry.targetSpeedLabel ?? "—", telemetry.writeStrategyText, rpmColor),
             (KroutonL10n.tr("LASER"), telemetry.laserWavelengthText, KroutonL10n.tr("Write power is not reported by the drive"), primaryColor),
             (KroutonL10n.tr("RADIAL TRACKING"),
-             String(format: KroutonL10n.tr("LBA %lld / %lld"), Int64(telemetry.currentSectorLBA), Int64(telemetry.totalSectorsLBA)),
+             String(format: KroutonL10n.tr("LBA %lld / %lld"), Int64(telemetry.currentSectorLBA), Int64(telemetry.totalSectors)),
              String(format: KroutonL10n.tr("Radius r = %.2f / 58.00 mm (%@)"), telemetry.radialMillimeters,
                     telemetry.progressFraction.formatted(.percent.precision(.fractionLength(1)))),
              useHarmony ? harmonyColor : primaryColor),

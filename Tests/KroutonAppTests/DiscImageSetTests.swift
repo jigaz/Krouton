@@ -14,7 +14,7 @@ final class DiscImageSetTests: XCTestCase {
         for i in 0..<16 {
             project.update(project.tracks[i].id) {
                 $0.frameCount = i == 15 ? 30_000 : 22_500
-                $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 0, preGapSeconds: 2)
+                $0.transitionToNext = TrackTransitionSpec(overlapSeconds: 0, pregapSeconds: 2)
             }
         }
         return project

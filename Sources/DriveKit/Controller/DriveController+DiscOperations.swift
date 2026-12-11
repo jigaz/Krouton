@@ -57,7 +57,7 @@ extension DriveController {
         let isFloated = driveTelemetry[targetID]?.isFloatingWindowOpen ?? false
         let isPinned = keepPinnedAfterSweep || (driveTelemetry[targetID]?.isManuallyPinnedInline ?? false)
         let mediaType = resolved?.mediaType ?? "None"
-        let totalSectors: Int64 = max(0, resolved?.freeSectorsLBA ?? 0)
+        let totalSectors: Int64 = max(0, resolved?.freeSectors ?? 0)
         let laserStr = mediaType.contains("BD") ? "405 nm Violet" : (mediaType.contains("DVD") ? "650 nm Red" : (mediaType.contains("CD") ? "780 nm IR" : "—"))
 
         driveTelemetry[targetID] = DrivePhaseScopeTelemetry(
@@ -75,7 +75,7 @@ extension DriveController {
             targetSpeedX: nil,
             currentSpindleRPM: 0,
             currentSectorLBA: 0,
-            totalSectorsLBA: totalSectors,
+            totalSectors: totalSectors,
             bufferFillPercent: 0.0,
             laserWavelengthText: laserStr,
             writeStrategyText: "—",
@@ -144,24 +144,24 @@ extension DriveController {
     /// video a UDF 2.50 image (`UDFImageWriter`); `burnRefusal(for:)` stops the rest.
     public func createDiscImageFile(
         stagedFiles: [StagedFileEntry],
-        volumeTitle: String,
+        volumeLabel: String,
         outputPathString: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
-        // The bank stays busy until hdiutil ends; Abort stops it (SIGTERM, then SIGKILL).
-        holdBankWork()
+        // The drive controller stays busy until hdiutil ends; Abort stops it (SIGTERM, then SIGKILL).
+        holdDriveWork()
         let cancellation = ImageBuildCancellation()
         let abortToken = addAbortHandler { cancellation.cancel() }
         defer { removeAbortHandler(abortToken) }
         jobStartTime = Date()
         activeJobPhase = "Staging Hybrid Volume Tree..."
         activeJobProgress = 0.15
-        activeJobDetail = "Preparing \(stagedFiles.count) items for \(volumeTitle)"
+        activeJobDetail = "Preparing \(stagedFiles.count) items for \(volumeLabel)"
 
         let fm = FileManager.default
         let tempRoot = fm.temporaryDirectory.appendingPathComponent("KroutonStage_\(UUID().uuidString)")
         let totalBytes = stagedFiles.reduce(0) { $0 + $1.byteSize }
-        let totalLBA = stagedFiles.reduce(0) { $0 + $1.sectorsLBA }
+        let totalSectors = stagedFiles.reduce(0) { $0 + $1.dataSectorCount }
 
         do {
             // Copy off the main actor; duplicate names and missing files come back as a message.
@@ -183,7 +183,7 @@ extension DriveController {
             activeJobDetail = expandedPath
 
             let args = DiscImageArguments.make(
-                outputPath: expandedPath, sourcePath: tempRoot.path, volumeTitle: volumeTitle, compress: compressImage
+                outputPath: expandedPath, sourcePath: tempRoot.path, volumeLabel: volumeLabel, compress: compressImage
             )
 
             let status: Int32
@@ -196,8 +196,8 @@ extension DriveController {
                     try? fm.removeItem(atPath: partial)
                 }
                 Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
-                releaseBankWork()
-                return imageAbortedReport(volumeTitle: volumeTitle, outputPath: expandedPath)
+                releaseDriveWork()
+                return imageAbortedReport(volumeLabel: volumeLabel, outputPath: expandedPath)
             }
 
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
@@ -207,7 +207,7 @@ extension DriveController {
                 activeJobProgress = 1.0
                 activeJobPhase = "Disc Image Created Successfully"
                 activeJobDetail = expandedPath
-                releaseBankWork()
+                releaseDriveWork()
                 /* Acoustic cue handled by KroutonApp UI layer */
                 let report = BurnSessionReport(
                     isSuccess: true,
@@ -216,8 +216,8 @@ extension DriveController {
                     driveModel: "Apple DiskImages Virtual Mastering Engine",
                     firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                     mediaFormattedName: isISO ? "ISO9660 / Joliet / UDF / HFS+ Hybrid" : (compressImage ? "Compressed UDZO .dmg" : "Read/Write UDRW .dmg"),
-                    volumeName: volumeTitle,
-                    sectorsWrittenLBA: totalLBA,
+                    subject: volumeLabel,
+                    sectorsWritten: totalSectors,
                     bytesWritten: totalBytes,
                     averageSpeedText: "—",
                     peakSpeedText: "—",
@@ -227,7 +227,7 @@ extension DriveController {
                 self.completionReport = report
                 return report
             } else {
-                releaseBankWork()
+                releaseDriveWork()
                 activeJobPhase = "Image Creation Failed (Code \(status))"
                 let report = BurnSessionReport(
                     isSuccess: false,
@@ -236,8 +236,8 @@ extension DriveController {
                     driveModel: "Apple DiskImages Engine",
                     firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                     mediaFormattedName: "Virtual Image",
-                    volumeName: volumeTitle,
-                    sectorsWrittenLBA: 0,
+                    subject: volumeLabel,
+                    sectorsWritten: 0,
                     bytesWritten: 0,
                     averageSpeedText: "—",
                     peakSpeedText: "—",
@@ -249,7 +249,7 @@ extension DriveController {
             }
         } catch {
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
-            releaseBankWork()
+            releaseDriveWork()
             activeJobPhase = "Error: \(error.localizedDescription)"
             let report = BurnSessionReport(
                 isSuccess: false,
@@ -258,8 +258,8 @@ extension DriveController {
                 driveModel: "Apple DiskImages Engine",
                 firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                 mediaFormattedName: "Virtual Image",
-                volumeName: volumeTitle,
-                sectorsWrittenLBA: 0,
+                subject: volumeLabel,
+                sectorsWritten: 0,
                 bytesWritten: 0,
                 averageSpeedText: "—",
                 peakSpeedText: "—",
@@ -272,7 +272,7 @@ extension DriveController {
     }
 
     /// The report after Abort stopped `hdiutil` building a Disc Image File.
-    private func imageAbortedReport(volumeTitle: String, outputPath: String) -> BurnSessionReport {
+    private func imageAbortedReport(volumeLabel: String, outputPath: String) -> BurnSessionReport {
         activeJobPhase = "Operation Aborted by User"
         activeJobDetail = ""
         activeJobProgress = 0
@@ -283,8 +283,8 @@ extension DriveController {
             driveModel: "Apple DiskImages Engine",
             firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
             mediaFormattedName: "Virtual Image",
-            volumeName: volumeTitle,
-            sectorsWrittenLBA: 0,
+            subject: volumeLabel,
+            sectorsWritten: 0,
             bytesWritten: 0,
             averageSpeedText: "—",
             peakSpeedText: "—",

@@ -143,7 +143,7 @@ public struct RedBookAudio {
                 lines.append("    FLAGS \(flags.joined(separator: " "))")
             }
 
-            let pregapFrames = Int64((max(0.0, cube.preGapSeconds) * 75.0).rounded())
+            let pregapFrames = Int64((max(0.0, cube.pregapSeconds) * 75.0).rounded())
             if pregapFrames > 0 {
                 lines.append("    INDEX 00 \(formatFramesToMMSSFF(cursorFrames))")
                 cursorFrames += pregapFrames

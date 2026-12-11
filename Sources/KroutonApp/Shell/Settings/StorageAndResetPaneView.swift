@@ -72,7 +72,7 @@ struct StorageAndResetPaneView: View {
             }
             card(KroutonL10n.tr("Krouton Servers")) {
                 row(.forgetServers, detail: String(format: KroutonL10n.tr("Paired servers on this Mac: %lld."),
-                                                   SpoolRemoteNodeClient.shared.pairedServers.count))
+                                                   SpoolServerClient.shared.pairedServers.count))
                 Divider()
                 row(.resetIdentity, detail: KroutonL10n.tr("New keys for this Mac, for when it changes hands."))
             }

@@ -8,7 +8,7 @@ import VideoKit
 
 struct CarSafeAudioWorkspaceView: View {
     var store: StateStore
-    let spec: OpticalWorkflowSpec
+    let spec: FormatSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -19,7 +19,7 @@ struct CarSafeAudioWorkspaceView: View {
 
     /// The deck's title: the standards in Expert Mode, otherwise the format's name.
     private var deckTitle: String {
-        guard store.showsExpertDetail else { return spec.exactShortDisplayName.uppercased() }
+        guard store.showsExpertDetail else { return spec.shortName.uppercased() }
         return KroutonL10n.tr("CAR-SAFE ISO9660 + JOLIET AUDIO ENGINE (OEM HEAD-UNIT SAFE)")
     }
 
@@ -142,7 +142,7 @@ struct CarSafeAudioWorkspaceView: View {
                                     }
                                     Spacer()
                                     if store.showsExpertDetail {
-                                        Text("\(entry.sectorsLBA) LBA").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent)
+                                        Text("\(entry.dataSectorCount) LBA").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(store.activeAccent)
                                     }
                                     Text(verbatim: ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                                     Button { store.removeStagedFile(id: entry.id) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel(KroutonL10n.tr("Remove Item")).help(KroutonL10n.tr("Remove Item"))

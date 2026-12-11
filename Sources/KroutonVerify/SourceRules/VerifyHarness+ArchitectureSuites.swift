@@ -144,7 +144,7 @@ extension VerifyHarness {
                     && !clusterKey.contains("/Features/Depot/")
                     && !clusterKey.contains("/Features/Copy/")
                     && !clusterKey.contains("/Features/Label/")
-                    && !clusterKey.contains("/Splice/")
+                    && !clusterKey.contains("/Montage/")
                 if isAuthoringWorkspaceCluster && combinedSrc.contains(": View") {
                     h.lint(combinedSrc.contains("MasteringDeckCard"), "Authoring workspace cluster \(shortCluster) must adopt MasteringDeckCard")
                     h.lint(combinedSrc.contains("EmptyDropZoneView"), "Authoring workspace cluster \(shortCluster) must adopt EmptyDropZoneView")
@@ -280,7 +280,7 @@ extension VerifyHarness {
     }
 
     private mutating func runSuite3CatalogRouting() {
-    self.runSuite("3. Functional Kit Modules & Type-Safe Optical Workflow Catalog Routing") { h in
+    self.runSuite("3. Functional Kit Modules & Type-Safe Format Catalog Routing") { h in
     h.check(RedBookAudio.version == "0.1.0-alpha.1", "AudioKit version")
     h.check(VideoDiscPlanner.version == "0.1.0-alpha.1", "VideoKit version")
     h.check(HybridImagePlanner.version == "0.1.0-alpha.1", "ImageKit Hybrid Planner version")
@@ -292,12 +292,12 @@ extension VerifyHarness {
     h.check(!pyramid.levels.isEmpty && pyramid.levels[0].maxima.count == 2, "PeakPyramid must compute 588-sample Red Book frame peaks")
     h.check(SpoolHostCheck.isAllowedLANEndpoint("http://192.168.1.50:7420") && !SpoolHostCheck.isAllowedLANEndpoint("https://example.com:7420"), "SpoolHostCheck must enforce RFC-1918 / mDNS LAN boundary")
 
-    let formats = OpticalWorkflowCatalog.defaultFormats
-    h.check(formats.count == 29, "Expected 29 canonical optical recipes, found \(formats.count)")
+    let formats = FormatCatalog.all
+    h.check(formats.count == 29, "Expected 29 formats in the catalog, found \(formats.count)")
 
     for spec in formats {
-        h.check(spec.formatID != nil, "Recipe '\(spec.id)' must map to a valid FormatID enum case")
-        h.check(!spec.exactShortDisplayName.isEmpty, "Recipe '\(spec.id)' must have a non-empty exactShortDisplayName")
+        h.check(spec.formatID != nil, "Format '\(spec.id)' must map to a valid FormatID enum case")
+        h.check(!spec.shortName.isEmpty, "Format '\(spec.id)' must have a non-empty shortName")
 
         if spec.filterGroup == .console {
             h.check(spec.workspaceKind == .retroConsole, "Console format '\(spec.id)' must route to .retroConsole workspace")

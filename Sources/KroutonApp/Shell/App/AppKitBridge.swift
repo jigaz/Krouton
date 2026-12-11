@@ -162,12 +162,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func bindBurnTelemetryAndPowerGuard() {
         let dm = WindowRouter.shared.driveController
         withObservationTracking {
-            if dm.isExecutingQueue {
+            if dm.isBusy {
                 PowerAndBurnAssertion.shared.acquire(reason: dm.activeJobPhase.isEmpty ? "Krouton Optical Burn" : dm.activeJobPhase)
                 let pct = Int((min(1.0, max(0.0, dm.activeJobProgress)) * 100.0).rounded())
                 NSApplication.shared.dockTile.badgeLabel = pct > 0 ? "\(pct)%" : "BURN"
             } else if isMultiDiscSetActive {
-                // A set burns through BurnSetScheduler, not the drive bank, so isExecutingQueue
+                // A set burns through BurnSetScheduler, not the drive controller, so isBusy
                 // stays false for it.
                 PowerAndBurnAssertion.shared.acquire(reason: "Krouton Multi-Disc Set")
                 NSApplication.shared.dockTile.badgeLabel = "BURN"
@@ -186,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let dm = WindowRouter.shared.driveController
-        if dm.isExecutingQueue {
+        if dm.isBusy {
             let store = WindowRouter.shared.store
             store.rejectedDropNotice = KroutonL10n.tr("Krouton is still running the destination queue. Abort it first (Disc › Abort Active Operation), then quit: a burn stopped halfway can ruin the disc.")
             OSDesktopBridge.playAcousticCue()

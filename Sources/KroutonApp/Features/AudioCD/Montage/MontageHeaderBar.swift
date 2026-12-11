@@ -1,46 +1,46 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceHeaderBar
+// MARK: - MontageHeaderBar
 
-struct SpliceHeaderBar: View {
+struct MontageHeaderBar: View {
     let trackNumber: Int
     let totalTransitions: Int
-    let snapshot: SpliceCanvasSnapshot
+    let snapshot: MontageCanvasSnapshot
     let peakReadout: String
     var bpmReadout: String? = nil
     let activeSlot: ABComparison.Slot
     let primaryColor: Color
     let isFloatingWindow: Bool
-    let onSelectMode: (SpliceTransitionMode) -> Void
+    let onSelectMode: (MontageTransitionMode) -> Void
     let onReset: () -> Void
     let onSelectSlot: (ABComparison.Slot) -> Void
     let onAddSubIndex: () -> Void
     let onStepTransition: (Int) -> Void
     let onToggleFloatingWindow: () -> Void
 
-    @State private var montageState = SpliceWindowState.shared
+    @State private var montageState = MontageWindowState.shared
     private var spec: TrackTransitionSpec { snapshot.spec }
 
     private var isModifiedFromDefault: Bool {
         if !spec.subIndexRatios.isEmpty { return true }
         switch snapshot.mode {
         case .crossfade:
-            let hasQuarterHandles = spec.fadeOutMidTrim != nil
+            let hasQuarterHandles = spec.fadeOutQuarterTrim != nil
                 || spec.fadeOutThreeQuarterTrim != nil
                 || spec.fadeInQuarterTrim != nil
-                || spec.fadeInMidTrim != nil
+                || spec.fadeInThreeQuarterTrim != nil
             return hasQuarterHandles
                 || spec.gainMatchOffsetDB != nil
                 || abs(spec.overlapSeconds - 2.5) > 0.015
                 || spec.fadeOutCurve != .equalPower
                 || spec.fadeInCurve != .equalPower
                 || abs(spec.curveTension) > 0.005
-                || abs(spec.spliceIndex01Ratio - 0.5) > 0.005
+                || abs(spec.index01Ratio - 0.5) > 0.005
         case .gap:
-            return abs(spec.preGapSeconds - 2.0) > 0.015
+            return abs(spec.pregapSeconds - 2.0) > 0.015
         case .gapless:
-            return spec.overlapSeconds > 0.005 || spec.preGapSeconds > 0.005
+            return spec.overlapSeconds > 0.005 || spec.pregapSeconds > 0.005
         }
     }
 
@@ -50,7 +50,7 @@ struct SpliceHeaderBar: View {
             let bpmSuffix = bpmReadout.map { " • \($0)" } ?? ""
             return String(format: KroutonL10n.tr("Overlap: %.2fs (%df) • %@%@"), spec.overlapSeconds, spec.overlapRedBookFrames, peakReadout, bpmSuffix)
         case .gap:
-            return String(format: "INDEX 00: %.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames)
+            return String(format: "INDEX 00: %.2fs (%df)", spec.pregapSeconds, spec.pregapRedBookFrames)
         case .gapless:
             return KroutonL10n.tr("00:00:00 Gapless")
         }
@@ -103,7 +103,7 @@ struct SpliceHeaderBar: View {
         }
 
         PillPicker(
-            options: SpliceTransitionMode.allCases.map { .init(value: $0, title: $0.title) },
+            options: MontageTransitionMode.allCases.map { .init(value: $0, title: $0.title) },
             selection: snapshot.mode,
             onSelect: onSelectMode
         )
@@ -165,7 +165,7 @@ struct SpliceHeaderBar: View {
 
 // MARK: - Transition Mode Names
 
-extension SpliceTransitionMode {
+extension MontageTransitionMode {
     /// The mode's name on its pill; the raw values are identifiers.
     var title: String {
         switch self {

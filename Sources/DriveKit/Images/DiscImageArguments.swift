@@ -21,12 +21,12 @@ enum DiscImageArguments {
 
     /// The `hdiutil` arguments: `makehybrid` (HFS+, ISO 9660, Joliet and UDF) for .iso and .cdr,
     /// otherwise `create` with an HFS+ .dmg, compressed (UDZO) or read-write (UDRW).
-    static func make(outputPath: String, sourcePath: String, volumeTitle: String, compress: Bool) -> [String] {
+    static func make(outputPath: String, sourcePath: String, volumeLabel: String, compress: Bool) -> [String] {
         if isOpticalImage(outputPath: outputPath) {
             return ["makehybrid", "-o", outputPath, "-hfs", "-iso", "-joliet", "-udf",
-                    "-default-volume-name", volumeTitle, sourcePath]
+                    "-default-volume-name", volumeLabel, sourcePath]
         }
-        return ["create", "-ov", "-srcfolder", sourcePath, "-volname", volumeTitle, "-fs", "HFS+",
+        return ["create", "-ov", "-srcfolder", sourcePath, "-volname", volumeLabel, "-fs", "HFS+",
                 "-format", compress ? "UDZO" : "UDRW", outputPath]
     }
 }

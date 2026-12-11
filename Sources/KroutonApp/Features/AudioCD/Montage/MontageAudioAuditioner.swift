@@ -8,8 +8,8 @@ import os
 
 @Observable
 @MainActor
-final class SpliceAudioAuditioner {
-    static let shared = SpliceAudioAuditioner()
+final class MontageAudioAuditioner {
+    static let shared = MontageAudioAuditioner()
     var isPlaying: Bool = false
     var playheadProgress: Double = 0.0
     var activeTrackID: UUID? = nil
@@ -22,9 +22,9 @@ final class SpliceAudioAuditioner {
     /// Reads the two tracks' edges off the main actor before playback starts.
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var activeSampleRate: Double = 44_100.0
-    @ObservationIgnored private var activePreRollFrames: Int = 0
-    @ObservationIgnored private var activePostRollFrames: Int = 0
-    @ObservationIgnored private var latestZoneFrames: Int = 0
+    @ObservationIgnored private var activePreRollSampleFrames: Int = 0
+    @ObservationIgnored private var activePostRollSampleFrames: Int = 0
+    @ObservationIgnored private var latestZoneSampleFrames: Int = 0
 
     func stop() {
         loadTask?.cancel()
@@ -55,7 +55,7 @@ final class SpliceAudioAuditioner {
             sampleRate: activeSampleRate,
             suppressedAtDiscBoundary: suppressedAtDiscBoundary
         )
-        latestZoneFrames = params.overlapFrames > 0 ? params.overlapFrames : params.preGapFrames
+        latestZoneSampleFrames = params.overlapSampleFrames > 0 ? params.overlapSampleFrames : params.pregapSampleFrames
         mailbox.publish(params)
     }
 
@@ -106,7 +106,7 @@ final class SpliceAudioAuditioner {
         preRollSec: Double,
         postRollSec: Double
     ) {
-        guard outgoingPCM.frameCount > 0 || incomingPCM.frameCount > 0 else { return }
+        guard outgoingPCM.sampleFrameCount > 0 || incomingPCM.sampleFrameCount > 0 else { return }
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else { return }
 
         let params = CrossfadeRenderParams(
@@ -114,15 +114,15 @@ final class SpliceAudioAuditioner {
             sampleRate: sampleRate,
             suppressedAtDiscBoundary: suppressedAtDiscBoundary
         )
-        let preRollFrames = Int((preRollSec * sampleRate).rounded())
-        let postRollFrames = Int((postRollSec * sampleRate).rounded())
+        let preRollSampleFrames = Int((preRollSec * sampleRate).rounded())
+        let postRollSampleFrames = Int((postRollSec * sampleRate).rounded())
         let box = CrossfadeParameterMailbox(params)
 
         let node = Self.makeSourceNode(
             format: format,
             mailbox: box,
             initialParams: params,
-            preRollFrames: preRollFrames,
+            preRollSampleFrames: preRollSampleFrames,
             outgoing: outgoingPCM,
             incoming: incomingPCM
         )
@@ -139,9 +139,9 @@ final class SpliceAudioAuditioner {
         self.sourceNode = node
         self.mailbox = box
         self.activeSampleRate = sampleRate
-        self.activePreRollFrames = preRollFrames
-        self.activePostRollFrames = postRollFrames
-        self.latestZoneFrames = params.overlapFrames > 0 ? params.overlapFrames : params.preGapFrames
+        self.activePreRollSampleFrames = preRollSampleFrames
+        self.activePostRollSampleFrames = postRollSampleFrames
+        self.latestZoneSampleFrames = params.overlapSampleFrames > 0 ? params.overlapSampleFrames : params.pregapSampleFrames
         self.activeTrackID = trackID
         self.playheadProgress = 0.0
         self.isPlaying = true
@@ -158,7 +158,7 @@ final class SpliceAudioAuditioner {
     private func advancePlayhead() {
         guard isPlaying, let box = mailbox else { return }
         let currentFrame = box.playheadFrame
-        let totalFrames = max(1, activePreRollFrames + latestZoneFrames + activePostRollFrames)
+        let totalFrames = max(1, activePreRollSampleFrames + latestZoneSampleFrames + activePostRollSampleFrames)
         if currentFrame >= totalFrames {
             stop()
             return
@@ -175,7 +175,7 @@ final class SpliceAudioAuditioner {
         format: AVAudioFormat,
         mailbox: CrossfadeParameterMailbox,
         initialParams: CrossfadeRenderParams,
-        preRollFrames: Int,
+        preRollSampleFrames: Int,
         outgoing: StereoPCM,
         incoming: StereoPCM
     ) -> AVAudioSourceNode {
@@ -198,7 +198,7 @@ final class SpliceAudioAuditioner {
                 right: UnsafeMutableBufferPointer(start: rightPtr, count: count),
                 frameCount: count,
                 cursor: &cursor,
-                preRollFrames: preRollFrames,
+                preRollSampleFrames: preRollSampleFrames,
                 outgoing: outgoing,
                 incoming: incoming
             )

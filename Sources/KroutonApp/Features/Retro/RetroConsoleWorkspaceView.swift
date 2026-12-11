@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// plainly what a burned copy will and won't do on the real console.
 struct RetroConsoleWorkspaceView: View {
     var store: StateStore
-    let spec: OpticalWorkflowSpec
+    let spec: FormatSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 

@@ -92,7 +92,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Sendable {
 struct SettingsWindowView: View {
     var store: StateStore
     var driveController: DriveController
-    var spoolClient: SpoolRemoteNodeClient = .shared
+    var spoolClient: SpoolServerClient = .shared
     @State var isShowingSpoolFileExporter: Bool = false
     @State var spoolExportDocument: PlainTextFileDocument = PlainTextFileDocument(text: "")
     @State var spoolExportDefaultFilename: String = "Krouton Burn Server Log.txt"
@@ -101,7 +101,7 @@ struct SettingsWindowView: View {
 
     // The Format Chooser pane's filter, sort and selected rows are in `store.formatChooser`, saved
     // as they change; the table saves its column order and widths itself.
-    @AppStorage(DefaultsKey.formatChooserColumns.rawValue) var columnCustomization: TableColumnCustomization<OpticalWorkflowSpec>
+    @AppStorage(DefaultsKey.formatChooserColumns.rawValue) var columnCustomization: TableColumnCustomization<FormatSpec>
 
     @State var newPresetName: String = "Custom Disc Tray Preset"
     @State var newOuterMM: Double = 120.0

@@ -39,7 +39,7 @@ final class BurnTelemetryTests: XCTestCase {
 final class BurnReportResultLineTests: XCTestCase {
     private func report(speed: String, time: String) -> BurnSessionReport {
         BurnSessionReport(isSuccess: true, title: "Burn Complete", summary: "", driveModel: "", firmwareRevision: "",
-                          mediaFormattedName: "", volumeName: "", sectorsWrittenLBA: 0, bytesWritten: 0,
+                          mediaFormattedName: "", subject: "", sectorsWritten: 0, bytesWritten: 0,
                           averageSpeedText: speed, peakSpeedText: "—", elapsedDurationText: time, diagnosticAdvice: "")
     }
 

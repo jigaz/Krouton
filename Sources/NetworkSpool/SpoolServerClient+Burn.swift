@@ -18,7 +18,7 @@ public struct SpoolRemoteBurnOutcome: Sendable, Equatable {
 }
 
 @MainActor
-extension SpoolRemoteNodeClient {
+extension SpoolServerClient {
     /// Uploads `image` (an ISO/UDF data image) to a paired server and burns it on `driveID` (or the
     /// first drive that can), streaming progress into `store[telemetryKey]`. Uploads resume across
     /// dropped connections; the burn itself runs on the server and is followed until it ends.
@@ -31,7 +31,7 @@ extension SpoolRemoteNodeClient {
         label: String,
         serverID: String,
         driveID: String?,
-        needs: SpoolNodeCapabilities? = nil,
+        needs: SpoolServerCapabilities? = nil,
         options: SpoolBurnOptions,
         telemetry store: any DriveTelemetryStore,
         telemetryKey: String
@@ -50,7 +50,7 @@ extension SpoolRemoteNodeClient {
         label: String,
         serverID: String,
         driveID: String?,
-        needs: SpoolNodeCapabilities? = nil,
+        needs: SpoolServerCapabilities? = nil,
         options: SpoolBurnOptions,
         telemetry store: any DriveTelemetryStore,
         telemetryKey: String
@@ -87,7 +87,7 @@ extension SpoolRemoteNodeClient {
         label: String,
         serverID: String,
         driveID: String?,
-        needs: SpoolNodeCapabilities?,
+        needs: SpoolServerCapabilities?,
         options: SpoolBurnOptions,
         telemetry store: any DriveTelemetryStore,
         telemetryKey: String

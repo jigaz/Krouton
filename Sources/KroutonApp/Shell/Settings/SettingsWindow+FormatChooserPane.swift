@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 // MARK: - Settings › Format Chooser
 
 extension SettingsWindowView {
-    var filteredAndSortedFormats: [OpticalWorkflowSpec] {
+    var filteredAndSortedFormats: [FormatSpec] {
         let q = trimmedSearchQuery.lowercased()
         let filtered = store.discFormats.filter { fmt in
             let groupMatch: Bool = {
@@ -25,12 +25,12 @@ extension SettingsWindowView {
     }
 
     /// The table's selected rows, saved as they change.
-    private var formatSelection: Binding<Set<OpticalWorkflowSpec.ID>> {
+    private var formatSelection: Binding<Set<FormatSpec.ID>> {
         Bindable(store.formatChooser).selectedIDs
     }
 
     /// The table's sort, saved as it changes.
-    private var formatSortOrder: Binding<[KeyPathComparator<OpticalWorkflowSpec>]> {
+    private var formatSortOrder: Binding<[KeyPathComparator<FormatSpec>]> {
         Binding(
             get: { store.formatChooser.sortComparators },
             set: { store.formatChooser.setSort(from: $0) }
@@ -62,7 +62,7 @@ extension SettingsWindowView {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(WorkflowFilterGroup.allCases) { group in
+                    ForEach(FormatFilterGroup.allCases) { group in
                         pillToggleButton(
                             verbatim: group.title,
                             sfSymbol: "line.3.horizontal.decrease.circle",
@@ -74,7 +74,7 @@ extension SettingsWindowView {
                 }
             }
 
-            Table(of: OpticalWorkflowSpec.self, selection: formatSelection, sortOrder: formatSortOrder, columnCustomization: $columnCustomization) {
+            Table(of: FormatSpec.self, selection: formatSelection, sortOrder: formatSortOrder, columnCustomization: $columnCustomization) {
                 TableColumn(KroutonL10n.tr("Show"), value: \.visibilitySortKey) { fmt in
                     Toggle("", isOn: Binding(
                         get: { fmt.showInTaskChooser },
@@ -165,7 +165,7 @@ extension SettingsWindowView {
 
 // MARK: - Filter Names
 
-extension WorkflowFilterGroup {
+extension FormatFilterGroup {
     /// The filter's name as the Format Chooser pane shows it.
     var title: String {
         switch self {

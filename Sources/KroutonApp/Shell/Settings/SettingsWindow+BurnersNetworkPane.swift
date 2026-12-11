@@ -35,7 +35,7 @@ extension SettingsWindowView {
                         VStack(alignment: .leading, spacing: 6) {
                             SettingsRow {
                               HStack {
-                                Image(systemName: drive.isNetworkNode ? "server.rack" : "opticaldiscdrive.fill")
+                                Image(systemName: drive.isOnServer ? "server.rack" : "opticaldiscdrive.fill")
                                     .font(.system(size: 16, weight: .semibold))
                                     .foregroundStyle(store.activeAccent)
                                 VStack(alignment: .leading, spacing: 2) {

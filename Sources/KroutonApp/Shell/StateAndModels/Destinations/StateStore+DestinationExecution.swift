@@ -14,13 +14,13 @@ extension StateStore {
         primarySelectedDrive: OpticalDriveInfo?,
         isAutoLoadedCopy: Bool = false
     ) {
-        if driveController.isExecutingQueue {
+        if driveController.isBusy {
             guard isAutoLoadedCopy else {
                 driveController.abortActiveBurn()
                 return
             }
-            // The Auto-Load monitor waits for a free bank before it starts a copy, so this is a
-            // job that took the bank in the same moment. Say so rather than drop the copies.
+            // The Auto-Load monitor waits for free drives before it starts a copy, so this is a
+            // job that took the drives in the same moment. Say so rather than drop the copies.
             preparedBurnCache.discard(cardID: target.id)
             driveController.endCopyRun(for: copyDriveKey(target, driveController))
             driveController.completionReport = refusalReport(
@@ -38,8 +38,8 @@ extension StateStore {
                 driveModel: primarySelectedDrive?.displayName ?? "Optical Burner",
                 firmwareRevision: primarySelectedDrive?.firmware ?? "—",
                 mediaFormattedName: primarySelectedDrive?.mediaType ?? "None",
-                volumeName: discVolumeTitle,
-                sectorsWrittenLBA: 0,
+                subject: discVolumeTitle,
+                sectorsWritten: 0,
                 bytesWritten: 0,
                 averageSpeedText: "0.0x",
                 peakSpeedText: "0.0x",
@@ -61,7 +61,7 @@ extension StateStore {
         driveController: DriveController,
         primarySelectedDrive: OpticalDriveInfo?
     ) {
-        if driveController.isExecutingQueue {
+        if driveController.isBusy {
             driveController.abortActiveBurn()
             return
         }
@@ -73,8 +73,8 @@ extension StateStore {
                 driveModel: primarySelectedDrive?.displayName ?? "Optical Burner",
                 firmwareRevision: primarySelectedDrive?.firmware ?? "—",
                 mediaFormattedName: primarySelectedDrive?.mediaType ?? "None",
-                volumeName: discVolumeTitle,
-                sectorsWrittenLBA: 0,
+                subject: discVolumeTitle,
+                sectorsWritten: 0,
                 bytesWritten: 0,
                 averageSpeedText: "0.0x",
                 peakSpeedText: "0.0x",
@@ -152,7 +152,7 @@ extension StateStore {
                 isSuccess: false, title: "Extract From the Workspace",
                 summary: "Choose the titles in the Video Disc Extractor and click Extract. Nothing was written.",
                 driveModel: primarySelectedDrive?.displayName ?? "Optical Drive", firmwareRevision: "-",
-                mediaFormattedName: "-", volumeName: discVolumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
+                mediaFormattedName: "-", subject: discVolumeTitle, sectorsWritten: 0, bytesWritten: 0,
                 averageSpeedText: "-", peakSpeedText: "-", elapsedDurationText: "00:00",
                 diagnosticAdvice: "See Help › Krouton User Manual › Video, copying and other formats."
             )
@@ -181,7 +181,7 @@ extension StateStore {
     /// (a copy waits for its blank or burns), the card waits for that run to end, so it never
     /// burns on the blank meant for the next copy. A card that may use any drive takes another
     /// drive with no copy run instead, a blank one first. Any card waits while another job has
-    /// the bank. Nil when Abort was chosen meanwhile.
+    /// the drives. Nil when Abort was chosen meanwhile.
     private func waitForDrive(
         _ card: DestinationCard, driveController: DriveController, abortCount: Int
     ) async -> DestinationCard? {
@@ -192,7 +192,7 @@ extension StateStore {
             let driveIsTaken = card.kind == .physicalBurner && driveController.isInCopyRun(drive)
             if driveIsTaken, card.targetDriveID.isEmpty, let other = Self.freeDrive(driveController) {
                 target.targetDriveID = other.id
-            } else if driveIsTaken || driveController.isExecutingQueue {
+            } else if driveIsTaken || driveController.isBusy {
                 if !announced {
                     announced = true
                     let name = driveController.driveForID(drive)?.displayName ?? "the drive"
@@ -216,14 +216,14 @@ extension StateStore {
 
     // MARK: - Ripping From the Queue
 
-    /// Rips the mounted audio CD track by track. The bank shows it as busy until the rip ends;
+    /// Rips the mounted audio CD track by track. The drive controller shows it as busy until the rip ends;
     /// Abort stops it after the track being read.
     private func ripAudioCD(_ liveCD: MountedAudioCDSnapshot, for target: DestinationCard,
                             driveController: DriveController, drive: OpticalDriveInfo?) async {
         let outDir = target.ripFolderURL.appendingPathComponent(liveCD.albumTitle.replacingOccurrences(of: "/", with: "-"))
         let codec = target.ripCodec
         let t0 = Date()
-        let abortCount = driveController.beginBankWork("Ripping \(liveCD.albumTitle)...")
+        let abortCount = driveController.beginDriveWork("Ripping \(liveCD.albumTitle)...")
         var totalBytes: Int64 = 0, okTracks = 0, failedTracks = 0
         for (index, track) in liveCD.tracks.enumerated() {
             guard driveController.abortRequestCount == abortCount else { break }
@@ -235,7 +235,7 @@ extension StateStore {
             if let ripped { totalBytes += ripped.bytesWritten; okTracks += 1 } else { failedTracks += 1 }
         }
         let stopped = driveController.abortRequestCount != abortCount
-        driveController.endBankWork(since: abortCount)
+        driveController.endDriveWork(since: abortCount)
         let elapsed = max(1, Int(Date().timeIntervalSince(t0)))
         let avgX = max(0.1, Double(liveCD.totalPCMBytes) / Double(elapsed) / 176_400.0)
         let trackCount = liveCD.tracks.count
@@ -262,8 +262,8 @@ extension StateStore {
             driveModel: drive?.displayName ?? "Optical Drive",
             firmwareRevision: drive?.firmware ?? "—",
             mediaFormattedName: "Red Book Audio CD (\(trackCount) Audio Tracks)",
-            volumeName: liveCD.albumTitle,
-            sectorsWrittenLBA: Int64(liveCD.leadoutBlockLBA),
+            subject: liveCD.albumTitle,
+            sectorsWritten: Int64(liveCD.leadoutBlockLBA),
             bytesWritten: totalBytes,
             averageSpeedText: String(format: "%.1fx", avgX),
             peakSpeedText: "-",

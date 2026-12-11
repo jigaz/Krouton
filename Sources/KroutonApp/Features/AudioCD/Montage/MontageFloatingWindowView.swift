@@ -1,13 +1,13 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceFloatingWindowView
+// MARK: - MontageFloatingWindowView
 
 /// Independent Floating Window View for the Track Montage Editor (Normal Resizable & Fullscreen-Capable Window)
-struct SpliceFloatingWindowView: View {
+struct MontageFloatingWindowView: View {
     var store: StateStore
-    @State private var montageState = SpliceWindowState.shared
-    @State private var auditioner = SpliceAudioAuditioner.shared
+    @State private var montageState = MontageWindowState.shared
+    @State private var auditioner = MontageAudioAuditioner.shared
 
     init(store: StateStore) {
         self.store = store
@@ -36,7 +36,7 @@ struct SpliceFloatingWindowView: View {
                 let outTitle = track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title
                 let inTitle = nextTrack.map { $0.title.isEmpty ? $0.source.deletingPathExtension().lastPathComponent : $0.title } ?? "Lead-Out"
 
-                SpliceWorkspaceView(
+                MontageWorkspaceView(
                     trackNumber: idx + 1,
                     totalTransitions: totalTransitions,
                     outgoingTitle: outTitle,

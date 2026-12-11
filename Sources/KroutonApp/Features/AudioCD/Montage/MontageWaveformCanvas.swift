@@ -1,9 +1,9 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceCanvasSnapshot & SplicePalette
+// MARK: - MontageCanvasSnapshot & MontagePalette
 
-struct SpliceCanvasSnapshot: Equatable, Sendable {
+struct MontageCanvasSnapshot: Equatable, Sendable {
     var spec: TrackTransitionSpec
     var outgoingTail: FramePeaks?
     var incomingHead: FramePeaks?
@@ -13,13 +13,13 @@ struct SpliceCanvasSnapshot: Equatable, Sendable {
     var horizontalZoom: Double = 1.0
     var isMiniGhostMode: Bool = false
 
-    var mode: SpliceTransitionMode {
+    var mode: MontageTransitionMode {
         if spec.isCrossfading { return .crossfade }
-        return spec.preGapSeconds <= 0.01 ? .gapless : .gap
+        return spec.pregapSeconds <= 0.01 ? .gapless : .gap
     }
 }
 
-struct SplicePalette: Equatable, Sendable {
+struct MontagePalette: Equatable, Sendable {
     var outgoing: Color
     var incoming: Color
     var outgoingHighlight: Color
@@ -106,26 +106,26 @@ struct SplicePalette: Equatable, Sendable {
     }
 }
 
-// MARK: - SpliceWaveformCanvas
+// MARK: - MontageWaveformCanvas
 
-struct SpliceWaveformCanvas: View, Equatable {
-    let snapshot: SpliceCanvasSnapshot
-    let geometry: SpliceCanvasGeometry
-    let palette: SplicePalette
+struct MontageWaveformCanvas: View, Equatable {
+    let snapshot: MontageCanvasSnapshot
+    let geometry: MontageCanvasGeometry
+    let palette: MontagePalette
 
-    init(snapshot: SpliceCanvasSnapshot, geometry: SpliceCanvasGeometry, palette: SplicePalette = SplicePalette()) {
+    init(snapshot: MontageCanvasSnapshot, geometry: MontageCanvasGeometry, palette: MontagePalette = MontagePalette()) {
         self.snapshot = snapshot
         self.geometry = geometry
         self.palette = palette
     }
 
-    nonisolated static func == (lhs: SpliceWaveformCanvas, rhs: SpliceWaveformCanvas) -> Bool {
+    nonisolated static func == (lhs: MontageWaveformCanvas, rhs: MontageWaveformCanvas) -> Bool {
         lhs.snapshot == rhs.snapshot && lhs.geometry == rhs.geometry && lhs.palette == rhs.palette
     }
 
     var body: some View {
         Canvas { context, size in
-            SpliceCanvasRenderer(snapshot: snapshot, geometry: geometry, palette: palette, size: size)
+            MontageCanvasRenderer(snapshot: snapshot, geometry: geometry, palette: palette, size: size)
                 .draw(in: &context)
         }
         .accessibilityElement()
@@ -135,19 +135,19 @@ struct SpliceWaveformCanvas: View, Equatable {
 
 }
 
-// MARK: - SpliceCanvasRenderer
+// MARK: - MontageCanvasRenderer
 
-private struct SpliceCanvasRenderer {
-    let snapshot: SpliceCanvasSnapshot
-    let geometry: SpliceCanvasGeometry
-    let palette: SplicePalette
+private struct MontageCanvasRenderer {
+    let snapshot: MontageCanvasSnapshot
+    let geometry: MontageCanvasGeometry
+    let palette: MontagePalette
     let size: CGSize
 
     private static let barCount = 136
     private static let curveSteps = 56
 
     private var spec: TrackTransitionSpec { snapshot.spec }
-    private var rulerHeight: CGFloat { snapshot.isMiniGhostMode ? 0 : SpliceCanvasGeometry.rulerHeight }
+    private var rulerHeight: CGFloat { snapshot.isMiniGhostMode ? 0 : MontageCanvasGeometry.rulerHeight }
     private var bodyHeight: CGFloat { size.height - rulerHeight }
     private var x0: CGFloat { geometry.zoneX0 }
     private var x1: CGFloat { geometry.zoneX1 }
@@ -165,7 +165,7 @@ private struct SpliceCanvasRenderer {
         let zoneWidth = Double(x1 - x0)
         switch snapshot.mode {
         case .crossfade where zoneWidth > 1: return spec.overlapSeconds / zoneWidth
-        case .gap where zoneWidth > 1: return spec.preGapSeconds / zoneWidth
+        case .gap where zoneWidth > 1: return spec.pregapSeconds / zoneWidth
         default: return geometry.effectiveSpanSeconds / Double(max(1, size.width))
         }
     }
@@ -322,7 +322,7 @@ private struct SpliceCanvasRenderer {
                     // Fade peak highlight intensity & opacity smoothly along the outgoing gain curve
                     let gainEnvelope = inZone ? pow(max(0.0, min(1.0, gain)), 0.65) : 1.0
                     let effectivePeakMix = min(1.0, rawProminence * (0.38 + 0.72 * gainEnvelope))
-                    let barColor = SplicePalette.interpolate(from: palette.outgoing, to: palette.outgoingHighlight, t: effectivePeakMix)
+                    let barColor = MontagePalette.interpolate(from: palette.outgoing, to: palette.outgoingHighlight, t: effectivePeakMix)
                     let baseAlpha = inZone ? (baseInsideAlpha * (0.22 + 0.78 * gainEnvelope)) : baseOutsideAlpha
                     let finalAlpha = min(0.96, baseAlpha + effectivePeakMix * 0.34 * gainEnvelope)
 
@@ -343,7 +343,7 @@ private struct SpliceCanvasRenderer {
                     // Fade peak highlight intensity & opacity smoothly along the incoming gain curve
                     let gainEnvelope = inZone ? pow(max(0.0, min(1.0, gain)), 0.65) : 1.0
                     let effectivePeakMix = min(1.0, rawProminence * (0.38 + 0.72 * gainEnvelope))
-                    let barColor = SplicePalette.interpolate(from: palette.incoming, to: palette.incomingHighlight, t: effectivePeakMix)
+                    let barColor = MontagePalette.interpolate(from: palette.incoming, to: palette.incomingHighlight, t: effectivePeakMix)
                     let baseAlpha = inZone ? (baseInsideAlpha * (0.22 + 0.78 * gainEnvelope)) : baseOutsideAlpha
                     let finalAlpha = min(0.96, baseAlpha + effectivePeakMix * 0.34 * gainEnvelope)
 

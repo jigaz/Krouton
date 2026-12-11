@@ -84,8 +84,8 @@ enum LabelSuggester {
         return items
     }
 
-    static func prompt(volumeName: String, performer: String, itemNames: [String]) -> String {
-        let volume = volumeName.trimmingCharacters(in: .whitespacesAndNewlines)
+    static func prompt(volumeLabel: String, performer: String, itemNames: [String]) -> String {
+        let volume = volumeLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         let artist = performer.trimmingCharacters(in: .whitespacesAndNewlines)
         return """
             Volume name: \(volume.isEmpty ? "(none)" : String(volume.prefix(maxItemCharacters)))
@@ -106,11 +106,11 @@ enum LabelSuggester {
     // MARK: - Asking the Model
 
     /// Asks the model; nil when it isn't available, is turned off, or can't answer.
-    static func suggest(volumeName: String, performer: String, itemNames: [String]) async -> Suggestion? {
+    static func suggest(volumeLabel: String, performer: String, itemNames: [String]) async -> Suggestion? {
         guard isEnabled, isAvailable else { return nil }
         #if canImport(FoundationModels)
         if #available(macOS 26, *) {
-            return try? await ask(prompt(volumeName: volumeName, performer: performer, itemNames: itemNames))
+            return try? await ask(prompt(volumeLabel: volumeLabel, performer: performer, itemNames: itemNames))
         }
         #endif
         return nil

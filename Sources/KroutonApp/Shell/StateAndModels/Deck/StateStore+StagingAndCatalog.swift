@@ -25,7 +25,7 @@ extension StateStore {
         }
     }
 
-    func activeFormatSpec() -> OpticalWorkflowSpec {
+    func activeFormatSpec() -> FormatSpec {
         discFormats.first(where: { $0.id == selectedTaskID }) ?? discFormats[0]
     }
 
@@ -75,7 +75,7 @@ extension StateStore {
 
     /// Whether `spec`'s workspace takes `url`. Reads the disk (an audio folder is searched for
     /// audio files), so call it off the main actor.
-    nonisolated static func isURLCompatible(_ url: URL, for spec: OpticalWorkflowSpec) -> Bool {
+    nonisolated static func isURLCompatible(_ url: URL, for spec: FormatSpec) -> Bool {
         var isDir: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
         let ext = url.pathExtension.lowercased()
@@ -107,7 +107,7 @@ extension StateStore {
 
     /// Sorts `urls` by name, checks each against `spec` when `checksFormat` (the Burn tab), and
     /// reads every one it takes. Walks folders, so it runs off the main actor.
-    nonisolated static func scanForStaging(_ urls: [URL], spec: OpticalWorkflowSpec, checksFormat: Bool) -> StagedURLScan {
+    nonisolated static func scanForStaging(_ urls: [URL], spec: FormatSpec, checksFormat: Bool) -> StagedURLScan {
         var scan = StagedURLScan()
         let allowedSet = Set(spec.allowedFileExtensions)
         let sortedInput = urls.sorted {
@@ -217,7 +217,7 @@ extension StateStore {
         ["iso", "dmg", "cdr", "bin", "cue", "mds", "nrg"].contains(url.pathExtension.lowercased())
     }
 
-    private func applyStagedURLScan(_ scan: StagedURLScan, spec: OpticalWorkflowSpec, addedForTaskID taskID: String) {
+    private func applyStagedURLScan(_ scan: StagedURLScan, spec: FormatSpec, addedForTaskID taskID: String) {
         if !scan.rejectedNames.isEmpty {
             let joined = scan.rejectedNames.prefix(2).joined(separator: ", ")
             rejectedDropNotice = "Rejected \(joined): \(spec.technicalName) only accepts \(spec.expectedMediaDescription)."

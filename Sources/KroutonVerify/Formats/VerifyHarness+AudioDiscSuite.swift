@@ -31,7 +31,7 @@ extension VerifyHarness {
                     t.title = "Tone \(i + 1)"
                     if i == 0 { _ = t.setISRC("us-k7r-26-00001") }
                     t.transitionToNext.overlapSeconds = i == 1 ? 1.0 : 0.0
-                    t.transitionToNext.preGapSeconds = i == 0 ? 2.0 : 0.0
+                    t.transitionToNext.pregapSeconds = i == 0 ? 2.0 : 0.0
                 }
             }
 

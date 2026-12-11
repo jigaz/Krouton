@@ -127,11 +127,11 @@ extension RedBookAudioWorkspaceView {
                         controller.commitTransition(tr.switched(to: .gapless), after: track.id, actionName: "Set Gapless")
                     }
                     Button(KroutonL10n.tr("1 sec Pause")) {
-                        var updated = tr.switched(to: .gap); updated.preGapSeconds = 1.0
+                        var updated = tr.switched(to: .gap); updated.pregapSeconds = 1.0
                         controller.commitTransition(updated, after: track.id, actionName: "Set 1s Pause")
                     }
                     Button(KroutonL10n.tr("2 sec Standard Pause")) {
-                        var updated = tr.switched(to: .gap); updated.preGapSeconds = 2.0
+                        var updated = tr.switched(to: .gap); updated.pregapSeconds = 2.0
                         controller.commitTransition(updated, after: track.id, actionName: "Set 2s Pause")
                     }
                     Divider()
@@ -139,7 +139,7 @@ extension RedBookAudioWorkspaceView {
                         controller.commitTransition(tr.switched(to: .crossfade), after: track.id, actionName: "Set Crossfade")
                     }
                 } label: {
-                    Text(verbatim: tr.isCrossfading ? String(format: KroutonL10n.tr("%.1fs X"), tr.overlapSeconds) : String(format: KroutonL10n.tr("%.0f sec"), tr.preGapSeconds))
+                    Text(verbatim: tr.isCrossfading ? String(format: KroutonL10n.tr("%.1fs X"), tr.overlapSeconds) : String(format: KroutonL10n.tr("%.0f sec"), tr.pregapSeconds))
                         .kroutonReadout()
                 }
                 .menuStyle(.borderlessButton)
@@ -197,7 +197,7 @@ extension RedBookAudioWorkspaceView {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(verbatim: tr.isCrossfading ? String(format: KroutonL10n.tr("%.1fs X-Fade"), tr.overlapSeconds) : (tr.preGapSeconds <= 0.01 ? KroutonL10n.tr("Gapless") : String(format: KroutonL10n.tr("%.1fs Gap"), tr.preGapSeconds)))
+                        Text(verbatim: tr.isCrossfading ? String(format: KroutonL10n.tr("%.1fs X-Fade"), tr.overlapSeconds) : (tr.pregapSeconds <= 0.01 ? KroutonL10n.tr("Gapless") : String(format: KroutonL10n.tr("%.1fs Gap"), tr.pregapSeconds)))
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
                     }
                 }
@@ -276,7 +276,7 @@ extension RedBookAudioWorkspaceView {
         let outTitle = track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title
         let inTitle = nextTrack.map { $0.title.isEmpty ? $0.source.deletingPathExtension().lastPathComponent : $0.title } ?? "Lead-Out"
 
-        SpliceWorkspaceView(
+        MontageWorkspaceView(
             trackNumber: trackNum,
             totalTransitions: max(1, project.tracks.count - 1),
             outgoingTitle: outTitle,

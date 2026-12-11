@@ -54,7 +54,7 @@ extension VerifyHarness {
         songWriter: "Greybeard",
         isrcCode: "USKRO2600001",
         durationSeconds: 10.0,
-        preGapSeconds: 2.0,
+        pregapSeconds: 2.0,
         crossfadeSeconds: 0.0,
         transitionStyle: .standard2s
     )
@@ -95,7 +95,7 @@ extension VerifyHarness {
             songWriter: "Greybeard",
             isrcCode: "USKRO2600001",
             durationSeconds: 10.0,
-            preGapSeconds: 2.0,
+            pregapSeconds: 2.0,
             crossfadeSeconds: 0.0,
             transitionStyle: .standard2s,
             preEmphasisEnabled: true,
@@ -108,7 +108,7 @@ extension VerifyHarness {
             songWriter: "Bruder",
             isrcCode: "USKRO2600002",
             durationSeconds: 20.0,
-            preGapSeconds: 0.0,
+            pregapSeconds: 0.0,
             crossfadeSeconds: 2.0,
             transitionStyle: .gapless0s
         )
@@ -166,9 +166,9 @@ extension VerifyHarness {
     self.runSuite("13. VideoKit DVD-9 -> DVD-5 Menu-Preserving Shrink, .IFO Relinking & Layer-Break Removal") { h in
     // Simulate a 7.85 GB Dual-Layer DVD-9 (450 MB interactive motion menus + 3 main feature cells across Layer 0 & Layer 1)
     let dvd9Cells = [
-        DVD9CellDescriptor(cellID: 1, originalStartSectorLBA: 0,         originalSectorCountLBA: 1_200_000, hadDualLayerBreakPause: false),
-        DVD9CellDescriptor(cellID: 2, originalStartSectorLBA: 1_200_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: true), // Layer 0 -> Layer 1 break cell!
-        DVD9CellDescriptor(cellID: 3, originalStartSectorLBA: 2_300_000, originalSectorCountLBA: 1_100_000, hadDualLayerBreakPause: false)
+        DVD9CellDescriptor(cellID: 1, originalStartSectorLBA: 0,         originalSectorCount: 1_200_000, hadDualLayerBreakPause: false),
+        DVD9CellDescriptor(cellID: 2, originalStartSectorLBA: 1_200_000, originalSectorCount: 1_100_000, hadDualLayerBreakPause: true), // Layer 0 -> Layer 1 break cell!
+        DVD9CellDescriptor(cellID: 3, originalStartSectorLBA: 2_300_000, originalSectorCount: 1_100_000, hadDualLayerBreakPause: false)
     ]
     let blueprint = VideoDiscPlanner.buildDVD9ToDVD5MenuShrinkBlueprint(
         ifoTableBytes: 65_536,
@@ -252,8 +252,8 @@ extension VerifyHarness {
                 $0.title = String(format: "Song %02d", i + 1)
                 $0.frameCount = (i == 15) ? 30_000 : 22_500
                 $0.transitionToNext = (i == 14)
-                    ? TrackTransitionSpec(overlapSeconds: 4.0, preGapSeconds: 0.0)
-                    : TrackTransitionSpec(overlapSeconds: 0.0, preGapSeconds: 0.0)
+                    ? TrackTransitionSpec(overlapSeconds: 4.0, pregapSeconds: 0.0)
+                    : TrackTransitionSpec(overlapSeconds: 0.0, pregapSeconds: 0.0)
             }
         }
 

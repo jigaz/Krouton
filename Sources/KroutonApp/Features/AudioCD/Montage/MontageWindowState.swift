@@ -7,8 +7,8 @@ import SwiftUI
 /// size and zoom. Shared by the inline editor and the window.
 @MainActor
 @Observable
-final class SpliceWindowState {
-    static let shared = SpliceWindowState()
+final class MontageWindowState {
+    static let shared = MontageWindowState()
     var isFloatingWindowOpen: Bool = false
     var activeTrackID: UUID? = nil
     /// The pop-out and dock animation's progress: 0 at rest, 1 mid-flight.
@@ -41,7 +41,7 @@ final class SpliceWindowState {
 }
 
 /// GPU-backed Metal offscreen (`drawingGroup`) 3D perspective + scale + blur "foosh" transition modifier
-struct SplicePopOutTransition: ViewModifier {
+struct MontagePopOutTransition: ViewModifier {
     let phase: Double
     let isFloatingSurface: Bool
 

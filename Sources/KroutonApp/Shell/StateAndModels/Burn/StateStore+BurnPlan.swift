@@ -42,7 +42,7 @@ extension StateStore {
             if kind == .networkBurner, !["iso", "cdr", "gcm"].contains(ext) {
                 return "Krouton Server burns .iso images. Burn this .\(ext) image on a drive connected to this Mac."
             }
-            // Recognised-but-unburnable images (.cdi, .wbfs…) are refused by the drive bank with their own advice.
+            // Recognized-but-unburnable images (.cdi, .wbfs…) are refused by the drive controller with their own advice.
             let known = ext == "gcm" || DriveController.burnableImageExtensions.contains(ext)
                 || DriveController.unburnableImageExtensions[ext] != nil
             return known ? nil : "Krouton can't burn a .\(ext) file as a disc image. Add an .iso, .cue/.bin, .dmg, .cdr or .toc."
@@ -120,7 +120,7 @@ extension StateStore {
         return task
     }
 
-    /// What the drive bank burns for the rendered tracks, with the album details of `disc` (one
+    /// What the drive controller burns for the rendered tracks, with the album details of `disc` (one
     /// disc of a split project) or of the editor's project.
     func audioBurnDisc(_ rendered: [RenderedAudioTrack], disc: AudioProject? = nil,
                        volumeLabel: String? = nil) -> AudioBurnDisc {
@@ -135,7 +135,7 @@ extension StateStore {
             mediaCatalogNumber: AudioDiscRenderer.mediaCatalogNumber(project.upc),
             writeCDText: project.writeCDText,
             dataSessionFiles: activeFormatSpec().formatID == .cdExtra ? cdExtraDataFiles.map(\.url) : [],
-            dataVolumeName: volumeLabel ?? discVolumeTitle)
+            dataVolumeLabel: volumeLabel ?? discVolumeTitle)
     }
 
     // MARK: - Blu-ray Video
@@ -214,7 +214,7 @@ extension StateStore {
     func refusalReport(_ summary: String, title: String = "Nothing Was Written", ok: Bool = false) -> BurnSessionReport {
         BurnSessionReport(
             isSuccess: ok, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
-            mediaFormattedName: "—", volumeName: discVolumeTitle, sectorsWrittenLBA: 0, bytesWritten: 0,
+            mediaFormattedName: "—", subject: discVolumeTitle, sectorsWritten: 0, bytesWritten: 0,
             averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00",
             diagnosticAdvice: "See Help › Krouton User Manual for what each format can do today."
         )

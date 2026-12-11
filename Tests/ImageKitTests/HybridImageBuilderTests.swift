@@ -9,7 +9,7 @@ final class HybridImageBuilderTests: XCTestCase {
         let args = try HybridImageBuilder.arguments(
             sourceDirectory: URL(fileURLWithPath: "/tmp/My Stage; rm -rf ~"),
             outputURL: URL(fileURLWithPath: "/tmp/out.iso"),
-            options: HybridImageOptions(volumeName: "Family Photos 2026")
+            options: HybridImageOptions(volumeLabel: "Family Photos 2026")
         )
         XCTAssertEqual(args.first ?? "", "makehybrid")
         XCTAssertTrue(args.contains("-iso") && args.contains("-joliet") && args.contains("-udf"))
@@ -23,7 +23,7 @@ final class HybridImageBuilderTests: XCTestCase {
     }
 
     func testNoFilesystemSelectedIsRejected() {
-        let options = HybridImageOptions(volumeName: "X", includeISO9660: false, includeJoliet: false, includeUDF: false)
+        let options = HybridImageOptions(volumeLabel: "X", includeISO9660: false, includeJoliet: false, includeUDF: false)
         var rejected = false
         do {
             _ = try HybridImageBuilder.arguments(
@@ -66,7 +66,7 @@ final class HybridImageBuilderTests: XCTestCase {
         let image = try HybridImageBuilder.buildBlocking(
             sourceDirectory: tree,
             outputURL: tmp.appendingPathComponent("out.iso"),
-            options: HybridImageOptions(volumeName: "KROUTON_TEST")
+            options: HybridImageOptions(volumeLabel: "KROUTON_TEST")
         )
         XCTAssertGreaterThan(image.byteCount, Int64(17 * 2048))
         XCTAssertEqual(image.byteCount % 2048, 0)
@@ -85,7 +85,7 @@ final class HybridImageBuilderTests: XCTestCase {
         let second = try HybridImageBuilder.buildBlocking(
             sourceDirectory: tree,
             outputURL: tmp.appendingPathComponent("out.iso"),
-            options: HybridImageOptions(volumeName: "KROUTON_TEST")
+            options: HybridImageOptions(volumeLabel: "KROUTON_TEST")
         )
         XCTAssertEqual(second.byteCount, image.byteCount)
     }
@@ -96,7 +96,7 @@ final class HybridImageBuilderTests: XCTestCase {
             _ = try HybridImageBuilder.buildBlocking(
                 sourceDirectory: URL(fileURLWithPath: "/nonexistent/krouton-\(UUID().uuidString)"),
                 outputURL: FileManager.default.temporaryDirectory.appendingPathComponent("never.iso"),
-                options: HybridImageOptions(volumeName: "X")
+                options: HybridImageOptions(volumeLabel: "X")
             )
         } catch {
             if case .sourceDirectoryMissing = error as? HybridImageError { reported = true }

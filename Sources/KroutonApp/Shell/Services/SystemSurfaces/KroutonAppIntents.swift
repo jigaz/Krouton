@@ -48,7 +48,7 @@ public struct KroutonEjectIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         let drives = WindowRouter.shared.driveController
-        guard !drives.isExecutingQueue else {
+        guard !drives.isBusy else {
             return .result(dialog: IntentDialog(stringLiteral: KroutonL10n.tr("A burn is running, so the disc stays in. Abort it in Krouton first.")))
         }
         guard !WindowRouter.shared.store.rescue.isRunning else {

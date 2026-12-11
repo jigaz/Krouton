@@ -16,7 +16,7 @@ public struct HybridExtent: Sendable, Equatable, Identifiable {
     /// The first sector of its data in the plan.
     public let startLBA: Int64
     /// Its data's length in sectors.
-    public let sectorCountLBA: Int64
+    public let sectorCount: Int64
     /// Its size in bytes.
     // periphery:ignore - a field of a result value; kept with the result, no caller reads it yet.
     public let byteSize: Int64
@@ -43,7 +43,7 @@ public struct HybridLayoutPlan: Sendable, Equatable {
     /// Where file data starts in the plan: sector 288.
     public let dataPayloadStartLBA: Int64
     /// The planned image size in sectors.
-    public let totalSectorsLBA: Int64
+    public let totalSectors: Int64
     /// The planned image size in bytes.
     public let totalBytes: Int64
     /// Every planned entry, in order.
@@ -145,7 +145,7 @@ public struct HybridImagePlanner {
                     iso9660Name: isoName,
                     jolietName: jolietName,
                     startLBA: cursorLBA,
-                    sectorCountLBA: sectors,
+                    sectorCount: sectors,
                     byteSize: entry.byteSize,
                     visibleInMacTree: entry.showOnMac,
                     visibleInPCTree: entry.showOnPC,
@@ -164,7 +164,7 @@ public struct HybridImagePlanner {
             jolietSVDSectorLBA: jolietLBA,
             udfAnchorAVDPLBA: udfAnchorLBA,
             dataPayloadStartLBA: 288,
-            totalSectorsLBA: totalSectors,
+            totalSectors: totalSectors,
             totalBytes: totalSectors * sectorSize,
             sharedHybridExtents: extents,
             warnings: warnings

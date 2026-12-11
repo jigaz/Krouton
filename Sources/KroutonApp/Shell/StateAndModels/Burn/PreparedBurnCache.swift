@@ -42,7 +42,7 @@ struct PreparedBurnInputs: Equatable, Sendable {
     // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var formatID: FormatID?
     // periphery:ignore - part of the prepared-burn cache key, compared whole.
-    var volumeTitle: String
+    var volumeLabel: String
     // periphery:ignore - part of the prepared-burn cache key, compared whole.
     var sources: [Source]
     // periphery:ignore - part of the prepared-burn cache key, compared whole.

@@ -69,7 +69,7 @@ final class AudioProjectController {
 
     func preview(_ spec: TrackTransitionSpec, after trackID: UUID) {
         liveTransition = LiveTransition(trackID: trackID, spec: spec)
-        SpliceAudioAuditioner.shared.updateLiveSpec(
+        MontageAudioAuditioner.shared.updateLiveSpec(
             spec,
             forTrackID: trackID,
             suppressedAtDiscBoundary: isTransitionSuppressedByDiscBreak(after: trackID)
@@ -80,7 +80,7 @@ final class AudioProjectController {
 
     func commitTransition(_ spec: TrackTransitionSpec, after trackID: UUID, actionName: String = "Edit Transition") {
         edit(actionName) { $0.update(trackID) { $0.transitionToNext = spec } }
-        SpliceAudioAuditioner.shared.updateLiveSpec(
+        MontageAudioAuditioner.shared.updateLiveSpec(
             spec,
             forTrackID: trackID,
             suppressedAtDiscBoundary: isTransitionSuppressedByDiscBreak(after: trackID)

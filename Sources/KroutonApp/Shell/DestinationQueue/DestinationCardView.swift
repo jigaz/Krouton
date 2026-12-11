@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 struct DestinationCardView: View {
     var store: StateStore
     var driveController: DriveController
-    var spoolClient: SpoolRemoteNodeClient = .shared
+    var spoolClient: SpoolServerClient = .shared
     let item: DestinationCard
     @Environment(\.kroutonLayout) var windowLayout
     var isRightQueueCompact: Bool { windowLayout.queue == .narrow }
@@ -139,7 +139,7 @@ struct DestinationCardView: View {
                     }
                     .buttonStyle(.plain)
                     .fixedSize()
-                    .disabled(driveController.isExecutingQueue)
+                    .disabled(driveController.isBusy)
                     .help("Run only this card (\(item.kind.title))")
                 }
             }
@@ -165,7 +165,7 @@ struct DestinationCardView: View {
             Button(KroutonL10n.tr("Run This Card Only")) {
                 store.executeSingleDestination(item, driveController: driveController, primarySelectedDrive: primarySelectedDrive)
             }
-            .disabled(driveController.isExecutingQueue)
+            .disabled(driveController.isBusy)
             if item.kind == .physicalBurner || item.kind == .networkBurner {
                 if store.showsExpertDetail {
                     Button(KroutonL10n.tr("Phase Scope Window")) {
@@ -186,7 +186,7 @@ struct DestinationCardView: View {
                         driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: true) { _ in }
                     }
                 }
-                .disabled(driveController.isExecutingQueue)
+                .disabled(driveController.isBusy)
             }
             Divider()
             Button(KroutonL10n.tr("Copy Drive or Path")) {

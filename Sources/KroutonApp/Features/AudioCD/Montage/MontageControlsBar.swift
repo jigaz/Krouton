@@ -1,11 +1,11 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceControlsBar
+// MARK: - MontageControlsBar
 
-struct SpliceControlsBar: View {
-    let snapshot: SpliceCanvasSnapshot
-    var palette: SplicePalette = SplicePalette()
+struct MontageControlsBar: View {
+    let snapshot: MontageCanvasSnapshot
+    var palette: MontagePalette = MontagePalette()
     @Binding var superimposed: Bool
     @Binding var showSum: Bool
     @Binding var highlightLoudFrames: Bool
@@ -14,7 +14,7 @@ struct SpliceControlsBar: View {
     let onCommit: (TrackTransitionSpec) -> Void
     let onAudition: () -> Void
 
-    @State private var auditioner = SpliceAudioAuditioner.shared
+    @State private var auditioner = MontageAudioAuditioner.shared
     @State private var isSlidingXFade = false
     private var spec: TrackTransitionSpec { snapshot.spec }
 
@@ -195,8 +195,8 @@ struct SpliceControlsBar: View {
                         .kroutonReadout()
                     Slider(
                         value: Binding(
-                            get: { spec.preGapSeconds },
-                            set: { var s = spec; s.preGapSeconds = $0; onPreview(s) }
+                            get: { spec.pregapSeconds },
+                            set: { var s = spec; s.pregapSeconds = $0; onPreview(s) }
                         ),
                         in: 0.25...4.0,
                         onEditingChanged: { editing in
@@ -206,7 +206,7 @@ struct SpliceControlsBar: View {
                     .tint(PillMetrics.activeFill)
                     .frame(minWidth: 110, idealWidth: 130, maxWidth: 155)
 
-                    Text(verbatim: String(format: "%.2fs (%df)", spec.preGapSeconds, spec.preGapRedBookFrames))
+                    Text(verbatim: String(format: "%.2fs (%df)", spec.pregapSeconds, spec.pregapRedBookFrames))
                         .kroutonReadout(emphasised: true)
                         .frame(minWidth: 74, alignment: .trailing)
                 }

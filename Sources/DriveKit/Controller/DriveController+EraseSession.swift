@@ -62,7 +62,7 @@ extension DriveController {
         func refuse(title: String, summary: String, media: String, advice: String) {
             let report = BurnSessionReport(
                 isSuccess: false, title: title, summary: summary, driveModel: driveName, firmwareRevision: fwRev,
-                mediaFormattedName: media, volumeName: "Erase Operation", sectorsWrittenLBA: 0, bytesWritten: 0,
+                mediaFormattedName: media, subject: "Erase Operation", sectorsWritten: 0, bytesWritten: 0,
                 averageSpeedText: "—", peakSpeedText: "—", elapsedDurationText: "00:00", diagnosticAdvice: advice
             )
             completionReport = report
@@ -106,7 +106,7 @@ extension DriveController {
             firmware: fwRev, mediaType: mType, fullErase: fullErase, completion: onCompletion
         )
         activeEraseSession = session
-        isExecutingQueue = true
+        isBusy = true
         jobStartTime = Date()
         elapsedSeconds = 0
 
@@ -116,7 +116,7 @@ extension DriveController {
             for: session.driveKey,
             driveName: driveName,
             eventTitle: fullErase ? "Event: Full Sector Erase" : "Event: Quick TOC Erase",
-            totalSectorsLBA: resolvedMeta?.freeSectorsLBA ?? 0,
+            totalSectors: resolvedMeta?.freeSectors ?? 0,
             laserText: laserText,
             strategyText: strategyText
         )
@@ -197,7 +197,7 @@ extension DriveController {
         currentSpeedX = 0.0
         currentSpeedKBs = 0.0
         currentSpindleRPM = 0
-        currentSectorLBA = Int64(Double(totalTargetSectorsLBA) * fraction)
+        currentSectorLBA = Int64(Double(totalTargetSectors) * fraction)
         guard !session.driveKey.isEmpty else { return }
         var dTel = driveTelemetry[session.driveKey] ?? DrivePhaseScopeTelemetry(id: session.driveKey, driveName: session.driveName)
         dTel.isActive = (rawState != DRStatusStateDone && rawState != DRStatusStateFailed)
@@ -207,7 +207,7 @@ extension DriveController {
         dTel.currentSpeedKBs = 0.0
         dTel.currentSpindleRPM = 0
         dTel.currentSectorLBA = currentSectorLBA
-        dTel.totalSectorsLBA = totalTargetSectorsLBA
+        dTel.totalSectors = totalTargetSectors
         dTel.laserWavelengthText = laserWavelengthText
         dTel.writeStrategyText = writeStrategyText
         dTel.elapsedSeconds = elapsedSeconds
@@ -222,7 +222,7 @@ extension DriveController {
         eraseMonitorTimer?.invalidate()
         eraseMonitorTimer = nil
         session.device.releaseMediaReservation()
-        isExecutingQueue = bankIsHeld
+        isBusy = drivesAreHeld
         if var dTel = driveTelemetry[session.driveKey] {
             dTel.isActive = false
             driveTelemetry[session.driveKey] = dTel
@@ -251,8 +251,8 @@ extension DriveController {
             driveModel: session.driveName,
             firmwareRevision: session.firmware,
             mediaFormattedName: media,
-            volumeName: session.operationName,
-            sectorsWrittenLBA: 0, // an erase writes no user data
+            subject: session.operationName,
+            sectorsWritten: 0, // an erase writes no user data
             bytesWritten: 0,
             averageSpeedText: "—", // DiscRecording does not report erase speed
             peakSpeedText: "—",

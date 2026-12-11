@@ -47,7 +47,7 @@ enum WidgetBridge {
         if let report, report.id != lastReportID {
             lastReportID = report.id
             if report.isSuccess, lastTasks?.contains(where: { $0.symbol == "opticaldisc" }) == true {
-                lastFinished = report.volumeName.isEmpty ? KroutonL10n.tr("A disc") : report.volumeName
+                lastFinished = report.subject.isEmpty ? KroutonL10n.tr("A disc") : report.subject
                 lastFinishedAt = Date()
                 finishedNow = true
             }

@@ -86,7 +86,7 @@ struct DiscImageInspectorWorkspaceView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: entry.name).font(.headline).lineLimit(1).truncationMode(.middle)
                                     Text(verbatim: store.showsExpertDetail
-                                         ? String(format: KroutonL10n.tr("%@ • %lld LBA (%@)"), entry.url.path, Int64(entry.sectorsLBA), ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
+                                         ? String(format: KroutonL10n.tr("%@ • %lld LBA (%@)"), entry.url.path, Int64(entry.dataSectorCount), ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file))
                                          : String(format: KroutonL10n.tr("%@ • %@"), entry.url.path, ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)))
                                         .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                                 }
@@ -99,7 +99,7 @@ struct DiscImageInspectorWorkspaceView: View {
                             .buttonStyle(.borderedProminent).tint(store.activeAccent).controlSize(.small)
 
                             Button(KroutonL10n.tr("Mount")) {
-                                // hdiutil attach runs off the main actor, as bank work Abort can stop.
+                                // hdiutil attach runs off the main actor, as drive work Abort can stop.
                                 let imageURL = inspectionReport?.resolvedBinURL ?? entry.url
                                 imageActionStatusBanner = "Mounting \(entry.name)..."
                                 Task { imageActionStatusBanner = await store.mountImageInFinder(imageURL) }

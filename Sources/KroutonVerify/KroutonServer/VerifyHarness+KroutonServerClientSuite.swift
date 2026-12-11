@@ -80,8 +80,8 @@ extension VerifyHarness {
         h.check((try? pick.get().id) == "sr1", "With no drive chosen, a job must go to a drive that can burn it")
         let asked = SpoolDriveInfo.choose(from: [dvdBurner, bdBurner], requested: "sr0", imageBytes: bluRayImage, needs: nil)
         h.check((try? asked.get()) == nil, "A job sent to a drive that can't burn it must fail with the reason, not go elsewhere")
-        h.check(SpoolNodeCapabilities.families(of: [.dvd5Single, .bd25Single]) == [.writesDVD, .writesBD]
-                && SpoolNodeCapabilities.families(of: []) == nil,
+        h.check(SpoolServerCapabilities.families(of: [.dvd5Single, .bd25Single]) == [.writesDVD, .writesBD]
+                && SpoolServerCapabilities.families(of: []) == nil,
                 "A format's disc sizes must map to disc families, and none to any family")
     }
 }

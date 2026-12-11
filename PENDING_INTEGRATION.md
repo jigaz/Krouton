@@ -50,7 +50,7 @@ A record of the networking entries and a few others, settled before the list too
 form. Nothing in this section is parsed.
 
 - **Networking (34 entries): resolved.** The app talks to Krouton Server (`krouton-server/`,
-  Rust) over KRSP. The client-side types are wired in: `SpoolRemoteNodeClient`,
+  Rust) over KRSP. The client-side types are wired in: `SpoolServerClient`,
   `SpoolServerConnection`, `SpoolTLS`, `NWSpoolChannel`, pairing, session proof, the upload
   sender, Bonjour hints, endpoint policy and `SpoolTelemetrySanitizer`. The node-side types
   (`DriveLeaseTable`, `SpoolExtentStore`, `SpoolStagingReceiver`, `SpoolTelemetryConflator`)
@@ -95,7 +95,7 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `FinderBackgroundKind` — `FinderLayoutBlueprint` · a property
 - `DecoderPath` — `MediaProbeResult` · a property
 - `HybridExtent` — `HybridLayoutPlan` · its extents
-- `MasteringWorkspaceKind` — `OpticalWorkflowSpec` · a property
+- `MasteringWorkspaceKind` — `FormatSpec` · a property
 - `PolarArcGlyphPlacement` — `LabelGeometry` · returned
 - `RawSectorMode` — `DiscImageCueTrack` · a property
 - `RippedTrackResult` — `MountedAudioCDReader` · returned
@@ -104,7 +104,7 @@ entry fails as soon as its owner stops being used. These are not tasks.
 - `LaunchVerdict` — `RunLock` · returned
 - `RestoreDecision` — `restoreDecision` · returned by the function
 - `SpanInputFile` — `BurnSetPlanner` · its input
-- `SpliceSubIndexDescriptor` — `SpliceCanvasGeometry` · returned
+- `MontageSubIndexDescriptor` — `MontageCanvasGeometry` · returned
 - `SpoolAddressClass` — `SpoolAddressVerdict` · its cases
 - `SpoolCIDR` — `SpoolEndpointPolicy` · its ranges; could back a trusted-VPN setting
 - `SpoolHostVerdict` — `SpoolEndpointPolicy` · returned by `evaluate(host:)`

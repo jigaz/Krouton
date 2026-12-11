@@ -93,7 +93,7 @@ public struct PeakPyramid: Sendable {
         return result
     }
 }
-// Proposal: draw the splice editor's waveforms from `pyramid.columns(for:columns:)`
+// Proposal: draw the montage editor's waveforms from `pyramid.columns(for:columns:)`
 // times the same `effectiveGainOut`/`effectiveGainIn` the burn uses, built when a
 // file is staged (see PENDING_INTEGRATION.md). The audition already renders through
 // `CrossfadeRenderer`, the same gains the burn uses.

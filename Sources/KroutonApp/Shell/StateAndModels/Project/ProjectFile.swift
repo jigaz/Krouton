@@ -223,9 +223,9 @@ extension StateStore {
         let sectorSize = (spec.workspaceKind == .redBookAudio || spec.id == "console-ps1") ? 2352 : 2048
         let core = KrutCoreSpec(
             formatID: selectedTaskID,
-            volumeTitle: discVolumeTitle,
+            volumeLabel: discVolumeTitle,
             sectorSizeBytes: sectorSize,
-            totalSectorsLBA: totalStagedSectorsLBA,
+            totalSectors: totalStagedSectors,
             expectedPayloadBytes: totalStagedBytes,
             payloadSHA256Hex: verifiedSHA256,
             writeMethod: writeMethod,

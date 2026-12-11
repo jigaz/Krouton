@@ -47,12 +47,12 @@ enum StorageAndReset {
         return newest
     }
 
-    /// True while something may be writing into the caches or work folders. The drive bank's
-    /// `isExecutingQueue` also covers a burn whose image is still being built in the staging
+    /// True while something may be writing into the caches or work folders. The drive controller's
+    /// `isBusy` also covers a burn whose image is still being built in the staging
     /// cache (`beginPreparingBurn`), before the coordinator counts it as burning.
     static func isBusy(_ store: StateStore) -> Bool {
         let coordinator = BurnCoordinator.shared
-        return WindowRouter.shared.driveController.isExecutingQueue
+        return WindowRouter.shared.driveController.isBusy
             || coordinator.isQueueBurning || coordinator.isSetRunning || BurnSetController.shared.isBusy
             || store.rescue.isRunning || store.avchd.isRunning || !store.depotDownloadProgress.isEmpty
     }
@@ -135,7 +135,7 @@ enum StorageAndReset {
         store.appearance.resetToDefaults()
         store.label.selectedLabelTemplate = .synthGrid
         store.notificationMatrix = StateStore.defaultNotificationMatrix
-        store.discFormats = OpticalWorkflowCatalog.defaultFormats
+        store.discFormats = FormatCatalog.all
         store.formatChooser.load(knownIDs: Set(store.discFormats.map(\.id)))
         store.preserveMenusAndExtras = true
         store.fitToDiscDVD9Shrink = true
@@ -159,7 +159,7 @@ enum StorageAndReset {
     /// Forgets every paired Krouton Server on this Mac. The servers keep their record of this
     /// Mac until it is unpaired there (`krouton-server unpair`).
     static func forgetAllServers() async {
-        let client = SpoolRemoteNodeClient.shared
+        let client = SpoolServerClient.shared
         for server in client.pairedServers { await client.forgetServer(server.nodeID) }
         // Also clears what the client couldn't load (a keychain that was locked at launch).
         SpoolPairedServerStore.removeAll()

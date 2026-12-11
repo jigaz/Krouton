@@ -14,14 +14,14 @@ import SystemConfiguration
 /// and live job and burn telemetry.
 @Observable
 @MainActor
-public final class SpoolRemoteNodeClient {
+public final class SpoolServerClient {
     /// The client the app uses.
-    public static let shared = SpoolRemoteNodeClient()
+    public static let shared = SpoolServerClient()
 
     /// The servers this Mac has paired with, as `SpoolPairedServerStore` saves them.
     public internal(set) var pairedServers: [SpoolPairedServer] = SpoolPairedServerStore.load()
     /// Servers seen over Bonjour that aren't paired yet.
-    public internal(set) var nearbyUnpaired: [SpoolDiscoveredNode] = []
+    public internal(set) var nearbyUnpaired: [SpoolServerChoice] = []
     /// The connected server's drives, as it last reported them.
     public internal(set) var remoteDrives: [SpoolDriveInfo] = [] {
         didSet { remoteDrivesRevision &+= 1 }
@@ -46,7 +46,7 @@ public final class SpoolRemoteNodeClient {
     public internal(set) var pairingPrompt: SpoolPairingPrompt?
 
     var browser: NWBrowser?
-    var nearbyHints: [String: (name: String, nodeID: String?, caps: SpoolNodeCapabilities)] = [:]
+    var nearbyHints: [String: (name: String, nodeID: String?, caps: SpoolServerCapabilities)] = [:]
     var session: Session?
     var readyWaiters: [CheckedContinuation<Void, Error>] = []
     var acceptWaiters: [String: CheckedContinuation<Void, Error>] = [:]
@@ -77,9 +77,9 @@ public final class SpoolRemoteNodeClient {
     // MARK: - Servers For Pickers
 
     /// Paired servers, which are the ones a disc can be sent to.
-    public var discoveredNodes: [SpoolDiscoveredNode] {
+    public var burnableServers: [SpoolServerChoice] {
         pairedServers.map {
-            SpoolDiscoveredNode(id: $0.nodeID, name: $0.name, hostPort: $0.hostPort, bonjourName: $0.bonjourName,
+            SpoolServerChoice(id: $0.nodeID, name: $0.name, hostPort: $0.hostPort, bonjourName: $0.bonjourName,
                                 nodeID: $0.nodeID, isPaired: true)
         }
     }
@@ -123,10 +123,10 @@ public final class SpoolRemoteNodeClient {
         params.includePeerToPeer = false
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: KroutonDomainIdentity.spoolServiceType, domain: "local."), using: params)
         browser.browseResultsChangedHandler = { results, _ in
-            let found: [(String, String?, SpoolNodeCapabilities)] = results.compactMap { result in
+            let found: [(String, String?, SpoolServerCapabilities)] = results.compactMap { result in
                 guard case let .service(name, _, _, _) = result.endpoint else { return nil }
                 var nodeID: String?
-                var caps: SpoolNodeCapabilities = []
+                var caps: SpoolServerCapabilities = []
                 if case let .bonjour(txt) = result.metadata {
                     let hints = SpoolBonjour.hints(from: txt)
                     nodeID = hints.nodeID
@@ -135,14 +135,14 @@ public final class SpoolRemoteNodeClient {
                 return (name, nodeID, caps)
             }
             Task { @MainActor in
-                SpoolRemoteNodeClient.shared.updateNearby(found)
+                SpoolServerClient.shared.updateNearby(found)
             }
         }
         browser.start(queue: .main)
         self.browser = browser
     }
 
-    func updateNearby(_ found: [(String, String?, SpoolNodeCapabilities)]) {
+    func updateNearby(_ found: [(String, String?, SpoolServerCapabilities)]) {
         nearbyHints = Dictionary(found.map { ($0.0, (name: $0.0, nodeID: $0.1, caps: $0.2)) }, uniquingKeysWith: { a, _ in a })
         // A paired server seen under a (new) Bonjour name is remembered under it.
         for (name, nodeID, _) in found {
@@ -153,7 +153,7 @@ public final class SpoolRemoteNodeClient {
         }
         let pairedIDs = Set(pairedServers.map(\.nodeID))
         nearbyUnpaired = found.filter { $0.1.map { !pairedIDs.contains($0) } ?? true }.map { name, nodeID, caps in
-            SpoolDiscoveredNode(id: name, name: name, hostPort: "\(name) (Bonjour)", bonjourName: name, nodeID: nodeID,
+            SpoolServerChoice(id: name, name: name, hostPort: "\(name) (Bonjour)", bonjourName: name, nodeID: nodeID,
                                 isPaired: false, capabilities: caps)
         }
     }

@@ -51,16 +51,16 @@ struct KroutonListOpticalDrivesIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let bank = DriveController()
-        bank.refreshDrives()
-        let drives = bank.availableDrives
+        let driveController = DriveController()
+        driveController.refreshDrives()
+        let drives = driveController.availableDrives
         if drives.isEmpty {
             let msg = "No optical drives detected. Connect a USB/Thunderbolt optical burner or check cable power."
             return .result(value: msg, dialog: IntentDialog(stringLiteral: msg))
         }
         let lines = drives.map { d -> String in
             let freeStr = ByteCountFormatter.string(fromByteCount: d.freeBytes, countStyle: .file)
-            return "• \(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)): \(d.statusBadgeText) — Free: \(freeStr) (\(d.freeSectorsLBA) LBA) • MID: \(d.mediaManufacturer)"
+            return "• \(d.displayName) [FW \(d.firmware)] (\(d.bsdDeviceNode)): \(d.statusBadgeText) — Free: \(freeStr) (\(d.freeSectors) LBA) • MID: \(d.mediaManufacturer)"
         }
         let summary = lines.joined(separator: "\n")
         return .result(value: summary, dialog: IntentDialog(stringLiteral: summary))
@@ -155,6 +155,7 @@ struct KroutonBuildHybridISOIntent: AppIntent {
     @Parameter(title: "Output .ISO Path", default: "~/Desktop/KROUTON_MASTER.iso")
     var outputISOPath: String
 
+    // Keeps its first name: Shortcuts saves a parameter under its property name.
     @Parameter(title: "Volume Title", default: "KROUTON_DISC")
     var volumeTitle: String
 
@@ -166,7 +167,7 @@ struct KroutonBuildHybridISOIntent: AppIntent {
         let writtenBytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(
             sourceDirectory: srcURL,
             outputISOURL: outURL,
-            volumeName: volumeTitle
+            volumeLabel: volumeTitle
         )
         let sizeStr = ByteCountFormatter.string(fromByteCount: writtenBytes, countStyle: .file)
         let msg = "Mastered \(outURL.lastPathComponent) (\(sizeStr), \(writtenBytes / 2048) LBA) at \(outURL.path)"

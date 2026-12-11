@@ -104,7 +104,7 @@ struct BurnWorkspaceView: View {
     // MARK: - Format Header
 
     @ViewBuilder
-    func formatTitleBlock(_ activeSpec: OpticalWorkflowSpec) -> some View {
+    func formatTitleBlock(_ activeSpec: FormatSpec) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 StyledIconBadge(
@@ -117,7 +117,7 @@ struct BurnWorkspaceView: View {
                 let isCDDA = (activeSpec.id == "cd-da")
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (!store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                        Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (!store.showsExpertDetail ? activeSpec.shortName : activeSpec.technicalName))
                             .font(.title3.bold())
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -129,7 +129,7 @@ struct BurnWorkspaceView: View {
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                     }
-                    Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (!store.showsExpertDetail ? activeSpec.exactShortDisplayName : activeSpec.technicalName))
+                    Text(verbatim: isCDDA ? KroutonL10n.tr("Audio CD") : (!store.showsExpertDetail ? activeSpec.shortName : activeSpec.technicalName))
                         .font(.title3.bold())
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
@@ -150,7 +150,7 @@ struct BurnWorkspaceView: View {
 
     /// The disc size picker, Clear All and the Add button: an `HStack`'s or a `FlowRow`'s items.
     @ViewBuilder
-    func headerControls(_ activeSpec: OpticalWorkflowSpec) -> some View {
+    func headerControls(_ activeSpec: FormatSpec) -> some View {
         if SpanningDiscMedium.supportsTargetDiscSizeSelection(forFormatID: activeSpec.id) {
             HStack(spacing: 5) {
                 Image(systemName: "opticaldisc")
@@ -218,7 +218,7 @@ struct BurnWorkspaceView: View {
 
     // MARK: - Subviews
 
-    func addButtonTitle(for spec: OpticalWorkflowSpec) -> String {
+    func addButtonTitle(for spec: FormatSpec) -> String {
         switch spec.workspaceKind {
         case .redBookAudio:       return KroutonL10n.tr("Add Audio Tracks...")
         case .carSafeMP3Audio:    return KroutonL10n.tr("Add Audio or Folders...")
@@ -229,7 +229,7 @@ struct BurnWorkspaceView: View {
         }
     }
 
-    func addButtonSymbol(for spec: OpticalWorkflowSpec) -> String {
+    func addButtonSymbol(for spec: FormatSpec) -> String {
         if spec.workspaceKind == .redBookAudio || spec.workspaceKind == .carSafeMP3Audio {
             return "waveform.badge.plus"
         } else if spec.workspaceKind == .videoAuthoring {
@@ -246,7 +246,7 @@ struct BurnWorkspaceView: View {
     // MARK: - Game Console Deck and Pre-Burn Checks
 
     /// A warning before the burn: in Expert Mode with the standards behind it, otherwise in plain words.
-    func currentPreFlightSanityWarning(for spec: OpticalWorkflowSpec) -> String? {
+    func currentPreFlightSanityWarning(for spec: FormatSpec) -> String? {
         let expert = store.showsExpertDetail
         if (spec.filterGroup == .console || spec.id.hasPrefix("console-")), let drive = primarySelectedDrive, drive.isMediaPresent && drive.isMediaErasable {
             if !expert {

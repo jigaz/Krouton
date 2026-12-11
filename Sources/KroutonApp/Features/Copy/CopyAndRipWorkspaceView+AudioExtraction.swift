@@ -51,10 +51,10 @@ extension CopyAndRipWorkspaceView {
                 videoExtractTitles = disc.titles
                 videoExtractSelectedTitles = Set(disc.titles.map(\.id))
                 if store.discVolumeTitle.isEmpty {
-                    store.discVolumeTitle = disc.volumeTitle
+                    store.discVolumeTitle = disc.volumeLabel
                 }
                 let sizeStr = ByteCountFormatter.string(fromByteCount: disc.totalBytes, countStyle: .file)
-                copyStatusBanner = "Scanned \(disc.discKind) [\(stamp)]: \(disc.volumeTitle) • \(disc.titles.count) Title(s) (\(sizeStr) • \(disc.totalSectorsLBA) LBA)"
+                copyStatusBanner = "Scanned \(disc.discKind) [\(stamp)]: \(disc.volumeLabel) • \(disc.titles.count) Title(s) (\(sizeStr) • \(disc.totalSectors) LBA)"
             } else {
                 scannedVideoDisc = nil
                 videoExtractTitles = []

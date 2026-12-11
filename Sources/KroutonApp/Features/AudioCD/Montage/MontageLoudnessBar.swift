@@ -1,18 +1,18 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceLoudnessBar
+// MARK: - MontageLoudnessBar
 
-/// The crossfade's loudness row in the Splice editor: Match Loudness (measure, apply, show the
+/// The crossfade's loudness row in the montage editor: Match Loudness (measure, apply, show the
 /// figure, turn off) and the warning when the summed overlap would clip, with a one-click trim of
 /// both sides. Each change goes through `onCommit`, so it is one undo step.
-struct SpliceLoudnessBar: View {
+struct MontageLoudnessBar: View {
     let spec: TrackTransitionSpec
     let outgoingURL: URL?
     let incomingURL: URL?
     let onCommit: (TrackTransitionSpec) -> Void
 
-    @State private var model = SpliceLoudnessModel()
+    @State private var model = MontageLoudnessModel()
 
     /// What the clip check depends on; a new value starts a new prediction. Compared whole, so
     /// its fields are never read one by one (hence the Periphery ignores).

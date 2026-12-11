@@ -32,7 +32,7 @@ extension VerifyHarness {
         retryAttempt: 5,
         maxRetries: 5,
         sectorSizeBytes: 2048,
-        fastSkipStepLBA: 16
+        fastSkipSectors: 16
     )
     h.check(exhausted.action == .substituteZeroSector && exhausted.replacementSectorBytes == 2048 && exhausted.nextCursorLBA == 1016,
             "Exhausted sector substitutes 2048B zero-pad and fast-skips 16 LBA sectors")

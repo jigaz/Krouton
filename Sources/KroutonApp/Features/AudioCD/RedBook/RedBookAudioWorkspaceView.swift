@@ -4,7 +4,7 @@ import OpticalCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Red Book workspace: track list, gaps, crossfades (Splice editor with live audition),
+/// The Red Book workspace: track list, gaps, crossfades (Track Montage Editor with live audition),
 /// CD-Text and the compiled CUE preview.
 ///
 /// The burn renders this editor's `AudioProject` (`AudioDiscRenderer`) and writes it
@@ -12,11 +12,11 @@ import UniformTypeIdentifiers
 /// session in the same burn.
 struct RedBookAudioWorkspaceView: View {
     var store: StateStore
-    var auditioner = SpliceAudioAuditioner.shared
-    var montageState = SpliceWindowState.shared
+    var auditioner = MontageAudioAuditioner.shared
+    var montageState = MontageWindowState.shared
     @Environment(\.undoManager) var undoManager
 
-    let spec: OpticalWorkflowSpec
+    let spec: FormatSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -41,7 +41,7 @@ struct RedBookAudioWorkspaceView: View {
 
     var deckHeaderTitle: String {
         // Expert Mode names the standard and the sample format; otherwise the format's own name.
-        guard store.showsExpertDetail else { return spec.exactShortDisplayName.uppercased() }
+        guard store.showsExpertDetail else { return spec.shortName.uppercased() }
         switch spec.id {
         case "cd-extra": return KroutonL10n.tr("BLUE BOOK 2-SESSION AUDIO + DATA DECK")
         case "dts-cd": return KroutonL10n.tr("IEC 61937 5.1 DTS-CD SURROUND MASTERING DECK")

@@ -43,7 +43,7 @@ final class ContentKindTests: XCTestCase {
     }
 
     func testTheKindFollowsTheWorkspaceTheCatalogOpens() {
-        for spec in OpticalWorkflowCatalog.defaultFormats {
+        for spec in FormatCatalog.all {
             guard let format = spec.formatID else { continue }
             let expected: ContentKind
             switch spec.workspaceKind {
@@ -75,8 +75,8 @@ final class ContentKindTests: XCTestCase {
         XCTAssertEqual(SpanningDiscMedium.allowedMedia(forFormatID: "bluray-video"),
                        [.bd25Single, .bd50Dual, .bdxl100Triple, .bdxl128Quad])
         XCTAssertEqual(SpanningDiscMedium.defaultMedium(forFormatID: "bluray-video"), .bd25Single)
-        XCTAssertEqual(OpticalWorkflowCatalog.defaultFormats.count, 29)
-        let spec = OpticalWorkflowCatalog.defaultFormats.first { $0.id == "bluray-video" }
+        XCTAssertEqual(FormatCatalog.all.count, 29)
+        let spec = FormatCatalog.all.first { $0.id == "bluray-video" }
         XCTAssertTrue(spec?.workspaceKind == MasteringWorkspaceKind.videoAuthoring)
     }
 

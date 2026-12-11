@@ -101,7 +101,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
     /// The sector being written, when known.
     public var currentSectorLBA: Int64
     /// Sectors the job writes.
-    public var totalSectorsLBA: Int64
+    public var totalSectors: Int64
     /// The drive's buffer fill, in percent; 0 while DiscRecording doesn't report it.
     public var bufferFillPercent: Double
     /// The laser wavelength for the medium, for display (derived from the media type).
@@ -128,7 +128,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
         targetSpeedX: Double? = nil,
         currentSpindleRPM: Int = 0,
         currentSectorLBA: Int64 = 0,
-        totalSectorsLBA: Int64 = 359_847,
+        totalSectors: Int64 = 359_847,
         bufferFillPercent: Double = 98.0,
         laserWavelengthText: String = "780 nm IR",
         writeStrategyText: String = "P-CAV",
@@ -149,7 +149,7 @@ public struct DrivePhaseScopeTelemetry: Identifiable, Hashable, Sendable {
         self.targetSpeedX = targetSpeedX
         self.currentSpindleRPM = currentSpindleRPM
         self.currentSectorLBA = currentSectorLBA
-        self.totalSectorsLBA = totalSectorsLBA
+        self.totalSectors = totalSectors
         self.bufferFillPercent = bufferFillPercent
         self.laserWavelengthText = laserWavelengthText
         self.writeStrategyText = writeStrategyText
@@ -238,8 +238,10 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
     public let driveModel: String
     public let firmwareRevision: String
     public let mediaFormattedName: String
-    public let volumeName: String
-    public let sectorsWrittenLBA: Int64
+    /// What the report is about: the disc's volume label for a burn, the file written for an
+    /// image or a conversion, or the operation ("Erase Operation") for an erase.
+    public let subject: String
+    public let sectorsWritten: Int64
     public let bytesWritten: Int64
     public let averageSpeedText: String
     public let peakSpeedText: String
@@ -259,8 +261,8 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         driveModel: String,
         firmwareRevision: String,
         mediaFormattedName: String,
-        volumeName: String,
-        sectorsWrittenLBA: Int64,
+        subject: String,
+        sectorsWritten: Int64,
         bytesWritten: Int64,
         averageSpeedText: String,
         peakSpeedText: String,
@@ -275,8 +277,8 @@ public struct BurnSessionReport: Identifiable, Hashable, Sendable {
         self.driveModel = driveModel
         self.firmwareRevision = firmwareRevision
         self.mediaFormattedName = mediaFormattedName
-        self.volumeName = volumeName
-        self.sectorsWrittenLBA = sectorsWrittenLBA
+        self.subject = subject
+        self.sectorsWritten = sectorsWritten
         self.bytesWritten = bytesWritten
         self.averageSpeedText = averageSpeedText
         self.peakSpeedText = peakSpeedText
@@ -302,7 +304,7 @@ public struct SavedImageFile: Hashable, Sendable {
     public var name: String { url.lastPathComponent }
 }
 
-/// Something that holds live drive telemetry keyed by drive ID (the drive bank).
+/// Something that holds live drive telemetry keyed by drive ID (the drive controller).
 @MainActor
 public protocol DriveTelemetryStore: AnyObject, Sendable {
     /// Telemetry per drive ID.

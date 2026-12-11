@@ -213,16 +213,16 @@ final class BurnSetController {
         rebuildDiscRows(from: startingProgress)
         isStopping = false
         notice = nil
-        // The set takes every burner; the coordinator refuses while the queue or the drive bank uses one.
+        // The set takes every burner; the coordinator refuses while the queue or the drive controller uses one.
         let coordinator = BurnCoordinator.shared
         if let refusal = coordinator.beginSet(title: startingProgress.set.title,
-                                              driveBankIsBusy: WindowRouter.shared.driveController.isExecutingQueue) {
+                                              drivesAreBusy: WindowRouter.shared.driveController.isBusy) {
             notice = refusal
             phase = .finished
             return
         }
         defer { coordinator.endSet() }
-        // The set's burns don't go through the drive bank, whose busy flag holds the app's sleep
+        // The set's burns don't go through the drive controller, whose busy flag holds the app's sleep
         // assertion; without this the Mac could idle-sleep in the middle of a disc.
         let activity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleSystemSleepDisabled, .suddenTerminationDisabled],

@@ -21,7 +21,7 @@ final class CrossfadeLoudnessMatchTests: XCTestCase {
         return StereoPCM(left: samples, right: samples)
     }
 
-    private let crossfade = TrackTransitionSpec(overlapSeconds: 2, preGapSeconds: 0)
+    private let crossfade = TrackTransitionSpec(overlapSeconds: 2, pregapSeconds: 0)
 
     func testAQuieterIncomingHeadIsRaisedToTheOutgoingTail() {
         let edges = CrossfadeLoudnessMatch.Edges(outgoingTail: sine(lufs: -14, seconds: 35),
@@ -72,7 +72,7 @@ final class CrossfadeLoudnessMatchTests: XCTestCase {
     // MARK: - Rendering and Audition Gains
 
     func testTheMatchIsAddedToTheIncomingTrimInTheRenderGains() {
-        let spec = TrackTransitionSpec(overlapSeconds: 2, preGapSeconds: 0, incomingTrimDB: -1, gainMatchOffsetDB: 4)
+        let spec = TrackTransitionSpec(overlapSeconds: 2, pregapSeconds: 0, incomingTrimDB: -1, gainMatchOffsetDB: 4)
         let params = CrossfadeRenderParams(spec: spec, sampleRate: rate, suppressedAtDiscBoundary: false)
         XCTAssertEqual(params.incomingTrimLinear, pow(10, 3.0 / 20), accuracy: 1e-12)
         XCTAssertEqual(params.gains(at: 0.7).in, spec.effectiveGainIn(at: 0.7), accuracy: 1e-12)
@@ -95,7 +95,7 @@ final class CrossfadeLoudnessMatchTests: XCTestCase {
     func testTheOverlapPeakFollowsTheCurvesTrimsAndMatch() throws {
         let edges = CrossfadeLoudnessMatch.Edges(outgoingTail: constant(0.6, seconds: 3), incomingHead: constant(0.6, seconds: 3))
         // Linear fades sum to one: the overlap peaks where each side does.
-        var spec = TrackTransitionSpec(overlapSeconds: 2, preGapSeconds: 0, fadeOutCurve: .linear, fadeInCurve: .linear)
+        var spec = TrackTransitionSpec(overlapSeconds: 2, pregapSeconds: 0, fadeOutCurve: .linear, fadeInCurve: .linear)
         XCTAssertEqual(CrossfadeLoudnessMatch.overlapPeak(edges, spec: spec), 0.6, accuracy: 1e-6)
         XCTAssertNil(CrossfadeLoudnessMatch.clipTrimDB(peak: 0.6))
         // Equal-power fades sum to 1.414 at the middle.
@@ -122,16 +122,16 @@ final class CrossfadeLoudnessMatchTests: XCTestCase {
 
     private func quantize(value: Float, gain: Float, scaled: Bool) -> [Int16] {
         let frames = 44_100
-        let buffers = MixBuffers(frames: frames)
-        buffers.clear(frames: frames)
+        let buffers = MixBuffers(sampleFrames: frames)
+        buffers.clear(sampleFrames: frames)
         for k in 0..<(frames * 2) { buffers.scratch[k] = value }
         if scaled {
             for k in 0..<frames { buffers.gains[k] = gain }
-            buffers.addScaled(at: 0, frames: frames)
+            buffers.addScaled(at: 0, sampleFrames: frames)
         } else {
-            buffers.add(at: 0, frames: frames)
+            buffers.add(at: 0, sampleFrames: frames)
         }
-        return Array(buffers.quantized(frames: frames).bindMemory(to: Int16.self))
+        return Array(buffers.quantized(sampleFrames: frames).bindMemory(to: Int16.self))
     }
 
     func testGainChangesAreDitheredWithTPDF() {
@@ -160,28 +160,28 @@ final class CrossfadeLoudnessMatchTests: XCTestCase {
         spec.gainMatchOffsetDB = 6
         let params = CrossfadeRenderParams(spec: spec, sampleRate: rate, suppressedAtDiscBoundary: false)
         let endOfOverlap = params.gains(at: 1).in
-        XCTAssertEqual(params.easeBackGain(framesAfterOverlap: 0), endOfOverlap, accuracy: 1e-9, "no step where the overlap ends")
-        XCTAssertEqual(params.matchEaseFrames, Int(TrackTransitionSpec.gainMatchEaseSeconds * rate))
+        XCTAssertEqual(params.easeBackGain(sampleFramesAfterOverlap: 0), endOfOverlap, accuracy: 1e-9, "no step where the overlap ends")
+        XCTAssertEqual(params.matchEaseSampleFrames, Int(TrackTransitionSpec.gainMatchEaseSeconds * rate))
         var last = endOfOverlap
-        for f in stride(from: 0, to: params.matchEaseFrames, by: 4_410) {
-            let g = params.easeBackGain(framesAfterOverlap: f)
+        for f in stride(from: 0, to: params.matchEaseSampleFrames, by: 4_410) {
+            let g = params.easeBackGain(sampleFramesAfterOverlap: f)
             XCTAssertLessThanOrEqual(g, last + 1e-12, "a boost only comes down")
             last = g
         }
-        XCTAssertEqual(params.easeBackGain(framesAfterOverlap: params.matchEaseFrames), 1)
+        XCTAssertEqual(params.easeBackGain(sampleFramesAfterOverlap: params.matchEaseSampleFrames), 1)
     }
 
     func testNoMatchMeansNoEase() {
         let params = CrossfadeRenderParams(spec: crossfade, sampleRate: rate, suppressedAtDiscBoundary: false)
-        XCTAssertEqual(params.matchEaseFrames, 0)
-        XCTAssertEqual(params.easeBackGain(framesAfterOverlap: 10), 1)
+        XCTAssertEqual(params.matchEaseSampleFrames, 0)
+        XCTAssertEqual(params.easeBackGain(sampleFramesAfterOverlap: 10), 1)
     }
 
     func testThePreviewEasesBackAsTheDiscDoes() {
         var spec = crossfade
         spec.gainMatchOffsetDB = -6
         let params = CrossfadeRenderParams(spec: spec, sampleRate: rate, suppressedAtDiscBoundary: false)
-        let overlap = params.overlapFrames
+        let overlap = params.overlapSampleFrames
         let ones = StereoPCM(left: [Float](repeating: 0.25, count: overlap + 200_000),
                              right: [Float](repeating: 0.25, count: overlap + 200_000))
         let silent = StereoPCM(left: [Float](repeating: 0, count: overlap), right: [Float](repeating: 0, count: overlap))
@@ -190,11 +190,11 @@ final class CrossfadeLoudnessMatchTests: XCTestCase {
         var left = [Float](repeating: 0, count: 1), right = [Float](repeating: 0, count: 1)
         left.withUnsafeMutableBufferPointer { l in
             right.withUnsafeMutableBufferPointer { r in
-                CrossfadeRenderer.render(left: l, right: r, frameCount: 1, cursor: &cursor, preRollFrames: 0,
+                CrossfadeRenderer.render(left: l, right: r, frameCount: 1, cursor: &cursor, preRollSampleFrames: 0,
                                          outgoing: silent, incoming: ones)
             }
         }
-        XCTAssertEqual(Double(left[0]), 0.25 * params.easeBackGain(framesAfterOverlap: 22_050), accuracy: 1e-6)
+        XCTAssertEqual(Double(left[0]), 0.25 * params.easeBackGain(sampleFramesAfterOverlap: 22_050), accuracy: 1e-6)
         XCTAssertLessThan(left[0], 0.25, "still eased half a second in")
     }
 

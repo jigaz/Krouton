@@ -31,7 +31,7 @@ extension StateStore {
                 advice: KroutonL10n.tr("Nothing was written."), since: started)
             return
         }
-        let abortCount = driveController.beginBankWork(total > 1
+        let abortCount = driveController.beginDriveWork(total > 1
             ? String(format: KroutonL10n.tr("Saving %lld disc images..."), Int64(total))
             : String(format: KroutonL10n.tr("Preparing %@ for the Image..."), discVolumeTitle))
         var written: [SavedImageFile] = []
@@ -72,7 +72,7 @@ extension StateStore {
                 break discs
             }
         }
-        driveController.endBankWork(since: abortCount)
+        driveController.endDriveWork(since: abortCount)
         driveController.completionReport = imageSetReport(outcome, total: total, written: written, since: started)
     }
 
@@ -117,7 +117,7 @@ extension StateStore {
             return [output]
         }
         let report = await driveController.createDiscImageFile(
-            stagedFiles: input.files, volumeTitle: disc.volumeLabel,
+            stagedFiles: input.files, volumeLabel: disc.volumeLabel,
             outputPathString: job.path, compressImage: compress)
         guard report.isSuccess else { throw BurnInputError(message: report.summary) }
         // hdiutil can add .cdr or .dmg to the name it was given.
@@ -211,7 +211,7 @@ extension StateStore {
         let seconds = max(0, Int(Date().timeIntervalSince(started)))
         return BurnSessionReport(
             isSuccess: ok, title: title, summary: summary, driveModel: "—", firmwareRevision: "—",
-            mediaFormattedName: "—", volumeName: discVolumeTitle, sectorsWrittenLBA: 0,
+            mediaFormattedName: "—", subject: discVolumeTitle, sectorsWritten: 0,
             bytesWritten: files.reduce(Int64(0)) { $0 + $1.bytes },
             averageSpeedText: "—", peakSpeedText: "—",
             elapsedDurationText: String(format: "%02d:%02d", seconds / 60, seconds % 60),

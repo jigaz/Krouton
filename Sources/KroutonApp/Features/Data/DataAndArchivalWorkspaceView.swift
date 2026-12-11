@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 struct DataAndArchivalWorkspaceView: View {
     var store: StateStore
-    let activeSpec: OpticalWorkflowSpec
+    let activeSpec: FormatSpec
     @Binding var isDropTargeted: Bool
     let onHandleFinderDrop: ([NSItemProvider]) -> Bool
 
@@ -222,7 +222,7 @@ struct DataAndArchivalWorkspaceView: View {
                                             }
 
                                             if store.showsExpertDetail {
-                                                Text("\(entry.sectorsLBA) LBA")
+                                                Text("\(entry.dataSectorCount) LBA")
                                                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                                     .foregroundStyle(store.activeAccent)
                                                     .frame(width: 86, alignment: .trailing)
@@ -266,7 +266,7 @@ struct DataAndArchivalWorkspaceView: View {
                                             }
                                             if store.showsExpertDetail {
                                                 Button(KroutonL10n.tr("Copy File Path & Sector Count")) {
-                                                    OSDesktopBridge.copyTextToClipboard("\(entry.url.path) • \(entry.sectorsLBA) LBA (\(entry.byteSize) B)")
+                                                    OSDesktopBridge.copyTextToClipboard("\(entry.url.path) • \(entry.dataSectorCount) LBA (\(entry.byteSize) B)")
                                                 }
                                             } else {
                                                 Button(KroutonL10n.tr("Copy File Path")) { OSDesktopBridge.copyTextToClipboard(entry.url.path) }

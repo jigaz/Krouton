@@ -13,7 +13,7 @@ extension StateStore {
     /// (converted, renamed, with a playlist); for M-DISC with PAR2 on, a copy of the deck with
     /// par2 recovery files beside it. Then, on data discs, the Finder layout's `.DS_Store` when
     /// that switch is on, and for the large-file UDF format the whole set as one UDF 2.50 image
-    /// (`UDFImageWriter`), which the drive bank burns as an image. `folder` is temporary
+    /// (`UDFImageWriter`), which the drive controller burns as an image. `folder` is temporary
     /// and the caller removes it.
     ///
     /// - Parameters:
@@ -91,7 +91,7 @@ extension StateStore {
 
     /// Stages the files and writes them as a classic HFS volume in an Apple Partition Map
     /// (`HFSImageWriter`), resource forks and Finder info included, for Mac OS 9 and
-    /// earlier. The image is a `.cdr`, which the drive bank burns as it is.
+    /// earlier. The image is a `.cdr`, which the drive controller burns as it is.
     private func asHFSImage(
         _ input: (files: [StagedFileEntry], folder: URL?), label: String
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {

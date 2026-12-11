@@ -53,7 +53,7 @@ struct DepotWorkspaceView: View {
     func stagedEntryDetail(_ entry: StagedFileEntry) -> Text {
         let size = ByteCountFormatter.string(fromByteCount: entry.byteSize, countStyle: .file)
         guard store.showsExpertDetail else { return Text(verbatim: size) }
-        return Text("\(size) (\(entry.sectorsLBA) LBA Sectors) — Ready for physical burn or hex sector inspection.")
+        return Text("\(size) (\(entry.dataSectorCount) LBA Sectors) — Ready for physical burn or hex sector inspection.")
     }
 
     /// The grid's caption: the channel, with a hint in Expert Mode.

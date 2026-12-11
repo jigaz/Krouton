@@ -1,12 +1,12 @@
 import AudioKit
 import SwiftUI
 
-// MARK: - SpliceWorkspaceView
+// MARK: - MontageWorkspaceView
 
 /// The Track Montage Editor: the end of one track and the start of the next, with the
 /// crossfade or pause between them, the curve handles, and audition. Used inline under a
 /// track row and in the editor's own window.
-struct SpliceWorkspaceView: View {
+struct MontageWorkspaceView: View {
     let trackNumber: Int
     var totalTransitions: Int = 1
     let outgoingTitle: String
@@ -27,7 +27,7 @@ struct SpliceWorkspaceView: View {
 
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
-    @State private var montageState = SpliceWindowState.shared
+    @State private var montageState = MontageWindowState.shared
 
     @State private var comparison = ABComparison()
     @State private var showSum = false
@@ -37,12 +37,12 @@ struct SpliceWorkspaceView: View {
     // periphery:ignore - the canvas's drag handlers write it through the binding.
     @State private var rubberBandSpan: Double? = nil
 
-    private var palette: SplicePalette {
-        SplicePalette(outgoing: primaryColor, incoming: harmonyColor)
+    private var palette: MontagePalette {
+        MontagePalette(outgoing: primaryColor, incoming: harmonyColor)
     }
 
-    private var snapshot: SpliceCanvasSnapshot {
-        SpliceCanvasSnapshot(
+    private var snapshot: MontageCanvasSnapshot {
+        MontageCanvasSnapshot(
             spec: spec,
             outgoingTail: outgoing?.tailPeaks,
             incomingHead: incoming?.headPeaks,
@@ -56,8 +56,8 @@ struct SpliceWorkspaceView: View {
 
     private var peakReadout: String {
         guard let outgoing, let incoming,
-              let bound = SpliceOverlapMath.peakUpperBound(outgoingTail: outgoing.tailPeaks, incomingHead: incoming.headPeaks, spec: spec),
-              let decibels = SpliceOverlapMath.dBFS(bound) else { return "Sum peak: n/a" }
+              let bound = MontageOverlapMath.peakUpperBound(outgoingTail: outgoing.tailPeaks, incomingHead: incoming.headPeaks, spec: spec),
+              let decibels = MontageOverlapMath.dBFS(bound) else { return "Sum peak: n/a" }
         return String(format: "Sum peak ≤ %+.1f dBFS", decibels)
     }
 
@@ -78,12 +78,12 @@ struct SpliceWorkspaceView: View {
         if !isFloatingWindow && montageState.isFloatingWindowOpen {
             // 25% current height ghosted mini duplicate waveform; clicking focuses the popped-out Track Montage Editor window
             GeometryReader { proxy in
-                let miniGeom = SpliceCanvasGeometry(
+                let miniGeom = MontageCanvasGeometry(
                     size: proxy.size,
                     spec: spec,
                     horizontalZoom: montageState.horizontalZoom
                 )
-                SpliceWaveformCanvas(snapshot: snapshot, geometry: miniGeom, palette: palette)
+                MontageWaveformCanvas(snapshot: snapshot, geometry: miniGeom, palette: palette)
                     .equatable()
             }
             .frame(height: montageState.miniGhostCanvasHeight)
@@ -100,7 +100,7 @@ struct SpliceWorkspaceView: View {
             .padding(.vertical, 6)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                SpliceHeaderBar(
+                MontageHeaderBar(
                     trackNumber: trackNumber,
                     totalTransitions: totalTransitions,
                     snapshot: snapshot,
@@ -121,13 +121,13 @@ struct SpliceWorkspaceView: View {
                         switch snapshot.mode {
                         case .crossfade:
                             reset.overlapSeconds = 2.5
-                            reset.preGapSeconds = 0
+                            reset.pregapSeconds = 0
                         case .gap:
                             reset.overlapSeconds = 0
-                            reset.preGapSeconds = 2.0
+                            reset.pregapSeconds = 2.0
                         case .gapless:
                             reset.overlapSeconds = 0
-                            reset.preGapSeconds = 0
+                            reset.pregapSeconds = 0
                         }
                         onCommit(reset)
                     },
@@ -157,7 +157,7 @@ struct SpliceWorkspaceView: View {
                 )
 
                 if isFloatingWindow {
-                    SpliceCanvasArea(
+                    MontageCanvasArea(
                         snapshot: snapshot,
                         palette: palette,
                         trackNumber: trackNumber,
@@ -172,7 +172,7 @@ struct SpliceWorkspaceView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .frame(minHeight: 110)
                 } else {
-                    SpliceCanvasArea(
+                    MontageCanvasArea(
                         snapshot: snapshot,
                         palette: palette,
                         trackNumber: trackNumber,
@@ -203,7 +203,7 @@ struct SpliceWorkspaceView: View {
                                     dragStartHeightScale = montageState.heightScale
                                 }
                                 let base = dragStartHeightScale ?? 1.0
-                                let deltaScale = Double(val.translation.height / SpliceWindowState.baseCanvasHeight)
+                                let deltaScale = Double(val.translation.height / MontageWindowState.baseCanvasHeight)
                                 montageState.heightScale = min(2.0, max(0.5, base + deltaScale))
                             }
                             .onEnded { _ in
@@ -213,7 +213,7 @@ struct SpliceWorkspaceView: View {
                     .help("Drag vertically to resize inline Track Montage Editor height")
                 }
 
-                SpliceControlsBar(
+                MontageControlsBar(
                     snapshot: snapshot,
                     palette: palette,
                     superimposed: $superimposed,
@@ -226,7 +226,7 @@ struct SpliceWorkspaceView: View {
                 )
 
                 if snapshot.mode == .crossfade {
-                    SpliceLoudnessBar(
+                    MontageLoudnessBar(
                         spec: spec,
                         outgoingURL: outgoingURL,
                         incomingURL: incomingURL,
@@ -236,7 +236,7 @@ struct SpliceWorkspaceView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .modifier(SplicePopOutTransition(phase: montageState.popOutPhase, isFloatingSurface: isFloatingWindow))
+            .modifier(MontagePopOutTransition(phase: montageState.popOutPhase, isFloatingSurface: isFloatingWindow))
         }
     }
 }

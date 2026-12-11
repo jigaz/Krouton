@@ -16,7 +16,7 @@ struct DestinationRackColumnView: View {
     var burnSet: BurnSetController = .shared
     @State private var showBurnSetSheet = false
 
-    /// Multi-disc sets are built from the staged file list, so they are offered for data workflows only.
+    /// Multi-disc sets are built from the staged file list, so they are offered for data formats only.
     private var offersMultiDiscSet: Bool {
         store.selectedCategory == .burn
             && store.discFormats.first(where: { $0.id == store.selectedTaskID })?.workspaceKind == .dataAndArchival
@@ -105,9 +105,9 @@ struct DestinationRackColumnView: View {
                     store.executeDestinationQueue(driveController: driveController, primarySelectedDrive: primarySelectedDrive)
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: driveController.isExecutingQueue ? "stop.circle.fill" : store.primaryActionSymbol)
+                        Image(systemName: driveController.isBusy ? "stop.circle.fill" : store.primaryActionSymbol)
                             .font(.system(size: 14, weight: .bold))
-                        Text(verbatim: driveController.isExecutingQueue ? KroutonL10n.tr("ABORT OPERATION") : store.primaryActionTitle)
+                        Text(verbatim: driveController.isBusy ? KroutonL10n.tr("ABORT OPERATION") : store.primaryActionTitle)
                             .font(.system(size: 13.5, weight: .heavy, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
@@ -115,8 +115,8 @@ struct DestinationRackColumnView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                    .background(driveController.isExecutingQueue ? Color.red : store.activeAccent)
-                    .foregroundStyle(driveController.isExecutingQueue ? Color.white : store.activeOnAccentText)
+                    .background(driveController.isBusy ? Color.red : store.activeAccent)
+                    .foregroundStyle(driveController.isBusy ? Color.white : store.activeOnAccentText)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -140,7 +140,7 @@ struct DestinationRackColumnView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(store.activeAccent)
-                    .disabled(driveController.isExecutingQueue)
+                    .disabled(driveController.isBusy)
                     .help("Split the staged files across several discs, burn them on every connected burner, and verify each one")
                 }
             }
@@ -165,7 +165,7 @@ struct KroutonQueueJobProgressView: View {
     var driveController: DriveController
 
     var body: some View {
-        if driveController.isExecutingQueue || driveController.activeJobProgress > 0 {
+        if driveController.isBusy || driveController.activeJobProgress > 0 {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(verbatim: driveController.activeJobPhase)
@@ -195,7 +195,7 @@ struct KroutonQueueJobProgressView: View {
 struct ServerDriveSectionView: View {
     var store: StateStore
     var driveController: DriveController
-    var spoolClient: SpoolRemoteNodeClient = .shared
+    var spoolClient: SpoolServerClient = .shared
 
     let item: DestinationCard
     let activeCardDriveID: String
@@ -231,8 +231,8 @@ struct ServerDriveSectionView: View {
                             Task { await spoolClient.refreshRemoteDrives(serverID: newID) }
                         }
                     )) {
-                        ForEach(spoolClient.discoveredNodes) { node in
-                            Text(verbatim: node.name).tag(node.id)
+                        ForEach(spoolClient.burnableServers) { server in
+                            Text(verbatim: server.name).tag(server.id)
                         }
                     }
                     .labelsHidden()

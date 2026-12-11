@@ -15,7 +15,7 @@ struct KroutonBurnAttributes: ActivityAttributes {
         var fraction: Double?
         var expectedEnd: Date?
     }
-    var volumeTitle: String
+    var volumeLabel: String
     var drive: String
 }
 
@@ -23,7 +23,7 @@ struct KroutonBurnLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: KroutonBurnAttributes.self) { context in
             VStack(alignment: .leading) {
-                Text(context.attributes.volumeTitle).font(.headline)
+                Text(context.attributes.volumeLabel).font(.headline)
                 if let end = context.state.expectedEnd {
                     ProgressView(timerInterval: Date()...end, countsDown: false)
                 } else if let fraction = context.state.fraction {
