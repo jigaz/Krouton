@@ -72,12 +72,35 @@ final class CDTextUsageTests: XCTestCase {
         XCTAssertEqual(project.fullestCDTextUsage(), first)
     }
 
-    func testCharactersLatin1LacksAreCountedAsFolded() throws {
+    func testCharactersTheBurnChangesAreCountedAsFolded() throws {
         var project = AudioProject(albumTitle: "", albumPerformer: "")
         _ = project.append([URL(fileURLWithPath: "/tmp/a.wav")])
         project.update(project.tracks[0].id) { $0.title = "Ágætis 日本"; $0.frameCount = 3_000 }
-        // "Á", "æ" are Latin-1; the Japanese characters are not.
+        // One field, and the disc gets it changed.
         XCTAssertEqual(try XCTUnwrap(project.fullestCDTextUsage()).foldedFields, 1)
+    }
+
+    /// The counter counts the text the burn sends (`CDTextSanitizer.sanitize` of each field):
+    /// "Café" goes onto the disc as "Cafe", so it is folded; each em dash is two characters on
+    /// the disc; a field longer than 60 characters is cut.
+    func testTheCounterCountsTheTextTheBurnSends() throws {
+        var project = AudioProject(albumTitle: "Café", albumPerformer: "Band")
+        _ = project.append([URL(fileURLWithPath: "/tmp/a.wav"), URL(fileURLWithPath: "/tmp/b.wav")])
+        let dashes = String(repeating: "\u{2014}", count: 30)
+        let long = String(repeating: "x", count: 75)
+        project.update(project.tracks[0].id) { $0.title = dashes; $0.frameCount = 3_000 }
+        project.update(project.tracks[1].id) { $0.title = long; $0.frameCount = 3_000 }
+
+        let usage = try XCTUnwrap(project.cdTextUsage())
+        let burned = try CDTextBlockCompiler.compile(CDTextInput(
+            album: [.title: CDTextSanitizer.sanitize("Café"), .performer: "Band"],
+            tracks: [
+                [.title: CDTextSanitizer.sanitize(dashes), .performer: "Band"],
+                [.title: CDTextSanitizer.sanitize(long), .performer: "Band"],
+            ]))
+        XCTAssertEqual(usage.packs, burned.packs.count)
+        // The album title, the dashes and the long title change on the way to the disc.
+        XCTAssertEqual(usage.foldedFields, 3)
     }
 
     func testNoCDTextWhenItIsSwitchedOff() {

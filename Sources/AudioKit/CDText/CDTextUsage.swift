@@ -13,7 +13,8 @@ public struct CDTextUsage: Sendable, Equatable {
 
     /// Packs the disc needs. Above `capacity` it doesn't fit.
     public let packs: Int
-    /// Fields whose text has characters Latin-1 doesn't have, so a drive gets an approximation.
+    /// Fields whose text the burn changes on the way to the disc (`CDTextSanitizer.sanitize`:
+    /// letters folded, characters replaced, or cut at 60 characters).
     public let foldedFields: Int
 
     /// True when the text needs more packs than a disc holds.

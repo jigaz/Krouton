@@ -6,22 +6,28 @@ import OpticalCore
 extension AudioProject {
     /// What this project's CD-Text needs when it is burned as one disc, or nil when CD-Text is off
     /// or there are no tracks. Reads the same fields DiscRecording gets (title and performer, with
-    /// the file name and the album performer standing in for empty ones).
+    /// the file name and the album performer standing in for empty ones), as the burn sends them:
+    /// through `CDTextSanitizer.sanitize`, like the burn's block and both cue writers. A field is
+    /// folded when that changed it.
     func cdTextUsage() -> CDTextUsage? {
         guard writeCDText, !tracks.isEmpty else { return nil }
-        var albumFields: [CDTextField: String] = [:]
-        if !albumTitle.isEmpty { albumFields[.title] = albumTitle }
-        if !albumPerformer.isEmpty { albumFields[.performer] = albumPerformer }
-        let trackFields: [[CDTextField: String]] = tracks.map { track in
-            var fields: [CDTextField: String] = [:]
-            let title = track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title
-            if !title.isEmpty { fields[.title] = title }
-            let performer = track.performer.isEmpty ? albumPerformer : track.performer
-            if !performer.isEmpty { fields[.performer] = performer }
-            return fields
+        var folded = 0
+        func burned(_ raw: String) -> String? {
+            guard !raw.isEmpty else { return nil }
+            let text = CDTextSanitizer.sanitize(raw)
+            if text != raw { folded += 1 }
+            return text.isEmpty ? nil : text
         }
-        let strings = Array(albumFields.values) + trackFields.flatMap { $0.values }
-        let folded = strings.filter { CDTextBlockCompiler.encodeLatin1($0).lossy }.count
+        var albumFields: [CDTextField: String] = [:]
+        albumFields[.title] = burned(albumTitle)
+        albumFields[.performer] = burned(albumPerformer)
+        var trackFields: [[CDTextField: String]] = []
+        for track in tracks {
+            var fields: [CDTextField: String] = [:]
+            fields[.title] = burned(track.title.isEmpty ? track.source.deletingPathExtension().lastPathComponent : track.title)
+            fields[.performer] = burned(track.performer.isEmpty ? albumPerformer : track.performer)
+            trackFields.append(fields)
+        }
         do {
             let block = try CDTextBlockCompiler.compile(CDTextInput(album: albumFields, tracks: trackFields))
             return CDTextUsage(packs: block.packs.count, foldedFields: folded)
