@@ -36,6 +36,22 @@ final class SplitDataDiscImageFileTests: XCTestCase {
         XCTAssertTrue(StateStore.burnsAsImage([file("disc.cdr")], discTotal: 2, format: hfs))
     }
 
+    func testALoneGCMIsRenamedOnlyWhenItIsTheDisc() {
+        XCTAssertTrue(StateStore.burnsLoneGCMAsISO([file("Game.gcm")], discTotal: 1))
+        XCTAssertFalse(StateStore.burnsLoneGCMAsISO([file("Game.gcm")], discTotal: 2))
+        XCTAssertFalse(StateStore.burnsLoneGCMAsISO([file("Game.gcm"), file("notes.txt")], discTotal: 1))
+        XCTAssertFalse(StateStore.burnsLoneGCMAsISO([file("Game.iso")], discTotal: 1))
+    }
+
+    func testAnImageNoBurnerWritesIsTheDiscOnlyWhereALoneImageWouldBe() {
+        for name in ["Game.wbfs", "Game.rvz", "Game.chd", "Game.gdi"] {
+            // The whole deck: the drive controller refuses it as an image it can't write.
+            XCTAssertTrue(StateStore.burnsAsImage([file(name)], discTotal: 1, format: dataDisc), name)
+            // One disc of a split set: carried as a file, not refused.
+            XCTAssertFalse(StateStore.burnsAsImage([file(name)], discTotal: 2, format: dataDisc), name)
+        }
+    }
+
     func testFilesAreNeverAnImage() {
         XCTAssertFalse(StateStore.burnsAsImage([file("a.iso"), file("b.txt")], discTotal: 1, format: dataDisc))
         XCTAssertFalse(StateStore.burnsAsImage([file("notes.txt")], discTotal: 1, format: dataDisc))

@@ -126,7 +126,8 @@ extension StateStore {
                 ? job.url : job.url.deletingPathExtension().appendingPathExtension("iso")
             return [try await buildBluRayImage(root: root, output: output)]
         }
-        let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format)
+        let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format,
+                                             discTotal: disc.total)
         defer { Self.removeTemporaryItem(input.folder) }
         // Large-file UDF, DVD-Video and Mac OS 9 arrive as a finished image from Krouton's writers.
         if Self.arrivesAsFinishedImage(disc.format), let image = input.files.first?.url {

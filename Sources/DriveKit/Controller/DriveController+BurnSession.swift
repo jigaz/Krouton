@@ -11,7 +11,8 @@ extension DriveController {
 
     /// Starts a burn. With `audioDisc` it burns a Red Book audio CD (see
     /// `beginAudioBurn`); with `burnAsImage`, a single staged disc image (.iso, .cdr, .dmg, .cue/.bin,
-    /// .toc, .cdi) is burned as an image; anything else becomes a data disc. `onCompletion` is always called exactly once,
+    /// .toc, .cdi) is burned as an image, and one no burner can write (.wbfs, .rvz, .chd, .gdi) is refused;
+    /// anything else becomes a data disc. `onCompletion` is always called exactly once,
     /// including when the burn is refused before it starts or is aborted.
     ///
     /// Called only through `BurnCoordinator.burnOnThisMac` (BurnKit), which keeps it and the
@@ -52,7 +53,8 @@ extension DriveController {
             onCompletion(report)
         }
 
-        if stagedFiles.count == 1, let only = stagedFiles.first,
+        // Only where the lone file would be the disc: on one disc of a split set it is a file.
+        if burnAsImage, stagedFiles.count == 1, let only = stagedFiles.first,
            let reason = Self.unburnableImageExtensions[only.url.pathExtension.lowercased()] {
             refuse(title: "Can't Burn This Image", summary: reason, media: "—",
                    advice: "Nothing was written. Krouton burns .iso, .cdr, .dmg, .cue/.bin and .toc images as they are.")

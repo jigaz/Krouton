@@ -244,7 +244,8 @@ extension StateStore {
         }
         var prepared: PreparedPhysicalBurn
         do {
-            let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format)
+            let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format,
+                                                 discTotal: disc.total)
             prepared = PreparedPhysicalBurn(files: input.files, audioDisc: nil, temporaryFolder: input.folder)
         } catch {
             driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
@@ -273,9 +274,14 @@ extension StateStore {
     /// Whether a burner card writes `files` sector for sector as one disc image: when the deck
     /// as a whole is one disc image (manual ch. 2), or when the disc is an image Krouton built
     /// (UDF 2.50, classic HFS, DVD-Video, Blu-ray video). One disc of a split data set that holds
-    /// only an image file carries that file instead.
+    /// only an image file carries that file instead. An image no burner can write (`.wbfs`, `.rvz`,
+    /// `.chd`, `.gdi`) counts as one, so the drive controller refuses it where it would be the disc
+    /// and carries it as a file on one disc of a split set.
     static func burnsAsImage(_ files: [StagedFileEntry], discTotal: Int, format: BurnFormatChoice) -> Bool {
-        guard DriveController.soleDiscImage(in: files) != nil else { return false }
+        let unburnable = files.count == 1 && files.first.map {
+            !$0.isDirectory && DriveController.unburnableImageExtensions[$0.url.pathExtension.lowercased()] != nil
+        } == true
+        guard DriveController.soleDiscImage(in: files) != nil || unburnable else { return false }
         if discTotal <= 1 { return true }
         if format.support == .discImage || format.support == .bluRayVideo { return true }
         let id = format.formatID
