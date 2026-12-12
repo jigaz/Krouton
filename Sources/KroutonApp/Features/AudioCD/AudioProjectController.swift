@@ -256,7 +256,8 @@ final class AudioProjectController {
     }
 
     /// Puts back what the header probe and the analysis found (lengths, and the scanned tags,
-    /// never over what the user typed) on every track they have finished for.
+    /// never over what the user typed) on every track they have finished for, and starts the
+    /// analysis of any track that has none.
     private func reapplyMeasurements() {
         for track in project.tracks {
             if let cost = probes[track.id] {
@@ -268,6 +269,11 @@ final class AudioProjectController {
             if let result = readyAnalysis(track.id) {
                 project.update(track.id) { AudioProjectController.apply(result, to: &$0) }
             }
+        }
+        // A track brought back whose analysis was dropped (removed while it ran) or never
+        // started (Add Tracks undone before the probe returned) is analyzed now.
+        for track in project.tracks where analysis[track.id] == nil {
+            startAnalysis(of: track)
         }
     }
 
