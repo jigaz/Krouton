@@ -120,11 +120,11 @@ extension StateStore {
         return task
     }
 
-    /// What the drive controller burns for the rendered tracks, with the album details of `disc` (one
-    /// disc of a split project) or of the editor's project.
-    func audioBurnDisc(_ rendered: [RenderedAudioTrack], disc: AudioProject? = nil,
-                       volumeLabel: String? = nil) -> AudioBurnDisc {
-        let project = disc ?? audioController.project
+    /// What the drive controller burns for the rendered tracks of `disc`: its album details, and
+    /// for a CD-Extra its data session, all as they were when the disc was planned. The render
+    /// takes minutes, and by then the sidebar may show another format or other data files.
+    func audioBurnDisc(_ rendered: [RenderedAudioTrack], for disc: PlannedBurnDisc) -> AudioBurnDisc {
+        let project = disc.audioProject ?? audioController.project
         return AudioBurnDisc(
             tracks: rendered.map {
                 AudioBurnTrack(pcm: $0.pcm, frames: $0.frames, pregapFrames: $0.pregapFrames,
@@ -134,8 +134,8 @@ extension StateStore {
             albumPerformer: project.albumPerformer,
             mediaCatalogNumber: AudioDiscRenderer.mediaCatalogNumber(project.upc),
             writeCDText: project.writeCDText,
-            dataSessionFiles: activeFormatSpec().formatID == .cdExtra ? cdExtraDataFiles.map(\.url) : [],
-            dataVolumeLabel: volumeLabel ?? discVolumeTitle)
+            dataSessionFiles: disc.format.formatID == .cdExtra ? disc.cdExtraDataFiles.map(\.url) : [],
+            dataVolumeLabel: disc.volumeLabel)
     }
 
     // MARK: - Blu-ray Video

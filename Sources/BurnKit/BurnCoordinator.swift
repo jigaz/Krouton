@@ -104,7 +104,8 @@ public final class BurnCoordinator {
                 allowOverwriteOfWrittenMedia: request.allowOverwriteOfWrittenMedia,
                 leaveDiscOpen: request.leaveDiscOpen,
                 audioDisc: request.audioDisc,
-                isoLevel1: request.isoLevel1
+                isoLevel1: request.isoLevel1,
+                burnAsImage: request.burnAsImage
             ) { report in
                 continuation.resume(returning: report)
             }
@@ -152,9 +153,12 @@ public final class BurnCoordinator {
         let current = pool.cards.first { $0.id == card.id } ?? card
         if !pool.waiting.isEmpty || current.assignedPoolTicket != nil {
             let next = pool.advanceAfterBurn(cardID: card.id, mode: mode)
-            if let next, mode == .autoAssign, autoLoadNextDisc {
-                return .waitForNextBlank(completedCopy: max(1, next.sequenceNumber - 1),
-                                         totalCopies: max(next.totalCopies, next.totalSpannedDiscs))
+            if next != nil, mode == .autoAssign, autoLoadNextDisc {
+                // Counted in the pool's discs (every disc of the set, every copy), by all its
+                // burners: a ticket's sequence number skips when another burner takes one.
+                let done = max(1, pool.completedTicketCount)
+                return .waitForNextBlank(completedCopy: done,
+                                         totalCopies: max(done + 1, pool.completedTicketCount + pool.unfinishedTicketCount))
             }
             return .finished
         }
@@ -203,10 +207,13 @@ public struct LocalBurnRequest: Sendable {
     public var audioDisc: AudioBurnDisc?
     /// Restricts names to ISO 9660 Level 1 (8.3, upper case).
     public var isoLevel1: Bool
+    /// Writes `stagedFiles`, when it is one disc image file, sector for sector as that image.
+    /// False puts the file on a data disc as a file. The app decides; see `DriveController.soleDiscImage`.
+    public var burnAsImage: Bool
 
     public init(driveID: String?, stagedFiles: [StagedFileEntry], volumeLabel: String, speedLabel: String,
                 simulationMode: Bool, verifyDisc: Bool, allowOverwriteOfWrittenMedia: Bool, leaveDiscOpen: Bool,
-                audioDisc: AudioBurnDisc?, isoLevel1: Bool) {
+                audioDisc: AudioBurnDisc?, isoLevel1: Bool, burnAsImage: Bool) {
         self.driveID = driveID
         self.stagedFiles = stagedFiles
         self.volumeLabel = volumeLabel
@@ -217,6 +224,7 @@ public struct LocalBurnRequest: Sendable {
         self.leaveDiscOpen = leaveDiscOpen
         self.audioDisc = audioDisc
         self.isoLevel1 = isoLevel1
+        self.burnAsImage = burnAsImage
     }
 }
 
@@ -224,7 +232,8 @@ public struct LocalBurnRequest: Sendable {
 public enum AfterBurnStep: Equatable, Sendable {
     /// Nothing more for this card now.
     case finished
-    /// Eject, wait for the next blank in the same drive, then burn this card again.
+    /// Eject, wait for the next blank in the same drive, then burn this card again. With a pool,
+    /// the counts are the pool's discs: finished by any burner, and in all.
     case waitForNextBlank(completedCopy: Int, totalCopies: Int)
 }
 

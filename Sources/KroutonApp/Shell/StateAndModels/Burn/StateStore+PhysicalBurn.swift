@@ -25,6 +25,13 @@ extension StateStore {
                 title: "Burners in Use")
             return
         }
+        // A card whose drive is away is refused now, not after minutes of preparing its disc.
+        if let away = Self.driveAwayMessage(targetDriveID: target.targetDriveID, connected: driveController.availableDrives) {
+            preparedBurnCache.discard(cardID: target.id)
+            if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) }
+            driveController.completionReport = refusalReport(away, title: "Optical Burner Disconnected")
+            return
+        }
         // The card's pool ticket was only offered until now; with a blank in the drive it becomes
         // the card's. Claimed before the image is built, so the image is for the ticket it holds.
         guard let holdsClaim = claimPoolTicket(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController) else {
@@ -82,12 +89,15 @@ extension StateStore {
         driveController.refreshDrives()
         let filesToBurn = prepared.files
         let audioDisc = prepared.audioDisc
-        if audioDisc == nil, let tooBig = discTooSmallMessage(filesToBurn, driveID: target.targetDriveID, driveController: driveController) {
+        let burnAsImage = Self.burnsAsImage(filesToBurn, discTotal: disc.total, format: disc.format)
+        if audioDisc == nil, let tooBig = discTooSmallMessage(filesToBurn, asImage: burnAsImage,
+                                                              driveID: target.targetDriveID, driveController: driveController) {
             driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
         if let audioDisc, !audioDisc.dataSessionFiles.isEmpty,
-           let tooBig = cdExtraTooBigMessage(audioDisc, driveID: target.targetDriveID, driveController: driveController) {
+           let tooBig = cdExtraTooBigMessage(audioDisc, dataFiles: disc.cdExtraDataFiles,
+                                             driveID: target.targetDriveID, driveController: driveController) {
             driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
@@ -104,7 +114,8 @@ extension StateStore {
             allowOverwriteOfWrittenMedia: !isAutoLoadedCopy,
             leaveDiscOpen: self.leaveDiscOpenForMoreSessions,
             audioDisc: audioDisc,
-            isoLevel1: activeBurnSupport != nil && activeFormatSpec().formatID == .dataRetroISO)
+            isoLevel1: disc.format.support != nil && disc.format.formatID == .dataRetroISO,
+            burnAsImage: burnAsImage)
         burnStarted = true
         let report = await BurnCoordinator.shared.burnOnThisMac(request, driveController: driveController)
         let step = withBurnPool { pool in
@@ -146,6 +157,13 @@ extension StateStore {
     }
 
     // MARK: - Claiming the Card's Pool Ticket
+
+    /// What the report says when a burner card's own drive isn't connected, or nil when it is,
+    /// or when the card may use any drive (no drive id).
+    static func driveAwayMessage(targetDriveID: String, connected: [OpticalDriveInfo]) -> String? {
+        guard !targetDriveID.isEmpty, !connected.contains(where: { $0.id == targetDriveID }) else { return nil }
+        return "The burner this card uses isn't connected. Reconnect it, then burn again. Nothing was written."
+    }
 
     /// Claims the card's pool ticket when its drive holds a disc it can write (a blank, or, for a
     /// burn a person started, a rewritable disc it may erase). Returns whether the card holds a
@@ -193,12 +211,12 @@ extension StateStore {
     /// What this burn of `disc` is built from, read now. Another disc of the set differs, so a
     /// card's kept image is only reused for another copy of the same disc.
     private func preparedBurnInputs(_ disc: PlannedBurnDisc) async -> PreparedBurnInputs {
-        let support = activeBurnSupport
-        let format = activeFormatSpec().formatID
+        let support = disc.format.support
+        let format = disc.format.formatID
         let sources = await PreparedBurnInputs.sources(of: disc.files.map { (url: $0.url, name: $0.name) })
         var cdExtraSources: [PreparedBurnInputs.Source] = []
         if format == .cdExtra {
-            cdExtraSources = await PreparedBurnInputs.sources(of: cdExtraDataFiles.map { (url: $0.url, name: $0.name) })
+            cdExtraSources = await PreparedBurnInputs.sources(of: disc.cdExtraDataFiles.map { (url: $0.url, name: $0.name) })
         }
         return PreparedBurnInputs(
             support: support, formatID: format, volumeLabel: disc.volumeLabel, sources: sources,
@@ -209,12 +227,25 @@ extension StateStore {
 
     /// What a local burn writes, built from `disc` (the deck, or one disc of a split deck): the
     /// files (or one image), or an audio CD's rendered tracks. Blu-ray video becomes a UDF 2.50
-    /// image first. On failure it says why in the drive controller's report, removes what it made and
-    /// returns nil.
+    /// image first. The format is the one `disc` was planned with, not the one the sidebar shows
+    /// once the minutes of preparation are over. On failure it says why in the drive controller's
+    /// report, removes what it made and returns nil.
     private func preparePhysicalBurn(_ disc: PlannedBurnDisc, driveController: DriveController) async -> PreparedPhysicalBurn? {
+        // An audio CD is the disc's part of the project rendered to one PCM file per track.
+        if Self.burnsAsAudioCD(disc) {
+            do {
+                let rendered = try await renderAudioTracks(disc.audioProject)
+                return PreparedPhysicalBurn(files: [], audioDisc: audioBurnDisc(rendered.tracks, for: disc),
+                                            temporaryFolder: rendered.folder)
+            } catch {
+                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Audio CD")
+                return nil
+            }
+        }
         var prepared: PreparedPhysicalBurn
         do {
-            let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel)
+            let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format,
+                                                 discTotal: disc.total)
             prepared = PreparedPhysicalBurn(files: input.files, audioDisc: nil, temporaryFolder: input.folder)
         } catch {
             driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Disc")
@@ -223,21 +254,8 @@ extension StateStore {
         let removeInputFolder = { [folder = prepared.temporaryFolder] in
             if let folder { try? FileManager.default.removeItem(at: folder) }
         }
-        // An audio CD is the disc's part of the project rendered to one PCM file per track.
-        if activeBurnSupport == .audioCD {
-            do {
-                let rendered = try await renderAudioTracks(disc.audioProject)
-                removeInputFolder()
-                let audio = audioBurnDisc(rendered.tracks, disc: disc.audioProject, volumeLabel: disc.volumeLabel)
-                prepared = PreparedPhysicalBurn(files: [], audioDisc: audio, temporaryFolder: rendered.folder)
-            } catch {
-                removeInputFolder()
-                driveController.completionReport = refusalReport(error.localizedDescription, title: "Could Not Prepare the Audio CD")
-                return nil
-            }
-        }
         // Blu-ray video becomes a UDF 2.50 image first; the drive controller then burns that image.
-        if activeBurnSupport == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
+        if disc.format.support == .bluRayVideo, case .success(let root) = await bluRayVideoRoot() {
             do {
                 let image = try await buildBluRayImage(root: root)
                 removeInputFolder()
@@ -251,6 +269,29 @@ extension StateStore {
             }
         }
         return prepared
+    }
+
+    /// Whether `disc` is burned as an audio CD from its rendered tracks, or as a data disc: by the
+    /// format it was planned with, never by the one the sidebar shows when preparing ends.
+    static func burnsAsAudioCD(_ disc: PlannedBurnDisc) -> Bool {
+        disc.format.support == .audioCD
+    }
+
+    /// Whether a burner card writes `files` sector for sector as one disc image: when the deck
+    /// as a whole is one disc image (manual ch. 2), or when the disc is an image Krouton built
+    /// (UDF 2.50, classic HFS, DVD-Video, Blu-ray video). One disc of a split data set that holds
+    /// only an image file carries that file instead. An image no burner can write (`.wbfs`, `.rvz`,
+    /// `.chd`, `.gdi`) counts as one, so the drive controller refuses it where it would be the disc
+    /// and carries it as a file on one disc of a split set.
+    static func burnsAsImage(_ files: [StagedFileEntry], discTotal: Int, format: BurnFormatChoice) -> Bool {
+        let unburnable = files.count == 1 && files.first.map {
+            !$0.isDirectory && DriveController.unburnableImageExtensions[$0.url.pathExtension.lowercased()] != nil
+        } == true
+        guard DriveController.soleDiscImage(in: files) != nil || unburnable else { return false }
+        if discTotal <= 1 { return true }
+        if format.support == .discImage || format.support == .bluRayVideo { return true }
+        let id = format.formatID
+        return id?.writesUDF250DataImage == true || id == .macos9HFS || id == .dvdVideo
     }
 
     /// Auto-Load has ejected a finished copy and waits for the next blank. `discTitle` is that
@@ -267,22 +308,21 @@ extension StateStore {
     /// Nothing is said when the drive hasn't reported its free space (`freeBytes` is then 0).
     /// CD-Extra: the audio, the second session's overhead and the data against the blank's
     /// room (80 minutes when the drive doesn't say).
-    private func cdExtraTooBigMessage(_ disc: AudioBurnDisc, driveID: String,
+    private func cdExtraTooBigMessage(_ disc: AudioBurnDisc, dataFiles: [StagedFileEntry], driveID: String,
                                       driveController: DriveController) -> String? {
         let drive = driveController.availableDrives.first { $0.id == driveID } ?? driveController.selectedDrive
         let known = drive.map { $0.isMediaBlank && $0.freeBytes > 0 } ?? false
         let capacityFrames = known ? (drive?.freeBytes ?? 0) / 2_048 : 360_000
         return CDExtraLayout.overflowMessage(
-            audioFrames: disc.totalFrames, dataBytes: cdExtraDataFiles.reduce(0) { $0 + $1.byteSize },
+            audioFrames: disc.totalFrames, dataBytes: dataFiles.reduce(0) { $0 + $1.byteSize },
             capacityFrames: capacityFrames)
     }
 
-    private func discTooSmallMessage(_ files: [StagedFileEntry], driveID: String,
+    private func discTooSmallMessage(_ files: [StagedFileEntry], asImage isImage: Bool, driveID: String,
                                      driveController: DriveController) -> String? {
         let drive = driveController.availableDrives.first { $0.id == driveID } ?? driveController.selectedDrive
         guard let drive, drive.isMediaPresent, drive.isMediaBlank, drive.freeBytes > 0 else { return nil }
         let content = files.reduce(Int64(0)) { $0 + $1.byteSize }
-        let isImage = DriveController.soleDiscImage(in: files) != nil
         let needed = isImage ? content : content + content / 50 + 4_194_304
         guard needed > drive.freeBytes else { return nil }
         let format = { (n: Int64) in ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }

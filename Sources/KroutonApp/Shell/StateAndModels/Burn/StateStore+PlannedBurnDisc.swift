@@ -4,6 +4,15 @@ import OpticalCore
 
 // MARK: - The Disc a Burner Card Burns
 
+/// The workspace's format as it was when a burn started. Preparing a disc can take minutes, and
+/// the sidebar may show another format by the time it's done; the burn still makes this one.
+struct BurnFormatChoice: Equatable {
+    /// The format's burn support, or nil outside the Burn workspace (`activeBurnSupport`).
+    var support: BurnSupport?
+    /// The format itself.
+    var formatID: FormatID?
+}
+
 /// One disc of the deck's split plan, as a burner card builds it: the whole deck when it fits
 /// one disc.
 struct PlannedBurnDisc {
@@ -17,10 +26,29 @@ struct PlannedBurnDisc {
     var volumeLabel: String
     /// This disc's part of the Audio CD project, for audio burns.
     var audioProject: AudioProject?
+    /// The format the disc is burned as, read when it was planned.
+    var format: BurnFormatChoice
+    /// A CD-Extra's data session as it was when the disc was planned; empty for other formats.
+    var cdExtraDataFiles: [StagedFileEntry]
 }
 
 @MainActor
 extension StateStore {
+    /// The workspace's format now.
+    var currentBurnFormat: BurnFormatChoice {
+        BurnFormatChoice(support: activeBurnSupport, formatID: activeFormatSpec().formatID)
+    }
+
+    /// A planned disc with the workspace's format and CD-Extra data as they are now, so the
+    /// burn makes what was on screen when it started.
+    private func planned(number: Int, total: Int, files: [StagedFileEntry], volumeLabel: String,
+                         audioProject: AudioProject?) -> PlannedBurnDisc {
+        let format = currentBurnFormat
+        return PlannedBurnDisc(number: number, total: total, files: files, volumeLabel: volumeLabel,
+                               audioProject: audioProject, format: format,
+                               cdExtraDataFiles: format.formatID == .cdExtra ? cdExtraDataFiles : [])
+    }
+
     /// The disc `ticket` asks for: for a split deck, the files (or, for an Audio CD, the tracks
     /// and album details) the plan puts on that disc, with its volume label; otherwise the whole
     /// deck. A failure says why the disc can't be built now, in the words the report shows.
@@ -31,8 +59,8 @@ extension StateStore {
             if discsNeeded > 1 {
                 return .failure(BurnInputError(message: "This needs \(discsNeeded) discs. Each burner card burns the disc the waiting pool gives it; set the copies again to deal the set once more. Nothing was written."))
             }
-            return .success(PlannedBurnDisc(number: 1, total: 1, files: stagedFiles, volumeLabel: discVolumeTitle,
-                                            audioProject: isAudio ? audioController.project : nil))
+            return .success(planned(number: 1, total: 1, files: stagedFiles, volumeLabel: discVolumeTitle,
+                                    audioProject: isAudio ? audioController.project : nil))
         }
         return plannedDisc(
             number: ticket.spannedDiscNumber, of: ticket.totalSpannedDiscs, volumeLabel: ticket.volumeLabel,
@@ -55,8 +83,8 @@ extension StateStore {
             }
             guard plan.discs.count == total,
                   let disc = audioController.project.project(forDisc: number) else { return .failure(BurnInputError(message: changed)) }
-            return .success(PlannedBurnDisc(number: number, total: plan.discs.count, files: [],
-                                            volumeLabel: volumeLabel, audioProject: disc))
+            return .success(planned(number: number, total: plan.discs.count, files: [],
+                                    volumeLabel: volumeLabel, audioProject: disc))
         }
         let plan = dataDiscPlan(forFormatID: activeFormatSpec().id)
         guard plan.isBurnable else {
@@ -64,7 +92,7 @@ extension StateStore {
         }
         guard plan.discs.count == total,
               let disc = plan.discs.first(where: { $0.number == number }) else { return .failure(BurnInputError(message: changed)) }
-        return .success(PlannedBurnDisc(number: number, total: plan.discs.count, files: disc.items,
-                                        volumeLabel: volumeLabel, audioProject: nil))
+        return .success(planned(number: number, total: plan.discs.count, files: disc.items,
+                                volumeLabel: volumeLabel, audioProject: nil))
     }
 }
