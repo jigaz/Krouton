@@ -148,6 +148,13 @@ extension DriveController {
         outputPathString: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
+        // A folder, or a path with no file name, is refused before any work: nothing is staged,
+        // written or removed.
+        let ext = (outputPathString as NSString).pathExtension
+        if let refusal = OutputFileReplacement.refusal(forOutputPath: outputPathString,
+                                                       defaultExtension: ext.isEmpty ? "iso" : ext) {
+            return imagePathRefusedReport(volumeLabel: volumeLabel, refusal: refusal)
+        }
         // The drive controller stays busy until hdiutil ends; Abort stops it (SIGTERM, then SIGKILL).
         holdDriveWork()
         let cancellation = ImageBuildCancellation()
@@ -162,6 +169,9 @@ extension DriveController {
         let tempRoot = fm.temporaryDirectory.appendingPathComponent("KroutonStage_\(UUID().uuidString)")
         let totalBytes = stagedFiles.reduce(0) { $0 + $1.byteSize }
         let totalSectors = stagedFiles.reduce(0) { $0 + $1.dataSectorCount }
+        // hdiutil writes beside the final name; the image is moved into place only once it is
+        // complete, so a failed or stopped build leaves an earlier image at that path as it was.
+        var replacement: OutputFileReplacement?
 
         do {
             // Copy off the main actor; duplicate names and missing files come back as a message.
@@ -173,17 +183,17 @@ extension DriveController {
 
             let expandedPath = NSString(string: outputPathString).expandingTildeInPath
             let isISO = expandedPath.lowercased().hasSuffix(".iso") || expandedPath.lowercased().hasSuffix(".cdr")
-
-            if fm.fileExists(atPath: expandedPath) {
-                try? fm.removeItem(atPath: expandedPath)
-            }
+            let finalURL = URL(fileURLWithPath: expandedPath)
+            let output = try OutputFileReplacement.begin(replacing: [finalURL])
+            replacement = output
 
             activeJobPhase = isISO ? "Mastering Hybrid UDF / ISO9660 Image..." : "Mastering macOS Disk Image (.dmg)..."
             activeJobProgress = 0.65
             activeJobDetail = expandedPath
 
             let args = DiscImageArguments.make(
-                outputPath: expandedPath, sourcePath: tempRoot.path, volumeLabel: volumeLabel, compress: compressImage
+                outputPath: output.stagedURL(for: finalURL).path, sourcePath: tempRoot.path, volumeLabel: volumeLabel,
+                compress: compressImage
             )
 
             let status: Int32
@@ -191,10 +201,8 @@ extension DriveController {
                 status = try await ImageToolProcess.runInBackground(
                     executableURL: URL(fileURLWithPath: "/usr/bin/hdiutil"), arguments: args, cancellation: cancellation)
             } catch is CancellationError {
-                // Abort: hdiutil was stopped (or never started); what it wrote is removed.
-                for partial in [expandedPath, expandedPath + ".cdr", expandedPath + ".dmg"] {
-                    try? fm.removeItem(atPath: partial)
-                }
+                // Abort: hdiutil was stopped (or never started); only what it wrote is removed.
+                output.discard()
                 Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
                 releaseDriveWork()
                 return imageAbortedReport(volumeLabel: volumeLabel, outputPath: expandedPath)
@@ -204,6 +212,8 @@ extension DriveController {
             let secs = max(1, Int(Date().timeIntervalSince(jobStartTime)))
 
             if status == 0 {
+                // hdiutil may have added .cdr or .dmg to the name: every file it wrote moves.
+                try output.commit()
                 activeJobProgress = 1.0
                 activeJobPhase = "Disc Image Created Successfully"
                 activeJobDetail = expandedPath
@@ -227,6 +237,7 @@ extension DriveController {
                 self.completionReport = report
                 return report
             } else {
+                output.discard()
                 releaseDriveWork()
                 activeJobPhase = "Image Creation Failed (Code \(status))"
                 let report = BurnSessionReport(
@@ -248,6 +259,7 @@ extension DriveController {
                 return report
             }
         } catch {
+            replacement?.discard()
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
             releaseDriveWork()
             activeJobPhase = "Error: \(error.localizedDescription)"
@@ -271,6 +283,27 @@ extension DriveController {
         }
     }
 
+    /// The report when the Disc Image File path is a folder or has no file name.
+    private func imagePathRefusedReport(volumeLabel: String, refusal: String) -> BurnSessionReport {
+        let report = BurnSessionReport(
+            isSuccess: false,
+            title: "Disc Image Not Saved",
+            summary: refusal,
+            driveModel: "Apple DiskImages Engine",
+            firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
+            mediaFormattedName: "Virtual Image",
+            subject: volumeLabel,
+            sectorsWritten: 0,
+            bytesWritten: 0,
+            averageSpeedText: "—",
+            peakSpeedText: "—",
+            elapsedDurationText: "00:00",
+            diagnosticAdvice: "Nothing was written or deleted. Fix the path on the card, then save the image again."
+        )
+        completionReport = report
+        return report
+    }
+
     /// The report after Abort stopped `hdiutil` building a Disc Image File.
     private func imageAbortedReport(volumeLabel: String, outputPath: String) -> BurnSessionReport {
         activeJobPhase = "Operation Aborted by User"
@@ -279,7 +312,7 @@ extension DriveController {
         let report = BurnSessionReport(
             isSuccess: false,
             title: "Burn Aborted",
-            summary: "Abort stopped hdiutil while it was building \((outputPath as NSString).lastPathComponent). The unfinished image was deleted.",
+            summary: "Abort stopped hdiutil while it was building \((outputPath as NSString).lastPathComponent). The unfinished image was deleted; a file saved earlier at that path is kept.",
             driveModel: "Apple DiskImages Engine",
             firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
             mediaFormattedName: "Virtual Image",

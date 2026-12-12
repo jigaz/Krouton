@@ -48,6 +48,21 @@ enum DiscImageSet {
         }
     }
 
+    /// Why a card at `cardPath` can't save its images, or nil when it can: the path, or one disc's
+    /// image path, is a folder or has no file name (`OutputFileReplacement.refusal`). Shown on
+    /// the card as the path is typed, and checked again before any work.
+    static func pathRefusal(cardPath: String, volumeLabels: [String], defaultExtension: String) -> String? {
+        if let refusal = OutputFileReplacement.refusal(forOutputPath: cardPath, defaultExtension: defaultExtension) {
+            return refusal
+        }
+        for job in jobs(cardPath: cardPath, volumeLabels: volumeLabels) {
+            if let refusal = OutputFileReplacement.refusal(forOutputPath: job.path, defaultExtension: defaultExtension) {
+                return refusal
+            }
+        }
+        return nil
+    }
+
     /// The files an image at `path` consists of: a .cue and the .bin beside it, or the one file.
     static func files(ofImageAt path: String) -> [String] {
         let ns = path as NSString

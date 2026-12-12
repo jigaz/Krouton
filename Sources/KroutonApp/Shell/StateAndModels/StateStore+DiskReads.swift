@@ -56,11 +56,19 @@ extension StateStore {
         Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: url) }
     }
 
-    /// Moves `source` to `output`, replacing what was there.
+    /// Moves the finished file `source` to `output`. It goes beside `output` first (a copy when
+    /// it is on another volume), then replaces a regular file there in one move: what was at
+    /// `output` stays if this fails, and a folder there is refused and left alone.
     nonisolated static func replaceItem(at output: URL, with source: URL) async throws {
         try await Task.detached(priority: .userInitiated) {
-            try? FileManager.default.removeItem(at: output)
-            try FileManager.default.moveItem(at: source, to: output)
+            let replacement = try OutputFileReplacement.begin(replacing: [output])
+            do {
+                try FileManager.default.moveItem(at: source, to: replacement.stagedURL(for: output))
+                _ = try replacement.commit()
+            } catch {
+                replacement.discard()
+                throw error
+            }
         }.value
     }
 }
