@@ -25,6 +25,13 @@ extension StateStore {
                 title: "Burners in Use")
             return
         }
+        // A card whose drive is away is refused now, not after minutes of preparing its disc.
+        if let away = Self.driveAwayMessage(targetDriveID: target.targetDriveID, connected: driveController.availableDrives) {
+            preparedBurnCache.discard(cardID: target.id)
+            if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) }
+            driveController.completionReport = refusalReport(away, title: "Optical Burner Disconnected")
+            return
+        }
         // The card's pool ticket was only offered until now; with a blank in the drive it becomes
         // the card's. Claimed before the image is built, so the image is for the ticket it holds.
         guard let holdsClaim = claimPoolTicket(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController) else {
@@ -150,6 +157,13 @@ extension StateStore {
     }
 
     // MARK: - Claiming the Card's Pool Ticket
+
+    /// What the report says when a burner card's own drive isn't connected, or nil when it is,
+    /// or when the card may use any drive (no drive id).
+    static func driveAwayMessage(targetDriveID: String, connected: [OpticalDriveInfo]) -> String? {
+        guard !targetDriveID.isEmpty, !connected.contains(where: { $0.id == targetDriveID }) else { return nil }
+        return "The burner this card uses isn't connected. Reconnect it, then burn again. Nothing was written."
+    }
 
     /// Claims the card's pool ticket when its drive holds a disc it can write (a blank, or, for a
     /// burn a person started, a rewritable disc it may erase). Returns whether the card holds a

@@ -62,6 +62,13 @@ final class BurnerCardKeepsItsDriveTests: XCTestCase {
         XCTAssertEqual(alone.destinationQueue.map(\.kind), [.physicalBurner, .networkBurner])
     }
 
+    func testACardWhoseDriveIsAwayIsRefusedBeforeItsDiscIsPrepared() {
+        XCTAssertNotNil(StateStore.driveAwayMessage(targetDriveID: second.id, connected: [first]))
+        XCTAssertNil(StateStore.driveAwayMessage(targetDriveID: second.id, connected: [first, second]))
+        // A card that may use any drive isn't refused here; the drive controller picks one.
+        XCTAssertNil(StateStore.driveAwayMessage(targetDriveID: "", connected: [first]))
+    }
+
     func testTwoCardsOnOneConnectedDriveStillSplit() {
         let store = makeStore(.imageBurn)
         store.destinationQueue[1].targetDriveID = first.id
