@@ -117,7 +117,7 @@ struct MontageWorkspaceView: View {
                     snapshot: snapshot,
                     peakReadout: peakReadout,
                     bpmReadout: bpmSummary,
-                    activeSlot: comparison.active(for: comparisonKey),
+                    activeSlot: comparison.active(for: comparisonKey, incoming: incomingURL),
                     primaryColor: primaryColor,
                     isFloatingWindow: isFloatingWindow,
                     onSelectMode: { mode in
@@ -142,7 +142,9 @@ struct MontageWorkspaceView: View {
                         }
                         onCommit(reset)
                     },
-                    onSelectSlot: { onCommit(comparison.switchSlot(to: $0, current: spec, transition: comparisonKey)) },
+                    onSelectSlot: {
+                        onCommit(comparison.switchSlot(to: $0, current: spec, transition: comparisonKey, incoming: incomingURL))
+                    },
                     onAddSubIndex: {
                         var updated = spec
                         let existing = updated.subIndexRatios
@@ -254,22 +256,29 @@ struct MontageWorkspaceView: View {
     }
 }
 
-/// A/B compare: two versions of one transition. Stepping to another transition starts a new
-/// comparison, so a slot stored for one transition is never written onto another.
+/// A/B compare: two versions of one transition. Stepping to another transition, or a new
+/// incoming track after this one, starts a new comparison, so a slot stored for one pair of
+/// tracks (with its loudness match) is never written onto another.
 struct ABComparison: Equatable {
     enum Slot: String, CaseIterable { case a = "A", b = "B" }
     private var transitionKey: UUID?
+    private var incomingKey: URL?
     private var activeSlot: Slot = .a
     private var stored: [Slot: TrackTransitionSpec] = [:]
 
-    /// The slot shown for the transition `key`: A for one not being compared.
-    func active(for key: UUID) -> Slot { key == transitionKey ? activeSlot : .a }
+    /// The slot shown for the transition `key` into `incoming`: A for one not being compared.
+    func active(for key: UUID, incoming: URL?) -> Slot {
+        key == transitionKey && incoming == incomingKey ? activeSlot : .a
+    }
 
     /// Stores `current` in the slot being left and returns the version in `slot`, for the
-    /// transition `key`.
-    mutating func switchSlot(to slot: Slot, current: TrackTransitionSpec, transition key: UUID) -> TrackTransitionSpec {
-        if key != transitionKey {
+    /// transition `key` into `incoming`.
+    mutating func switchSlot(
+        to slot: Slot, current: TrackTransitionSpec, transition key: UUID, incoming: URL?
+    ) -> TrackTransitionSpec {
+        if key != transitionKey || incoming != incomingKey {
             transitionKey = key
+            incomingKey = incoming
             activeSlot = .a
             stored = [:]
         }
