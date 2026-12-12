@@ -42,6 +42,26 @@ final class BurnerCardKeepsItsDriveTests: XCTestCase {
         XCTAssertEqual(store.destinationQueue.map(\.targetDriveID), [first.id, second.id])
     }
 
+    func testACardWhoseDriveIsAwayTakesAThirdFreeDrive() {
+        let third = OpticalDriveInfo(id: "drive-3", vendor: "ASUS", product: "SBW-06D5H-U", firmware: "1.00")
+        let store = makeStore(.imageBurn)
+        store.reconcileUniqueDriveAssignments(drives: [first, third])
+        XCTAssertEqual(store.destinationQueue.map(\.kind), [.physicalBurner, .physicalBurner])
+        XCTAssertEqual(store.destinationQueue.map(\.targetDriveID), [first.id, third.id])
+    }
+
+    func testAnAnyDriveCardTakesAFreeDriveOrStopsBeingABurner() {
+        let store = makeStore(.imageBurn)
+        store.destinationQueue[1].targetDriveID = ""
+        store.reconcileUniqueDriveAssignments(drives: [first, second])
+        XCTAssertEqual(store.destinationQueue.map(\.targetDriveID), [first.id, second.id])
+
+        let alone = makeStore(.imageBurn)
+        alone.destinationQueue[1].targetDriveID = ""
+        alone.reconcileUniqueDriveAssignments(drives: [first])
+        XCTAssertEqual(alone.destinationQueue.map(\.kind), [.physicalBurner, .networkBurner])
+    }
+
     func testTwoCardsOnOneConnectedDriveStillSplit() {
         let store = makeStore(.imageBurn)
         store.destinationQueue[1].targetDriveID = first.id

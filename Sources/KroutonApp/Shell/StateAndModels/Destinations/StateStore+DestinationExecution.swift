@@ -1,5 +1,4 @@
 import AudioKit
-import BurnKit
 import DriveKit
 import Foundation
 import NetworkSpool
@@ -272,17 +271,5 @@ extension StateStore {
             diagnosticAdvice: advice
         )
         if okTracks > 0 { OSDesktopBridge.revealInFinder(url: outDir) }
-    }
-}
-
-// MARK: - Erase and Eject on a Burner Card
-
-extension StateStore {
-    /// True while a burner card's Erase and Eject must wait: the drive controller is burning,
-    /// erasing or preparing a disc, or a multi-disc set holds the drives. A set burns through
-    /// BurnKit's scheduler, not the drive controller, so `isBusy` alone doesn't show it.
-    static func cardDriveActionsLocked(driveIsBusy: Bool, coordinator: BurnCoordinator,
-                                       setController: BurnSetController) -> Bool {
-        driveIsBusy || coordinator.isSetRunning || setController.isBusy
     }
 }

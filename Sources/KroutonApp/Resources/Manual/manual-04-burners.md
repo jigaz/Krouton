@@ -10,7 +10,7 @@ A burner card has:
 - **Verify**, which reads the disc back after burning and compares it with what was written. Leave it on unless you are short of time.
 - **Simulate Burn** (Expert Mode), which runs the whole burn with the laser at reading power. Use it to test a new drive or a new kind of blank without wasting one. Not every drive supports it.
 - **Copies**, from 1 to 99.
-- **Eject**, and for rewritable discs **Quick Erase** or **Full Erase**. A full erase takes as long as a burn but clears every sector.
+- **Eject**, and for rewritable discs **Quick Erase** or **Full Erase**. A full erase takes as long as a burn but clears every sector. They act only on the card's own drive, and wait while Krouton burns, erases, rips or prepares a disc, and while that drive is part of a running multi-disc set or being rescued; the same goes for Eject and Erase in the Disc menu and in Settings › Burners & Network. A card whose drive is unplugged offers neither.
 
 Cards that don't burn:
 

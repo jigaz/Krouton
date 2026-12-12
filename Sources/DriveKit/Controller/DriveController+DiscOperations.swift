@@ -122,12 +122,27 @@ extension DriveController {
         return identified.first { $0.id == targetID }?.device
     }
 
-    public func ejectDrive(id: String? = nil) {
-        guard let targetDevice = resolveDRDevice(id: id) else {
+    /// Ejects the disc in drive `id`, or opens its tray. Refused, with the reason returned and
+    /// shown in the status line, when `driveActionRefusal(for:)` gives one: an empty or unknown
+    /// id, or a drive that is in use. It never ejects another drive instead.
+    @discardableResult
+    public func ejectDrive(id: String?) -> DriveActionRefusal? {
+        if let refusal = driveActionRefusal(for: id) {
+            hardwareStatusLog = "Eject refused: \(refusal.summary)"
+            return refusal
+        }
+        sendEject(toDrive: id ?? "")
+        return nil
+    }
+
+    /// Ejects drive `id` without asking the gate: for the drive controller's own work, such as
+    /// Auto-Load ejecting the copy it has just finished.
+    func sendEject(toDrive id: String) {
+        guard !id.isEmpty, let targetDevice = resolveDRDevice(id: id) else {
             hardwareStatusLog = "Eject failed: No physical drive connected."
             return
         }
-        let targetInfo = driveForID(id ?? "")
+        let targetInfo = availableDrives.first { $0.id == id }
         let didEject = targetDevice.ejectMedia()
         if !didEject {
             _ = targetDevice.openTray()

@@ -32,7 +32,7 @@ extension DestinationCardView {
         let isInlineVisible = ((scopeTel?.isActive ?? false) || (scopeTel?.isManuallyPinnedInline ?? false)) && !isFloatingOpen
 
         let isDriveBusy = driveController.isBusy || (scopeTel?.isActive == true)
-        let canEject = (cardDrive?.isMediaPresent == true) && !isDriveBusy && !driveActionsLocked
+        let canEject = (cardDrive?.isMediaPresent == true) && !isDriveBusy && driveActionsAllowed(on: activeCardDriveID)
         HStack(spacing: 5) {
                 if let discNum = item.spannedDiscNumber {
                     Text("DISC \(discNum)")

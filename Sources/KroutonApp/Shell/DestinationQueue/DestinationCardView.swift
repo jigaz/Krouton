@@ -1,5 +1,4 @@
 import AudioKit
-import BurnKit
 import DriveKit
 import Foundation
 import NetworkSpool
@@ -24,10 +23,10 @@ struct DestinationCardView: View {
 
     @State var activeDiscPopoverCardID: UUID? = nil
 
-    /// Erase and Eject wait while the drive controller is busy or a multi-disc set holds the drives.
-    var driveActionsLocked: Bool {
-        StateStore.cardDriveActionsLocked(driveIsBusy: driveController.isBusy, coordinator: .shared,
-                                          setController: .shared)
+    /// Whether Erase and Eject are offered for `driveID`: the drive controller's own gate, which
+    /// refuses a card with no drive, a drive that is away, and a drive a burn, a set or a rescue uses.
+    func driveActionsAllowed(on driveID: String) -> Bool {
+        driveController.driveActionRefusal(for: driveID) == nil
     }
 
     var body: some View {
@@ -182,24 +181,22 @@ struct DestinationCardView: View {
                         driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
                     }
                 }
-                // Read again on click: the menu may have been opened before a set started.
+                // The drive controller asks the same gate again when clicked: the menu may have
+                // been opened before a set started.
                 Button(KroutonL10n.tr("Eject Disc")) {
-                    guard !driveActionsLocked else { return }
                     driveController.ejectDrive(id: activeCardDriveID)
                 }
                 .keyboardShortcut("e", modifiers: .command)
-                .disabled(driveActionsLocked)
+                .disabled(!driveActionsAllowed(on: activeCardDriveID))
                 Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                     Button(KroutonL10n.tr("Quick Erase")) {
-                        guard !driveActionsLocked else { return }
                         driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: false) { _ in }
                     }
                     Button(KroutonL10n.tr("Full Erase")) {
-                        guard !driveActionsLocked else { return }
                         driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: true) { _ in }
                     }
                 }
-                .disabled(driveActionsLocked)
+                .disabled(!driveActionsAllowed(on: activeCardDriveID))
             }
             Divider()
             Button(KroutonL10n.tr("Copy Drive or Path")) {
