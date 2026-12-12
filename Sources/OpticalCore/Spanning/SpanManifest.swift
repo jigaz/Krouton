@@ -142,7 +142,9 @@ public enum SpanManifest {
     /// discs of a set can never end up with the same label. Pass `limit: 16` for
     /// the Joliet descriptor.
     public static func volumeLabel(base: String, discIndex: Int, discCount: Int, limit: Int = 32) -> String {
-        let cleaned = String(base.uppercased().unicodeScalars.map { scalar -> Character in
+        // Accents are folded first, so "Café" keeps its letter (CAFE, not CAF).
+        let folded = base.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+        let cleaned = String(folded.uppercased().unicodeScalars.map { scalar -> Character in
             let isAllowed = ("A"..."Z").contains(scalar) || ("0"..."9").contains(scalar)
             return isAllowed ? Character(scalar) : "_"
         })

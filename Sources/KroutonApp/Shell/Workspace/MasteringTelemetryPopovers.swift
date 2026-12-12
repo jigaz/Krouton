@@ -131,7 +131,8 @@ struct AudioCuePopoverView: View {
     var body: some View {
         let (_, issues) = project.layout()
         let cueText = project.compileCueSheet()
-        let packCount = project.compileCDTextBlock()?.packs.count ?? 0
+        let usage = project.fullestCDTextUsage()
+        let packCount = usage?.packs ?? 0
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -155,10 +156,12 @@ struct AudioCuePopoverView: View {
             HStack(spacing: 12) {
                 Label(
                     project.writeCDText ? "\(packCount) × 18-Byte Subchannel Packs (CRC-16 CCITT)" : "CD-TEXT Disabled",
-                    systemImage: project.writeCDText ? "checkmark.shield.fill" : "slash.circle"
+                    systemImage: !project.writeCDText ? "slash.circle"
+                        : (usage?.level == .over ? "exclamationmark.triangle.fill" : "checkmark.shield.fill")
                 )
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(project.writeCDText ? .green : .secondary)
+                // Colored as the footer's counter: red over 255 packs, orange above 240.
+                .foregroundStyle(project.writeCDText ? (usage?.level ?? .fits).counterColor : Color.secondary)
                 Spacer()
                 Text("\(project.tracks.count) Audio Tracks • 75 fps (2,352 B/sector)")
                     .font(.system(size: 10, design: .monospaced))
@@ -318,4 +321,18 @@ struct VideoBitratePopoverView: View {
         .frame(width: 575)
     }
 
+}
+
+// MARK: - CD-Text Counter Colors
+
+extension CDTextUsage.Level {
+    /// The color of a CD-Text pack count, the same in the deck footer and the cue inspector:
+    /// green when it fits, orange when nearly full, red when it doesn't fit.
+    var counterColor: Color {
+        switch self {
+        case .fits: Color.green
+        case .nearlyFull: Color.orange
+        case .over: Color.red
+        }
+    }
 }

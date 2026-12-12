@@ -56,7 +56,7 @@ In Expert Mode, check the result with **View › Inspect Compiled Red Book CUE S
 
 **MP3 / FLAC Car Audio CD** puts your music on a data CD that car stereos can play. Before burning, Krouton converts every audio file (folders are opened in name order) to MP3 at the chosen **Profile**: 320 or 192 kbps constant bit rate, or about 115 kbps variable for the most music per disc (outside Expert Mode these read **Best Quality**, **More Music** and **Most Music**). The files are numbered in play order (**Zero-Pad Prefixes**), listed in PLAYLIST.M3U, and tagged ID3v2.3 with an ID3v1 copy, which older stereos need. **Strip Cover Art & Lyrics**, **Joint Stereo** and the **19 kHz Low-Pass Filter** are encoder settings; the tag version, Joint Stereo and the low-pass filter are shown in Expert Mode. Only the audio goes on the disc, so no .DS_Store or ._ files reach it.
 
-The MP3 CD uses the track list of the Audio CD editor, in its order: tracks you add or remove in either one appear in both. The files are named from the source files, not from the track titles.
+The MP3 CD uses the track list of the Audio CD editor, in its order: tracks you add or remove in either one appear in both. The files are named from the track titles in that list (a track without a title keeps its source file's name), with characters the disc's file systems refuse replaced by an underscore and the name cut to 60 characters. When Krouton converts the files, the title, artist and album from the list are also written into each file's tags; with **Files As They Are** the tags stay as they were.
 
 Converting needs ffmpeg, which you install separately (Homebrew: brew install ffmpeg). Choose **Files As They Are** to burn the files unconverted, still numbered and listed.
 

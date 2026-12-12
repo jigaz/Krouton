@@ -24,4 +24,10 @@ final class SpanManifestTests: XCTestCase {
         XCTAssertTrue(d1.hasSuffix("_D01"))
         XCTAssertTrue(d2.hasSuffix("_D02"))
     }
+
+    /// A letter with an accent keeps its letter in the label: "Café" gives CAFE, not CAF.
+    func testAccentedLettersAreFoldedIntoTheLabel() {
+        XCTAssertEqual(SpanManifest.volumeLabel(base: "Café", discIndex: 1, discCount: 1), "CAFE")
+        XCTAssertEqual(SpanManifest.volumeLabel(base: "Sigur Rós", discIndex: 1, discCount: 1), "SIGUR_ROS")
+    }
 }
