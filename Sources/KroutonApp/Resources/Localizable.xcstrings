@@ -2094,6 +2094,7 @@
     "The capacity bar shows when the files are too big for one disc. Burn as Multi-Disc Set splits them across discs; each disc gets a checksum manifest and an index of the whole set.": {},
     "The Codes Differ": {},
     "The Codes Match": {},
+    "The crossfade's length kept changing while measuring: nothing was matched.": {},
     "The deck needs several discs. Running this card saves one image for each, in disc order.": {},
     "The depot list hasn't loaded yet.": {},
     "The destination cards for each workspace.": {},

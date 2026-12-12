@@ -106,7 +106,8 @@ final class MontageLoudnessModel {
     /// The loop behind `measureAndApply(outgoing:incoming:read:currentPair:commit:)`, with the
     /// measurement passed in so a test can drive it. A figure is committed only while the
     /// tracks on either side are still `pair`: one measured for another neighbor would raise
-    /// or lower the wrong track.
+    /// or lower the wrong track. It stops when the transition is no longer a crossfade, and
+    /// says so in `note` when the overlap changed during every try.
     func measureAndApply(
         pair: [URL?],
         read: () -> TrackTransitionSpec,
@@ -122,12 +123,15 @@ final class MontageLoudnessModel {
                 return
             }
             let latest = read()
+            // Made a pause or a gapless join meanwhile: there is no overlap left to match.
+            guard latest.isCrossfading else { return }
             if let applied = Self.applyingMatch(updated.gainMatchOffsetDB, measuredFor: measured, to: latest) {
                 commit(applied)
                 return
             }
             measured = latest
         }
+        note = KroutonL10n.tr("The crossfade's length kept changing while measuring: nothing was matched.")
     }
 
     /// `latest` with the match measured for `measured`, or nil when the overlap's length changed
