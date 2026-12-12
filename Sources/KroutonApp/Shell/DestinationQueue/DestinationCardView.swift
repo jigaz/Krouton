@@ -78,8 +78,17 @@ struct DestinationCardView: View {
                         set: { newPath in store.updateQueueItem(cardID) { $0.hardwareOrPath = newPath } }
                     )
                 )
-                // A deck that needs several discs: this one card saves an image of each.
                 if store.selectedCategory == .burn {
+                    // A folder or a path with no file name is refused before any work; say so here.
+                    if let refusal = store.discImagePathRefusal(for: item) {
+                        Label {
+                            Text(verbatim: refusal).font(.system(size: 10.5, weight: .medium))
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    // A deck that needs several discs: this one card saves an image of each.
                     let jobs = store.discImageJobs(for: item)
                     if jobs.count > 1 {
                         DiscImageSetSummaryView(jobs: jobs, showsExpertDetail: store.showsExpertDetail,

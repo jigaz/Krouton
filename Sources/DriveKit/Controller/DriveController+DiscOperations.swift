@@ -148,6 +148,13 @@ extension DriveController {
         outputPathString: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
+        // A folder, or a path with no file name, is refused before any work: nothing is staged,
+        // written or removed.
+        let ext = (outputPathString as NSString).pathExtension
+        if let refusal = OutputFileReplacement.refusal(forOutputPath: outputPathString,
+                                                       defaultExtension: ext.isEmpty ? "iso" : ext) {
+            return imagePathRefusedReport(volumeLabel: volumeLabel, refusal: refusal)
+        }
         // The drive controller stays busy until hdiutil ends; Abort stops it (SIGTERM, then SIGKILL).
         holdDriveWork()
         let cancellation = ImageBuildCancellation()
@@ -269,6 +276,27 @@ extension DriveController {
             self.completionReport = report
             return report
         }
+    }
+
+    /// The report when the Disc Image File path is a folder or has no file name.
+    private func imagePathRefusedReport(volumeLabel: String, refusal: String) -> BurnSessionReport {
+        let report = BurnSessionReport(
+            isSuccess: false,
+            title: "Disc Image Not Saved",
+            summary: refusal,
+            driveModel: "Apple DiskImages Engine",
+            firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
+            mediaFormattedName: "Virtual Image",
+            subject: volumeLabel,
+            sectorsWritten: 0,
+            bytesWritten: 0,
+            averageSpeedText: "—",
+            peakSpeedText: "—",
+            elapsedDurationText: "00:00",
+            diagnosticAdvice: "Nothing was written or deleted. Fix the path on the card, then save the image again."
+        )
+        completionReport = report
+        return report
     }
 
     /// The report after Abort stopped `hdiutil` building a Disc Image File.

@@ -18,13 +18,19 @@ extension StateStore {
         DiscImageSet.jobs(cardPath: card.hardwareOrPath, volumeLabels: activeSpannedDiscLabels())
     }
 
+    /// Why `card` can't save its images (a folder, or no file name), or nil.
+    func discImagePathRefusal(for card: DestinationCard) -> String? {
+        DiscImageSet.pathRefusal(cardPath: card.hardwareOrPath, volumeLabels: activeSpannedDiscLabels(),
+                                 defaultExtension: (defaultDiscImagePath as NSString).pathExtension)
+    }
+
     /// Runs a Disc Image File card: writes every image of `discImageJobs(for:)` in disc order and
     /// sets the report, which lists the files written.
     func saveDiscImageSet(_ target: DestinationCard, driveController: DriveController) async {
         let jobs = discImageJobs(for: target)
         let total = jobs.count
         let started = Date()
-        if let refusal = DiscImageSet.setRefusal(formatID: activeFormatSpec().formatID, burnSupport: activeBurnSupport,
+        if let refusal = discImagePathRefusal(for: target) ?? DiscImageSet.setRefusal(formatID: activeFormatSpec().formatID, burnSupport: activeBurnSupport,
                                                  discCount: total) {
             driveController.completionReport = imageSaveReport(
                 ok: false, title: KroutonL10n.tr("Could Not Save the Disc Images"), summary: refusal, files: [],
