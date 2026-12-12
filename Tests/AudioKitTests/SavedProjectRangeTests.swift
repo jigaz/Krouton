@@ -104,4 +104,58 @@ final class SavedProjectRangeTests: XCTestCase {
         saved["tracks"] = tracks
         XCTAssertEqual(try decode(AudioProject.self, from: saved).tracks[0].isrc, "")
     }
+
+    /// A track as an older build saved it: the transition still carries the `gainMatchLUFS`
+    /// flag (since replaced by `gainMatchOffsetDB`) and none of the optional trims, the match
+    /// or the probed length. It reads, with the old flag ignored and the optional fields empty.
+    func testATrackAsAnOlderBuildSavedItReads() throws {
+        let saved = Data("""
+        {
+          "id": "6F1C2A8E-1B3D-4F5A-9C7E-2D4B6A8C0E1F",
+          "source": "file:///Music/a.wav",
+          "title": "Opening",
+          "performer": "",
+          "isrc": "USRC17607839",
+          "frameCount": 13500,
+          "userEdited": ["title"],
+          "startsNewDisc": false,
+          "transitionToNext": {
+            "id": "0A2B4C6D-8E0F-4A1B-8C3D-5E7F9A1B3C5D",
+            "overlapSeconds": 3,
+            "preGapSeconds": 0,
+            "fadeOutCurve": "Equal-Power (cos/sin)",
+            "fadeInCurve": "S-Curve (Smooth Hermite)",
+            "curveTension": 0.25,
+            "spliceIndex01Ratio": 0.5,
+            "outgoingTrimDB": 0,
+            "incomingTrimDB": -1.5,
+            "asymmetricUnlinked": false,
+            "fadeOutStartRatio": 0,
+            "fadeInEndRatio": 1,
+            "spectralTransientTint": false,
+            "gainMatchLUFS": true,
+            "subIndexRatios": [0.25]
+          }
+        }
+        """.utf8)
+
+        let track = try JSONDecoder().decode(AudioTrack.self, from: saved)
+        XCTAssertEqual(track.title, "Opening")
+        XCTAssertEqual(track.isrc, "USRC17607839")
+        XCTAssertEqual(track.frameCount, 13_500)
+        XCTAssertNil(track.probedFrameCount)
+        XCTAssertEqual(track.userEdited, [.title])
+        let spec = track.transitionToNext
+        XCTAssertEqual(spec.overlapSeconds, 3)
+        XCTAssertEqual(spec.fadeInCurve, .sCurveHermite)
+        XCTAssertEqual(spec.curveTension, 0.25)
+        XCTAssertEqual(spec.index01Ratio, 0.5)
+        XCTAssertEqual(spec.incomingTrimDB, -1.5)
+        XCTAssertEqual(spec.subIndexRatios, [0.25])
+        XCTAssertNil(spec.gainMatchOffsetDB)
+        XCTAssertNil(spec.fadeOutQuarterTrim)
+        XCTAssertNil(spec.fadeOutThreeQuarterTrim)
+        XCTAssertNil(spec.fadeInQuarterTrim)
+        XCTAssertNil(spec.fadeInThreeQuarterTrim)
+    }
 }
