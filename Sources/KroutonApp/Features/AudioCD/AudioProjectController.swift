@@ -31,6 +31,9 @@ final class AudioProjectController {
     @ObservationIgnored private let service: AudioAnalysisService
     @ObservationIgnored private let persist: @MainActor (AudioProject) -> Void
     @ObservationIgnored private var analysisTasks: [UUID: Task<Void, Never>] = [:]
+    /// What the header probe found for each track, kept so an undo to a project from before the
+    /// probe returned can put it back.
+    @ObservationIgnored private var probes: [UUID: ItemCost] = [:]
 
     init(
         project: AudioProject = AudioProject(),
@@ -91,6 +94,8 @@ final class AudioProjectController {
         liveTransition = nil
         let before = project
         change(&project)
+        // A loudness match belongs to a pair of tracks; a new neighbor needs a new measurement.
+        project.clearLoudnessMatches(whereNextTrackChangedSince: before)
         guard project != before else { return }
         registerUndo(restoring: before, actionName: actionName)
         persist(project)
@@ -202,6 +207,7 @@ final class AudioProjectController {
         for (id, result) in results {
             switch result {
             case .success(let cost):
+                probes[id] = cost
                 project.update(id) {
                     $0.probedFrameCount = cost.units
                     if cost.isExact && $0.frameCount == nil {
@@ -215,117 +221,11 @@ final class AudioProjectController {
         persist(project)
     }
 
-    // MARK: - CD-TEXT Enforced Bindings
-
-    func titleBinding(_ trackID: UUID) -> Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.track(trackID)?.title ?? "" },
-            set: { [weak self] in self?.setTitle($0, for: trackID) }
-        )
-    }
-
-    func performerBinding(_ trackID: UUID) -> Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.track(trackID)?.performer ?? "" },
-            set: { [weak self] in self?.setPerformer($0, for: trackID) }
-        )
-    }
-
-    var albumTitleBinding: Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.albumTitle ?? "" },
-            set: { [weak self] val in
-                let clean = AudioProject.sanitizeCDTextField(val)
-                self?.edit("Edit Album Title") { $0.albumTitle = clean }
-            }
-        )
-    }
-
-    var albumPerformerBinding: Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.albumPerformer ?? "" },
-            set: { [weak self] val in
-                let clean = AudioProject.sanitizeCDTextField(val)
-                self?.edit("Edit Album Artist") { $0.albumPerformer = clean }
-            }
-        )
-    }
-
-    var upcBinding: Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.upc ?? "" },
-            set: { [weak self] val in
-                let clean = AudioProject.sanitizeUPCField(val)
-                self?.edit("Edit UPC") { $0.upc = clean }
-            }
-        )
-    }
-
-    // MARK: - Multi-Disc Spanning & Per-Disc Persistent Metadata Bindings
-
-    var targetDiscMediumBinding: Binding<SpanningDiscMedium> {
-        Binding(
-            get: { [weak self] in self?.project.targetDiscMedium ?? .cd80Min700MB },
-            set: { [weak self] medium in
-                self?.edit("Change Disc Capacity") { $0.targetDiscMedium = medium }
-            }
-        )
-    }
-
-    func discTitleBinding(forDisc discNumber: Int) -> Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.metadata(forDisc: discNumber).title ?? "" },
-            set: { [weak self] newTitle in
-                guard let self else { return }
-                var meta = self.project.metadata(forDisc: discNumber)
-                meta.title = newTitle
-                self.edit("Edit Disc \(discNumber) Title") { $0.setMetadata(meta, forDisc: discNumber) }
-            }
-        )
-    }
-
-    func discPerformerBinding(forDisc discNumber: Int) -> Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.metadata(forDisc: discNumber).performer ?? "" },
-            set: { [weak self] newPerf in
-                guard let self else { return }
-                var meta = self.project.metadata(forDisc: discNumber)
-                meta.performer = newPerf
-                self.edit("Edit Disc \(discNumber) Artist") { $0.setMetadata(meta, forDisc: discNumber) }
-            }
-        )
-    }
-
-    func discUPCBinding(forDisc discNumber: Int) -> Binding<String> {
-        Binding(
-            get: { [weak self] in self?.project.metadata(forDisc: discNumber).upc ?? "" },
-            set: { [weak self] newUPC in
-                guard let self else { return }
-                var meta = self.project.metadata(forDisc: discNumber)
-                meta.upc = newUPC
-                self.edit("Edit Disc \(discNumber) UPC") { $0.setMetadata(meta, forDisc: discNumber) }
-            }
-        )
-    }
-
-    func toggleManualDiscBreak(before trackID: UUID) {
-        guard project.tracks.canToggleManualDiscBreak(before: trackID) else { return }
-        edit("Toggle Disc Break") {
-            $0.update(trackID) { $0.startsNewDisc.toggle() }
-        }
-    }
-
-    var writeCDTextBinding: Binding<Bool> {
-        Binding(
-            get: { [weak self] in self?.project.writeCDText ?? true },
-            set: { [weak self] val in self?.edit("Toggle CD-TEXT") { $0.writeCDText = val } }
-        )
-    }
-
     func restore(_ restored: AudioProject) {
         analysisTasks.values.forEach { $0.cancel() }
         analysisTasks.removeAll()
         analysis.removeAll()
+        probes.removeAll()
         project = restored
         for track in project.tracks { startAnalysis(of: track) }
     }
@@ -334,6 +234,7 @@ final class AudioProjectController {
         analysisTasks.values.forEach { $0.cancel() }
         analysisTasks.removeAll()
         analysis.removeAll()
+        probes.removeAll()
         project = AudioProject()
     }
 
@@ -344,11 +245,46 @@ final class AudioProjectController {
         undoManager.registerUndo(withTarget: self) { controller in
             let current = controller.project
             controller.project = snapshot
+            // The snapshot may be from before a probe or an analysis finished; those aren't
+            // edits, so undo keeps what they measured.
+            controller.reapplyMeasurements()
             controller.liveTransition = nil
             controller.registerUndo(restoring: current, actionName: actionName)
-            controller.persist(snapshot)
+            controller.persist(controller.project)
         }
         undoManager.setActionName(actionName)
+    }
+
+    /// Puts back what the header probe and the analysis found (lengths, and the scanned tags,
+    /// never over what the user typed) on every track they have finished for, and starts the
+    /// analysis of any track that has none.
+    private func reapplyMeasurements() {
+        for track in project.tracks {
+            if let cost = probes[track.id] {
+                project.update(track.id) {
+                    $0.probedFrameCount = cost.units
+                    if cost.isExact && $0.frameCount == nil { $0.frameCount = cost.units }
+                }
+            }
+            if let result = readyAnalysis(track.id) {
+                project.update(track.id) { AudioProjectController.apply(result, to: &$0) }
+            }
+        }
+        // A track brought back whose analysis was dropped (removed while it ran) or never
+        // started (Add Tracks undone before the probe returned) is analyzed now.
+        for track in project.tracks where analysis[track.id] == nil {
+            startAnalysis(of: track)
+        }
+    }
+
+    /// An analysis's length and scanned tags on `track`; tags the user typed are kept.
+    nonisolated private static func apply(_ result: TrackAnalysis, to track: inout AudioTrack) {
+        track.frameCount = result.redBookFrames
+        track.applyScanned(
+            title: result.title.map { AudioProject.sanitizeCDTextField($0) },
+            performer: result.performer.map { AudioProject.sanitizeCDTextField($0) },
+            isrc: result.isrc
+        )
     }
 
     // MARK: - Analysis (off the main actor)
@@ -360,14 +296,7 @@ final class AudioProjectController {
                 let result = try await service.analysis(for: url)
                 guard !Task.isCancelled, let self else { return }
                 self.analysis[id] = .ready(result)
-                self.project.update(id) {
-                    $0.frameCount = result.redBookFrames
-                    $0.applyScanned(
-                        title: result.title.map { AudioProject.sanitizeCDTextField($0) },
-                        performer: result.performer.map { AudioProject.sanitizeCDTextField($0) },
-                        isrc: result.isrc
-                    )
-                }
+                self.project.update(id) { AudioProjectController.apply(result, to: &$0) }
                 self.fillAlbumFieldsIfEmpty(
                     album: result.album.map { AudioProject.sanitizeCDTextField($0) },
                     performer: result.performer.map { AudioProject.sanitizeCDTextField($0) }
