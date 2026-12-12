@@ -44,6 +44,18 @@ final class CDExtraBurnKeepsItsFormatTests: XCTestCase {
         XCTAssertEqual(burned.dataVolumeLabel, disc.volumeLabel)
     }
 
+    func testAnAudioCDStaysAnAudioCDWhenADataFormatIsOpenedDuringTheRender() throws {
+        let store = makeStore(taskID: .cdDA)
+        let disc = try plannedDisc(store)
+        store.selectedTaskID = FormatID.dataHybrid.rawValue
+        XCTAssertTrue(StateStore.burnsAsAudioCD(disc))
+
+        let data = makeStore(taskID: .dataHybrid)
+        let dataDisc = try plannedDisc(data)
+        data.selectedTaskID = FormatID.cdDA.rawValue
+        XCTAssertFalse(StateStore.burnsAsAudioCD(dataDisc))
+    }
+
     func testAnAudioCDGetsNoDataSessionWhenCDExtraIsChosenDuringTheRender() throws {
         let store = makeStore(taskID: .cdDA)
         let disc = try plannedDisc(store)

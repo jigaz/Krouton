@@ -232,7 +232,7 @@ extension StateStore {
     /// report, removes what it made and returns nil.
     private func preparePhysicalBurn(_ disc: PlannedBurnDisc, driveController: DriveController) async -> PreparedPhysicalBurn? {
         // An audio CD is the disc's part of the project rendered to one PCM file per track.
-        if disc.format.support == .audioCD {
+        if Self.burnsAsAudioCD(disc) {
             do {
                 let rendered = try await renderAudioTracks(disc.audioProject)
                 return PreparedPhysicalBurn(files: [], audioDisc: audioBurnDisc(rendered.tracks, for: disc),
@@ -269,6 +269,12 @@ extension StateStore {
             }
         }
         return prepared
+    }
+
+    /// Whether `disc` is burned as an audio CD from its rendered tracks, or as a data disc: by the
+    /// format it was planned with, never by the one the sidebar shows when preparing ends.
+    static func burnsAsAudioCD(_ disc: PlannedBurnDisc) -> Bool {
+        disc.format.support == .audioCD
     }
 
     /// Whether a burner card writes `files` sector for sector as one disc image: when the deck
