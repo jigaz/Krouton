@@ -31,12 +31,20 @@ extension StateStore {
                 advice: KroutonL10n.tr("Nothing was written."), since: started)
             return
         }
+        // Every disc is planned now, before anything is awaited: building an image takes
+        // minutes, and the sidebar may show another format or deck by the time a disc's turn comes.
+        let planned = plannedImageDiscs(for: jobs)
+        if let problem = planned.failure {
+            driveController.completionReport = imageSetReport(.failed(disc: problem.disc, reason: problem.message),
+                                                              total: total, written: [], since: started)
+            return
+        }
         let abortCount = driveController.beginDriveWork(total > 1
             ? String(format: KroutonL10n.tr("Saving %lld disc images..."), Int64(total))
             : String(format: KroutonL10n.tr("Preparing %@ for the Image..."), discVolumeTitle))
         var written: [SavedImageFile] = []
         var outcome = ImageSetOutcome.finished
-        discs: for job in jobs {
+        discs: for (job, disc) in zip(jobs, planned.discs) {
             guard driveController.abortRequestCount == abortCount else {
                 outcome = .stopped(disc: job.number)
                 break discs
@@ -49,7 +57,8 @@ extension StateStore {
             let compress = target.compressAfterCreation
             let result: Result<[URL], any Error> = await driveController.cancelOnAbort { [self] in
                 do {
-                    return .success(try await self.writeDiscImage(job, compress: compress, driveController: driveController))
+                    return .success(try await self.writeDiscImage(job, disc: disc, compress: compress,
+                                                                  driveController: driveController))
                 } catch {
                     return .failure(error)
                 }
@@ -78,26 +87,35 @@ extension StateStore {
 
     // MARK: - One Disc's Image
 
-    /// Writes disc `job.number`'s image and returns the files it wrote. Throws the reason, in
-    /// the words the report shows, when the disc can't be built.
-    private func writeDiscImage(_ job: DiscImageJob, compress: Bool,
-                                driveController: DriveController) async throws -> [URL] {
-        let planned: Result<PlannedBurnDisc, BurnInputError> = job.total > 1
-            ? plannedDisc(number: job.number, of: job.total, volumeLabel: job.volumeLabel,
-                          changed: "The disc set changed while its images were being saved. Check the discs, then save the images again.")
-            : plannedBurnDisc(for: nil)
-        let disc: PlannedBurnDisc
-        switch planned {
-        case .success(let value): disc = value
-        case .failure(let problem): throw problem
+    /// Every disc of `jobs`, planned with the workspace's format and deck as they are now, or
+    /// the first disc that can't be planned and why, in the words the report shows.
+    func plannedImageDiscs(for jobs: [DiscImageJob]) -> (discs: [PlannedBurnDisc], failure: (disc: Int, message: String)?) {
+        var discs: [PlannedBurnDisc] = []
+        for job in jobs {
+            let planned: Result<PlannedBurnDisc, BurnInputError> = job.total > 1
+                ? plannedDisc(number: job.number, of: job.total, volumeLabel: job.volumeLabel,
+                              changed: "The disc set changed while its images were being saved. Check the discs, then save the images again.")
+                : plannedBurnDisc(for: nil)
+            switch planned {
+            case .success(let disc): discs.append(disc)
+            case .failure(let problem): return (discs, (job.number, problem.message))
+            }
         }
+        return (discs, nil)
+    }
+
+    /// Writes disc `job.number`'s image from `disc`, as planned when the card's turn started, and
+    /// returns the files it wrote. Throws the reason, in the words the report shows, when the disc
+    /// can't be built.
+    private func writeDiscImage(_ job: DiscImageJob, disc: PlannedBurnDisc, compress: Bool,
+                                driveController: DriveController) async throws -> [URL] {
         if let project = disc.audioProject {
             let cue = job.url.pathExtension.lowercased() == "cue"
                 ? job.url : job.url.deletingPathExtension().appendingPathExtension("cue")
             try await writeAudioImage(project, cueURL: cue)
             return [cue, cue.deletingPathExtension().appendingPathExtension("bin")]
         }
-        if activeBurnSupport == .bluRayVideo {
+        if disc.format.support == .bluRayVideo {
             // Refused for a set (`DiscImageSet.setRefusal`): the one BDMV folder is one disc.
             let root: URL
             switch await bluRayVideoRoot() {
@@ -108,10 +126,10 @@ extension StateStore {
                 ? job.url : job.url.deletingPathExtension().appendingPathExtension("iso")
             return [try await buildBluRayImage(root: root, output: output)]
         }
-        let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel)
+        let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format)
         defer { Self.removeTemporaryItem(input.folder) }
         // Large-file UDF, DVD-Video and Mac OS 9 arrive as a finished image from Krouton's writers.
-        if let format = activeFormatSpec().formatID, format.writesUDF250DataImage || [.dvdVideo, .macos9HFS].contains(format), let image = input.files.first?.url {
+        if Self.arrivesAsFinishedImage(disc.format), let image = input.files.first?.url {
             let output = job.url.deletingPathExtension().appendingPathExtension(image.pathExtension)
             try await Self.replaceItem(at: output, with: image)
             return [output]
@@ -125,6 +143,13 @@ extension StateStore {
             .filter { FileManager.default.fileExists(atPath: $0) }
             .map { URL(fileURLWithPath: $0) }
         return made.isEmpty ? [job.url] : made
+    }
+
+    /// Whether `burnInputFiles` returns a finished image for `format` (large-file UDF, DVD-Video,
+    /// Mac OS 9), which is saved as it is instead of being put in another image.
+    static func arrivesAsFinishedImage(_ format: BurnFormatChoice) -> Bool {
+        guard let id = format.formatID else { return false }
+        return id.writesUDF250DataImage || id == .dvdVideo || id == .macos9HFS
     }
 
     /// Renders one disc's tracks, stopping part-way on Abort, and saves them as `cueURL` and
