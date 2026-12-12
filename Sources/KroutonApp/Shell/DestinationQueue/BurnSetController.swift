@@ -245,7 +245,7 @@ final class BurnSetController {
             return
         }
         connected = found
-        let setDrives = driveController.holdDrives(Set(found.map(\.id.raw)), for: DriveHoldReason.multiDiscSet)
+        let setDrives = driveController.holdDrives(Set(found.map { $0.id.raw }), for: DriveHoldReason.multiDiscSet)
         driveController.releaseDrives(driveHold)
         driveHold = setDrives
         drives = found.map { DriveRow(id: $0.id.raw, name: $0.displayName, message: "Starting...") }
