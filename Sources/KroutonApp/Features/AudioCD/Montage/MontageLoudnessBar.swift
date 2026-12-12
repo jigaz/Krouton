@@ -13,6 +13,9 @@ struct MontageLoudnessBar: View {
     /// The transition as it is now in the project, read when a measurement returns, so edits
     /// made while it ran are kept.
     let currentSpec: () -> TrackTransitionSpec
+    /// The two tracks' files as they are now in the project, read when a measurement returns,
+    /// so a figure measured for another neighbor is not applied.
+    let currentPair: () -> [URL?]
     let onCommit: (TrackTransitionSpec) -> Void
 
     @State private var model = MontageLoudnessModel()
@@ -90,23 +93,16 @@ struct MontageLoudnessBar: View {
         }
     }
 
-    /// Measures and applies the match to the transition as it is when the measurement returns,
-    /// keeping edits made meanwhile. If the crossfade's length changed, the figure was measured
-    /// for another overlap, so it measures again (the decoded audio is kept, so that is quick).
+    /// Measures and applies the match to the transition as it is when the measurement returns
+    /// (`MontageLoudnessModel.measureAndApply`).
     private func measureAndApply() {
         let read = currentSpec
+        let pair = currentPair
+        let commit = onCommit
         Task { @MainActor in
-            var measured = read()
-            for _ in 0..<3 {
-                guard let updated = await model.match(measured, outgoing: outgoingURL, incoming: incomingURL) else { return }
-                let latest = read()
-                if let applied = MontageLoudnessModel.applyingMatch(
-                    updated.gainMatchOffsetDB, measuredFor: measured, to: latest) {
-                    onCommit(applied)
-                    return
-                }
-                measured = latest
-            }
+            await model.measureAndApply(
+                outgoing: outgoingURL, incoming: incomingURL,
+                read: read, currentPair: pair, commit: commit)
         }
     }
 }

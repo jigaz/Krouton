@@ -25,6 +25,9 @@ struct MontageWorkspaceView: View {
     /// The transition as it is now in the project; Match Loudness reads it when its measurement
     /// returns. Without it, the `spec` this view was drawn with.
     var currentSpec: (() -> TrackTransitionSpec)? = nil
+    /// The two tracks' files as they are now in the project; Match Loudness checks them when its
+    /// measurement returns. Without it, the files this view was drawn with.
+    var currentPair: (() -> [URL?])? = nil
     var onStepTransition: (Int) -> Void = { _ in }
     let onPreview: (TrackTransitionSpec) -> Void
     let onCommit: (TrackTransitionSpec) -> Void
@@ -239,6 +242,7 @@ struct MontageWorkspaceView: View {
                         outgoingURL: outgoingURL,
                         incomingURL: incomingURL,
                         currentSpec: currentSpec ?? { [spec] in spec },
+                        currentPair: currentPair ?? { [outgoingURL, incomingURL] in [outgoingURL, incomingURL] },
                         onCommit: onCommit
                     )
                 }

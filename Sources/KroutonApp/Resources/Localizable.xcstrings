@@ -2115,6 +2115,7 @@
     "The start of the incoming track is silent: nothing to match.": {},
     "the startup disk": {},
     "The system alert plays as set in System Settings and can't be shaped": {},
+    "The tracks changed while measuring: nothing was matched.": {},
     "The two tracks summed in the overlap go over -0.2 dBFS with the gains as set. Nothing is lowered unless you trim": {},
     "The videos play one after another as a single title, with a chapter at each video and every five minutes. Each is converted to 1080p or 720p H.264 with Dolby Digital sound, at up to 18 Mbit/s or less if needed to fit.": {},
     "The videos play one after another, with a chapter at each video and every five minutes.": {},

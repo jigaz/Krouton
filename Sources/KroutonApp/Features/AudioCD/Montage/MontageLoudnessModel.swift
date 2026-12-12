@@ -82,6 +82,54 @@ final class MontageLoudnessModel {
         return nil
     }
 
+    /// Measures and applies the match to the transition as it is when the measurement returns,
+    /// keeping edits made meanwhile. If the crossfade's length changed, the figure was measured
+    /// for another overlap, so it measures again (the decoded audio is kept, so that is quick).
+    /// `read` gives the transition as it is now, `currentPair` the two tracks' files as they are
+    /// now, and `commit` applies the result as one undo step.
+    func measureAndApply(
+        outgoing: URL?,
+        incoming: URL?,
+        read: () -> TrackTransitionSpec,
+        currentPair: () -> [URL?],
+        commit: (TrackTransitionSpec) -> Void
+    ) async {
+        await measureAndApply(
+            pair: [outgoing, incoming],
+            read: read,
+            currentPair: currentPair,
+            commit: commit,
+            measure: { await self.match($0, outgoing: outgoing, incoming: incoming) }
+        )
+    }
+
+    /// The loop behind `measureAndApply(outgoing:incoming:read:currentPair:commit:)`, with the
+    /// measurement passed in so a test can drive it. A figure is committed only while the
+    /// tracks on either side are still `pair`: one measured for another neighbor would raise
+    /// or lower the wrong track.
+    func measureAndApply(
+        pair: [URL?],
+        read: () -> TrackTransitionSpec,
+        currentPair: () -> [URL?],
+        commit: (TrackTransitionSpec) -> Void,
+        measure: @MainActor (TrackTransitionSpec) async -> TrackTransitionSpec?
+    ) async {
+        var measured = read()
+        for _ in 0..<3 {
+            guard let updated = await measure(measured) else { return }
+            guard currentPair() == pair else {
+                note = KroutonL10n.tr("The tracks changed while measuring: nothing was matched.")
+                return
+            }
+            let latest = read()
+            if let applied = Self.applyingMatch(updated.gainMatchOffsetDB, measuredFor: measured, to: latest) {
+                commit(applied)
+                return
+            }
+            measured = latest
+        }
+    }
+
     /// `latest` with the match measured for `measured`, or nil when the overlap's length changed
     /// in between and the match must be measured again. Everything else in `latest` (edits made
     /// while measuring) is kept.

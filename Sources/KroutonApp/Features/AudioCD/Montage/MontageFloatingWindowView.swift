@@ -51,6 +51,7 @@ struct MontageFloatingWindowView: View {
                     isFloatingWindow: true,
                     trackID: trackID,
                     currentSpec: { controller.transition(after: trackID) },
+                    currentPair: { [controller.project.track(trackID)?.source, controller.project.track(after: trackID)?.source] },
                     onStepTransition: { delta in
                         let nextIdx = min(max(0, idx + delta), totalTransitions - 1)
                         montageState.activeTrackID = project.tracks[nextIdx].id
