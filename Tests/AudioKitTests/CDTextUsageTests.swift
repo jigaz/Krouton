@@ -109,4 +109,13 @@ final class CDTextUsageTests: XCTestCase {
         XCTAssertNil(project.fullestCDTextUsage())
         XCTAssertTrue(project.cdTextUsageByDisc().isEmpty)
     }
+
+    /// The counters' colors follow the level: fits up to 240 packs, nearly full up to 255, over
+    /// above.
+    func testTheLevelFollowsThePackCount() {
+        XCTAssertEqual(CDTextUsage(packs: 240, foldedFields: 0).level, .fits)
+        XCTAssertEqual(CDTextUsage(packs: 241, foldedFields: 0).level, .nearlyFull)
+        XCTAssertEqual(CDTextUsage(packs: 255, foldedFields: 0).level, .nearlyFull)
+        XCTAssertEqual(CDTextUsage(packs: 1_011, foldedFields: 0).level, .over)
+    }
 }

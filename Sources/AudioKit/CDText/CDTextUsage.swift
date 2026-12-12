@@ -22,4 +22,19 @@ public struct CDTextUsage: Sendable, Equatable {
 
     /// How many packs too many (0 when it fits).
     public var overBy: Int { max(0, packs - Self.capacity) }
+
+    /// Above this many packs the counter warns that the disc is nearly full.
+    public static let nearlyFullThreshold = 240
+
+    /// How full the block is, for the counters' colors: fits (green), nearly full (orange,
+    /// above `nearlyFullThreshold`), over (red, above `capacity`).
+    public enum Level: Sendable, Equatable {
+        case fits, nearlyFull, over
+    }
+
+    /// How full the block is.
+    public var level: Level {
+        if isOver { return .over }
+        return packs > Self.nearlyFullThreshold ? .nearlyFull : .fits
+    }
 }

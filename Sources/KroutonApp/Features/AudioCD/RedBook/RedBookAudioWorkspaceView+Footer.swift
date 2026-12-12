@@ -83,7 +83,7 @@ extension RedBookAudioWorkspaceView {
         if project.writeCDText, store.showsExpertDetail {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(usage?.isOver == true ? Color.red : (packCount > 240 ? Color.orange : Color.green))
+                    .fill((usage?.level ?? .fits).counterColor)
                     .frame(width: 6, height: 6)
                 Text("CD-TEXT: \(packCount)/255 Packs • ISO-8859-1\(warningCount > 0 ? " (\(warningCount) folded)" : "")")
                     .kroutonReadout()
