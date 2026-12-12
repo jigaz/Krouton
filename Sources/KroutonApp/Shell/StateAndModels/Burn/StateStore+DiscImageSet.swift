@@ -9,7 +9,9 @@ import OpticalCore
 /// plan (`DiscImageSet.jobs`), each built as a burner card builds that disc
 /// (`plannedDisc(number:of:volumeLabel:changed:)`): an Audio CD disc's tracks and album details
 /// as a .cue/.bin, a data disc's files as an .iso, .dmg or .cdr. A deck that fits one disc keeps
-/// the card's file name. Abort stops the disc being built and deletes what it wrote; the discs
+/// the card's file name. Each image is written beside its final name and moved into place once
+/// complete (`OutputFileReplacement`), so a failed or stopped save keeps an image saved earlier
+/// at that path. Abort stops the disc being built and deletes only what it wrote; the discs
 /// already finished stay, and the report lists them.
 @MainActor
 extension StateStore {
@@ -60,12 +62,9 @@ extension StateStore {
                     return .failure(error)
                 }
             }
-            if driveController.abortRequestCount != abortCount {
-                // Stopped while this disc was built: what it finished or left behind goes.
-                Self.removeImageFiles(result, of: job)
-                outcome = .stopped(disc: job.number)
-                break discs
-            }
+            // The writers remove only their own unfinished files, so an image saved earlier at
+            // the path stays; an image finished before Abort was seen is complete and stays too
+            // (the next disc's turn reports the stop).
             switch result {
             case .success(let urls):
                 for url in urls {
@@ -73,8 +72,9 @@ extension StateStore {
                     written.append(SavedImageFile(url: url, bytes: bytes))
                 }
             case .failure(let error):
-                Self.removeImageFiles(result, of: job)
-                outcome = .failed(disc: job.number, reason: error.localizedDescription)
+                outcome = driveController.abortRequestCount != abortCount
+                    ? .stopped(disc: job.number)
+                    : .failed(disc: job.number, reason: error.localizedDescription)
                 break discs
             }
         }
@@ -134,32 +134,29 @@ extension StateStore {
     }
 
     /// Renders one disc's tracks, stopping part-way on Abort, and saves them as `cueURL` and
-    /// the .bin beside it.
+    /// the .bin beside it. Both are written beside their final names and moved into place
+    /// together once complete: a .cue/.bin saved there earlier stays if this one fails or stops.
     private func writeAudioImage(_ project: AudioProject, cueURL: URL) async throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonAudioImage_\(UUID().uuidString)", isDirectory: true)
         defer { Self.removeTemporaryItem(folder) }
-        let tracks = try await Self.cancellableDetached {
-            try AudioDiscRenderer.render(project: project, into: folder, isCancelled: { Task.isCancelled })
+        let output = try OutputFileReplacement.begin(
+            replacing: [cueURL, cueURL.deletingPathExtension().appendingPathExtension("bin")])
+        do {
+            let tracks = try await Self.cancellableDetached {
+                try AudioDiscRenderer.render(project: project, into: folder, isCancelled: { Task.isCancelled })
+            }
+            try Task.checkCancellation()
+            let stagedCue = output.stagedURL(for: cueURL)
+            try await Self.cancellableDetached {
+                try AudioDiscRenderer.writeBinCue(tracks, project: project, cueURL: stagedCue)
+            }
+            try Task.checkCancellation()
+            _ = try await Task.detached(priority: .userInitiated) { try output.commit() }.value
+        } catch {
+            output.discard()
+            throw error
         }
-        try Task.checkCancellation()
-        try await Self.cancellableDetached {
-            try AudioDiscRenderer.writeBinCue(tracks, project: project, cueURL: cueURL)
-        }
-    }
-
-    /// Deletes what an image left when Abort stopped it or it failed: the files it finished, or
-    /// an Audio CD's half-written .cue/.bin. Krouton's other writers and hdiutil delete their
-    /// own unfinished image.
-    private nonisolated static func removeImageFiles(_ result: Result<[URL], any Error>, of job: DiscImageJob) {
-        let urls: [URL]
-        switch result {
-        case .success(let made): urls = made
-        case .failure:
-            let cue = job.url.pathExtension.lowercased() == "cue" ? [job.url.path] : []
-            urls = cue.flatMap { DiscImageSet.files(ofImageAt: $0) }.map { URL(fileURLWithPath: $0) }
-        }
-        for url in urls { removeTemporaryItem(url) }
     }
 }
 
