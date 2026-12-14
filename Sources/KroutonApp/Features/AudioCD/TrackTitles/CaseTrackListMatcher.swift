@@ -171,6 +171,8 @@ enum CaseTrackListMatcher {
                     if !performer.isEmpty, !track.userEdited.contains(.performer),
                        performer.caseInsensitiveCompare(albumPerformer) != .orderedSame {
                         track.performer = performer
+                        // Typed, so the file's tags applied again don't replace it.
+                        track.userEdited.insert(.performer)
                     }
                 }
             }
