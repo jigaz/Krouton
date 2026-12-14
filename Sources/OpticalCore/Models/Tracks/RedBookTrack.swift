@@ -110,10 +110,18 @@ public struct RedBookTrack: Identifiable, Hashable, Sendable, Codable {
 
 /// Cleans text for CD-Text and the disc's subcode fields.
 public enum CDTextSanitizer {
-    /// Plain ASCII, at most 60 characters: curly quotes and dashes become their ASCII forms,
-    /// accents are dropped, and anything else outside ASCII is replaced.
+    /// A CD-Text field's text as it is burned: the burn's CD-Text block, both cue writers and the
+    /// CD-Text counter all go through it. Plain ASCII, at most 60 characters: curly quotes and
+    /// dashes become their ASCII forms, accents are dropped, control characters are dropped, and
+    /// anything else outside ASCII is replaced.
     public static func sanitize(_ input: String) -> String {
-        var s = input
+        // Control characters (a line break from a file name or a saved session) are dropped:
+        // one would split the TITLE line of a saved .cue and reach the burner.
+        let printable = input.unicodeScalars.filter { scalar in
+            let v = scalar.value
+            return v >= 0x20 && !(0x7F...0x9F).contains(v)
+        }
+        var s = String(String.UnicodeScalarView(printable))
             .replacingOccurrences(of: "\u{2018}", with: "'")
             .replacingOccurrences(of: "\u{2019}", with: "'")
             .replacingOccurrences(of: "\u{201C}", with: "\"")

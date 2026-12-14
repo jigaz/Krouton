@@ -127,8 +127,9 @@ struct RedBookAudioWorkspaceView: View {
 
     @ViewBuilder
     var audioMasteringDeckHeaderSection: some View {
-        let cdBlock = project.compileCDTextBlock()
-        let packs = cdBlock?.packs.count ?? 0
+        // The fullest disc's count: each disc of a split project has its own 255 packs.
+        let usage = project.fullestCDTextUsage()
+        let packs: Int = usage?.packs ?? 0
 
         MasteringDeckCard(store: store) {
             VStack(alignment: .leading, spacing: 8) {
@@ -145,7 +146,7 @@ struct RedBookAudioWorkspaceView: View {
                     if store.showsExpertDetail {
                         Text("ISO-8859-1 • ≤60 chars/field • \(packs)/255 Packs")
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(packs > 240 ? .orange : .secondary)
+                            .foregroundStyle(usage?.isOver == true ? Color.red : (packs > 240 ? Color.orange : Color.secondary))
                     } else if packs > 240 {
                         Text("Too many titles for CD-Text: shorten some")
                             .font(.system(size: 9.5, weight: .semibold))

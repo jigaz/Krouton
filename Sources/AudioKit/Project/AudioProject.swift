@@ -217,14 +217,16 @@ public struct AudioProject: Equatable, Codable, Sendable {
         tracks.insert(item, at: clampedTo)
     }
 
-    /// Enforces Red Book CD-TEXT constraints (ISO 8859-1 printable, max 60 chars, no control chars).
+    /// Cleans a title, artist or album field as it is typed or read from a tag: control characters
+    /// are dropped and the text is cut to `maxLength` characters. The letters stay as they were
+    /// (the MP3 CD names its files and tags after them). What CD-Text can carry is decided where
+    /// the CD-Text is packed (`CDTextSanitizer.sanitize`, `CDTextBlockCompiler.encodeLatin1`).
     public static func sanitizeCDTextField(_ raw: String, maxLength: Int = 60) -> String {
         let strippedControls = raw.unicodeScalars.filter { scalar in
             let v = scalar.value
             return v >= 0x20 && !(0x7F...0x9F).contains(v)
         }
-        let clean = CDTextSanitizer.sanitize(String(String.UnicodeScalarView(strippedControls)))
-        return String(clean.prefix(maxLength))
+        return String(String(String.UnicodeScalarView(strippedControls)).prefix(maxLength))
     }
 
     /// Enforces 12/13-digit numeric EAN/UPC catalog code.
@@ -332,26 +334,6 @@ extension AudioProject {
             layout: resolvedLayout,
             masterBinFilename: masterBinFilename
         )
-    }
-
-    /// Compiles the 18-byte Sony/Philips CD-TEXT block directly from `AudioProject` via `CDTextBlockCompiler`.
-    public func compileCDTextBlock() -> CDTextBlock? {
-        guard writeCDText, !tracks.isEmpty else { return nil }
-        var albumFields: [CDTextField: String] = [:]
-        if !albumTitle.isEmpty { albumFields[.title] = albumTitle }
-        if !albumPerformer.isEmpty { albumFields[.performer] = albumPerformer }
-        if !upc.isEmpty { albumFields[.upcOrISRC] = upc }
-        let trackFields: [[CDTextField: String]] = tracks.map { trk in
-            var dict: [CDTextField: String] = [:]
-            let effTitle = trk.title.isEmpty ? trk.source.deletingPathExtension().lastPathComponent : trk.title
-            if !effTitle.isEmpty { dict[.title] = effTitle }
-            let effPerf = trk.performer.isEmpty ? albumPerformer : trk.performer
-            if !effPerf.isEmpty { dict[.performer] = effPerf }
-            if !trk.isrc.isEmpty { dict[.upcOrISRC] = trk.isrc }
-            return dict
-        }
-        let input = CDTextInput(album: albumFields, tracks: trackFields)
-        return try? CDTextBlockCompiler.compile(input)
     }
 }
 

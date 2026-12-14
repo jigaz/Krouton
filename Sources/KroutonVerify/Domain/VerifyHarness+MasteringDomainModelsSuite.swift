@@ -267,8 +267,8 @@ extension VerifyHarness {
         // Verify Drag Reordering, CD-TEXT Constraint Enforcement & Multi-Track Batch Operations
         let rawDirtyText = "  “Live” — in Oakland\u{0007}\u{001B} — " + String(repeating: "A", count: 80)
         let sanitizedText = AudioProject.sanitizeCDTextField(rawDirtyText)
-        h.check(sanitizedText.count <= 60 && !sanitizedText.contains("\u{0007}") && sanitizedText.contains("\"Live\" -- in Oakland"),
-                "AudioProject.sanitizeCDTextField must fold curly quotes/em-dashes, strip control chars, and cap at 60 chars")
+        h.check(sanitizedText.count <= 60 && !sanitizedText.contains("\u{0007}") && sanitizedText.contains("“Live” — in Oakland"),
+                "AudioProject.sanitizeCDTextField must keep the letters as typed, strip control chars, and cap at 60 chars")
         h.check(AudioProject.sanitizeUPCField("0123-4567-89012-999") == "0123456789012",
                 "AudioProject.sanitizeUPCField must keep only digits and cap at 13 characters")
 
