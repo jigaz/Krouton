@@ -393,9 +393,23 @@ public enum OpticalDiscVolumeScanner {
     ) throws -> Int64 {
         let fm = FileManager.default
         try fm.createDirectory(at: outputISOURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fm.fileExists(atPath: outputISOURL.path) {
-            try? fm.removeItem(at: outputISOURL)
+        // Built beside the final name and moved into place once complete: an image already at
+        // `outputISOURL` stays if this fails, and a folder there is refused and left alone.
+        let replacement = try OutputFileReplacement.begin(replacing: [outputISOURL])
+        do {
+            let size = try buildISOImage(sourceDirectory: sourceDirectory,
+                                         outputISOURL: replacement.stagedURL(for: outputISOURL), volumeLabel: volumeLabel)
+            try replacement.commit()
+            return size
+        } catch {
+            replacement.discard()
+            throw error
         }
+    }
+
+    /// `buildOpticalISOImage`'s hdiutil run, writing to `outputISOURL` as given.
+    private static func buildISOImage(sourceDirectory: URL, outputISOURL: URL, volumeLabel: String) throws -> Int64 {
+        let fm = FileManager.default
 
         let cleanVol = volumeLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? sourceDirectory.lastPathComponent

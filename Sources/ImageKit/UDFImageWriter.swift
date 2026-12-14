@@ -1,4 +1,5 @@
 import Foundation
+import OpticalCore
 
 // MARK: - UDF Image Writer
 
@@ -70,29 +71,41 @@ public enum UDFImageWriter {
         let volume = UDFVolume(label: volumeName(label), created: UDFTime(unix: now),
                                       setID: setID(label: label, now: now, count: nodes.count),
                                       revision: profile == .dvdVideo ? 0x0102 : 0x0250)
-        let fm = FileManager.default
-        if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
-        guard fm.createFile(atPath: output.path, contents: nil) else {
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: output.path])
-        }
+        // Written beside `output` and moved into place once complete (`OutputFileReplacement`): a
+        // stopped or failed build removes only its own file, and an image already at `output` stays.
+        let replacement = try OutputFileReplacement.begin(replacing: [output])
+        let staged = replacement.stagedURL(for: output)
         do {
-            let handle = try FileHandle(forWritingTo: output)
-            defer { try? handle.close() }
-            // The size is known: reserve the blocks in one go (contiguous where the volume can),
-            // then write the files' bytes uncached so a 50 GB image doesn't evict the user's files.
-            StreamingFileIO.preallocate(fileDescriptor: handle.fileDescriptor, byteCount: Int64(layout.totalSectors * 2048))
-            try handle.truncate(atOffset: layout.totalSectors * 2048)
-            var image = SectorFile(handle: handle, layout: layout)
-            try writeVolume(&image, nodes: nodes, layout: layout, volume: volume, label: label, now: now)
-            StreamingFileIO.disableCaching(fileDescriptor: handle.fileDescriptor)
-            try copyContents(&image, nodes: nodes, layout: layout, progress: progress, isCancelled: isCancelled)
-            try handle.synchronize()
+            guard FileManager.default.createFile(atPath: staged.path, contents: nil) else {
+                throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: output.path])
+            }
+            try writeImage(to: staged, nodes: nodes, layout: layout, volume: volume, label: label, now: now,
+                           progress: progress, isCancelled: isCancelled)
+            try replacement.commit()
         } catch {
-            try? fm.removeItem(at: output)
+            replacement.discard()
             throw error
         }
         let folders = nodes.dropFirst().filter(\.isDir).count
         return Built(sectors: layout.totalSectors, files: nodes.count - 1 - folders, folders: folders)
+    }
+
+    /// Writes the whole image into the empty file `file`.
+    private static func writeImage(
+        to file: URL, nodes: [Node], layout: Layout, volume: UDFVolume, label: String, now: UInt64,
+        progress: (Double) -> Void, isCancelled: () -> Bool
+    ) throws {
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        // The size is known: reserve the blocks in one go (contiguous where the volume can),
+        // then write the files' bytes uncached so a 50 GB image doesn't evict the user's files.
+        StreamingFileIO.preallocate(fileDescriptor: handle.fileDescriptor, byteCount: Int64(layout.totalSectors * 2048))
+        try handle.truncate(atOffset: layout.totalSectors * 2048)
+        var image = SectorFile(handle: handle, layout: layout)
+        try writeVolume(&image, nodes: nodes, layout: layout, volume: volume, label: label, now: now)
+        StreamingFileIO.disableCaching(fileDescriptor: handle.fileDescriptor)
+        try copyContents(&image, nodes: nodes, layout: layout, progress: progress, isCancelled: isCancelled)
+        try handle.synchronize()
     }
 
     // MARK: - Folder

@@ -1,4 +1,5 @@
 import Foundation
+import OpticalCore
 
 // MARK: - Disc Image Operations (inspect, convert, mount, verify)
 
@@ -137,13 +138,28 @@ public enum DiscImageInspector {
     /// Converts `.dmg` -> `.iso` (via `hdiutil convert -format UDTO -ov` + `.cdr` rename) or `.iso`/`.cdr` -> `.dmg` (`UDZO`).
     /// - Throws: `CancellationError` once `cancellation` stops hdiutil (Abort); what it had
     ///   written is deleted first.
+    ///   An image already at `outputURL` stays until the new one is complete: hdiutil writes beside
+    ///   it, and the result is moved into place (`OutputFileReplacement`); a folder there is refused.
     public static func convertDiskImageWithHdiutil(
         sourceURL: URL, outputURL: URL, cancellation: ImageBuildCancellation? = nil
     ) throws -> Int64 {
-        let fm = FileManager.default
-        if fm.fileExists(atPath: outputURL.path) {
-            try? fm.removeItem(at: outputURL)
+        let replacement = try OutputFileReplacement.begin(replacing: [outputURL])
+        do {
+            _ = try convertWithHdiutil(sourceURL: sourceURL, outputURL: replacement.stagedURL(for: outputURL),
+                                       cancellation: cancellation)
+            try replacement.commit()
+        } catch {
+            replacement.discard()
+            throw error
         }
+        return Int64((try? outputURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    }
+
+    /// `convertDiskImageWithHdiutil`'s hdiutil run, writing to `outputURL` as given.
+    private static func convertWithHdiutil(
+        sourceURL: URL, outputURL: URL, cancellation: ImageBuildCancellation?
+    ) throws -> Int64 {
+        let fm = FileManager.default
         let targetExt = outputURL.pathExtension.lowercased()
         let formatArg = (targetExt == "iso" || targetExt == "cdr") ? "UDTO" : "UDZO"
         // hdiutil convert -format UDTO appends .cdr when target ends in .iso

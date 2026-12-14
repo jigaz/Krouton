@@ -89,10 +89,8 @@ extension DriveController {
                     try StreamingFileIO.cloneOrCopy(from: binURL, to: tempISO)
                     writtenBytes = rawByteCount
                 }
-                if FileManager.default.fileExists(atPath: outISO.path) {
-                    try FileManager.default.removeItem(at: outISO)
-                }
-                try FileManager.default.moveItem(at: tempISO, to: outISO)
+                // Replaces a file of that name in one move, never removing it first; a folder is refused.
+                try OutputFileReplacement.place(tempISO, at: outISO)
 
                 let secs = max(1, Int(Date().timeIntervalSince(startTime)))
                 let rep = BurnSessionReport(
@@ -141,10 +139,7 @@ extension DriveController {
                     UnsafeMutableRawBufferPointer(rebasing: raw[16..<2064]).copyMemory(from: user)
                     _ = UnsafeMutableRawBufferPointer(rebasing: raw[2064..<2352]).initializeMemory(as: UInt8.self, repeating: 0)
                 }
-                if FileManager.default.fileExists(atPath: outBIN.path) {
-                    try FileManager.default.removeItem(at: outBIN)
-                }
-                try FileManager.default.moveItem(at: tempBIN, to: outBIN)
+                try OutputFileReplacement.place(tempBIN, at: outBIN)
                 let cueText = "FILE \"\(outBIN.lastPathComponent)\" BINARY\r\n  TRACK 01 MODE1/2352\r\n    INDEX 01 00:00:00\r\n"
                 try cueText.write(to: outCUE, atomically: true, encoding: .utf8)
 

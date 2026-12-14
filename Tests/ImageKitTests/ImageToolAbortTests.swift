@@ -51,14 +51,16 @@ final class ImageToolAbortTests: XCTestCase {
         XCTAssertEqual(run.status, 0)
     }
 
-    func testAStoppedConversionLeavesNoPartialImage() throws {
+    func testAStoppedConversionLeavesNothingBehindAndTouchesNothingElse() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let source = folder.appendingPathComponent("in.dmg")
         let output = folder.appendingPathComponent("out.iso")
         try Data("dmg".utf8).write(to: source)
-        // What hdiutil would have left: the .cdr it writes for an .iso target.
-        try Data("partial".utf8).write(to: URL(fileURLWithPath: output.path + ".cdr"))
+        // A file someone left beside the target, under the name hdiutil gives an .iso target.
+        // The conversion works in a folder of its own, so this file is not its to remove.
+        let bystander = URL(fileURLWithPath: output.path + ".cdr")
+        try Data("not ours".utf8).write(to: bystander)
         let token = ImageBuildCancellation()
         token.cancel()
         XCTAssertThrowsError(try DiscImageInspector.convertDiskImageWithHdiutil(
@@ -66,7 +68,9 @@ final class ImageToolAbortTests: XCTestCase {
             XCTAssertTrue($0 is CancellationError)
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: output.path + ".cdr"))
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+        XCTAssertEqual(left, ["in.dmg", "out.iso.cdr"], "no partial image and no working folder stay behind")
+        XCTAssertEqual(try Data(contentsOf: bystander), Data("not ours".utf8))
         XCTAssertTrue(FileManager.default.fileExists(atPath: source.path), "the source is never touched")
     }
 
