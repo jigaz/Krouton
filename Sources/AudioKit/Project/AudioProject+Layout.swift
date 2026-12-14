@@ -18,8 +18,6 @@ extension AudioProject {
         var audioStart: Int64 = 0
         for (i, track) in tracks.enumerated() {
             let frames = track.frameCount ?? 0
-            if frames < Self.minimumTrackFrames { issues.append(.trackTooShort(trackID: track.id, frames: frames)) }
-
             var index00: Int64?
             var index01 = audioStart
             var overlap: Int64 = 0
@@ -46,6 +44,18 @@ extension AudioProject {
             }
             result.append(AudioTrackLayout(trackID: track.id, number: i + 1, audioStart: audioStart,
                                            index00: index00, index01: index01, overlapWithPrevious: overlap))
+        }
+
+        // Red Book's 4-second minimum holds for the track as the disc cuts it: from its INDEX 01
+        // to the next track's INDEX 00 (or INDEX 01), or to the end. A crossfade on either side
+        // hands part of the file to the neighbor, so a long enough file can still be too short.
+        for (i, track) in tracks.enumerated() {
+            let frames = track.frameCount ?? 0
+            let cutEnd = i + 1 < result.count
+                ? (result[i + 1].index00 ?? result[i + 1].index01)
+                : result[i].audioStart + frames
+            let cut = min(frames, cutEnd - result[i].index01)
+            if cut < Self.minimumTrackFrames { issues.append(.trackTooShort(trackID: track.id, frames: cut)) }
         }
 
         if let last = result.last, let capacityFrames {

@@ -91,6 +91,11 @@ extension StateStore {
             driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
             return
         }
+        if let audioDisc, audioDisc.dataSessionFiles.isEmpty,
+           let tooBig = audioDiscTooBigMessage(audioDisc, driveID: target.targetDriveID, driveController: driveController) {
+            driveController.completionReport = refusalReport(tooBig, title: "Too Big for This Disc")
+            return
+        }
         // The speed the card shows: the chosen one if the drive offers it for this disc, or the maximum.
         let burnDrive = driveController.availableDrives.first { $0.id == target.targetDriveID } ?? driveController.selectedDrive
         let speed = target.burnSpeed.offered(byDriveLabels: burnDrive?.availableWriteSpeeds ?? [])

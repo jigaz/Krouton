@@ -2091,6 +2091,7 @@
     "Text Tool": {},
     "That file isn't a picture. Choose a photo or scan of the case, such as a JPEG, HEIC or PNG.": {},
     "The artwork Auto-Label found": {},
+    "The audio runs %lld seconds longer than the %@ in the drive holds. Insert a larger blank or take off a track. Nothing was written.": {},
     "The capacity bar shows when the files are too big for one disc. Burn as Multi-Disc Set splits them across discs; each disc gets a checksum manifest and an index of the whole set.": {},
     "The Codes Differ": {},
     "The Codes Match": {},
