@@ -174,7 +174,6 @@ final class StateStore {
 
     // MARK: - Color Scheme and Accent
     func refreshOpticalDrives() { WindowRouter.shared.driveController.refreshDrives() }
-    func ejectActiveOpticalDisc() { WindowRouter.shared.driveController.ejectDrive(id: WindowRouter.shared.driveController.availableDrives.first?.id) }
 
     func multicolorPresetID(forTaskID taskID: String, category: SidebarGroup) -> Int {
         switch category {

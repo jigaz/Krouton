@@ -56,8 +56,12 @@ extension StateStore {
         }
     }
     func reconcileUniqueDriveAssignments(driveController: DriveController) {
+        reconcileUniqueDriveAssignments(drives: driveController.availableDrives)
+    }
+
+    /// `reconcileUniqueDriveAssignments(driveController:)` with these connected drives.
+    func reconcileUniqueDriveAssignments(drives: [OpticalDriveInfo]) {
         let allowed = allowedDestinationsForCurrentCategory
-        var claimedIDs = Set<String>()
         for idx in destinationQueue.indices {
             // 1. If a card's kind is incompatible with the active task, convert it to the task's primary valid kind
             if !allowed.contains(destinationQueue[idx].kind), let fallbackKind = allowed.first {
@@ -80,20 +84,32 @@ extension StateStore {
                     break
                 }
             }
-            // 2. Enforce strict 1-drive-per-card exclusivity across all .physicalBurner cards
-            guard destinationQueue[idx].kind == .physicalBurner else { continue }
-            guard !driveController.availableDrives.isEmpty else { continue }
+        }
+        // 2. Enforce strict 1-drive-per-card exclusivity across all .physicalBurner cards
+        guard !drives.isEmpty else { return }
+        // A card keeps its drive when it's connected and no earlier card holds it. This is settled
+        // first, so a card whose drive went away never takes the drive of a card further down.
+        var claimedIDs = Set<String>()
+        var keepsItsDrive = Set<Int>()
+        for idx in destinationQueue.indices where destinationQueue[idx].kind == .physicalBurner {
             let currentID = destinationQueue[idx].targetDriveID
-            let isValidDrive = driveController.availableDrives.contains(where: { $0.id == currentID })
-            if isValidDrive && !claimedIDs.contains(currentID) {
+            if let matched = drives.first(where: { $0.id == currentID }), !claimedIDs.contains(currentID) {
                 claimedIDs.insert(currentID)
-                if let matched = driveController.availableDrives.first(where: { $0.id == currentID }) {
-                    destinationQueue[idx].hardwareOrPath = matched.displayName
-                }
-            } else if let nextFree = driveController.availableDrives.first(where: { !claimedIDs.contains($0.id) }) {
+                keepsItsDrive.insert(idx)
+                destinationQueue[idx].hardwareOrPath = matched.displayName
+            }
+        }
+        for idx in destinationQueue.indices where destinationQueue[idx].kind == .physicalBurner && !keepsItsDrive.contains(idx) {
+            let currentID = destinationQueue[idx].targetDriveID
+            if let nextFree = drives.first(where: { !claimedIDs.contains($0.id) }) {
                 destinationQueue[idx].targetDriveID = nextFree.id
                 destinationQueue[idx].hardwareOrPath = nextFree.displayName
                 claimedIDs.insert(nextFree.id)
+            } else if !currentID.isEmpty, !drives.contains(where: { $0.id == currentID }) {
+                // Its drive is away (unplugged, or off the bus for a moment). The card stays a
+                // burner card and says no drive is connected until the drive is back; as a server
+                // card it would burn the next disc on another computer.
+                continue
             } else {
                 // All connected USB burners are already claimed by earlier cards in the queue!
                 if allowed.contains(.discImage) {

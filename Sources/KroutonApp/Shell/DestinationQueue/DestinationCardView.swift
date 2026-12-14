@@ -23,6 +23,12 @@ struct DestinationCardView: View {
 
     @State var activeDiscPopoverCardID: UUID? = nil
 
+    /// Whether Erase and Eject are offered for `driveID`: the drive controller's own gate, which
+    /// refuses a card with no drive, a drive that is away, and a drive a burn, a set or a rescue uses.
+    func driveActionsAllowed(on driveID: String) -> Bool {
+        driveController.driveActionRefusal(for: driveID) == nil
+    }
+
     var body: some View {
         let cardID = item.id
 
@@ -175,9 +181,13 @@ struct DestinationCardView: View {
                         driveController.runPhaseScopeTestSweep(for: activeCardDriveID, keepPinnedAfterSweep: true)
                     }
                 }
+                // The drive controller asks the same gate again when clicked: the menu may have
+                // been opened before a set started.
                 Button(KroutonL10n.tr("Eject Disc")) {
                     driveController.ejectDrive(id: activeCardDriveID)
-                }.keyboardShortcut("e", modifiers: .command)
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(!driveActionsAllowed(on: activeCardDriveID))
                 Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                     Button(KroutonL10n.tr("Quick Erase")) {
                         driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: false) { _ in }
@@ -186,7 +196,7 @@ struct DestinationCardView: View {
                         driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: true) { _ in }
                     }
                 }
-                .disabled(driveController.isBusy)
+                .disabled(!driveActionsAllowed(on: activeCardDriveID))
             }
             Divider()
             Button(KroutonL10n.tr("Copy Drive or Path")) {

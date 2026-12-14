@@ -19,13 +19,19 @@ extension StateStore {
     /// - Parameters:
     ///   - files: the files of one disc of a split deck; the whole deck when nil.
     ///   - volumeLabel: that disc's volume label; the deck's title when nil.
+    ///   - burnFormat: the format the burn started with (`PlannedBurnDisc.format`); the
+    ///     workspace's format now when nil.
+    ///   - discTotal: how many discs the deck's plan has; a lone `.gcm` is renamed only on one.
     func burnInputFiles(
-        files: [StagedFileEntry]? = nil, volumeLabel: String? = nil
+        files: [StagedFileEntry]? = nil, volumeLabel: String? = nil, burnFormat: BurnFormatChoice? = nil,
+        discTotal: Int = 1
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {
         let deck = files ?? stagedFiles
         let label = volumeLabel ?? discVolumeTitle
-        guard activeBurnSupport != nil else { return (deck, nil) }
-        let format = activeFormatSpec().formatID
+        // Read once, before anything is awaited: the sidebar may change while the files are prepared.
+        let choice = burnFormat ?? currentBurnFormat
+        guard choice.support != nil else { return (deck, nil) }
+        let format = choice.formatID
         var input: (files: [StagedFileEntry], folder: URL?)
         switch format {
         // The MP3 CD is the audio list of Audio CD, in its order; a split deck's disc is as given.
@@ -35,9 +41,9 @@ extension StateStore {
                 : deck
             input = try await carMP3Files(tracks)
         case .mdiscVault where mdiscParityPercent > 0: input = try await filesWithParity(deck)
-        default: input = try await Self.asISONamedImage((deck, nil))
+        default: input = try await Self.asISONamedImage((deck, nil), discTotal: discTotal)
         }
-        if activeBurnSupport == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
+        if choice.support == .dataDisc, format != .mp3CD, enableCustomFinderLayoutTab {
             input = try await withFinderLayout(input)
         }
         if format?.writesUDF250DataImage == true { input = try await asUDFImage(input, profile: .bluRay, label: label) }
@@ -53,13 +59,21 @@ extension StateStore {
 
     // MARK: - Finder Layout, UDF 2.50 and Renamed Images
 
+    /// Whether `files` is a lone GameCube `.gcm` that is the disc itself, so it is burned as an
+    /// image under an `.iso` name: only when the deck is one disc. On one disc of a split data set
+    /// the `.gcm` is a file on that disc and keeps its name.
+    nonisolated static func burnsLoneGCMAsISO(_ files: [StagedFileEntry], discTotal: Int) -> Bool {
+        guard discTotal <= 1, files.count == 1, let only = files.first, !only.isDirectory else { return false }
+        return only.url.pathExtension.lowercased() == "gcm"
+    }
+
     /// A GameCube `.gcm` is a plain ISO image under another name; DiscRecording and Krouton
     /// Server go by the name, so a clone named `.iso` is burned instead (instant on APFS; a
     /// full copy elsewhere, so it runs off the main actor).
     private nonisolated static func asISONamedImage(
-        _ input: (files: [StagedFileEntry], folder: URL?)
+        _ input: (files: [StagedFileEntry], folder: URL?), discTotal: Int
     ) async throws -> (files: [StagedFileEntry], folder: URL?) {
-        guard input.files.count == 1, let only = input.files.first, only.url.pathExtension.lowercased() == "gcm" else { return input }
+        guard burnsLoneGCMAsISO(input.files, discTotal: discTotal), let only = input.files.first else { return input }
         let source = only.url
         return try await Task.detached(priority: .userInitiated) { () throws -> (files: [StagedFileEntry], folder: URL?) in
             let folder = FileManager.default.temporaryDirectory

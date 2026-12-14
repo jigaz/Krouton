@@ -222,27 +222,23 @@ struct WorkspaceCommands: Commands {
 
             Divider()
 
+            // Both act on the selected drive, the one the status line names, and are enabled
+            // exactly when the drive controller's gate allows them.
             Button(KroutonL10n.tr("Eject Disc")) {
-                wm.driveController.ejectDrive(id: wm.driveController.availableDrives.first?.id)
+                wm.driveController.ejectDrive(id: wm.driveController.selectedDrive?.id)
             }
             .keyboardShortcut("e", modifiers: .command)
-            .disabled(wm.driveController.availableDrives.isEmpty)
+            .disabled(wm.driveController.driveActionRefusal(for: wm.driveController.selectedDrive?.id) != nil)
 
             Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                 Button(KroutonL10n.tr("Quick Erase")) {
-                    wm.driveController.eraseRewritableDisc(
-                        driveID: wm.driveController.selectedDrive?.id ?? wm.driveController.availableDrives.first?.id,
-                        fullErase: false
-                    ) { _ in }
+                    wm.driveController.eraseRewritableDisc(driveID: wm.driveController.selectedDrive?.id, fullErase: false) { _ in }
                 }
                 Button(KroutonL10n.tr("Full Erase")) {
-                    wm.driveController.eraseRewritableDisc(
-                        driveID: wm.driveController.selectedDrive?.id ?? wm.driveController.availableDrives.first?.id,
-                        fullErase: true
-                    ) { _ in }
+                    wm.driveController.eraseRewritableDisc(driveID: wm.driveController.selectedDrive?.id, fullErase: true) { _ in }
                 }
             }
-            .disabled(wm.driveController.availableDrives.isEmpty || wm.driveController.isBusy)
+            .disabled(wm.driveController.driveActionRefusal(for: wm.driveController.selectedDrive?.id) != nil)
         }
     }
 

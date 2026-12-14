@@ -63,14 +63,18 @@ extension SettingsWindowView {
                                 }
                                 .padding(.trailing, 6)
 
+                                // Offered only when the drive controller's gate allows them on this drive.
+                                let actionsAllowed = driveController.driveActionRefusal(for: drive.id) == nil
                                 if drive.isMediaErasable {
                                     pillToggleButton(title: "Quick Erase", sfSymbol: "eraser.fill", isSelected: false) {
                                         driveController.eraseRewritableDisc(driveID: drive.id, fullErase: false) { _ in }
                                     }
+                                    .disabled(!actionsAllowed)
                                 }
                                 pillToggleButton(title: "Eject", sfSymbol: "eject.fill", isSelected: false) {
                                     driveController.ejectDrive(id: drive.id)
                                 }
+                                .disabled(!actionsAllowed)
                               }
                             }
                             if idx < driveController.availableDrives.count - 1 {

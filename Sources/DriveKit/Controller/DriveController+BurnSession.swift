@@ -10,8 +10,9 @@ extension DriveController {
     static let burnAbortGraceSeconds: TimeInterval = 60
 
     /// Starts a burn. With `audioDisc` it burns a Red Book audio CD (see
-    /// `beginAudioBurn`); a single staged disc image (.iso, .cdr, .dmg, .cue/.bin, .toc) is burned
-    /// as an image; anything else becomes a data disc. `onCompletion` is always called exactly once,
+    /// `beginAudioBurn`); with `burnAsImage`, a single staged disc image (.iso, .cdr, .dmg, .cue/.bin,
+    /// .toc, .cdi) is burned as an image, and one no burner can write (.wbfs, .rvz, .chd, .gdi) is refused;
+    /// anything else becomes a data disc. `onCompletion` is always called exactly once,
     /// including when the burn is refused before it starts or is aborted.
     ///
     /// Called only through `BurnCoordinator.burnOnThisMac` (BurnKit), which keeps it and the
@@ -34,6 +35,7 @@ extension DriveController {
         leaveDiscOpen: Bool = false,
         audioDisc: AudioBurnDisc? = nil,
         isoLevel1: Bool = false,
+        burnAsImage: Bool,
         onCompletion: @escaping @MainActor (BurnSessionReport) -> Void
     ) {
         let requestedID = driveID ?? selectedDrive?.id
@@ -51,7 +53,8 @@ extension DriveController {
             onCompletion(report)
         }
 
-        if stagedFiles.count == 1, let only = stagedFiles.first,
+        // Only where the lone file would be the disc: on one disc of a split set it is a file.
+        if burnAsImage, stagedFiles.count == 1, let only = stagedFiles.first,
            let reason = Self.unburnableImageExtensions[only.url.pathExtension.lowercased()] {
             refuse(title: "Can't Burn This Image", summary: reason, media: "—",
                    advice: "Nothing was written. Krouton burns .iso, .cdr, .dmg, .cue/.bin and .toc images as they are.")
@@ -116,7 +119,9 @@ extension DriveController {
             overwriteExistingData: overwrite
         )
         context.leaveDiscOpen = leaveDiscOpen
-        context.imageFileURL = Self.soleDiscImage(in: stagedFiles)
+        // Only the app knows whether a lone .iso is the disc or a file on it (one disc of a split
+        // data set can hold just an image file), so it says so.
+        context.imageFileURL = burnAsImage ? Self.soleDiscImage(in: stagedFiles) : nil
         if let audioDisc { context.adopt(audioDisc) }
         context.isoLevel1 = isoLevel1
         let stageURL = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonHardwareStage_\(UUID().uuidString)")

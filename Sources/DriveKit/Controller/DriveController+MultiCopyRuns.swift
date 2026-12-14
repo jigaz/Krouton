@@ -33,7 +33,7 @@ extension DriveController {
         copyRunDriveIDs.insert(key)
 
         // 1. Eject the finished copy so the operator can drop in the next blank disc
-        ejectDrive(id: key)
+        sendEject(toDrive: key)
 
         let nextCopy = completedCopy + 1
         batchStates[key] = BatchBurnState(

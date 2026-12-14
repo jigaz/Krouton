@@ -241,13 +241,13 @@ struct CopyAndRipWorkspaceView: View {
             }.buttonStyle(.plain).fixedSize()
 
             Button {
-                store.ejectActiveOpticalDisc()
-                copyStatusBanner = "Sent optical tray eject command to \(primarySelectedDrive?.displayName ?? "drive")."
+                let refusal = WindowRouter.shared.driveController.ejectDrive(id: primarySelectedDrive?.id)
+                copyStatusBanner = refusal.map { KroutonL10n.text(for: $0) } ?? "Sent optical tray eject command to \(primarySelectedDrive?.displayName ?? "drive")."
             } label: {
                 Image(systemName: "eject.fill")
                     .font(.system(size: 11, weight: .bold)).padding(.horizontal, 8).padding(.vertical, 6)
                     .background(Color.primary.opacity(0.10)).clipShape(Capsule())
-            }.buttonStyle(.plain).help(KroutonL10n.tr("Eject Optical Disc")).accessibilityLabel(KroutonL10n.tr("Eject Optical Disc"))
+            }.buttonStyle(.plain).help(KroutonL10n.tr("Eject Optical Disc")).accessibilityLabel(KroutonL10n.tr("Eject Optical Disc")).disabled(WindowRouter.shared.driveController.driveActionRefusal(for: primarySelectedDrive?.id) != nil)
         }
     }
 

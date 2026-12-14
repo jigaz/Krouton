@@ -1,4 +1,5 @@
 import AppIntents
+import DriveKit
 import Foundation
 
 // MARK: - Shortcuts, Siri and Spotlight
@@ -35,12 +36,13 @@ public struct KroutonStatusIntent: AppIntent {
     }
 }
 
-/// Ejects the disc from the selected drive, or the first one. Refused mid-burn and mid-rescue.
+/// Ejects the disc from the selected drive, or the first one. Refused while a burn, a multi-disc
+/// set or a rescue uses the drive (`DriveController.driveActionRefusal(for:)`).
 public struct KroutonEjectIntent: AppIntent {
     // periphery:ignore - public for the Xcode project's app target, which registers the intents.
     public static let title = LocalizedStringResource("Eject the Disc")
     // periphery:ignore - read by the system (Shortcuts and Spotlight).
-    public static let description = IntentDescription("Ejects the disc from the drive Krouton has selected. It won't eject while a burn or a disc rescue is running.")
+    public static let description = IntentDescription("Ejects the disc from the drive Krouton has selected. It won't eject while a burn, a multi-disc set or a disc rescue is using the drive.")
 
     public init() {}
 
@@ -48,16 +50,14 @@ public struct KroutonEjectIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         let drives = WindowRouter.shared.driveController
-        guard !drives.isBusy else {
-            return .result(dialog: IntentDialog(stringLiteral: KroutonL10n.tr("A burn is running, so the disc stays in. Abort it in Krouton first.")))
-        }
-        guard !WindowRouter.shared.store.rescue.isRunning else {
-            return .result(dialog: IntentDialog(stringLiteral: KroutonL10n.tr("A disc rescue is running, so the disc stays in. Stop it in Krouton first.")))
-        }
         guard let drive = drives.selectedDrive ?? drives.availableDrives.first else {
             return .result(dialog: IntentDialog(stringLiteral: KroutonL10n.tr("No optical drive is connected.")))
         }
-        drives.ejectDrive(id: drive.id)
+        // The drive controller's gate: refused while a burn, a set or a rescue uses the drive.
+        if let refusal = drives.ejectDrive(id: drive.id) {
+            return .result(dialog: IntentDialog(stringLiteral: String(
+                format: KroutonL10n.tr("The disc stays in: %@"), KroutonL10n.text(for: refusal))))
+        }
         return .result(dialog: IntentDialog(stringLiteral: String(format: KroutonL10n.tr("Ejecting the disc in %@."), drive.displayName)))
     }
 }

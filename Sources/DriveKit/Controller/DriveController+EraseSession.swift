@@ -48,14 +48,16 @@ final class ActiveEraseSession {
 
 @MainActor
 extension DriveController {
-    /// Erases the rewritable disc in a drive. `onCompletion` is always called exactly once.
+    /// Erases the rewritable disc in drive `driveID`. Refused when `driveActionRefusal(for:)`
+    /// gives a reason: an empty or unknown id never means another drive. `onCompletion` is
+    /// always called exactly once.
     public func eraseRewritableDisc(
-        driveID: String? = nil,
+        driveID: String?,
         fullErase: Bool,
         onCompletion: @escaping @MainActor (BurnSessionReport) -> Void
     ) {
-        let requestedID = driveID ?? selectedDrive?.id
-        let resolvedMeta = driveForID(requestedID ?? "")
+        let requestedID = driveID ?? ""
+        let resolvedMeta = availableDrives.first { $0.id == requestedID }
         let driveName = resolvedMeta?.displayName ?? "Optical Drive"
         let fwRev = resolvedMeta?.firmware ?? "—"
 
@@ -69,6 +71,11 @@ extension DriveController {
             onCompletion(report)
         }
 
+        if let refusal = driveActionRefusal(for: driveID) {
+            refuse(title: "Disc Not Erased", summary: refusal.summary, media: "—",
+                   advice: "Nothing was erased. Erase the disc once its drive is connected and free.")
+            return
+        }
         guard activeBurnSession == nil, activeEraseSession == nil else {
             refuse(title: "Optical Drive Busy", summary: "A burn or erase is still running.", media: "—",
                    advice: "Wait for the current operation to finish before erasing a disc.")

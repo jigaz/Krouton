@@ -45,6 +45,9 @@ public final class DriveController: DriveTelemetryStore {
     public internal(set) var copyRunDriveIDs: Set<String> = []
     /// Per drive, what to call when its multi-copy run ends without its next copy starting.
     var batchCancelHandlers: [String: @MainActor () -> Void] = [:]
+    /// Drives held by work outside the drive controller (a multi-disc set, a rescue), by token;
+    /// Erase and Eject are refused on them (`driveActionRefusal(for:)`).
+    var driveHolds: [UUID: DriveHold] = [:]
     /// What the running job is doing, for display.
     public var activeJobPhase: String = "Idle"
     public var activeJobProgress: Double = 0.0

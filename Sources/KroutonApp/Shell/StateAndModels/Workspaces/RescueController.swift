@@ -44,8 +44,13 @@ final class RescueController {
         status = "Unmounting the disc and opening the drive…"
         let imageURL = imageURL, mapURL = mapURL, plan = RescuePlan(retryPasses: retryPasses)
         let previous = canResume ? (try? String(contentsOf: mapURL, encoding: .utf8)).flatMap(RescueMap.parse(mapfile:)) : nil
+        // Erase and Eject are refused on the drive being read until the rescue ends: the drive
+        // `openDriveForRescue` opens, or every drive when it can't be told which.
+        let readDriveID = (driveID?.isEmpty == false ? driveID : nil) ?? driveController.selectedDrive?.id
+        let driveHold = driveController.holdDrives(readDriveID.map { Set([$0]) }, for: DriveHoldReason.rescue)
         task = Task { @MainActor [self] in
             defer {
+                driveController.releaseDrives(driveHold)
                 self.isRunning = false
                 self.task = nil
             }

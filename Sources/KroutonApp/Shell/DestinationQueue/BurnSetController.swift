@@ -1,4 +1,5 @@
 import BurnKit
+import DriveKit
 import Foundation
 import ImageKit
 import Observation
@@ -215,13 +216,18 @@ final class BurnSetController {
         notice = nil
         // The set takes every burner; the coordinator refuses while the queue or the drive controller uses one.
         let coordinator = BurnCoordinator.shared
+        let driveController = WindowRouter.shared.driveController
         if let refusal = coordinator.beginSet(title: startingProgress.set.title,
-                                              drivesAreBusy: WindowRouter.shared.driveController.isBusy) {
+                                              drivesAreBusy: driveController.isBusy) {
             notice = refusal
             phase = .finished
             return
         }
         defer { coordinator.endSet() }
+        // The drive controller refuses Erase and Eject on the set's drives until the set ends,
+        // however it ends: every drive until the burners are found, then those.
+        var driveHold = driveController.holdDrives(nil, for: DriveHoldReason.multiDiscSet)
+        defer { driveController.releaseDrives(driveHold) }
         // The set's burns don't go through the drive controller, whose busy flag holds the app's sleep
         // assertion; without this the Mac could idle-sleep in the middle of a disc.
         let activity = ProcessInfo.processInfo.beginActivity(
@@ -239,6 +245,9 @@ final class BurnSetController {
             return
         }
         connected = found
+        let setDrives = driveController.holdDrives(Set(found.map { $0.id.raw }), for: DriveHoldReason.multiDiscSet)
+        driveController.releaseDrives(driveHold)
+        driveHold = setDrives
         drives = found.map { DriveRow(id: $0.id.raw, name: $0.displayName, message: "Starting...") }
 
         let scheduler = BurnSetScheduler(progress: startingProgress, drives: found, journal: journal)
