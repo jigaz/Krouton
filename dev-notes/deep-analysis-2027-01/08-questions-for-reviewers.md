@@ -294,6 +294,17 @@ Questions that touch security are in the private report.
 7. Does Swift SpoolEndpointPolicy agree with krsp endpoint.rs (for example the allow_cgnat setting)?
    Not compared.
 
+### The krsp crate (protocol)
+
+1. Swift/NetworkSpool analyst: do SpoolEndpointPolicy.swift's NEVER / TRANSLATED / built-in ranges
+   match endpoint.rs exactly (NAT64 64:ff9b::/96 and 64:ff9b:1::/48, 6to4, Teredo, IPv4-mapped)?
+   There is no shared vector.
+2. Test/CI analyst: eight keys of Vectors/krsp-golden-v1.txt (for example
+   `session.signature_bob_node`, `bitmap.count`, `manifest.sector_size`) are not named in
+   krsp/tests/golden.rs; are they checked by the krouton-server crate or only by Swift?
+3. Server analyst: on a macOS or Windows server, what does extract_bundle do with `Docs/a.txt` plus
+   `docs/b.txt` (merge into one folder, or fail)? Only Linux was run here.
+
 ### server-core (sessions, jobs, store)
 
 1. With a burner on Linux: does a running `xorriso -outdev /dev/sr0 -list_profiles out` make a
@@ -318,6 +329,31 @@ Questions that touch security are in the private report.
    event per call without throttling (jobs/burning.rs:58-70); only telemetry is limited to four per
    second.
 
+### server-core (burn backends and disc mastering)
+
+1. Linux with a burner: right after `xorriso -as cdrecord` ends without -eject, does reading
+   /dev/sr0 see the new disc's size, or does it return end-of-file or an I/O error until the tray is
+   reloaded (growisofs reloads the tray for this reason)? verify.rs:24-49 retries only the open, not
+   the first read, so a stale size would fail good discs with 'Disc read failed at byte 0'.
+2. Mac with an empty burner: does `hdiutil burn image.iso -puppetstrings -noverifyburn` wait for a
+   disc indefinitely? The server does not refuse NoDisc (jobs/burning.rs:100) and the burn has no
+   time limit, so the job would sit in Burning until someone cancels it.
+3. Non-English macOS: are hdiutil's -puppetstrings MESSAGE lines and drutil's 'Writability', 'No
+   Media' and 'Type:' labels localized? macos.rs:109-112 and macos.rs:278-287 match English text.
+4. Linux with a used DVD+RW or BD-RE: what does xorriso print as free space in 'Media summary'? On a
+   pseudo-drive it was the space after the existing session; if the same holds for real media,
+   probe.rs:41-52 refuses a rewritable disc that holds a large session as too small, although
+   xorriso would overwrite it from block 0.
+5. Windows: does IMAPI2's IsCurrentMediaSupported return false for a finalized or pressed disc? If
+   so, windows.rs:56 reports such a disc as noDisc instead of complete.
+6. Windows: is the volume name accepted by IMAPI2FS when it holds non-ASCII letters
+   (imapi_volume_name keeps any `is_alphanumeric` character, windows.rs:183) with ISO 9660 among the
+   file systems?
+7. ImageKit analyst: does the Swift writer's name loop
+   (Sources/ImageKit/UDFImageWriter+ISO9660.swift:98) show the same quadratic time as the Rust one
+   for a folder of 20,000 names with a common 30-character prefix, on the main app's image-build
+   path?
+
 ### Server binary, installers and operations
 
 1. Windows: after `Stop-ScheduledTask 'Krouton Server'`, is krouton-server.exe (child of cmd.exe)
@@ -327,6 +363,28 @@ Questions that touch security are in the private report.
 3. Raspberry Pi: start the service with no burner attached, plug one in, restart nothing. Does the
    sandbox allow /dev/sr0 and /dev/sg* afterwards?
 4. Burner: what does `systemctl restart krouton-server` during a xorriso burn leave on the disc?
+
+### Experiment: the server's disc images read back with independent tools
+
+1. On a Mac: does UDFImageWriter give the same DVD-Video layout as the Rust writer for a dvdauthor
+   folder without a main menu? Build the image and run `dvd-layout.py` (printed in
+   `10-tasks-not-run.md`) on it.
+2. Does DVDVideoIFORelinker (Sources/VideoKit/DVDVideoIFORelinker.swift:103,
+   DVDVideoPlayAllNavigation.swift:233) write the set end and title-set start sectors for files laid
+   back to back? If so, Krouton's own shrunk discs agree with the writer and only folders authored
+   elsewhere are affected.
+3. With a burner and a standalone DVD player: does a disc burned from the no-menu dvdauthor folder
+   play, and does the same folder mastered with genisoimage -dvd-video play?
+4. Does SpoolBundleWriter follow, skip or refuse symbolic links in the user's folder, and is the
+   user told? The server's writer skips links silently and relies on bundles never holding them
+   (krouton-server/crates/server-core/src/disc/tree.rs:68).
+5. After burning an image of 2865 sectors to DVD-R or 1326 sectors to BD-R, what capacity does the
+   drive report? Is the image's last sector still the volume's last sector?
+6. Does any path send a DVD-Audio folder (AUDIO_TS files, empty or no VIDEO_TS) to this writer?
+   Tree::profile (tree.rs:145) knows only VIDEO_TS and BDMV, so AUDIO_TS files would be laid out in
+   name order (BUP before IFO), and with no VIDEO_TS folder as a plain data disc.
+7. UDF 2.50 section 2.2.6.4: does Number of Directories include the root directory? mkudffs 2.3
+   writes 1 for a volume with only the root; Krouton writes 0.
 
 ### krouton-verify
 
@@ -338,6 +396,33 @@ Questions that touch security are in the private report.
    attemptFailed, keep the disc retryable and show it as failed in the UI?
 4. Owner: is the exemption of SwiftUI `body` from the 200-line ceiling intended? If so CLAUDE.md
    should say so.
+
+### Unit tests
+
+1. Drive/image analyst: Tests/DriveKitTests/SectorImageConversionTests.swift:50 pins Mode 1
+   2352-byte sectors whose EDC and ECC bytes are left as zeros. Does a .bin written this way burn
+   and read back correctly in other tools, or is the pinned output itself wrong?
+2. Drive analyst: Tests/DriveKitTests/DriveActionGateTests.swift:67 builds a DriveController() and
+   lets it go. Given DRV-01, does init register IOKit or DiscRecording callbacks, so that this test
+   can crash a later test in the same process?
+3. Build/CI analyst: does the xcode-27 runner image already have ffmpeg on a path that
+   DVDVideoIFORelinker.locateFFmpegExecutable searches, and does it have a hardware H.264 encoder?
+   That decides whether five VideoKit tests ever run in CI.
+4. App-state analyst: can CloudSettings.pull(into:) run inside a test process and end in
+   hydratePreferencesFromUserDefaults, whose defer sets isHydratingPreferences back to false, so
+   that the four StateStore() tests start writing to UserDefaults?
+5. NetworkSpool analyst: NET-08 says the transport seam cannot be used. Would an initializer on
+   SpoolServerConnection that takes `any SpoolTransportChannel`
+   (Sources/NetworkSpool/SpoolSecureTransport.swift:133) be enough for an in-memory loopback test of
+   SpoolServerClient?
+6. Audio analyst: which rule is intended for an older saved album, SavedProjectRangeTests.swift:108
+   (read it) or AudioProjectPersistenceTests.swift:23 (refuse it)?
+7. Video analyst: in the verify-macos job Suite 36 runs without KROUTON_AVCHD_INPUTS. Does it then
+   skip the M2TS, MPLS and CLPI checks without saying so?
+8. Drive analyst: ActiveBurnSession holds a DRBurn directly
+   (Sources/DriveKit/Burning/ActiveBurnSession.swift:64) and ScriptedOpticalDrive lives only in
+   KroutonVerify. Is there any way today to script a failed or aborted burn through DriveController
+   without a burner?
 
 ### Build, CI, scripts, Xcode host
 

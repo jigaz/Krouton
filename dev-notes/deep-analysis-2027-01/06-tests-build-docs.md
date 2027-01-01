@@ -196,6 +196,249 @@ Worth keeping as it is:
   owner checks.
 - **Related:** CORE-05, PROJ-08
 
+## Unit tests
+
+What was read: All 137 files of the ten XCTest targets in scope were read in full (484 test
+functions, all XCTest, no Swift Testing, no performance tests), then checked against Sources,
+krouton-verify's suite list and .github/workflows/ci.yml with greps and a name-based symbol scan.
+Nothing was built or run: Swift is not available here, so every statement about test behavior is
+from reading. The tests are strongest on data-loss regressions and pure planning logic; the gaps are
+the crash-recovery chain, the Abort plumbing, all of NetworkSpool, hostile input to the file
+parsers, and CI that measures no coverage and counts a skipped test as a pass.
+
+- **Not covered:** The 40 krouton-verify suites were not read; only their titles, the files of
+  Suites 21, 27 and 29 by grep, and which symbols they reference. A behavior I call untested means:
+  no reference under Tests/ and none under Sources/KroutonVerify; The per-file 'no test reference'
+  figures come from a name-based scan (declared type names, or function names for Foo+Role.swift
+  files, searched as whole words under Tests/). It can miss indirect coverage and can count a name
+  that only appears in a comment; Rust tests under krouton-server/ and the Python checks in Scripts/
+  are outside this scope and were not examined; The 136 KroutonApp source files without a test
+  reference were not examined one by one; only …
+- **Could not be run here:** Nothing was run. swift build, swift test and swift run krouton-verify
+  are not possible on this Linux machine, so no test was executed, no coverage was measured and no
+  repeated-run check for flaky tests was made; the timing finding is from reading only. I ran no
+  cargo command and no Python check, because this scope did not need them. Only read-only commands
+  (grep, sed, wc, ls) and one scratch Python script that reads the sources were used; nothing under
+  /home/user/Krouton was changed.
+
+Worth keeping as it is:
+
+- Data-loss regressions are pinned with directory-listing and byte assertions:
+  OutputFileReplacementTests, the 'LeavesFoldersAlone' and 'KeepsEarlierImage' families,
+  ImageFileSinkTests (fresh against resumed rescue) and the torn-line case in
+  BurnJournalInterruptedBurnTests.swift:59.
+- Burn integrity has real negative tests: UnreadableAudioFailsBurnTests and
+  UnreadableImageTrackFailsBurnTests (a failed read must fail the burn, not write silence), and
+  DiscReadbackVerifierTests (mismatched sector, short disc, trailing data, changed image, cancel).
+- The DVD shrink code is tested from byte-built IFO and NV_PCK fixtures (DVDShrinkFixtures.swift),
+  has a refusal table (DVDShrinkTableTests.swift:33) and an end-to-end ffmpeg test that CI runs in
+  its own job.
+- Several tests check against an independent model instead of restating the code: RescueMapMarkTests
+  (3,000 seeded marks against a byte array), the WindowLayoutTests width sweep, the scalar DSP
+  reference with a BS.1770 anchor, and hostile saved values in SavedProjectRangeTests.
+- Isolation habits are good almost everywhere: UUID-named temp folders with defer cleanup, in-memory
+  preference stores for the cloud and format-chooser tests, an injected runTool in
+  CarAudioCancelTests, and KroutonVerifyTests running every verify suite under `swift test`.
+
+### TEST-01: Crash recovery is tested only on the clean path: RunLock never returns .unclean in any test, and SessionStore and CrashRecoveryController have none
+
+- **Where:** `Tests/PersistenceTests/RunLockTests.swift:19`,
+  `Sources/KroutonVerify/Domain/VerifyHarness+PersistenceSuite.swift:18`,
+  `Sources/Persistence/RunLock.swift:67`, `Sources/Persistence/RunLock.swift:138`,
+  `Sources/Persistence/SessionStore.swift:94`,
+  `Sources/KroutonApp/Shell/StateAndModels/Project/CrashRecoveryController.swift:70` (at `758e19f`)
+- **Severity:** medium · test gap · confidence high · effort S
+- **Status:** confirmed
+- **How it happens:** testRunLockCrashDetectionLifecycle acquires, calls markCleanExit, acquires
+  again and asserts .clean both times. Suite 21 does the same and checks restoreDecision only for
+  .clean and .anotherInstanceRunning. `.unclean`, `diedWhileRestoring` and `repeatedUncleanExits`
+  appear in no file under Tests/ or Sources/KroutonVerify. SessionStore (scheduleSave, flush, load,
+  discard) is named in Suite 21's title but never called, and CrashRecoveryController has no
+  reference in any test. If the marker stopped being read, or the crash-loop rule inverted, every
+  check stays green and the user either loses the session after a crash or gets a restore loop.
+- **Evidence:** RunLockTests.swift:28 `XCTAssertEqual(first.verdict, .clean)` and :33
+  `XCTAssertEqual(second.verdict, .clean)` are the only verdict assertions; grep for `\.unclean` in
+  Tests and Sources/KroutonVerify returns nothing.
+- **Suggested fix:** PersistenceTests: acquire, markRunning, drop the lock without markCleanExit,
+  acquire again and expect .unclean with phase .running; drop before markRunning and expect
+  askFirst(.diedWhileRestoring); acquire twice while the first is held and expect
+  .anotherInstanceRunning. Add a SessionStore save, flush, load round trip and a truncated-file
+  load.
+- **Checked:** Read RunLock.swift, RunLockTests.swift, Suite 21, SessionStore.swift and
+  CrashRecoveryController.swift:40-150. Grepped Tests and Sources/KroutonVerify for unclean,
+  diedWhileRestoring, repeatedUncleanExits, SessionStore, CrashRecovery and RunLock. Did not run
+  Swift.
+- **Needs:** a Mac with Xcode 27.2
+- **Already recorded:** CORE-05
+- **Related:** CORE-05
+
+### TEST-03: NetworkSpool has no XCTest target; the pinned-TLS check, the client and the key store are outside Suites 27 and 29 too
+
+- **Where:** `Sources/NetworkSpool/SpoolSecureTransport.swift:68`,
+  `Sources/NetworkSpool/SpoolServerClient+Events.swift:39` (at `758e19f`)
+- **Severity:** medium · test gap · confidence high · effort M
+- **Status:** partly confirmed
+- **How it happens:** The 19 NetworkSpool files (3,645 lines) are referenced from zero files under
+  Tests/. Suites 27 and 29 (916 lines) check frames, the manifest and upload sender, pairing,
+  endpoint policy, the paired-server store, bundles, telemetry and drive fit. Nothing references
+  SpoolTLS, SpoolServerClient and its three extensions, SpoolServerConnection, NWSpoolChannel,
+  SpoolRemoteError or SpoolServerChoice; SpoolClientIdentity is reached only through pin(of:). The
+  TLS verify block is the only place the server is authenticated and it is an inline closure, so no
+  test can hand it a certificate. Control-message decoding has one hostile case. The iPadOS CI job
+  only compiles this module.
+- **Evidence:** `sec_protocol_options_set_verify_block(options, { _, peerTrust, complete in` ...
+  `complete(isPinnedPeerKey(pin))` has no caller in any test; ControlChannelChecks.swift:38 is the
+  single rejected-message check.
+- **Suggested fix:** Add NetworkSpoolTests. Move the pin extraction into `SpoolTLS.pin(ofLeafIn:
+  SecTrust) -> Data?` and test it with SpoolSelfSignedCertificate.make: P-256 leaf gives SHA-256 of
+  the X9.63 key, a non-P-256 leaf or empty chain gives nil. Table-test SpoolControl(frame:) with
+  each field removed or mistyped.
+- **Checked:** Read NET-08, SpoolSecureTransport.swift:47-82 and
+  SpoolServerClient+Events.swift:28-48. Listed Tests/ and grepped Tests and KroutonVerify for the
+  type names.
+- **Correction:** Report only what is new: the TLS pin check has no test and cannot be handed a
+  certificate, and cite NET-08 for the rest. Remove the 'only place' claim. On the fix:
+  SpoolSelfSignedCertificate.make builds only P-256 certificates, so the non-P-256 case needs a
+  fixture DER, and an empty-chain SecTrust cannot practically be built. Extracting the pin function
+  itself would work.
+- **Needs:** a Mac with Xcode 27.2
+- **Already recorded:** NET-08
+- **Related:** NET-05
+
+### TEST-04: File and feed parsers get one well-formed sample each; no boundary table and no mutation test
+
+- **Where:** `Sources/ImageKit/DiscImageClassifier.swift:65`,
+  `Sources/KroutonVerify/Formats/VerifyHarness+DiscImageInspectionSuite.swift:21`,
+  `Sources/RescueKit/RescueMap.swift:144`, `Sources/OpticalCore/Console/DiscJugglerImage.swift:78`,
+  `Sources/KroutonApp/Shell/StateAndModels/Depot/DepotFeed.swift:88`,
+  `Sources/KroutonApp/Shell/StateAndModels/Project/ProjectFile.swift:174`,
+  `Sources/AudioKit/Rip/AccurateRipVerifier.swift:100` (at `758e19f`)
+- **Severity:** medium · test gap · confidence high · effort M
+- **Status:** partly confirmed
+- **How it happens:** parseCueSheet is called once in all checks, with one sample cue.
+  RescueMap.parse has three cases, DiscJugglerImage.parse two, ProjectManifest.decode one round trip
+  (ContentKindDeckTests.swift:227). DepotFeed.decode, which reads JSON fetched from the network, and
+  AccurateRipVerifier.parse are called by no test or suite. Wave 1 found three arithmetic traps in
+  exactly these parsers by reading. The only parser with a real refusal table is the DVD title-set
+  reader (DVDShrinkTableTests.swift:33). A user who opens a damaged .cue, .cdi, mapfile or .krut
+  reaches code no test has fed anything but a clean file.
+- **Evidence:** DiscImageClassifier.swift:62 `return ((mm * 60) + ss) * 75 + ff` traps on a large
+  minute value; grep for `DepotFeed` under Tests and Sources/KroutonVerify returns nothing.
+- **Suggested fix:** One robustness test per module reusing the seeded generator in
+  RescueMapMarkTests.swift:13: take a valid sample, truncate it at every length and overwrite random
+  spans with 0x00, 0xFF and digit runs for 2,000 rounds, and require only a return or a throw. Add
+  boundary rows: huge INDEX time, mapfile size near Int64.max, .cdi pointer past the end.
+- **Checked:** Grepped Tests and KroutonVerify for every parser and Sources for their callers. Read
+  DiscImageClassifier.swift:54-63, AccurateRipVerifier.swift:100-122 and DepotFeed.swift:88-96. The
+  overflow trap in parseMMSSFFToLBA is visible by reading (Int64 mm * 60 on a huge minute value). I
+  did not check the 'only refusal table' claim exhaustively, and could not see the private IMG-03
+  report.
+- **Correction:** Remove AccurateRipVerifier from the untested list. Note that DepotFeed and
+  ProjectManifest are already recorded. RescueMap and DiscJugglerImage each have one rejection or
+  misplacement case, so they are not fed only clean input. A trap in a mutation test would kill the
+  whole test process, which still turns CI red but does not isolate the case.
+- **Needs:** a Mac with Xcode 27.2
+- **Already recorded:** IMG-03
+
+### TEST-02: The Abort plumbing in DriveController has no test of any kind
+
+- **Where:** `Sources/DriveKit/Controller/DriveController+BurnPreparation.swift:14`,
+  `Sources/DriveKit/Controller/DriveController+BurnPreparation.swift:41`,
+  `Sources/DriveKit/Controller/DriveController+BurnPreparation.swift:57`,
+  `Sources/DriveKit/Controller/DriveController+BurnPreparation.swift:103`,
+  `Tests/DriveKitTests/DriveActionGateTests.swift:67` (at `758e19f`)
+- **Severity:** low (the analyst said medium) · test gap · confidence high · effort S
+- **Status:** partly confirmed
+- **How it happens:** abortActiveBurn, addAbortHandler, removeAbortHandler, cancelOnAbort,
+  runStoppableDriveWork, beginDriveWork, endDriveWork, beginPreparingBurn and endPreparingBurn are
+  referenced from no file under Tests/ or Sources/KroutonVerify. They are plain main-actor
+  bookkeeping (a handler dictionary and an abort counter) that every long preparation step relies
+  on. A regression such as a handler not removed, the counter compared the wrong way, or
+  cancelOnAbort not canceling its task leaves Abort without effect during a long image build, or
+  lets a stepped job continue to the burn after Abort and spend a disc. DriveActionGateTests already
+  shows a DriveController can be built in a test without a drive.
+- **Evidence:** `if abortRequestCount == abortCount { activeJobPhase = "Idle" } else {
+  activeJobPhase = "Operation Aborted by User"` is the only place an abort between steps becomes
+  visible, and nothing asserts it.
+- **Suggested fix:** DriveKitTests, @MainActor: begin work, abortActiveBurn, endDriveWork(since:)
+  and expect the aborted phase; cancelOnAbort around a 60 s sleep returns canceled within a second
+  after abortActiveBurn; runStoppableDriveWork hands a token that reads canceled after Abort; a
+  removed handler is not called.
+- **Checked:** Read DriveController+BurnPreparation.swift, DriveActionGateTests.swift and
+  stopActiveOperation (DriveController+BurnSession.swift:430-458). Grepped Tests and KroutonVerify
+  for the symbols, and Sources for abortRequestCount. The code is correct as written today.
+- **Correction:** Keep the test gap for the DriveController plumbing (counter increment, handler
+  dispatch and removal, cancelOnAbort, runStoppableDriveWork). Drop the endDriveWork evidence
+  sentence. Say that a disc would be spent only if abortActiveBurn stopped counting or a caller's
+  comparison broke, and that the callers need their own tests. This is not BRN-07.
+- **Needs:** a Mac with Xcode 27.2
+- **Already recorded:** BRN-07
+
+### TEST-05: CI measures no coverage, counts a skipped test as a pass, and never runs the hardware-encode test
+
+- **Where:** `.github/workflows/ci.yml:34`, `.github/workflows/ci.yml:105`,
+  `.github/workflows/ci.yml:107`, `Tests/VideoKitTests/AVCHDEncodeTests.swift:105`,
+  `Tests/VideoKitTests/DVDShrinkRealEncodeTests.swift:23` (at `758e19f`)
+- **Severity:** low (the analyst said medium) · build and CI · confidence medium · effort S
+- **Status:** partly confirmed
+- **How it happens:** `swift test` runs in one job, verify-macos, which does not install ffmpeg, so
+  four tests throw XCTSkip and the job is green. The avchd-real-encode job installs ffmpeg and runs
+  them with --filter, but if ffmpeg is not found there the same skips are again green.
+  testMediaEngineStreamIsBlurayShaped also skips without a hardware H.264 encoder, and its own
+  comment says most runners have none, so the h264_videotoolbox stream is not checked anywhere. No
+  job passes --enable-code-coverage. By a name scan, 136 of 186 KroutonApp files (23,465 of 32,277
+  lines) declare nothing a test mentions, including CrashRecoveryController.swift and
+  CLIRunner.swift.
+- **Evidence:** AVCHDEncodeTests.swift:106 `guard VideoHardware.hasH264Encoder else { throw
+  XCTSkip("this Mac has no hardware H.264 encoder") }`; ci.yml has no `code-coverage` or `llvm-cov`
+  line.
+- **Suggested fix:** In the avchd job set an environment variable that turns the ffmpeg XCTSkip into
+  XCTFail. Add `swift test --enable-code-coverage` and write `xcrun llvm-cov report` per target into
+  the job summary as a report, like the unused-code job. Run the hardware-encode test on a physical
+  Mac before a release.
+- **Checked:** Read ci.yml, the XCTSkip sites, VerifyHarness+AVCHDSuite.swift:35-55 and
+  open-questions.md:458-467. I could not see CI logs, so the runner's encoder rests on that record
+  and the ci.yml step name says 'where the runner has one'.
+- **Correction:** Keep two points: no coverage measurement, and skips are not distinguished from
+  passes. Drop the claim that the h264_videotoolbox stream is checked nowhere. The '136 of 186
+  files, 23,465 lines' figure depends on the heuristic; my own name scan gave 112 of 186 files and
+  19,981 lines, so leave the number out.
+- **Needs:** a Mac with Xcode 27.2
+
+### TEST-07: Tests in the mandatory gate depend on wall-clock timing, real IOKit registration and process-wide preferences
+
+- **Where:** `Tests/DriveKitTests/DriveHardwareWatchingTests.swift:50`,
+  `Sources/KroutonApp/Shell/StateAndModels/StateStore.swift:248` (at `758e19f`)
+- **Severity:** low (the analyst said medium) · reliability · confidence medium · effort M
+- **Status:** partly confirmed
+- **How it happens:** testABurstOfSignalsGivesOneChange sends ten signals, sleeps a fixed 600 ms and
+  expects exactly one change; the watcher coalesces with a 250 ms Task.sleep on the main actor, so a
+  runner stalled for 350 ms gives 0 and a red build. testWatcherStartsOnceAndStopsCleanly requires
+  IOKit and DiskArbitration to accept registrations on the CI machine.
+  UndoAnalyzesRestoredTracksTests asserts that a background analysis has not finished yet. Four
+  KroutonAppTests build the real StateStore, whose init reads PreferenceStorage.standard
+  (UserDefaults.standard and iCloud), sets StateStore.shared and calls CloudSettings.start; they
+  suppress saving by setting the production flag isHydratingPreferences.
+- **Evidence:** `try await Task.sleep(for: .milliseconds(600))` then `XCTAssertEqual(changes.count,
+  1)`; DriveHardwareWatcher.swift:27 `static let coalescingDelay: Duration = .milliseconds(250)`;
+  StateStore.swift:249-251 `Self.shared = self`, `hydratePreferencesFromUserDefaults()`,
+  `CloudSettings.start(store: self)`.
+- **Suggested fix:** Give DriveHardwareWatcher an injectable coalescing delay and poll with a
+  deadline instead of one fixed sleep. Give StateStore an `init(storage:)` as
+  FormatChooserPreferences.swift:60 already has, and pass the tests' MemoryPreferenceStore. Replace
+  the 'not finished yet' assertion with a gate the test controls.
+- **Checked:** Read the tests, DriveHardwareWatcher.swift:27-105, StateStore.swift init and hydrate,
+  CloudSettings.swift:73-88 and AudioProjectController init and startAnalysis. Did not run Swift.
+- **Correction:** What remains is minor: one fixed 600 ms sleep in the burst test with a narrow
+  flake window, and four tests that build the real StateStore against the test process's
+  UserDefaults.standard and set isHydratingPreferences to suppress saves. Remove the Undo test from
+  the finding. An init(storage:) on StateStore is a larger change than implied, because its setters
+  go through the static Defaults bound to PreferenceStorage.standard (see VFY-04).
+- **Needs:** a Mac with Xcode 27.2
+- **Ask:** Run `swift test` 50 times on a loaded Mac and on the CI runner and report which of these
+  tests fail.
+- **Related:** DRV-01, PROJ-08, SET-01
+
 ## Build, CI, scripts, Xcode host
 
 What was read: I read the manifest, both workflows, the scripts, the Xcode host project,

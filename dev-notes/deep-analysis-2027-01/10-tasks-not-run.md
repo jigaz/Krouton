@@ -5,104 +5,6 @@ Part of [`README.md`](README.md).
 Each section is a brief another reviewer can take as it is. Report findings in the format of
 `dev-notes/cross-review.md`, with a line and a sequence of events for each.
 
-## Parts that were not analyzed
-
-### Krouton Server, the krsp crate: frames, the JSON parser, control messages, bundles, Merkle manifests, pairing and the hand-written hashes
-
-Scope:
-
-- krouton-server/crates/krsp/ (src/ 16 files and tests/ 5 files, about 4,800 lines)
-- Vectors/ (the files its tests read)
-
-What to look at:
-
-- frame.rs: every length and offset in header parsing, the 8 MiB cap enforced before allocation,
-  unknown types, versions and flags.
-- json.rs (a hand-written parser): the depth bound and the 256 KiB cap, number parsing (exponents,
-  huge integers and precision for 64-bit sizes, negative zero), string escapes (surrogate pairs,
-  lone surrogates, control characters), invalid UTF-8, duplicate keys (which one wins, and would the
-  Swift side agree?), trailing bytes, stack use.
-- control.rs: required fields, identifier rules (character set, length, the names . and .., case on
-  case-insensitive file systems), number ranges, unknown enum values, and what a message from a
-  newer client does.
-- bundle.rs: the tar reader (header checksum, octal overflow, pax records that override size or
-  path, entry types refused, limits on entry count, depth and total size, end-of-archive handling,
-  trailing data), the name rules and how NFC is checked without a Unicode library, case-insensitive
-  duplicates, sort order.
-- manifest.rs: the RFC 6962 tree (domain separation of leaves and nodes, odd leaves, an empty file),
-  limits on extent count and size, verification of each extent's index and length.
-- pairing.rs, hkdf.rs, sha256.rs, identity.rs: the commit-then-reveal order, code derivation (modulo
-  bias), constant-time comparisons; the hand-written SHA-256 and HKDF against the standard test
-  vectors, at block boundaries, and for inputs of 4 GiB and more.
-- lease.rs (expiry when the clock steps backward, overflow), endpoint.rs (address classification,
-  IPv4-mapped IPv6), discovery.rs, telemetry.rs, capabilities.rs, pipeline.rs.
-- tests/: what the vectors pin and what no test covers.
-You can test dynamically and should: in your scratch copy add tests that feed truncated, mutated and
-random inputs (a deterministic generator written in the test, no new crates) to the JSON, frame,
-control and bundle parsers in a debug build, where integer overflow panics, and report any panic,
-hang or acceptance of malformed input with the exact input bytes.
-
-### Krouton Server, server-core: the burn backends (Linux, macOS, Windows, simulated), tool processes, read-back verification, and the ISO 9660 and UDF mastering code
-
-Scope:
-
-- krouton-server/crates/server-core/src/backend/ (mod.rs, tool.rs, linux.rs, macos.rs, windows.rs,
-  probe.rs, verify.rs, simulate.rs, master_tests.rs)
-- krouton-server/crates/server-core/src/disc/ (mod.rs, request.rs, tree.rs, layout.rs, iso.rs,
-  udf.rs, ecma.rs, image.rs, copy.rs, tests.rs)
-- krouton-server/scripts/check_disc_images.py
-About 4,700 lines.
-
-What to look at:
-
-- backend/tool.rs: how child processes are started (arguments built from file names that begin with
-  a dash or contain an equals sign or commas, how the executable is found and whether PATH or the
-  working directory can change which binary a root service runs, the environment and locale for
-  output that is parsed), draining of stdout and stderr, time-outs, kill on cancel, reaping,
-  exit-status mapping.
-- linux.rs, macos.rs, windows.rs: drive discovery and device-path validation, media detection,
-  parsing of tool output, speed handling, and on Windows any script text built from paths or labels
-  (quoting and injection).
-- One drive, two jobs: can a drive ever be used by two jobs at once?
-- verify.rs: does the read-back compare the whole image, what happens on a short read or a drive
-  that pads, and can verification be skipped without saying so?
-- simulate.rs: can a client turn on the simulated backend, or is it only an operator setting?
-- disc/request.rs: validation of the volume label and other client-supplied values.
-- disc/tree.rs: walking the extracted tree (symlinks, sort order, depth, names legal for ISO 9660,
-  Joliet and UDF, very large folders).
-- iso.rs, udf.rs, ecma.rs, layout.rs, image.rs, copy.rs: sector arithmetic for BD-50 and BDXL sizes,
-  files of 4 GiB and more, directory records at sector boundaries, path tables, timestamps, write
-  errors and a full disk part-way (is the job failed and cleaned up?), durability.
-- disc/tests.rs and the UDF vectors: what is pinned, and which inputs are not.
-You can test dynamically in your scratch copy: master small trees with awkward names, empty folders
-and sparse large files, and check the images with scripts/check_disc_images.py or a reader of your
-own.
-
-### The unit tests: what is pinned, what is not, and how good the tests are
-
-Scope:
-
-- Tests/ (11 targets, about 140 files and 8,800 lines), read in full
-- Sources/ only as far as needed to map what is and is not tested
-
-What to look at:
-
-- Build a map per module: the important source files and behaviors with no test at all. Rank the
-  gaps by what a bug there would cost (data loss, a ruined disc, a crash), not by line count.
-  NetworkSpool has no test target; say what that leaves uncovered beyond krouton-verify Suites 27
-  and 29.
-- Test quality: assertions too weak to catch a regression, tests that restate the implementation,
-  tests that can pass when the feature is broken, missing negative cases for parsers (cue sheets,
-  IFO files, M2TS, CDI images, mapfiles, KRSP frames, .krut projects).
-- Flakiness: sleeps and real clocks, shared state such as UserDefaults.standard or fixed temporary
-  paths, order dependence, tests that need a tool such as ffmpeg and skip without saying so.
-- Which framework each target uses (XCTest or Swift Testing), how fixtures are built, what runs only
-  in one CI job.
-- Kinds of test that are missing: property or fuzz tests for binary parsers, tests with a scripted
-  drive for the burn and Abort paths, performance tests for hot paths, coverage measurement.
-- For each gap give the smallest test that would close it: which type, which input, which
-  expectation.
-
 ## Cross-cutting lenses that were not run
 
 A lens reads the whole repository for one kind of defect. Start each from a search inventory (the
@@ -279,29 +181,6 @@ with open(T/"big"/"four-gib-plus-one.bin", "wb") as f:                          
     f.truncate(4 * 1024**3 + 1); f.seek(4 * 1024**3 - 3); f.write(b"TAILEND")
 ```
 
-### Read Krouton Server's disc images with tools it did not write
-
-Krouton Server masters images itself (`krouton-server/crates/server-core/src/disc/`): ISO 9660 +
-Joliet + UDF 2.01 for data, ISO 9660 + UDF 1.02 for DVD-Video, UDF 2.50 with a metadata partition
-for Blu-ray. Its tests compare against its own expectations and two hash vectors.
-
-- Add a small driver (an example or an integration test in `server-core`) that calls
-  `server_core::disc::master_folder` (`disc/mod.rs:55`) for a folder, an output path, a label and a
-  fixed time.
-- Master every tree above. Run `special/` under a time-out and `big/` last.
-- Read each image with independent tools and compare with the input: `isoinfo -d`, `isoinfo -l` and
-  `isoinfo -J -l` (cdrtools), `xorriso -indev IMG -toc`, `7z l` and `7z t`, then extract and compare
-  every file's SHA-256 and the set of names; `udfinfo` (udftools, Linux); on a Mac, `hdiutil attach`
-  and a comparison of the mounted volume; `bd_info` (libbluray) for `bdmv/`; `lsdvd` (libdvdread)
-  for `video-dvd/`, and the on-disc order of the VIDEO_TS files.
-- Look for: a tool that rejects or warns; names missing, duplicated, truncated or changed in one
-  view (8.3 collisions, case collisions, long names, characters outside the Basic Multilingual
-  Plane, decomposed accents); directories deeper than 8 levels; contents that differ; sizes and
-  extents at the 2048-byte and 4 GiB boundaries; symlinks, hard links, a FIFO and an empty folder (a
-  clear error is fine; a hang, a panic, a silent omission or a link followed out of the folder is a
-  finding); volume labels that are empty, long, lowercase or not ASCII; and whether the same tree
-  and time give the same bytes twice.
-
 ### Run ImageKit's writers, and compare them with the server's
 
 On a Mac this needs no shims: a unit test or a small executable target is enough.
@@ -314,6 +193,10 @@ On a Mac this needs no shims: a unit test or a small executable target is enough
   Mac that still mounts classic HFS read-only, or with hfsutils (`hmount`, `hls -lR`, `hcopy`); try
   names longer than 31 bytes, names that are not ASCII, an empty folder, each size in `boundaries/`,
   `many/`, a file over 32 MB (finding IMG-01), and a volume of more than 65,535 allocation blocks.
+- For finding CONF-01: build an image of a DVD-Video folder that has no main menu (the commands are
+  at the end of this file) with `UDFImageWriter`, and run `dvd-layout.py` (also there) on it. The
+  server's writer fails that check; the app's writer orders the files the same way
+  (`Sources/ImageKit/UDFImageWriter.swift:228`) and was not run.
 - Differential check: for `video-dvd/` and `bdmv/` with the same label and time, the Swift writer
   and the Rust writer are meant to give the same bytes (they share `Vectors/udf-bd-v1.sha256` and
   `Vectors/udf-dvd-v1.sha256`, which pin two small all-ASCII folders only; see IMG-06 and ARCH-06).
@@ -322,3 +205,116 @@ On a Mac this needs no shims: a unit test or a small executable target is enough
 - The portable libraries (OpticalCore, ImageKit, RescueKit, Persistence) import only Foundation,
   CryptoKit, `os` and, in one file each, SwiftUI and Darwin. A Linux CI job for them would need
   swift-crypto behind a `CryptoKit` shim and a small `os` shim; say whether that is worth having.
+
+## From the experiment that did run: check a DVD-Video image against its own IFO files
+
+Finding CONF-01 (`05-krouton-server.md`) came from these three pieces. They are printed here so that
+a reviewer can repeat the check, and run it on an image from the app's own writer
+(`UDFImageWriter`), which was not possible without a Mac.
+
+- Make a DVD-Video folder with no main menu (ffmpeg and dvdauthor), and a reference image of it with
+  genisoimage, which pads the files to the sectors the IFO files record:
+
+```bash
+export VIDEO_FORMAT=NTSC
+ffmpeg -loglevel error -f lavfi -i testsrc=duration=3:size=720x480:rate=30000/1001 \
+  -f lavfi -i sine=frequency=440:duration=3 -target ntsc-dvd -y v.mpg
+dvdauthor -o dvd -t v.mpg && dvdauthor -o dvd -T && mkdir -p dvd/AUDIO_TS
+genisoimage -quiet -dvd-video -V REAL_DVD -o reference.iso dvd
+```
+
+- Master the same folder with Krouton Server's writer. This driver goes in
+  `krouton-server/crates/server-core/examples/master.rs` (do not commit it) and runs with `cargo run
+  --release -p server-core --example master -- dvd krouton.iso REAL_DVD 1795000000`:
+
+```rust
+//! Driver for the conformance experiment: master <tree> <output> <label> <unix-time>
+use server_core::disc::{MasterRequest, master_folder};
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    if a.len() != 5 {
+        eprintln!("usage: master <tree> <output> <label> <unix-time>");
+        std::process::exit(2);
+    }
+    let cancel = AtomicBool::new(false);
+    let request = MasterRequest {
+        tree: Path::new(&a[1]),
+        output: Path::new(&a[2]),
+        label: &a[3],
+        largest_file: 0,
+        cancel: &cancel,
+    };
+    let now: u64 = a[4].parse().expect("time");
+    match master_folder(&request, now, &mut |_| {}) {
+        Ok(systems) => {
+            let names: Vec<_> = systems.iter().map(|s| s.to_string()).collect();
+            println!("OK {}", names.join(" + "));
+        }
+        Err(e) => {
+            println!("ERR {e}");
+            std::process::exit(1);
+        }
+    }
+}
+```
+
+- Run `python3 dvd-layout.py krouton.iso` and `python3 dvd-layout.py reference.iso`. The script
+  reads the ISO 9660 directory of `VIDEO_TS` and compares where the files are with the sector
+  numbers inside the IFO files. At `758e19f` the server's image gives three problems (the title set
+  is at sector +6 where `VIDEO_TS.IFO` says +32, and `VIDEO_TS.BUP` shares an ECC block with its
+  IFO) and the reference gives none:
+
+```python
+#!/usr/bin/env python3
+"""dvd-layout.py IMAGE: read the ISO 9660 directory of VIDEO_TS from a Krouton Server image and check
+   (1) ascending order IFO < VOBs < BUP, (2) IFO and BUP in different 16-sector ECC blocks,
+   (3) the sector offsets the IFOs themselves record (last sector of the set, of the IFO, start of the VOBs)
+       against where the files really are."""
+import struct, sys
+f = open(sys.argv[1], 'rb')
+def sec(n, count=1): f.seek(n * 2048); return f.read(2048 * count)
+pvd = sec(16); root_lba, root_len = struct.unpack_from('<I', pvd, 158)[0], struct.unpack_from('<I', pvd, 166)[0]
+def listing(lba, length):
+    d, out, at = sec(lba, (length + 2047) // 2048), {}, 0
+    while at < length:
+        n = d[at]
+        if n == 0: at = (at // 2048 + 1) * 2048; continue
+        name = d[at + 33: at + 33 + d[at + 32]].decode('latin-1').split(';')[0]
+        out[name] = (struct.unpack_from('<I', d, at + 2)[0], struct.unpack_from('<I', d, at + 10)[0], d[at + 25] & 2)
+        at += n
+    return out
+root = listing(root_lba, root_len); v = listing(root['VIDEO_TS'][0], root['VIDEO_TS'][1])
+files = {k: (a, (b + 2047) // 2048) for k, (a, b, isdir) in v.items() if not isdir and len(k) > 1}
+for k in sorted(files, key=lambda k: files[k][0]): print(f"  {k:14s} lba {files[k][0]:7d} sectors {files[k][1]:6d}  ECC block {files[k][0] // 16}")
+bad = 0
+sets = sorted({k[:-6] if k.startswith('VTS') else 'VIDEO_TS' for k in files if k.endswith('.IFO')})
+for s in sets:
+    ifo = 'VIDEO_TS.IFO' if s == 'VIDEO_TS' else s + '_0.IFO'; bup = ifo[:-3] + 'BUP'
+    vobs = sorted(k for k in files if k.endswith('.VOB') and (k == 'VIDEO_TS.VOB' if s == 'VIDEO_TS' else k.startswith(s)))
+    i, b = files[ifo], files[bup]
+    ifo_last, bup_first = (i[0] + i[1] - 1) // 16, b[0] // 16
+    if ifo_last == bup_first: bad += 1; print(f"FAIL {ifo} (last sector {i[0]+i[1]-1}) and {bup} (first sector {b[0]}) share ECC block {bup_first}")
+    h = sec(i[0])
+    set_last, ifo_last_rel = struct.unpack_from('>I', h, 0x0C)[0], struct.unpack_from('>I', h, 0x1C)[0]
+    menu_vob, title_vob = struct.unpack_from('>I', h, 0xC0)[0], struct.unpack_from('>I', h, 0xC4)[0]
+    real_last = b[0] + b[1] - 1 - i[0]
+    print(f"  {ifo}: IFO says last sector of set = {set_last}, real = {real_last}; IFO says its own last sector = {ifo_last_rel}, real = {i[1]-1}")
+    if set_last != real_last: bad += 1; print("FAIL last sector of the set differs from the IFO")
+    menus = [k for k in vobs if k.endswith('_0.VOB') or k == 'VIDEO_TS.VOB']; titles = [k for k in vobs if k not in menus]
+    if menus and menu_vob != files[menus[0]][0] - i[0]: bad += 1; print(f"FAIL menu VOB start {files[menus[0]][0]-i[0]} != IFO {menu_vob}")
+    if titles and s != 'VIDEO_TS' and title_vob != files[titles[0]][0] - i[0]: bad += 1; print(f"FAIL title VOB start {files[titles[0]][0]-i[0]} != IFO {title_vob}")
+    order = [files[ifo][0]] + [files[k][0] for k in vobs] + [files[bup][0]]
+    if order != sorted(order): bad += 1; print("FAIL order", order)
+# VMG title table: the sector of each title set's IFO, counted from VIDEO_TS.IFO (players jump there directly)
+vmg = files['VIDEO_TS.IFO']; h = sec(vmg[0]); tt = struct.unpack_from('>I', h, 0xC4)[0]
+t = sec(vmg[0] + tt); count = struct.unpack_from('>H', t, 0)[0]
+for n in range(count):
+    e = t[8 + 12 * n: 20 + 12 * n]; vts, start = e[6], struct.unpack_from('>I', e, 8)[0]
+    real = files['VTS_%02d_0.IFO' % vts][0] - vmg[0]
+    print(f"  title {n+1}: VIDEO_TS.IFO says title set {vts} starts at sector +{start} (LBA {vmg[0]+start}); VTS_{vts:02d}_0.IFO is at +{real} (LBA {vmg[0]+real})")
+    if start != real: bad += 1; print(f"FAIL the title set is not where VIDEO_TS.IFO points")
+print("RESULT:", "OK" if bad == 0 else f"{bad} problem(s)"); sys.exit(1 if bad else 0)
+```

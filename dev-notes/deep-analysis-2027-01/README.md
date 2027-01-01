@@ -10,15 +10,20 @@ missed.
 
 ## Read this first
 
-- **130 findings** are in files `01` to `07`, each with an id, a location, the sequence of events, a
+- **146 findings** are in files `01` to `07`, each with an id, a location, the sequence of events, a
   suggested fix and a status. All of them have been checked by a second agent that tried to refute
-  them from the code (69 confirmed as written, 61 confirmed with a correction).
+  them from the code (73 confirmed as written, 73 confirmed with a correction). 1 more candidate was
+  already recorded; it is listed in `09-smaller-notes-and-rejected.md`.
 - **No Swift code was built or run.** There was no Mac, so every finding about the app comes from
   reading the source. The Rust server was built and tested, and a few server findings were
   reproduced in a scratch copy (they say so).
-- **28 security findings are not in this folder.** `SECURITY.md` asks for security problems to be
+- **32 security findings are not in this folder.** `SECURITY.md` asks for security problems to be
   reported privately, so they went to the owner in a private document. The area files name their
   ids, so a gap in the numbering is explained.
+- **CI on `main` is red, and has been since `5560adf` (14 December 2026).** The `verify-macos` job
+  fails in `swift test`: the DriveKitTests process crashes, so `krouton-verify` is skipped. Finding
+  DRV-01 (`01-core-drive-image.md`) describes the cause, and a test added in that commit triggers
+  it. Anyone who runs `swift test` at `758e19f` should expect the crash, though not on every run.
 - Line numbers are those of `758e19f` and drift as the code changes.
 - A finding here is a claim to test, not a decision. Nothing should change only because this note
   says so.
@@ -30,8 +35,10 @@ between AIs, and they apply here.
 
 1. **Build and run the checks at `758e19f`** on a Mac with Xcode 27.2: `swift build`, `swift test`
    and `swift run krouton-verify`, then in `krouton-server/` `cargo test --workspace` and
-   `cargo clippy --workspace --all-targets`. Report any failure before anything else. Repeat on
-   current `main` and say which findings no longer apply there.
+   `cargo clippy --workspace --all-targets`. Report any failure before anything else; `swift test`
+   is expected to crash in the DriveKit tests (finding DRV-01), and a backtrace of that crash is
+   the most useful first result. Repeat on current `main` and say which findings no longer apply
+   there.
 2. **Check the most serious findings** (the table below), then the rest of files `01` to `07`. Open
    the cited lines, trace the path with concrete values, and try to prove the finding wrong. Where
    a finding says it needs a Mac, write a failing unit test or run the steps, and say what happened.
@@ -71,24 +78,22 @@ one finding or one theme each, after the owner has chosen, and each must pass th
   lines, the callers, the guards upstream, the tests. Its verdict is the finding's **Status**, with
   its correction where it had one. Most second checks ran on a smaller model than the one that
   wrote the findings.
-- Of the 158 findings checked this way (the private ones included), none was rejected outright; 77
-  were corrected (a location, a cause or a fix) and 51 had their severity changed, most of them
-  downward. Zero rejections is a reason for doubt as much as for confidence: both agents are the
-  same family of model and share blind spots, which is why this note asks a different reviewer to
-  check.
+- Of the 179 findings checked this way (the private ones included), none was rejected outright and 1
+  turned out to be recorded already, 93 were corrected (a location, a cause or a fix) and 58 had
+  their severity changed, most of them downward. So few rejections is a reason for doubt as much as
+  for confidence: the agents are the same family of model and share blind spots, which is why this
+  note asks a different reviewer to check.
 - Findings rated high or critical that survived were to be re-derived from scratch by a third
   agent ("confirmed twice").
 
-The run was stopped twice by a usage limit, so part of that plan is missing:
+The run was stopped three times by a usage limit, so part of that plan is missing:
 
-- Not analyzed at all: The krsp crate (protocol); server-core (burn backends and disc mastering);
-  Unit tests.
-- Of the 29 findings rated high or critical (the private ones included), 0 were re-derived by a
+- Of the 31 findings rated high or critical (the private ones included), 0 were re-derived by a
   third agent.
 - Five cross-cutting lenses were planned and not run: concurrency, data integrity, error handling,
   performance, and user experience with accessibility and localization.
-- Two experiments that run code were prepared and not run. All of these have ready-made briefs in
-  `10-tasks-not-run.md`.
+- One experiment that runs code was prepared and not run.
+- Everything that did not run has a ready-made brief in `10-tasks-not-run.md`.
 
 ## What was run, and what was not
 
@@ -99,7 +104,9 @@ The run was stopped twice by a usage limit, so part of that plan is missing:
 | `cargo fmt --all --check` | clean |
 | `cargo audit` | no advisories; `Cargo.lock` pins two yanked releases, `serde_core` and `serde_derive` 1.0.229 (a `cargo update -p serde` picks up the replacements) |
 | `python3 Scripts/check-spelling.py --check`, `build-manual.py --check`, `extract-strings.py --check` | pass |
-| `swift build`, `swift test`, `swift run krouton-verify` | **not run** (no Mac) |
+| Krouton Server's disc writer on test folders, with the images read back by tools it did not write (`isoinfo`, `xorriso`, 7-Zip, `udfinfo` and others) | run; see the `CONF` findings in `05-krouton-server.md` |
+| `swift build`, `swift test`, `swift run krouton-verify` | **not run** here (no Mac) |
+| The same three in CI (`verify-macos`, macOS runner) | `swift build` passes; `swift test` **fails** on `main` at `5560adf` and `758e19f` and on pull request 113 (the DriveKitTests process crashes, see DRV-01); `krouton-verify` is skipped after that |
 | Anything with a drive: burning, ripping, rescue, erase | **not run** |
 | The app itself, VoiceOver, printing | **not run** |
 
@@ -135,8 +142,10 @@ text.
 | FEAT-01 | high | partly confirmed | Rip status is wrong both ways: a cut-short track passes as ripped, and an AccurateRip-verified track shows as Not Ripped | `Sources/AudioKit/Rip/MountedAudioCDReader.swift:236` | [04](04-app-workspaces.md) |
 | FEAT-04 | high | partly confirmed | After swapping audio CDs without Scan, the new disc is ripped with the old disc's track list and lengths | `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift:116` | [04](04-app-workspaces.md) |
 | SND-01 | high | partly confirmed | A rip that hits a read error or a full disk is reported as a good track | `Sources/AudioKit/Rip/MountedAudioCDReader.swift:236` | [02](02-audio-video-labels.md) |
+| CONF-01 | high | partly confirmed | DVD-Video images ignore the sector numbers inside the IFO files: for a dvdauthor folder without a main menu, the title set is not … | `krouton-server/crates/server-core/src/disc/layout.rs:80` | [05](05-krouton-server.md) |
 | LBL-01 | high | partly confirmed | Label Undo is disabled after the first edit, and any slider or drag gesture overwrites the state from before it | `Sources/KroutonApp/Shell/StateAndModels/Label/LabelWorkspaceStore.swift:41` | [02](02-audio-video-labels.md) |
 | NET-01 | high | partly confirmed | Every connection to a Krouton Server is canceled 15 seconds after it starts | `Sources/NetworkSpool/SpoolServerConnection.swift:132` | [05](05-krouton-server.md) |
+| SBURN-01 | high | partly confirmed | The server never requires a blank disc: on Linux an open write-once disc gets a second, unreadable session, and a used rewritable … | `krouton-server/crates/server-core/src/backend/probe.rs:41` | [05](05-krouton-server.md) |
 | VID-02 | high | partly confirmed | DVD-9 shrink turns soft-telecined NTSC film into a 29.97 fps stream with 24 pictures a second and no repeat flags | `Sources/VideoKit/DVDVideoIFORelinker.swift:172` | [02](02-audio-video-labels.md) |
 | VID-06 | high | partly confirmed | Extract Video Disc shows a duration of a second or two for any DVD title set with more than one program chain | `Sources/VideoKit/OpticalDiscVolumeScanner.swift:183` | [02](02-audio-video-labels.md) |
 
@@ -162,7 +171,12 @@ neighbors, so it is worth choosing by theme.
   protocol.** The app's connection and the server's job handling disagree about who ends what, and
   neither side compares versions, so an older app breaks on anything new. Findings: NET-01, WIRE-02,
   WIRE-03, NET-04, NET-05, BRN-02, SRV-02, SRV-03, SRV-04, SRV-07, SRV-08, ARCH-02, NET-07, WIRE-07,
-  WIRE-04, WIRE-06.
+  WIRE-04, WIRE-06, KRSP-03.
+- **Krouton Server's burn backends and its disc writer.** What the server does with the drive and
+  how it lays a disc out: no check that the disc is blank, DVD-Video files that are not where their
+  own IFO files say (the app's writer orders them the same way), a cancel that kills the burning
+  tool, and `drive =` lines that do not restrict the drives on macOS. Findings: SBURN-01, CONF-01,
+  SBURN-02, SBURN-05, SBURN-04, CONF-02, KRSP-04.
 - **State that is not saved, not restored, or not cleared.** Edits and settings that do not survive
   a save, a relaunch or opening another project, and a saved format about to be frozen by the first
   release. Findings: ARCH-01, SET-01, LBL-03, LBL-04, LBL-01, PROJ-08, PROJ-04, ARCH-03, CORE-04,
@@ -184,7 +198,7 @@ neighbors, so it is worth choosing by theme.
 - **Checks that check less than they say.** Gates in krouton-verify with holes, tests that test a
   class written inside the test, and the paths where defects were found having no tests at all.
   Findings: VFY-01, VFY-02, VFY-03, VFY-04, VFY-05, VFY-06, BRN-07, SND-08, NET-08, WIRE-05, IMG-06,
-  ARCH-06, CI-08.
+  ARCH-06, CI-08, TEST-01, TEST-03, TEST-04, TEST-02, TEST-05, TEST-07, SBURN-06, KRSP-02.
 - **Shipping and operating.** What a release would trip over: localization missing from the Xcode
   build, the Homebrew formula, versions written in several places, no notarization, and a server
   that is stopped mid-burn by its own service manager. Findings: CI-02, CI-03, CI-05, CI-06, OPS-03,
@@ -214,14 +228,18 @@ neighbors, so it is worth choosing by theme.
 | Copy and Rip, Data, Depot, Inspector, Retro and Video workspaces | 8 | 0 | 3 | 4 | 0 | 0 | 0 | 0 | 1 |
 | NetworkSpool (the app side of Krouton Server) | 8 | 0 | 4 | 3 | 0 | 0 | 0 | 0 | 1 |
 | Swift client against Rust server, line by line | 7 | 0 | 4 | 3 | 0 | 0 | 0 | 0 | 0 |
+| The krsp crate (protocol) | 6 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 3 |
 | server-core (sessions, jobs, store) | 8 | 0 | 3 | 2 | 0 | 0 | 0 | 0 | 3 |
+| server-core (burn backends and disc mastering) | 6 | 0 | 3 | 2 | 0 | 0 | 0 | 0 | 1 |
 | Server binary, installers and operations | 8 | 0 | 2 | 3 | 0 | 0 | 0 | 0 | 3 |
+| Experiment: the server's disc images read back with independent tools | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
 | krouton-verify | 6 | 0 | 2 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Unit tests | 7 | 0 | 1 | 5 | 0 | 0 | 0 | 1 | 0 |
 | Build, CI, scripts, Xcode host | 8 | 0 | 2 | 5 | 0 | 0 | 0 | 0 | 1 |
 | Documentation and the manual | 5 | 0 | 2 | 1 | 0 | 0 | 0 | 0 | 2 |
 | Architecture and product | 8 | 0 | 3 | 5 | 0 | 0 | 0 | 0 | 0 |
 | Security lens (end to end) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 |
-| **Total** | 158 | 0 | 69 | 61 | 0 | 0 | 0 | 0 | 28 |
+| **Total** | 179 | 0 | 73 | 73 | 0 | 0 | 0 | 1 | 32 |
 
 ## Coverage
 
@@ -238,9 +256,9 @@ What each analyst was given. "Files" and "Lines" are the tracked files in its sc
 | Labels (LabelKit, label views and stores) | 41 | 6,177 | yes | 8 | 8 | 0 |
 | NetworkSpool (the app side of Krouton Server) | 31 | 4,756 | yes | 8 | 8 | 0 |
 | Swift client against Rust server, line by line | cross-cutting | cross-cutting | yes | 7 | 7 | 0 |
-| The krsp crate (protocol) | 22 | 4,821 | **no** (brief in `10-tasks-not-run.md`) | | | |
+| The krsp crate (protocol) | 22 | 4,821 | yes | 6 | 6 | 0 |
 | server-core (sessions, jobs, store) | 27 | 4,869 | yes | 8 | 8 | 0 |
-| server-core (burn backends and disc mastering) | 20 | 4,745 | **no** (brief in `10-tasks-not-run.md`) | | | |
+| server-core (burn backends and disc mastering) | 20 | 4,745 | yes | 6 | 6 | 0 |
 | Server binary, installers and operations | 24 | 2,701 | yes | 8 | 8 | 0 |
 | App state for burning | 28 | 4,726 | yes | 8 | 8 | 0 |
 | Projects, preferences, Depot, services, app shell and command line | 43 | 5,753 | yes | 8 | 8 | 0 |
@@ -249,28 +267,29 @@ What each analyst was given. "Files" and "Lines" are the tracked files in its sc
 | Audio CD workspace | 25 | 5,279 | yes | 7 | 7 | 0 |
 | Copy and Rip, Data, Depot, Inspector, Retro and Video workspaces | 21 | 4,453 | yes | 8 | 8 | 0 |
 | krouton-verify | 47 | 4,235 | yes | 6 | 6 | 0 |
-| Unit tests | 137 | 8,730 | **no** (brief in `10-tasks-not-run.md`) | | | |
+| Unit tests | 137 | 8,730 | yes | 7 | 7 | 0 |
 | Build, CI, scripts, Xcode host | 37 | 4,424 | yes | 8 | 8 | 0 |
 | Documentation and the manual | 45 | 3,910 | yes | 5 | 5 | 0 |
 | Security lens (end to end) | cross-cutting | cross-cutting | yes | 7 | 7 | 0 |
 | Architecture and product | cross-cutting | cross-cutting | yes | 8 | 8 | 0 |
+| Experiment: the server's disc images read back with independent tools | cross-cutting | cross-cutting | yes | 2 | 2 | 0 |
 
 `Sources/KroutonMain/main.swift` (the three-line entry point) is in no scope. Binary files, the
 String Catalog's translations and `Vectors/` were not read as text.
 
 ## What the findings need
 
-What it takes to confirm or fix each finding is on its **Needs** line. Over the 130 public
+What it takes to confirm or fix each finding is on its **Needs** line. Over the 146 public
 findings:
 
 | Needs | Findings |
 |---|---|
-| A Mac with Xcode | 65 |
-| Nothing more than reading the code | 36 |
-| A burner and discs | 15 |
-| The owner's decision | 7 |
+| A Mac with Xcode | 71 |
+| Nothing more than reading the code | 37 |
+| A burner and discs | 20 |
+| The owner's decision | 9 |
+| Something else (see the finding) | 5 |
 | A person (listening or VoiceOver) | 4 |
-| Something else (see the finding) | 3 |
 
 ## Decisions for the owner
 
@@ -308,6 +327,12 @@ These findings turn on a choice more than on a fix:
   about the deck. Needs: owner's decision
 - **CI-06** (low, partly confirmed): No release workflow: app releases are manual and the signed zip
   is never notarized or stapled. Needs: the owner's decision
+- **CONF-02** (low, partly confirmed): Blu-ray (UDF 2.50) images keep both volume descriptor
+  sequences, and both metadata file entries, inside one 64 KiB ECC block each. Needs: The owner's
+  decision (it changes both writers and a shared vector); nothing to confirm the layout.
+- **KRSP-02** (low, partly confirmed): The address policy that decides who may connect has no test
+  on the Rust side, and no negative or fuzz tests are committed for the parsers. Needs: Agreement
+  with the Swift owner on a shared endpoint vector format.
 - **ARCH-04** (low, partly confirmed): PENDING_INTEGRATION.md: of the nine entries due 2027-01-31,
   the code supports deleting eight and wiring in PeakPyramid. Needs: the owner's decision; a Mac
   with Xcode 27.2

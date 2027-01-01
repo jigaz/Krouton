@@ -140,7 +140,7 @@ Worth keeping as it is:
 - **Ask:** Start two `swift run Krouton` processes while the first burns to a disc image or a drive:
   does the second show the first one's burn as interrupted, and whose session is restored after both
   quit?
-- **Related:** PROJ-08, VFY-05
+- **Related:** PROJ-08, TEST-01, VFY-05
 
 ### CORE-04: Session restore: every file on a volume slower than 2 seconds is reported missing and dropped from the deck, and 64 stuck lookups can stop the timeouts from firing
 
@@ -335,12 +335,23 @@ Worth keeping as it is:
   DriveController(). The constructors are the intent, WindowRouter, the CLI and one test.
   XcodeHost/App/KroutonAppMain.swift:17-18 includes KroutonAppIntentsPackage, so the Xcode build
   exposes the intent. Nothing was run.
+- **Seen in CI:** The unit tests hit this. `DriveActionGateTests.testAReleasedHoldNoLongerRefuses`,
+  added in `5560adf` (14 December 2026), builds a `DriveController()` and lets it go; it is the only
+  test that does. Since that commit the `verify-macos` job has failed on `main` (at `5560adf` and at
+  `758e19f`) and on pull request 113: the DriveKitTests process dies with signal 11 or signal 5,
+  between a few milliseconds and about 280 ms after that test, inside later tests that never make a
+  controller. On a runner with no optical drive only the DiskArbitration callbacks can fire:
+  DiskArbitration reports every existing disk to a new session, and those reports arrive after the
+  watcher is gone. The 250 ms coalescing delay in `signal()` fits the two crashes that came about
+  270 ms later. The same tests passed once, on the pull request branch that added the test, so it
+  does not crash every time. There is no backtrace and nothing was run on a Mac; the log evidence is
+  in a comment on pull request 113.
 - **Needs:** a Mac with Xcode 27.2 (Address Sanitizer or Zombies), and a drive or disc event after
   the Shortcut has run
 - **Ask:** Confirm on a Mac that the watcher is deallocated when perform() returns and that an IOKit
   media message afterwards reaches driveDriverMessage. Also check whether the DASession keeps
   delivering after its last Swift reference is dropped.
-- **Related:** CI-08
+- **Related:** CI-08, TEST-07
 
 ### DRV-03: Rescue opens the first drive of the same model, not the drive asked for
 
@@ -451,6 +462,12 @@ Worth keeping as it is:
 - **Checked:** Read convertBinAndIsoSectorImage and convertSectorImage, OutputFileReplacement.place,
   StateStore+ImageTools.convertStagedBinOrIso and both buttons that call it. Neither view file has a
   confirmationDialog or alert. No test or verify suite references the conversion.
+- **Later check:** `testAnEarlierConvertedImageIsReplaced`
+  (`Tests/DriveKitTests/SectorConversionLeavesFoldersAloneTests.swift:34`) converts `disc.iso` over
+  an existing `disc.bin` and asserts that it succeeds. So the tests pin the .iso to .bin replacement
+  this finding reports (the Ask below has the two directions the wrong way round), and a fix has to
+  change that test. The unit-test analyst raised this as TEST-06, which is listed as already
+  recorded in `09-smaller-notes-and-rejected.md`.
 - **Needs:** the owner's decision on the naming; nothing else
 - **Ask:** testAnEarlierConvertedImageIsReplaced pins replacement for the .bin to .iso direction;
   does any test pin the .iso to .bin output names?
@@ -489,6 +506,7 @@ Worth keeping as it is:
   appendable media
 - **Ask:** Does DiscRecording itself refuse DRBurn.layout(forImageFile:) on a disc that already has
   a session? If it does, only the missing notice for data burns remains.
+- **Related:** SBURN-01
 
 ### DRV-08: driveForID falls back to another drive, so Auto-Load can eject and wait on the wrong burner
 

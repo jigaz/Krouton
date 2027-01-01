@@ -144,6 +144,7 @@ Worth keeping as it is:
 - **Ask:** Pick another server in a Krouton Server card's picker while watching the server's log: do
   two TLS connections arrive, and does the banner sometimes say the server could not prove its
   paired identity?
+- **Related:** TEST-03
 
 ### NET-07: One message type or job state the app doesn't know closes the connection, and no version is compared to explain why
 
@@ -345,7 +346,7 @@ Worth keeping as it is:
 - **Needs:** A check of whether the title field in the UI limits length; a macOS run to confirm the
   hang.
 - **Ask:** UI analyst: is discVolumeTitle length-limited in its text field?
-- **Related:** NET-03, SRV-08, WIRE-01, WIRE-02
+- **Related:** KRSP-03, NET-03, SRV-08, WIRE-01, WIRE-02
 
 ### WIRE-01: Any server error during an upload fails that upload in the app, but the upload keeps running and the disc is burned
 
@@ -475,7 +476,7 @@ Worth keeping as it is:
   'con' stem and the trailing dot. The Swift results follow from standard-library semantics
   (grapheme-based String comparison, Prepend U+0600, per-scalar lowercaseMapping) and were not run.
 - **Needs:** A macOS run to confirm the three Swift results; the Rust results are confirmed.
-- **Related:** WIRE-04
+- **Related:** KRSP-04, WIRE-04
 
 ### WIRE-07: An older app breaks on anything new from a server: an unknown message type ends the session and an unknown error code restarts the upload
 
@@ -535,7 +536,156 @@ Worth keeping as it is:
   VIDEO_TS (StateStore+BurnInput.swift:143), so it is reachable there, but only with a very
   contrived name. The fix works; regenerate the names vector.
 - **Needs:** Nothing further for the Rust side; a vector regeneration with the fix.
-- **Related:** WIRE-06
+- **Related:** KRSP-04, WIRE-06
+
+## The krsp crate (protocol)
+
+What was read: The Rust `krsp` protocol crate of Krouton Server (frames, strict JSON codec, control
+messages, bundle reader/writer, Merkle manifests, sans-I/O pipeline, pairing math, portable
+SHA-256/HMAC/HKDF, endpoint address policy) and the shared files in `Vectors/`. All 16 source files
+and 5 test files were read in full, consumers in server-core and the Swift decoder were traced for
+reachability, and probe tests (targeted cases plus fuzzing) were run in a scratch copy. No panic or
+memory-safety problem was found; the findings are one CPU denial of service, untested security code,
+and several low-severity strictness and consistency gaps.
+
+- **Not covered:** Vectors/ data files were not read line by line; only their key names and the
+  tests that pin them. udf-bd-v1.sha256 and udf-dvd-v1.sha256 are not used by krsp; server-core and
+  the krouton-server binary beyond the call sites of krsp functions (owned by other analysts); The
+  Swift side of the protocol beyond a few decoder lines needed to compare limits; 32-bit targets
+  (usize = 32 bits): probes ran on x86-64 Linux only; cargo clippy was not run on the scratch copy;
+  SHA-256 block-boundary reference line: matched Python hashlib in an earlier run, but it did not
+  appear in this session's filtered rerun, so it was not re-compared today (HMAC, HKDF, pairing
+  code/key and base32 were re-compared and …
+- **Could not be run here:** No Swift toolchain here: `swift test`, `swift run krouton-verify` and
+  Swift's JSONSerialization behavior (duplicate keys, numbers above 2^53) were not run. The
+  quadratic JSON case was timed only on a 2.3 GHz Xeon, not on a Raspberry Pi. Bundle extraction and
+  mastering were run only on Linux (case-sensitive file system); the macOS and Windows server
+  outcome for case-differing folders is inferred, not observed. All Rust runs were in a scratch
+  copy, with three probe test files that were not kept; …
+- **Security:** 3 findings from this part (KRSP-01, KRSP-05, KRSP-06) are in the private report, not
+  here (see `SECURITY.md`)
+
+Worth keeping as it is:
+
+- No panics found: 400,000 JSON, 134,701 accepted frame headers, 150,000 bundle and 15,477 manifest
+  fuzz inputs ran without a panic or invariant break in a debug build; the crate is
+  `#![forbid(unsafe_code)]`, has no dependencies, and non-test code uses `get` and checked
+  arithmetic instead of indexing …
+- Allocation is bounded before it happens: the 8 MiB payload cap is enforced when the 64-byte header
+  is decoded, and the decoder reserves only 64 KiB eagerly and grows with the bytes that actually
+  arrive.
+- Received extents are checked against the manifest leaf the server already holds, never against the
+  digest in the sender's own frame header (pipeline.rs:86-92), and duplicate or out-of-range extents
+  are refused.
+- The hand-written SHA-256, HMAC and HKDF match Python hashlib byte for byte, including a 4 GiB + 5
+  byte input (earlier run) and the HMAC/HKDF chains, pairing code, pairing key and base32 (re-run
+  today).
+- Pairing is commit-then-reveal with the transcript bound to the TLS exporter and role-separated
+  signatures, and the crate's 28 unit tests plus golden, control, bundle, faulty-link and pipeline
+  tests all pass on Linux x86-64; CI also runs them on ARMv7 where usize is 32 bits.
+
+### KRSP-02: The address policy that decides who may connect has no test on the Rust side, and no negative or fuzz tests are committed for the parsers
+
+- **Where:** `krouton-server/crates/krsp/src/endpoint.rs:137`,
+  `krouton-server/crates/krouton-server/src/serve.rs:32` (at `758e19f`)
+- **Severity:** low (the analyst said medium) · test gap · confidence high · effort M
+- **Status:** partly confirmed
+- **How it happens:** `EndpointPolicy::evaluate` is the only check before TLS (serve.rs:32):
+  private, link-local, CGNAT, NAT64, 6to4, Teredo and IPv4-mapped handling. `endpoint.rs` has zero
+  `#[test]` functions and no vector shared with Swift's `SpoolEndpointPolicy`, so a changed CIDR
+  table or a dropped `to_ipv4_mapped` call would pass CI. The same holds for `lease.rs`,
+  `discovery.rs`, `CommitRecord::replay` with torn records, `ExtentBitmap::from_wire` spare bits and
+  `ManifestOffer::decode` error branches. JSON, frame and bundle tests are mostly positive cases; no
+  fuzz target exists.
+- **Evidence:** `#[test]` count per file: endpoint.rs 0, lease.rs 0, manifest.rs 0, pipeline.rs 0,
+  discovery.rs 0, identity.rs 0. A 34-address scratch probe matched the documented policy (for
+  example `::ffff:8.8.8.8` denied, `64:ff9b::c0a8:105` denied as translated), so no defect was
+  found, only nothing pinning it.
+- **Suggested fix:** Add a table test for `evaluate`, `evaluate_host` and `Cidr::parse`, ideally as
+  a `Vectors/krsp-endpoint-v1.txt` file checked by Swift too. Commit the negative cases and a small
+  deterministic fuzz loop for json, frame, bundle and manifest decode (400,000 JSON and 150,000
+  bundle iterations ran in under 40 s in debug).
+- **Checked:** Counted #[test] and cfg(test) per krsp source file, grepped all crates for
+  EndpointPolicy, evaluate and Cidr, read the test names in store.rs and frame.rs and the
+  bundle-name vector, and grepped dev-notes/deep-analysis-2027-01.
+- **Correction:** Retitle to 'The Rust endpoint policy (evaluate, evaluate_host, Cidr::parse) has no
+  test and no vector shared with Swift'. Drop 'no negative tests' and the CommitRecord::replay
+  torn-record item. What remains true: there is no fuzz target, and I found no test of lease.rs (not
+  used by the server, per lib.rs), discovery.rs or the ManifestOffer::decode error branches. Reject
+  vectors for the control decoders are already asked for by WIRE-05.
+- **Needs:** Agreement with the Swift owner on a shared endpoint vector format.
+- **Already recorded:** WIRE-05 (adds the endpoint policy and negative cases)
+
+### KRSP-03: The server can send a `jobs` list or job message that its own protocol limits refuse; an oversized `jobs` reply ends the app's session on every connect
+
+- **Where:** `krouton-server/crates/krsp/src/control.rs:474`,
+  `krouton-server/crates/krsp/src/control.rs:594`,
+  `krouton-server/crates/server-core/src/session.rs:277`,
+  `krouton-server/crates/server-core/src/jobs/mastering.rs:90`,
+  `Sources/NetworkSpool/SpoolControlMessages.swift:267`,
+  `Sources/NetworkSpool/SpoolServerConnection.swift:169` (at `758e19f`)
+- **Severity:** low · wrong result · confidence medium · effort S
+- **Status:** partly confirmed
+- **How it happens:** `Control::to_frame` has no size check and `to_value` does not shorten strings,
+  but decoding refuses payloads over 256 KiB and strings over 256 characters. After Hello the server
+  sends every job of that Mac in one `jobs` frame. About 1,800 ordinary entries (or a few hundred
+  failed folder jobs whose message quotes a path of up to 1,024 bytes, stored unshortened) exceed
+  256 KiB. Swift applies the same cap and then throws "Unreadable control message", ending the
+  session; this repeats on each connect until the jobs are pruned (24 to 48 hours). Rust's own
+  decoder also refuses any job message over 256 characters.
+- **Evidence:** Scratch test: `2000 jobs: frame 288024 bytes (cap 262144) -> Err(Json(TooLarge))`;
+  `job message 300 chars: frame 409 bytes -> Err(MissingField("message"))`. Swift:
+  `frame.payload.count <= 256 * 1024` then `throw Failure.protocolError("Unreadable control
+  message")`.
+- **Suggested fix:** Clamp `message`, `label` and names to MAX_TEXT when encoding (or when a job
+  message is set), and cap or page the `jobs` list so the frame stays under MAX_JSON_BYTES (for
+  example newest 500). Add an encode-then-decode test at the limits.
+- **Checked:** Read to_value/to_frame and string_field in control.rs, jobs_of, prune, and the Swift
+  init?(frame:), 'jobs' case and job(_:) decoder. Ran an encode-then-decode probe in a scratch copy.
+- **Correction:** Drop 'Rust's decoder refuses job messages over 256 characters' as user impact: the
+  server never decodes job messages, and Swift's job() decoder (SpoolControlMessages.swift job(_:))
+  puts no length limit on message, so a single long message is harmless to the app. The suggested
+  'newest 500' cap is not enough even with clamping: 500 jobs with a 256-character label and message
+  exceed 256 KiB. Cap the list by encoded byte size. Truncating the list is not a wire change;
+  paging would be.
+- **Needs:** A decision on paging versus truncating the jobs list (paging is a wire change and needs
+  new control vectors).
+- **Ask:** Server analyst: how many job records can one Mac hold at once, and does a refused submit
+  create a record?
+- **Already recorded:** NET-07 (why an unreadable message ends the session)
+- **Related:** SRV-08, WIRE-03
+
+### KRSP-04: The bundle collision rule compares whole paths only, so folders that differ in case and composed/decomposed spellings of one name reach the disc
+
+- **Where:** `krouton-server/crates/krsp/src/bundle.rs:146`,
+  `krouton-server/crates/server-core/src/extract.rs:73`,
+  `krouton-server/crates/krsp/src/bundle.rs:105` (at `758e19f`)
+- **Severity:** low · wrong result · confidence high · effort S
+- **Status:** partly confirmed
+- **How it happens:** `collision_key` lowercases the full path and the extractor checks only each
+  entry's own key. A bundle with `Docs/a.txt` and `docs/b.txt` and no folder entries passes, as does
+  `caf\u{e9}.txt` next to `cafe\u{301}.txt` (names are not required to be NFC). On a Linux server
+  both are extracted and mastered: the disc has `Docs` and `docs` (Joliet shows `docs~1`) and two
+  files that both display as `café.txt`. On a macOS or Windows server the two folders would merge
+  instead, so the same bundle gives different discs. The Mac app cannot produce these (it writes
+  every folder entry and normalizes to NFC); a paired non-app client can.
+- **Evidence:** Scratch run on Linux: `COLLIDE implicit: extract -> Ok(Extracted { files: 2,
+  folders: 0 ...})`, `master -> Ok([Iso9660, Joliet, Udf])`; image lists `Docs/a.txt` and
+  `docs/b.txt`. `pub fn collision_key(path: &str) -> String { path.to_lowercase() }`.
+- **Suggested fix:** In the extractor, insert the key of every parent folder of each entry and
+  refuse a parent whose key exists with a different spelling. Refuse names that are not NFC in
+  `validate_name` (or fold to NFC in the key) and add both cases to `krsp-bundle-names-v1.txt`.
+- **Checked:** Read bundle.rs:80-148 and extract.rs, and ran extract_bundle on a hand-built bundle
+  in a scratch copy.
+- **Correction:** The NFC half of the fix does not work as stated. krsp has zero third-party
+  dependencies (lib.rs states this), server-core depends only on krsp, and Rust's std has no Unicode
+  normalization. Checking or folding to NFC needs a new dependency (an owner decision) or hand-made
+  tables. The parent-folder key check is local and works. I did not run mastering, so the Joliet
+  'docs~1' detail is unverified. On a normalization-insensitive server volume, the second café file
+  would more likely fail at File::create_new than merge.
+- **Needs:** Bundle-name vectors regenerated and checked on the Swift side.
+- **Already recorded:** WIRE-06 (different gap in the same rule)
+- **Related:** WIRE-04, WIRE-06
 
 ## server-core (sessions, jobs, store)
 
@@ -640,6 +790,7 @@ Worth keeping as it is:
   retry under the same id)
 - **Ask:** A person with a Mac: after a remote burn fails, does any path in the app resubmit with
   the same job id? I found only the new UUID at SpoolServerClient+Burn.swift:98.
+- **Related:** SBURN-04
 
 ### SRV-08: Drives are discovered once at start: a burner attached or switched on later is never seen
 
@@ -668,7 +819,7 @@ Worth keeping as it is:
 - **Needs:** a Raspberry Pi or Linux computer with a USB burner to confirm; nothing to fix
 - **Ask:** The backend analyst: does any backend's `discover()` or the service unit wait for the
   drive to enumerate at boot?
-- **Related:** OPS-08, WIRE-03
+- **Related:** KRSP-03, OPS-08, WIRE-03
 
 ### SRV-04: A pairing that waits more than 70 seconds for a person is cut off by the idle limit, not by the 120-second decision time
 
@@ -737,6 +888,229 @@ Worth keeping as it is:
 - **Ask:** With a burner: start `xorriso -outdev /dev/sr0 -list_profiles out` and, while it runs,
   `xorriso -as cdrecord -dummy dev=/dev/sr0 image.iso`. Does the second fail because the drive is
   busy?
+- **Related:** SBURN-01, SBURN-04, SBURN-06
+
+## server-core (burn backends and disc mastering)
+
+What was read: I read all 20 files in scope in full (burn backends, tool runner, probe, read-back
+verify, simulated backend, and the built-in ISO 9660 / Joliet / UDF writer with its tests and the CI
+mount script), plus the burn and mastering callers in jobs/. In a scratch copy I built the writer
+and mastered awkward trees (case collisions, 254-character and CJK and emoji names, 10 levels deep,
+300-entry directories, an empty tree, a multi-extent file just over 1 GiB, a dvdauthor-made DVD
+folder), then checked the images with isoinfo, 7z, udfinfo, xorriso, lsdvd and genisoimage, and ran
+xorriso's cdrecord emulation on a stdio pseudo-drive. No burner, Mac or Windows PC was available, so
+anything that depends on real drive or hdiutil/IMAPI2 behavior is marked as such.
+
+- **Not covered:** Every file in scope was read in full. Not exercised at run time: macos.rs and
+  windows.rs (no Mac or Windows PC), and the burn paths of linux.rs (no optical drive);
+  scripts/check_disc_images.py could not be run: this kernel has no udf module (mount: unknown
+  filesystem type 'udf'), so I used isoinfo, 7z, udfinfo and xorriso instead of the kernel drivers
+- **Could not be run here:** With a burner on Linux: a burn onto a CD-R or DVD+R with an open
+  session, a burn onto a used DVD+RW, a cancel in mid-write, and a read-back verify straight after a
+  burn without reloading the tray. With a Mac: hdiutil burn with an empty tray, with two burners,
+  and with `drive =` set; hdiutil makehybrid; non-English output of hdiutil and drutil. With a
+  Windows PC: the IMAPI2 script (burn, status, master). With a DVD player: a disc built from a
+  VIDEO_TS whose IFOs declare gaps. No Swift toolchain, …
+- **Security:** 1 finding from this part (SBURN-03) is in the private report, not here (see
+  `SECURITY.md`)
+
+Worth keeping as it is:
+
+- Every outside tool is started with an explicit argument array and no shell. The Windows script
+  takes parameters instead of spliced text, drive letters are validated (windows.rs:165,
+  windows.rs:191-194) and the label is reduced to safe characters with no leading dash
+  (windows.rs:180-187).
+- The built-in writer held up under independent readers: for a tree with case-colliding names,
+  254-character, CJK and emoji names, 10 nested levels, 300-entry directories and empty folders,
+  isoinfo listed 392 ISO and 392 Joliet entries for 392 on disk, 7z tested the UDF side clean, and
+  udfinfo, …
+- Sector and block numbers go through `to_u32` with an error (ecma.rs:39, layout.rs:44-88), so BD-50
+  and BDXL sizes cannot narrow silently; files of 4 GiB or more switch the disc to UDF only, and a
+  DVD-Video folder with such a file is refused with a clear message (layout.rs:32-34).
+- A failed or canceled build removes the partial image (disc/mod.rs:62-64, tool.rs:148-154), a full
+  disk surfaces as an error from the copy (copy.rs:36-37), and the image is synced to disk before it
+  is renamed into place (disc/mod.rs:186).
+- The read-back compares every byte of the image's length, names the first differing sector and
+  honors cancel (verify.rs:42-53); the simulated backend can only be chosen by the operator in
+  server.conf (backend/mod.rs:120-123), and the tree scan skips links and special files
+  (tree.rs:98-105).
+
+### SBURN-01: The server never requires a blank disc: on Linux an open write-once disc gets a second, unreadable session, and a used rewritable disc is overwritten without a word
+
+- **Where:** `krouton-server/crates/server-core/src/backend/probe.rs:41`,
+  `krouton-server/crates/server-core/src/jobs/burning.rs:100`,
+  `krouton-server/crates/server-core/src/backend/linux.rs:84`,
+  `krouton-server/crates/server-core/src/backend/windows.rs:81` (at `758e19f`)
+- **Severity:** high · data loss · confidence medium · effort M
+- **Status:** partly confirmed
+- **How it happens:** run_job probes the drive and asks only `refusal(image_bytes)`, which checks
+  the drive's disc family and the free space. The media state (NoDisc, Complete, Appendable) never
+  refuses a burn and nothing waits for a blank. Linux then runs `xorriso -as cdrecord dev=...
+  image`. xorriso's help says a track "can be burnt to blank, appendable or overwritable media". So
+  a CD-R or DVD+R with an open session gets the image as a later session at a non-zero address,
+  where its file systems cannot be read; with Verify off the job ends Done. A used DVD+RW or BD-RE
+  is overwritten from block 0 (reproduced on a stdio pseudo-drive reporting "is written , is
+  appendable": exit 0, old volume gone). A queued job also starts on the previous job's finished
+  disc.
+- **Evidence:** probe.rs:41 `if matches!(self.media, MediaState::Blank | MediaState::Appendable)`
+  guards only the size check. burning.rs:100-102 `match fresh.refusal(job.image_bytes) {
+  Some(reason) => Err(reason), None => self.backend.burn(...) }`. Only Windows checks: windows.rs:81
+  `if (-not $f.MediaHeuristicallyBlank) { throw 'The disc in the drive is not blank' }`.
+- **Suggested fix:** In DriveProbe::refusal refuse NoDisc and Complete, and refuse Appendable unless
+  the disc's profile is an overwritable one (DVD-RAM, DVD+RW, BD-RE, restricted-overwrite DVD-RW);
+  for those, require an explicit overwrite option from the client. Add probe tests for each media
+  state.
+- **Checked:** Read probe.rs, burning.rs, linux.rs, windows.rs:23-86 and the Swift drive-fit code;
+  grepped all callers of refusal(). Reproduced with xorriso 1.5.6 in scratch: a stdio pseudo-drive
+  with an ISO volume reported 'is written , is appendable'; -as cdrecord exited 0 and only the new
+  volume remained. The appended-session case on real CD-R or DVD+R was not run.
+- **Correction:** Fix: overwritable media cannot be classified by MediaState alone. On a stdio
+  pseudo-drive holding non-ISO data, xorriso 1.5.6 reports 'is written , is closed' (Complete), and
+  -as cdrecord still overwrote it with exit 0. 'Refuse Complete' outright would therefore block
+  reuse of such a DVD+RW or BD-RE (for example a UDF-only disc; not verified on real media) with no
+  override. Decide by profile first: on an overwritable profile, require an explicit overwrite
+  option unless the disc is blank. DriveProbe keeps only the …
+- **Needs:** A burner on Linux and a CD-R or DVD+R with an open session to confirm the
+  appended-session case; nothing to confirm the code path or the overwrite of rewritable media.
+- **Ask:** On Linux, with a CD-R or DVD+R that holds one open session, burn any ISO through the
+  server with Verify off: does the job end Done, and does the disc still mount?
+- **Already recorded:** DRV-07 is the same gap in the Mac app's own burn policy; the server side was
+  not reported.
+- **Related:** DRV-07, SBURN-04, SBURN-06, SRV-07
+
+### SBURN-02: DVD-Video discs are laid out back to back, ignoring the sector positions the IFO files declare; the backup IFO lands right beside the IFO
+
+- **Where:** `krouton-server/crates/server-core/src/disc/tree.rs:170`,
+  `krouton-server/crates/server-core/src/disc/layout.rs:81`,
+  `krouton-server/crates/server-core/src/disc/tests.rs:426`,
+  `Sources/ImageKit/UDFImageWriter.swift:244` (at `758e19f`)
+- **Severity:** medium · wrong result · confidence high · effort L
+- **Status:** confirmed
+- **How it happens:** file_order sorts VIDEO_TS into IFO, VOBs, BUP, and Layout gives each file the
+  next free sector. DVD-Video IFOs hold sector addresses counted from the IFO's start. For a folder
+  I authored with dvdauthor (no menu), VIDEO_TS.IFO is 3 sectors and says the set ends at sector 31
+  and the IFO at sector 2, so VIDEO_TS.BUP belongs at IFO+29. Krouton wrote the IFO at 275 and the
+  BUP at 278, inside one 16-sector ECC block, so one bad block loses both copies. `genisoimage
+  -dvd-video` wrote them at 277 and 306. A folder copied from a pressed disc whose IFOs declare gaps
+  before the VOBs would get VOBs at sectors its IFOs do not point to (not tested on a player).
+- **Evidence:** tree.rs:168 "one file after another". layout.rs:84-85 `file_block[i] =
+  to_u32(cursor)?; cursor += sector_count(size);`. tests.rs:427-433 asserts each file "must be
+  followed directly by" the next. Measured: IFO bytes 0x0C = 31, 0x1C = 2; ours 275/278, genisoimage
+  277/306.
+- **Suggested fix:** Read each IFO header (big-endian: 0x0C last sector of the set, 0x1C last sector
+  of the IFO, 0xC0 menu VOBs, 0xC4 title VOBs) and place the menu VOB, title VOBs and BUP at those
+  offsets from the IFO, padding between files. Make the same change in UDFImageWriter.swift and
+  regenerate Vectors/udf-dvd-v1.sha256.
+- **Checked:** Authored a folder with ffmpeg and dvdauthor in scratch, built it with a small example
+  calling disc::master_folder (release build) and with genisoimage -dvd-video, then compared with
+  isoinfo -l. IFO fields: VMG_EA=31, VMGI_EA=2, TT_SRPT VTS start=32. Krouton: VIDEO_TS.IFO 275, BUP
+  278, VTS_01_0.IFO 281. genisoimage: 277, 306, 309.
+- **Needs:** Nothing to confirm the layout difference (dvdauthor, genisoimage and isoinfo are
+  enough). A burner, a hardware DVD player and a VIDEO_TS copied from a pressed disc to judge the
+  playback effect.
+- **Ask:** Take a VIDEO_TS copied from a pressed DVD whose VTS IFO has a title-VOB start (offset
+  0xC4) larger than the IFO's size in sectors, build it with Krouton, and play it on a hardware
+  player.
+- **Already recorded:** dev-notes/deep-analysis-2027-01/08-questions-for-reviewers.md, 'VideoKit and
+  RescueKit' question 1 asks this and is unanswered; this measurement answers it for the Rust
+  writer.
+- **Related:** CONF-01
+
+### SBURN-05: On macOS `drive =` lines do not restrict the drives; they are handed to hdiutil by position, so a drive can be checked as one burner and burned on another
+
+- **Where:** `krouton-server/crates/server-core/src/backend/macos.rs:52`,
+  `krouton-server/crates/server-core/src/backend/macos.rs:63`,
+  `krouton-server/crates/server-core/src/backend/macos.rs:99`,
+  `krouton-server/crates/server-core/src/config.rs:85`, `krouton-server/README.md:85` (at `758e19f`)
+- **Severity:** medium · wrong result · confidence high · effort S
+- **Status:** confirmed
+- **How it happens:** The configuration and README say `drive =` means "only use these drives".
+  MacBackend::discover never filters `drutil list`; when `drive` lines exist it uses them as hdiutil
+  device paths, paired with the listed drives by position. On a Mac with two burners and one line
+  naming the second burner's IOService path, both drives are still offered; mac-1 is probed and
+  ejected with `drutil -drive 1` (the first burner) but burned with `hdiutil burn -device <second
+  burner>`, and mac-2 gets no -device at all. Two drive workers can then use one burner at once, and
+  the disc that was checked is not the one written. Any other value, such as /dev/disk4, makes every
+  burn on mac-1 fail.
+- **Evidence:** macos.rs:52-56 `let paths = if self.only_drives.is_empty() && listed.len() > 1 {
+  self.burn_device_paths() } else { self.only_drives.clone() };` then macos.rs:63 `device:
+  paths.get(i).cloned().unwrap_or_default()`. Media checks use macos.rs:70 `["status", "-drive",
+  Self::drive_index(drive)]`.
+- **Suggested fix:** Always take device paths from `hdiutil burn -list`. Treat `drive =` as a filter
+  on the listed drives (by drutil index, name or IOService path) and say in the README which forms
+  macOS accepts. Add a unit test with two listed drives and one `drive` line.
+- **Checked:** Read discover, probe, burn and eject in macos.rs, grepped every use of only_drives,
+  and compared with the Linux and Windows discover code (windows.rs:251-254 does filter). No Mac, so
+  hdiutil was not run.
+- **Needs:** Nothing to confirm the code path; a Mac with two burners to see what hdiutil does with
+  the mismatched or missing -device.
+- **Ask:** On a Mac with two burners: is the order of `hdiutil burn -list` always the order of
+  `drutil list`, and which burner does `hdiutil burn image.iso` pick with no -device?
+- **Related:** SBURN-06
+
+### SBURN-06: No test ever runs a backend's burn(): the xorriso, hdiutil and IMAPI2 command lines, exit handling, cancel and the hand-off to read-back are untested
+
+- **Where:** `krouton-server/crates/server-core/src/backend/linux.rs:82`,
+  `krouton-server/crates/server-core/src/backend/linux.rs:303`,
+  `krouton-server/crates/server-core/src/backend/macos.rs:87`,
+  `krouton-server/crates/server-core/src/backend/windows.rs:271`,
+  `krouton-server/crates/server-core/src/jobs/burning.rs:102` (at `758e19f`)
+- **Severity:** medium · test gap · confidence high · effort M
+- **Status:** confirmed
+- **How it happens:** The backend tests cover output parsers, sysfs discovery and image building;
+  the job tests use the simulated backend. A search for `.burn(` in krouton-server/crates finds one
+  call, in burning.rs:102, and no test builds a Linux, macOS or Windows backend to burn. So a wrong
+  argument, a changed exit-code rule, the cancel path or the missing blank-disc check (first
+  finding) cannot fail CI. The tool path is already a parameter (`LinuxBackend::new(xorriso, ...)`,
+  `MacBackend::new(hdiutil, ...)`), so a stand-in program can take the tool's place.
+- **Evidence:** linux.rs tests: probes_a_dvd_burner_with_a_blank_dvd, probes_an_empty_tray,
+  media_status_lines, progress_lines, discovers_drives_from_sysfs. macos.rs: drutil_probe,
+  puppetstrings, drutil_output, hdiutil_builds_a_disc. windows.rs: parses_helper_output,
+  parses_the_status_probe, volume names, imapi2fs_builds_a_disc. None calls burn.
+- **Suggested fix:** Add Unix tests that point `xorriso` and `hdiutil` at a stub that records its
+  arguments and prints canned progress, and assert the argument list, progress mapping, failure
+  text, cancel behavior, and that verify_readback runs against a file standing in for the device.
+- **Checked:** Grepped all Rust files for .burn( and for backend construction, listed the crates'
+  tests directories, grepped .github/workflows, and read the test module in linux.rs.
+- **Related:** SBURN-01, SBURN-04, SBURN-05, SRV-07
+
+### SBURN-04: Canceling a burn kills xorriso with SIGKILL, so libburn cannot end the write cleanly or release the drive
+
+- **Where:** `krouton-server/crates/server-core/src/backend/tool.rs:42`,
+  `krouton-server/crates/server-core/src/backend/linux.rs:96`,
+  `krouton-server/crates/server-core/src/jobs/client_actions.rs:33` (at `758e19f`)
+- **Severity:** medium · reliability · confidence medium · effort M
+- **Status:** partly confirmed
+- **How it happens:** A client cancels a job that is Burning; the flag is set and run_streaming sees
+  it within 200 ms and calls `child.kill()`, which on Unix sends SIGKILL. xorriso installs libburn's
+  signal handler so that SIGTERM or SIGINT cancels the session and releases the drive; libburn's own
+  abort text says "Wait the normal burning time before any kill -9". With SIGKILL none of that runs:
+  the drive can be left in mid-track with its tray locked, and the drive worker goes straight on to
+  the next queued job, whose probe and burn then meet a busy drive. The same code kills hdiutil and
+  PowerShell. The Mac app already sends SIGTERM first (dev-notes/open-questions.md:338).
+- **Evidence:** tool.rs:41-46 `if cancel.load(Ordering::SeqCst) { let _ = child.kill(); let _ =
+  child.wait(); ... return Ok(None); }`. Strings in the installed xorriso and libburn: "ABORT :
+  Trying to shut down busy drives", "ABORT : Wait the normal burning time before any kill -9",
+  "xorriso : ABORT : Drive is released and library is shut down now."
+- **Suggested fix:** On Unix send SIGTERM first through a safe wrapper (rustix or nix `kill`, so the
+  crate stays free of `unsafe`), keep draining output, and call `child.kill()` only after a grace
+  period long enough for libburn to release the drive. Then eject, or say that the disc is unusable.
+- **Checked:** Read tool.rs, client_actions.rs, burning.rs, linux.rs:96-109, server-core/Cargo.toml
+  and the README; checked the abort strings in the installed libburn. Did not run a signal test
+  against a burner.
+- **Correction:** Do not add rustix or nix: krouton-server/README.md:237-240 states that krsp and
+  server-core have no third-party dependencies and the binary adds only rustls, ring and rcgen, and
+  unsafe code is forbidden. Within those rules, send SIGTERM by running /bin/kill -TERM &lt;pid>
+  through std::process::Command (no shell), keep draining the output, and call child.kill() after a
+  grace period. That covers Unix only; Windows IMAPI2 needs a separate answer.
+- **Needs:** A burner on Linux to see what state the drive is left in and how long libburn needs
+  after SIGTERM.
+- **Ask:** On Linux, start a DVD burn with `xorriso -as cdrecord`, send `kill -9` halfway, then try
+  the eject button and `xorriso -outdev /dev/sr0`: is the tray locked, and does the next xorriso get
+  the drive?
+- **Already recorded:** OPS-03 (stopping the service kills a burn) is a different trigger for the
+  same missing graceful stop.
+- **Related:** SBURN-01, SBURN-06, SRV-03, SRV-07
 
 ## Server binary, installers and operations
 
@@ -894,3 +1268,131 @@ Worth keeping as it is:
   package folder and have the smoke test run the README's exact command from inside it) works as
   written.
 - **Related:** CI-06
+
+## Experiment: the server's disc images read back with independent tools
+
+What was read: I read all nine source files of krouton-server/crates/server-core/src/disc/, built a
+small driver (examples/master.rs in a scratch copy, release mode) around
+server_core::disc::master_folder, and mastered every test tree: empty, one-empty-file, boundaries,
+deep, names (its 255-byte name is refused, so the views were compared on a copy without it), many,
+video-dvd, bdmv, symlinks, special (under timeout 60) and big (last, deleted after checking), plus
+variants I made: a real DVD-Video folder authored with ffmpeg + dvdauthor 0.7.2 (with and without
+menus), a 4 GiB-1 file alone, 70,000 directories, odd names and nine volume labels. Images were read
+with isoinfo/isovfy/genisoimage 1.1.11, iso-info (libcdio 2.1.0), udfinfo/mkudffs (udftools 2.3),
+xorriso 1.5.6 (Joliet and plain ISO 9660 extraction), 7-Zip 23.01 (UDF test and extraction), pycdlib
+(all three namespaces), lsdvd 0.17 and dvdbackup 0.4.2 (libdvdread 6.1.3), bd_info (libbluray
+1.3.4); names and SHA-256 were compared with the input. Loop mounting is not possible here (the
+kernel has no udf or iso9660 driver). The script that checks a DVD-Video image against its own IFO
+files, and the small driver, are printed in `10-tasks-not-run.md`.
+
+- **Not covered:** krouton-server/crates/server-core/src/disc/tests.rs: read in parts only (the DVD
+  fixture, the DVD test's first lines, the vector constants); I ran the writer instead of reading
+  its tests; Mounted views: mount -o loop,ro -t udf and -t iso9660 both fail here with 'unknown
+  filesystem type', so no kernel driver saw the images. CI does this already
+  (krouton-server/scripts/check_disc_images.py) for three small test images; bd_info could not list
+  titles: the bdmv/ tree holds random bytes, so libbluray stops at 'invalid signature'. It did read
+  index.bdmv, its backup and the playlist through the UDF 2.50 metadata partition (the four bytes it
+  complained about, d8 97 3c 58, are the file's first four); …
+- **Could not be run here:** Swift: UDFImageWriter on the same folders (to confirm it lays DVD-Video
+  files out exactly as the Rust writer does), swift test and krouton-verify. Hardware: burning the
+  dvdauthor folder to a DVD±R and playing it in a standalone player; reading back a burned
+  DVD-R/BD-R to see where the end anchor lands after the drive pads the last ECC block. Operating
+  systems: mounting the images with the Linux, macOS and Windows drivers.
+
+Worth keeping as it is:
+
+- Every tree came back identical through three independent paths: UDF (7-Zip), Joliet and plain ISO
+  9660 (xorriso), with equal SHA-256 for every file: sizes 1 to 1,048,576 bytes around the 2048-byte
+  boundary, 5,300 files in 302 directories, 12 nested levels, 56 awkward names (the UDF view kept
+  all of …
+- The 4 GiB boundary is right: a file of 4 GiB - 1 is recorded in ISO 9660, Joliet and UDF with the
+  same hash in each view; a file just over 4 GiB switches the disc to UDF only and reads back intact
+  across its extents, 'TAILEND' included.
+- Same tree, label and time give the same bytes (cmp on two builds of names and bdmv), and the
+  writer needed 6 seconds for an 8 GiB image.
+- Limits are refused with clear messages and no partial image: a 255-byte name (names the file and
+  the limit), a name that is not Unicode, a 4 GiB file on a DVD-Video disc. A FIFO does not hang the
+  scan and links are never followed, so nothing from outside the folder enters an image.
+- Independent readers accept each profile: libdvdread (lsdvd, dvdbackup) reads the UDF 1.02 DVD
+  image, libbluray reads files through the UDF 2.50 metadata partition, udfinfo reports the right
+  revision and a closed integrity descriptor. CI already mounts the three test images with the
+  Linux, macOS and …
+
+### CONF-01: DVD-Video images ignore the sector numbers inside the IFO files: for a dvdauthor folder without a main menu, the title set is not where VIDEO_TS.IFO points and VIDEO_TS.BUP shares an ECC block with its IFO
+
+- **Where:** `krouton-server/crates/server-core/src/disc/layout.rs:80`,
+  `krouton-server/crates/server-core/src/disc/tree.rs:170`,
+  `Sources/ImageKit/UDFImageWriter.swift:228`, `Sources/VideoKit/DVDVideoIFORelinker.swift:121` (at
+  `758e19f`)
+- **Severity:** high · wrong result · confidence high · effort L
+- **Status:** partly confirmed
+- **How it happens:** ffmpeg -target ntsc-dvd, then dvdauthor -t and -T (no menus) gives a 3-sector
+  VIDEO_TS.IFO that records the set's last sector as 31 and title set 1 at +32: dvdauthor expects a
+  gap before the BUP. Layout::new places every file straight after the previous one, so the BUP is
+  at +3 (same 16-sector ECC block) and VTS_01_0.IFO at +6. lsdvd and dvdbackup (which open files by
+  name) read it; a player following the IFO's addresses lands inside VTS_01_1.VOB. genisoimage
+  -dvd-video on the same folder matches every pointer. With menus the layouts agree. The Swift
+  writer orders files the same way (read, not run). Player behavior not tested.
+- **Evidence:** repro/dvd-bup-not-where-ifo-says.sh prints: "VIDEO_TS.IFO says title set 1 starts at
+  sector +32 (LBA 307); VTS_01_0.IFO is at +6 (LBA 281)" and "IFO says last sector of set = 31, real
+  = 5". layout.rs:84-85: `file_block[i] = to_u32(cursor)?; cursor += sector_count(size);`
+- **Suggested fix:** For Profile::DvdVideo read each IFO header (set's last sector at 0x0C, IFO's at
+  0x1C, VOB starts at 0xC0 and 0xC4) and VIDEO_TS.IFO's title table, and leave gaps so every file
+  starts where the IFO says; refuse a folder that cannot fit. Mirror it in UDFImageWriter.swift,
+  regenerate Vectors/udf-dvd-v1.sha256, add a fixture with real IFO headers.
+- **Checked:** Built the server-core writer from my own copy of the unmodified server and ran a copy
+  of repro/dvd-bup-not-where-ifo-says.sh, with matching output (3 problems for Krouton, OK for
+  genisoimage). Ran two extra cases: two title sets without menus (4 problems) and a dvdauthor
+  folder with a VMG menu (OK for both tools). Read layout.rs, tree.rs, the Swift writer's layout and
+  the relinker. The Swift writer was read, not run.
+- **Correction:** The fix as written would break Krouton's own relinked output.
+  relinkVideoManagerIFO writes VMG_EA (0x0C of VIDEO_TS.IFO) as the last sector of the WHOLE
+  VIDEO_TS (Sources/VideoKit/DVDVideoIFORelinker.swift:121) while TT_SRPT assumes contiguous files
+  (lines 108-119). A writer that reads 'set's last sector at 0x0C' would put VIDEO_TS.BUP near the
+  end of the disc, conflicting with the title-set pointers, and 'refuse a folder that cannot fit'
+  would reject shrunk or menu-less copies. Fix VMG_EA in the relinker in the …
+- **Needs:** Nothing to confirm the layout (the script does). A burner, a DVD±R and a standalone DVD
+  player to confirm the playback failure; a Mac with Xcode 27.2 for the Swift writer.
+- **Ask:** On a Mac, build the same dvdauthor folder with UDFImageWriter
+  (StateStore+BurnInput.swift:55) and run repro/dvd-layout.py on the image. Also check whether
+  DVDVideoIFORelinker (Sources/VideoKit/DVDVideoIFORelinker.swift:103) writes the set end and
+  title-set start sectors assuming files follow one another with no gap.
+- **Related:** SBURN-02
+
+### CONF-02: Blu-ray (UDF 2.50) images keep both volume descriptor sequences, and both metadata file entries, inside one 64 KiB ECC block each
+
+- **Where:** `krouton-server/crates/server-core/src/disc/mod.rs:41`,
+  `krouton-server/crates/server-core/src/disc/mod.rs:168`,
+  `Sources/ImageKit/UDFImageWriter.swift:335` (at `758e19f`)
+- **Severity:** low (the analyst said medium) · reliability · confidence high · effort M
+- **Status:** partly confirmed
+- **How it happens:** A Blu-ray ECC block is 32 sectors (mod.rs:47 says so). The main descriptor
+  sequence is at sectors 32-47 and the reserve at 48-63: one block. The metadata file's entry is at
+  sector 257 and its mirror's at 258, in the block that also holds the first anchor (256). One
+  unreadable block at 32-63 loses both sequences; one at 256-287 loses both ways into the metadata
+  partition, although its contents are mirrored 32 sectors apart. mkudffs --media-type=bdr puts the
+  sequences at 96 and 224 and starts the partition at 288. It needs a defect in one of those two
+  blocks. On DVD (AVCHD, 16-sector blocks) only the two entries share a block.
+- **Evidence:** repro/bd-redundant-copies-share-ecc-block.sh prints: "sector 257: tag 266 extended
+  file entry (metadata file) -> Blu-ray ECC block 8" and "sector 258: ... (metadata mirror file) ->
+  Blu-ray ECC block 8". mod.rs:41-42: `const MAIN_VDS: u32 = 32; const RESERVE_VDS: u32 = 48;`
+- **Suggested fix:** For Profile::BluRay put the reserve sequence in a different 32-sector block
+  from the main one (mkudffs uses 96 and 224) and record the mirror's file entry at least 32 sectors
+  from the main entry, for example in the partition's last block. Regenerate
+  Vectors/udf-bd-v1.sha256 and change UDFImageWriter.swift with it.
+- **Checked:** Ran a copy of repro/bd-redundant-copies-share-ecc-block.sh with my own build of the
+  writer on the bdmv test tree. Output matched: sectors 32 and 48 in block 1; 256, 257 and 258 in
+  block 8; mkudffs MVDS 96, RVDS 224, PSPACE 288. Read mod.rs, layout.rs and the Swift writeVolume
+  loop. grep of dev-notes and CHANGELOG.md for 'ECC block' and 'descriptor sequence' found no record
+  of this.
+- **Correction:** Severity low rather than medium: this is hardening of redundancy. Nothing is wrong
+  on a sound disc, and loss requires an uncorrectable defect in one of two particular 64 KiB blocks.
+  The fix scope should not be limited to Profile::BluRay: a data folder with a file of 4 GiB or more
+  is also written UDF-only (UDF 2.01, no ISO 9660 fallback, layout.rs:29-31), and on a BD blank its
+  two sequences share the same block. The mkudffs run is a reference for the sequence and partition
+  positions only, not for where a metadata …
+- **Needs:** The owner's decision (it changes both writers and a shared vector); nothing to confirm
+  the layout.
+- **Ask:** Check the wording of UDF 2.50 on where the Metadata Mirror File's entry and the reserve
+  sequence should be recorded (section 2.2.13 and the Blu-ray recommendations); I state the observed
+  layout and mkudffs's, not the specification text.

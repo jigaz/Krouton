@@ -326,7 +326,7 @@ Worth keeping as it is:
   DefaultsKey/Defaults).
 - **Ask:** Please search for any other save path (session snapshot, Codable restore) for these
   values; I found none under Shell/StateAndModels, Services or App.
-- **Related:** PROJ-08
+- **Related:** PROJ-08, TEST-07
 
 ### SET-06: VoiceOver cannot tell which option is selected in Settings, and several controls have no useful name
 

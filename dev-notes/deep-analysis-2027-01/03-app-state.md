@@ -457,4 +457,4 @@ Worth keeping as it is:
   pending save is written by flushNow already exists or is easy to add.
 - **Already recorded:** Q24 (session saves; 'mostly settled') covers ordering and main-thread work,
   not the missing flush at quit.
-- **Related:** CORE-05, PROJ-04, PROJ-06, SET-01, VFY-05
+- **Related:** CORE-05, PROJ-04, PROJ-06, SET-01, TEST-07, VFY-05

@@ -500,6 +500,33 @@ One line each, as the analysts wrote them. **Not checked by a second agent**: tr
 - Sources/NetworkSpool/SpoolControlMessages.swift:237 - if JSON encoding fails the client sends
   `{}`; the server answers with a job-less BadRequest, the hang path of finding 3.
 
+### The krsp crate (protocol)
+
+- krouton-server/crates/krsp/src/frame.rs:308 - `FrameDecoder::push` returns only the error when a
+  later header in the same read is bad, dropping whole frames already decoded in that call (seen in
+  40 fuzz streams); connection.rs:181 then closes, so a final valid message before garbage is never
+  handled.
+- krouton-server/crates/krsp/src/json.rs:262 - the depth check is `depth > MAX_DEPTH`, so 17 nested
+  arrays are accepted although the limit is documented as 16.
+- krouton-server/crates/krsp/src/json.rs:333 - `1e400` parses to infinity and is kept as a Number;
+  `write_number` (:190) would print it as `null`.
+- krouton-server/crates/krsp/src/bundle.rs:381 - one zero block ends the archive and any bytes after
+  it are ignored, so trailing data in a bundle is never checked (it is still covered by the manifest
+  hash).
+- krouton-server/crates/krsp/src/bundle.rs:398 - a type '0' entry named `dir/` with data is returned
+  as file `dir` (the trailing slash is trimmed at :408) rather than refused.
+- krouton-server/crates/krsp/src/manifest.rs:86 - `image_bytes` multiplies unchecked; it panics in
+  debug for `TransferManifest::new(2448, 1, u64::MAX, [])`. Not reachable from the wire today, but
+  the constructor is public.
+- krouton-server/crates/krsp/src/telemetry.rs:73 - `c2Errors` is always 0 and `etaSeconds` is 0 when
+  unknown (session.rs:222 passes None), so a reader cannot tell 'zero' from 'not measured'; the app
+  does not show either field yet.
+- krouton-server/crates/krsp/src/lease.rs:1 - 154 lines with no caller and no test;
+  `TelemetryConflator` (telemetry.rs:81), `TxtHints` (discovery.rs:34) and `evaluate_host`
+  (endpoint.rs:166) are also unused by the server.
+- krouton-server/crates/krouton-server/src/serve.rs:146 - the Bonjour TXT record is built by hand
+  while `krsp::discovery::TxtHints` defines the same keys, giving two definitions that can drift.
+
 ### server-core (sessions, jobs, store)
 
 - krouton-server/crates/server-core/src/jobs/client_actions.rs:41: `cancel` reads the state, drops
@@ -532,6 +559,45 @@ One line each, as the analysts wrote them. **Not checked by a second agent**: tr
   id that no longer exists stays Queued with no worker, and prune never removes Queued jobs
   (jobs.rs:157-163).
 
+### server-core (burn backends and disc mastering)
+
+- krouton-server/crates/server-core/src/backend/windows.rs:271: the Windows backend never uses
+  `o.speed` (the script at windows.rs:23-30 has no speed parameter), so a chosen write speed is
+  dropped without a message; Linux and macOS pass it on.
+- krouton-server/crates/server-core/src/backend/tool.rs:66: run_captured has no time limit, and the
+  probe before every burn (jobs/burning.rs:98) runs it where the cancel flag is not looked at; a
+  status tool that hangs holds the drive worker.
+- krouton-server/crates/server-core/src/backend/tool.rs:50: once the child has exited, the reader
+  threads are joined without a cancel check; a helper process that inherited the pipes would block
+  the worker for good.
+- krouton-server/crates/server-core/src/disc/iso.rs:135: path-table directory numbers stop at 65,535
+  (`unwrap_or(u16::MAX)`) while a bundle may hold 250,000 entries (extract.rs:17); past that, parent
+  numbers in the ISO 9660 and Joliet path tables are wrong without an error. UDF is not affected.
+- krouton-server/crates/server-core/src/disc/iso.rs:278: a file whose extension has 30 or more
+  characters gets a 1-character stem plus 30 extension characters, 31 in all, one over the 30 the
+  function's own limit allows.
+- krouton-server/crates/server-core/src/disc/tests.rs:450: the 4 GiB test plans a layout and counts
+  extents but never builds or reads a multi-extent file. I built one (1 GiB + 6 KiB with markers
+  across the extent boundary) and 7z read it back with the same SHA-256, so it works today but is
+  unpinned (adds to ARCH-06).
+- krouton-server/scripts/check_disc_images.py:49: the ISO 9660 mount check compares only the number
+  of entries and the sorted contents, so wrong or swapped ISO names would pass; and line 21 checks
+  three fixed small trees only.
+- krouton-server/crates/server-core/src/disc/tree.rs:141: VIDEO_TS and BDMV are matched in any
+  letter case, but UDF records the folder's own spelling (tree.rs:111), so a folder named video_ts
+  becomes a DVD-Video disc whose UDF side has a lower-case folder name.
+- krouton-server/crates/server-core/src/jobs/burning.rs:133: a test burn (simulate) that ends Done
+  deletes the staged image like a real burn, so the real burn needs a new upload.
+- krouton-server/crates/server-core/src/backend/macos.rs:109: the write and verify stages are
+  recognized by English words in hdiutil's MESSAGE lines ("Verif", "Writing", "Burning"); if those
+  lines are localized, the progress bar runs 0 to 80% twice.
+- krouton-server/crates/server-core/src/backend/linux.rs:46: two `drive =` lines that name one drive
+  by different paths (/dev/sr0 and /dev/cdrom) give two drive workers for one burner; nothing
+  resolves or de-duplicates the paths.
+- krouton-server/crates/server-core/src/backend/linux.rs:89: checked and found fine: xorriso's help
+  says of -dummy "Refuse if medium cannot simulate", so a test burn on DVD+R or BD does not turn
+  into a real one.
+
 ### Server binary, installers and operations
 
 - Packaging/Homebrew/Formula/krouton.rb:15: `install_symlink "Krouton" => "krouton"` likely replaces
@@ -558,6 +624,44 @@ One line each, as the analysts wrote them. **Not checked by a second agent**: tr
   no cargo audit, and no job for the declared rust-version 1.88.
 - krouton-server/README.md:25: Synology, Unraid and TrueNAS are listed as supported, but install.sh
   needs useradd, systemd and apt or a manual tool install; no service setup is documented for them.
+
+### Experiment: the server's disc images read back with independent tools
+
+- krouton-server/crates/server-core/src/disc/mod.rs:154: the integrity descriptor's directory count
+  leaves out the root (udfinfo: numdirs=0 for an empty disc; mkudffs writes 1 for a volume holding
+  only the root). repro/minor-notes.sh item 1.
+- krouton-server/crates/server-core/src/disc/iso.rs:174: the Joliet volume name is cut at 16 UTF-16
+  units even inside a surrogate pair; label 'ABCDEFGHIJKLMNO' + U+1F4BF leaves a lone d8 3d at the
+  end of the field. File names replace such characters with '_' (iso.rs:296); the label does not.
+- krouton-server/crates/server-core/src/disc/iso.rs:135: with more than 65,535 directories the ISO
+  path table's 16-bit parent number saturates without a message: record 70003 'CHILD' points to
+  'D65532' instead of 'D69999' (repro/path-table-over-65535-dirs.sh). Directory records stay right,
+  so xorriso, 7-Zip and isovfy notice nothing.
+- krouton-server/crates/server-core/src/disc/iso.rs:286: ISO 9660 collision names use '~' (CASE~1,
+  LONGFI~1.TXT;1), which is not a d-character; isovfy, xorriso and pycdlib accept it.
+- krouton-server/crates/server-core/src/disc/layout.rs:63: the ISO 9660 tree is written at any depth
+  (deep/ gives paths 13 levels deep; the format allows 8) with no notice; every reader I tried
+  accepted it.
+- krouton-server/crates/server-core/src/disc/iso.rs:278: an extension of 30 or more characters gives
+  a level 2 name of 31 characters ('A.ABCDEFGHIJKLMNOPQRSTUVWXYZ0123;1'); the limit is 30.
+- krouton-server/crates/server-core/src/disc/layout.rs:67: on a disc whose files are all empty (or
+  that has none), 7-Zip reports 'Headers Error' although extraction is right: the ISO and Joliet
+  directories sit between the last UDF structure and the end anchor. Its heuristic, not a format
+  error; one non-empty file makes it go away.
+- krouton-server/crates/server-core/src/disc/layout.rs:106: image lengths are not whole ECC blocks
+  (video-dvd 2865 sectors, bdmv 1326). If a drive pads the last block, the second anchor is no
+  longer at the last sector and only the one at 256 is at a standard place. Needs a burner to
+  confirm.
+- krouton-server/crates/server-core/src/disc/udf.rs:347: in the Blu-ray profile one file over about
+  114 GiB is refused ('A file is too large for one disc entry', tried with a sparse 115 GiB stream);
+  this is the writer's limit of one block of extents, not the format's, and only matters on 128 GB
+  BDXL.
+- krouton-server/crates/server-core/src/disc/iso.rs:82: all directory extents of a namespace are
+  built in memory before image.rs:104 writes them; 70,000 directories gave a peak of 187 MiB and a
+  560 MiB image (8 KiB per directory across UDF, ISO 9660 and Joliet).
+- krouton-server/crates/server-core/src/disc/request.rs:75: a label with no ASCII letters or digits
+  ('ÄÖÜ', Japanese) becomes the ISO 9660 volume name KROUTON; the UDF and Joliet names keep the
+  label.
 
 ### krouton-verify
 
@@ -588,6 +692,38 @@ One line each, as the analysts wrote them. **Not checked by a second agent**: tr
   so a sender ignoring credit would pass; the Rust pipeline receiver
   (krouton-server/crates/krsp/src/pipeline.rs, handle_frame) does not enforce it either, so the
   double is faithful to it.
+
+### Unit tests
+
+- Tests/VideoKitTests/VideoDiscPlannerTests.swift:21 - the target's only planner-budget assertion is
+  `XCTAssertFalse(String(describing: result).isEmpty)`, which cannot fail.
+- Tests/ImageKitTests/HybridImagePlannerTests.swift:34 - the whole planner test asserts one
+  constant, `plan.pvdSectorLBA == 16`; only Suite 5 checks the layout.
+- Tests/RescueKitTests/RescuePolicyTests.swift:19 - two assertions for the whole policy;
+  DiscRescuer's bad-sector retry and skip path has no XCTest, only Suite 34.
+- Tests/ImageKitTests/HFSImageWriterTests.swift:24 - asserts only the file count (600); no file over
+  32 MB (the IMG-01 crash) and no look at the image bytes.
+- Tests/LabelKitTests/LabelGeometryTests.swift:20 - checks a pixel size and a glyph count, not one
+  glyph position or angle; LabelGeometry+VectorShapes.swift (388 lines) has no XCTest reference.
+- Tests/PersistenceTests/RunLockTests.swift:3 - 12 test files carry an `#else` XCTest shim built on
+  precondition that lacks XCTAssertNil, XCTUnwrap and XCTAssertThrowsError, so that branch could not
+  compile the suite; it is dead code.
+- Tests/OpticalCoreTests/WorkflowCatalogClaimsTests.swift:18 - the file is named
+  WorkflowCatalogClaimsTests but the class is FormatCatalogClaimsTests, and it only checks that
+  three phrases are absent.
+- Tests/AudioKitTests/SavedProjectRangeTests.swift:108 - accepts an album 'as an older build saved
+  it' without newer fields, while Tests/AudioKitTests/AudioProjectPersistenceTests.swift:23 says a
+  saved album lacking a field is refused; two policies are pinned.
+- Tests/KroutonAppTests/UndoKeepsAnalysisTests.swift:11 - a private writeWAV repeats
+  WAVFixtures.writeTone (Tests/KroutonAppTests/WAVFixtures.swift:8) and TestSignal.writeWAV
+  (Tests/AudioKitTests/ScalarDSPReference.swift:155).
+- Tests/KroutonAppTests/HapticPulseTests.swift:10 - changes `HapticPulse.shared.isEnabled`, a
+  process-wide singleton, so the result depends on test order if another test reads it.
+- Tests/BurnKitTests/BurnSetStagerTests.swift:37 - pins `%25` in the BagIt manifest (right for RFC
+  8493); nothing pins the SHA256SUMS text from Sources/OpticalCore/Spanning/SpanManifest.swift:163,
+  where CORE-01 sits.
+- Tests/KroutonVerifyTests/KroutonVerifyTests.swift:18 - `swift test` already runs all 40 suites,
+  then .github/workflows/ci.yml:36 runs them a second time in the same job.
 
 ### Build, CI, scripts, Xcode host
 
@@ -687,3 +823,12 @@ One line each, as the analysts wrote them. **Not checked by a second agent**: tr
 ## Candidates that did not survive checking
 
 Listed so nobody raises them again without new evidence, and so a reviewer can challenge the rejection.
+
+### Unit tests
+
+- **TEST-06: Two tests assert the behavior that wave 1 reports as bugs DRV-06 and DRV-07**
+  (`Tests/DriveKitTests/SectorConversionLeavesFoldersAloneTests.swift:34`; already known): DRV-06
+  and DRV-07 in dev-notes/deep-analysis-2027-01/01-core-drive-image.md already name both tests.
+  DRV-07 says testOpenWriteOnceDiscAppendsWithoutOverwrite pins appending on purpose, that the fix
+  must update it by passing the burn kind, and gives the same fix. 'Whoever fixes DRV-07 turns these
+  red' is also wrong in substance: appending stays correct for data burns, so that …
