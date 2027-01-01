@@ -51,9 +51,10 @@ Give one verdict per finding, by id:
 - `SND-01: Unclear`, with what would settle it.
 - A correction is as welcome as a verdict: a better location, another severity, a better fix.
 
-Where to answer: in the cross-review issue titled "Cross-review: deep analysis, January 2027", one
-comment per area file. Do not put details of a security problem in an issue, a pull request or a
-discussion: the repository is public, and `SECURITY.md` says how to report one.
+Where to answer: in the cross-review issue, [jigaz/Krouton issue
+114](https://github.com/jigaz/Krouton/issues/114), one comment per area file. Do not put details of
+a security problem in an issue, a pull request or a discussion: the repository is public, and
+`SECURITY.md` says how to report one.
 
 What not to do: do not fix findings in the review pass. Fixes come later as separate pull requests,
 one finding or one theme each, after the owner has chosen, and each must pass the checks in
@@ -353,6 +354,7 @@ not build or run any Swift. Your job is to check its work, not to trust it.
    take the briefs in file 10 (parts, lenses and experiments that were not run).
 5. Say what was missed: defects in code no finding mentions.
 6. Do not change code in this pass. Write your verdicts as comments on the cross-review issue,
+   issue 114 of jigaz/Krouton (https://github.com/jigaz/Krouton/issues/114),
    one comment per area file. Keep security details out of issues and pull requests; give those
    to the owner privately.
 ```
