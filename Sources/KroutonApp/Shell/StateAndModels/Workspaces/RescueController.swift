@@ -27,8 +27,8 @@ final class RescueController {
     /// The image the last run wrote: `imageURL`, or the numbered name it got when that was taken.
     /// Nil until a run has found its name.
     private(set) var savedImageURL: URL?
-    /// The name of the last disc Duplicate Disc copied from each drive, by drive. A copy that
-    /// stops can leave its disc unmounted, and then nothing else tells the name to carry on with.
+    /// The name of the disc whose copy Duplicate Disc hasn't finished, by drive. A copy that stops
+    /// can leave its disc unmounted, and then nothing else tells the name to carry on with.
     @ObservationIgnored var duplicatedDiscNames: [String: String] = [:]
 
     @ObservationIgnored private var task: Task<Void, Never>?

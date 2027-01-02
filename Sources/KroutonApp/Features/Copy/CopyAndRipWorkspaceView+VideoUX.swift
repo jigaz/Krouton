@@ -36,14 +36,19 @@ extension CopyAndRipWorkspaceView {
 
     /// Where the disc in the selected drive is mounted, or nil when nothing from it is.
     private var selectedDriveVolume: URL? {
-        guard let volume = primarySelectedDrive?.mountedVolumes.first(where: { !$0.isAudioCD }),
+        // The drive as last refreshed: the one this view was drawn with can be older.
+        let drives = WindowRouter.shared.driveController.availableDrives
+        let drive = drives.first { $0.id == primarySelectedDrive?.id } ?? primarySelectedDrive
+        guard let volume = drive?.mountedVolumes.first(where: { !$0.isAudioCD }),
               FileManager.default.fileExists(atPath: volume.mountPath) else { return nil }
         return URL(fileURLWithPath: volume.mountPath)
     }
 
     /// Scans the disc in the selected drive again before a copy, in case it was swapped since the
-    /// last scan. Only that drive's volume counts, never another disk's.
+    /// last scan. Only that drive's volume counts, never another disk's. The drives are refreshed
+    /// first, since that waits while another drive is working.
     private func noticeChangedDisc() {
+        store.refreshOpticalDrives()
         guard copySourceOverrideLabel.isEmpty, let volume = selectedDriveVolume else { return }
         showScannedDisc(OpticalDiscVolumeScanner.scanVolume(at: volume))
     }
@@ -54,9 +59,9 @@ extension CopyAndRipWorkspaceView {
         let isSame = disc.mountPath == scannedVideoDisc?.mountPath && disc.totalBytes == scannedVideoDisc?.totalBytes
             && disc.titles == scannedVideoDisc?.titles
         scannedVideoDisc = disc
+        videoExtractTitles = disc.titles
         guard !isSame else { return }
         shrinkRetryKbps = nil
-        videoExtractTitles = disc.titles
         videoExtractSelectedTitles = Set(disc.titles.map(\.id))
     }
 
@@ -79,7 +84,8 @@ extension CopyAndRipWorkspaceView {
             copyStatusBanner = "No disc from the selected drive is mounted. Eject the disc and insert it again, or use Rescue a Damaged Disc."
             return
         }
-        rescue.duplicatedDiscNames[primarySelectedDrive?.id ?? ""] = name
+        let driveKey = primarySelectedDrive?.id ?? ""
+        rescue.duplicatedDiscNames[driveKey] = name
         rescue.outputFolder = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
         rescue.imageName = name.replacingOccurrences(of: "/", with: "-")
         rescue.retryPasses = 1
@@ -87,6 +93,8 @@ extension CopyAndRipWorkspaceView {
         let run = rescue.start(driveID: primarySelectedDrive?.id, driveController: WindowRouter.shared.driveController)
         Task { @MainActor in
             await run?.value
+            // Nothing is left to carry on, so the name isn't kept for the next disc.
+            if rescue.lastRunCopiedEverySector { rescue.duplicatedDiscNames[driveKey] = nil }
             copyStatusBanner = rescue.status
         }
     }
