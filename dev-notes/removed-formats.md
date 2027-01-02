@@ -2,7 +2,8 @@
 
 Formats taken out of the catalog (`FormatCatalog.swift`), with why, so nobody
 re-adds them without knowing. Removed 2026-11-26 (commit 8a2afce), by decision of the owner.
-The format count went from 31 to 28 (Suite 4 checks it).
+The format count went from 31 to 28 then (now 29 after splitting Blu-ray Video into its own format;
+Suite 3 checks the count).
 
 ## CD+G Karaoke (`cd-g`)
 

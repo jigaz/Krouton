@@ -28,32 +28,35 @@ line numbers drift as the phases land.
 ## Phases
 
 Each phase is one or more PRs. A later phase starts from `main` after the earlier one merged, so
-renames don't fight file moves.
+renames don't fight file moves. The plan and area audits landed in PR #94; phases 0 through 4 are
+done, and only phase 5 remains.
 
-0. **Fixes.** The real bugs: a canceled rescue's partial result (`DiscRescuer.run`), suites 28, 29,
-   37 and 38 missing from `swift test`, the two ways of picking a format behaving differently, the
-   always-same icon in the telemetry popovers, the raw UserDefaults key in `BurnSetSheetView`, dead
-   code (dead `@State`s, `ToolEvent`, the unused second boot classification). Rust's `COM0`
-   disagreement goes with phase 4.
-1. **Moves only** (`git mv` plus the path strings in krouton-verify, scripts and docs; no content
-   changes): app folders by subject (`Shell/StateAndModels` into subfolders, `Shell/Services` split,
-   `ModalsAndSettings` and `NavigationAndRack` into `Settings/`, `DestinationQueue/`, `Help/`,
-   `PhaseScope/`, `Workspace/`; `Features/Rip` → `Features/Copy`), file names that match their type
-   (`AudioMasteringWorkspaces.swift` → `RedBookAudioWorkspaceView.swift` and the like), and subject
-   folders in DriveKit, AudioKit and KroutonVerify.
-2. **Shared vocabulary**, one concept per commit, across modules: Montage; `volumeLabel`; sector
-   counts that say "LBA"; the leftover "Bank" (`beginBankWork`, `isExecutingQueue` → what they mean);
-   format/workflow/recipe; node/server in NetworkSpool; CD frames vs sample frames, the pregap
-   spelling and the crossfade handle names.
-3. **Per module:** member renames, the house order inside files, files that hold several types split
-   one per type, extension files whose role is wrong, stale comments and design notes, duplicated
-   helpers made one.
-4. **Krouton Server (Rust):** `jobs.rs` into `jobs/` submodules, the connection pump out of
-   `lib.rs`, shared helpers (`unix_now`, file writes) in one place, a file-system enum, names that
-   mean two things, the `COM0` check, stale protocol docs. Wire names and `job.json` keys stay.
-
-5. **Guides for readers:** a short README for each module (what it is for, its main types, where to
-   start reading, how it connects to the others) and `ARCHITECTURE.md` brought up to date.
+0. **Fixes (done: PR #97).** The real bugs: a canceled rescue's partial result (`DiscRescuer.run`),
+   suites 28, 29, 37 and 38 missing from `swift test`, the two ways of picking a format behaving
+   differently, the always-same icon in the telemetry popovers, the raw UserDefaults key in
+   `BurnSetSheetView`, dead code (dead `@State`s, `ToolEvent`, the unused second boot
+   classification). Rust's `COM0` disagreement went with phase 4.
+1. **Moves only (done: PRs #95 and #105)** (`git mv` plus the path strings in krouton-verify,
+   scripts and docs; no content changes): app folders by subject (`Shell/StateAndModels` into
+   subfolders, `Shell/Services` split, `ModalsAndSettings` and `NavigationAndRack` into
+   `Settings/`, `DestinationQueue/`, `Help/`, `PhaseScope/`, `Workspace/`; `Features/Rip` →
+   `Features/Copy`), file names that match their type (`AudioMasteringWorkspaces.swift` →
+   `RedBookAudioWorkspaceView.swift` and the like), and subject folders in DriveKit, AudioKit and
+   KroutonVerify.
+2. **Shared vocabulary (done: PR #105)**, one concept per commit, across modules: Montage;
+   `volumeLabel`; sector counts that say "LBA"; the leftover "Bank" (`beginBankWork`,
+   `isExecutingQueue` → what they mean); format/workflow/recipe; node/server in NetworkSpool; CD
+   frames vs sample frames, the pregap spelling and the crossfade handle names.
+3. **Per module (done: PRs #105 and #106):** member renames, the house order inside files, files
+   that hold several types split one per type, extension files whose role is wrong, stale comments
+   and design notes, duplicated helpers made one, and US English checks.
+4. **Krouton Server (Rust) (done: PRs #98 and #105):** `jobs.rs` into `jobs/` submodules, the
+   connection pump out of `lib.rs`, shared helpers (`unix_now`, file writes) in one place, a
+   file-system enum, names that mean two things, the `COM0` check, stale protocol docs. Wire names
+   and `job.json` keys stay.
+5. **Guides for readers (not yet done):** a short README for each module (what it is for, its main
+   types, where to start reading, how it connects to the others) and `ARCHITECTURE.md` brought up to
+   date. None of the module READMEs exist yet.
 
 ## Rules for the agents doing it
 

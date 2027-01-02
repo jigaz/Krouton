@@ -26,7 +26,7 @@
     <section class="hero">
       <div>
         <h1>Discs you can still burn, check and read in ten years.</h1>
-        <p class="lede">Krouton builds and burns CDs, DVDs and Blu-ray discs on a Mac, then reads every sector back to prove the disc matches. When a Mac can no longer drive a burner, a Raspberry Pi or any spare computer can do it for you.</p>
+        <p class="lede">Krouton builds and burns CDs, DVDs and Blu-ray discs on a Mac, and verifies data and video discs sector by sector after writing. When a Mac can no longer drive a burner, a Raspberry Pi or any spare computer can do it for you.</p>
         <p class="status">In development: the source is on GitHub, with no release yet</p>
       </div>
       <svg class="disc" viewBox="0 0 400 400" role="img" aria-labelledby="disc-title">
@@ -63,11 +63,11 @@
       </div>
       <div>
         <h3>Proves the burn</h3>
-        <p>After writing, Krouton reads the disc back and compares it with the image byte for byte. A disc that only looks finished is reported as a failure.</p>
+        <p>With Verify on, Krouton reads data and video discs back after writing and compares them with the image byte for byte (audio CDs are not read back). A disc that only looks finished is reported as a failure.</p>
       </div>
       <div>
         <h3>Keeps discs readable for decades</h3>
-        <p>Every disc in a set carries a standard BagIt checksum list, so any one disc can be checked years from now without Krouton. Rescuing damaged discs is next on the list.</p>
+        <p>Every disc in a set carries a standard BagIt checksum list, so any one disc can be checked years from now without Krouton. <strong>Rescue a Damaged Disc</strong> copies scratched discs sector by sector with a GNU ddrescue mapfile so a rescue can pause and resume.</p>
       </div>
       <div>
         <h3>Burns a set</h3>

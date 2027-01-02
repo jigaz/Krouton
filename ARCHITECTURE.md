@@ -32,7 +32,7 @@ CI builds and checks everything with Xcode 27.2 and Swift 6.4 on the `xcode-27` 
 | `DiscPlanner(dataMedium:)` | OpticalCore | The data workspace's planner: staged entries costed in 2,048-byte sectors on the chosen medium, with manual breaks. |
 | `AudioProject.discPlan()` | AudioKit | The Audio CD's planner: tracks costed in CD frames, with pauses, crossfades and the 99-track limit. |
 | `DiscBreakableItem` | OpticalCore | An item that can carry a manual break (`StagedFileEntry`, `AudioTrack`); `canToggleManualDiscBreak(before:)` and `toggleManualDiscBreak(before:)` on the list. |
-| `DiscRepacker` | OpticalCore | First-fit decreasing as a new order of the list, for data only. Not wired up yet. |
+| `DiscRepacker` | OpticalCore | First-fit decreasing as a new order of the list, for data only. Wired into multi-disc data workspaces as **Repack to Use Fewer Discs**. |
 | `BurnSetPlanner` | BurnKit | A burn set's plan: expands folders to files, costs each in bytes, keeps room for the manifests, and runs `DiscPlanner`. |
 | `BurnSetStager` | BurnKit | Freezes a planned set: clones or copies each file once while hashing it, writes the manifests, and builds one hybrid image per disc. |
 | `SpanManifest` | OpticalCore | The files that make each disc of a set describe the whole set (BagIt or `SHA256SUMS`, plus `krouton-set-index.json`), and the ISO 9660 volume label with the disc number (`volumeLabel`). |
