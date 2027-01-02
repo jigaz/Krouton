@@ -220,19 +220,34 @@ extension StateStore {
     /// Abort stops it after the track being read.
     private func ripAudioCD(_ liveCD: MountedAudioCDSnapshot, for target: DestinationCard,
                             driveController: DriveController, drive: OpticalDriveInfo?) async {
-        let outDir = target.ripFolderURL.appendingPathComponent(liveCD.albumTitle.replacingOccurrences(of: "/", with: "-"))
+        let root = target.ripFolderURL
         let codec = target.ripCodec
         let t0 = Date()
         let abortCount = driveController.beginDriveWork("Ripping \(liveCD.albumTitle)...")
         var totalBytes: Int64 = 0, okTracks = 0, failedTracks = 0
+        var folder: RipFolder?
+        var firstProblem: String?
+        do {
+            folder = try RipFolder.open(forDisc: liveCD.musicBrainzDiscID, album: liveCD.albumTitle, in: root)
+        } catch {
+            firstProblem = error.localizedDescription
+            failedTracks = liveCD.tracks.count
+        }
         for (index, track) in liveCD.tracks.enumerated() {
+            guard let folder else { break }
             guard driveController.abortRequestCount == abortCount else { break }
             driveController.activeJobProgress = Double(index) / Double(max(1, liveCD.tracks.count))
             driveController.activeJobDetail = "Track \(track.trackNumber) of \(liveCD.tracks.count)"
-            let ripped = await Task.detached(priority: .userInitiated) {
-                try? MountedAudioCDReader.extractSingleTrack(track: track, codec: codec, outputDirectory: outDir)
-            }.value
-            if let ripped { totalBytes += ripped.bytesWritten; okTracks += 1 } else { failedTracks += 1 }
+            do {
+                let ripped = try await Task.detached(priority: .userInitiated) {
+                    try MountedAudioCDReader.extractSingleTrack(track: track, of: liveCD, codec: codec, into: folder)
+                }.value
+                totalBytes += ripped.bytesWritten
+                okTracks += 1
+            } catch {
+                failedTracks += 1
+                firstProblem = firstProblem ?? error.localizedDescription
+            }
         }
         let stopped = driveController.abortRequestCount != abortCount
         driveController.endDriveWork(since: abortCount)
@@ -253,12 +268,12 @@ extension StateStore {
         } else if failedTracks == 0 {
             advice = "All \(okTracks) tracks were read. To check them against AccurateRip, rip from the Audio CD Ripper in Copy."
         } else {
-            advice = "\(failedTracks) track(s) couldn't be read. The Audio CD Ripper in Copy retries and checks against AccurateRip."
+            advice = "\(failedTracks) track(s) weren't saved. \(firstProblem ?? "") Any earlier rip of them is unchanged."
         }
         driveController.completionReport = BurnSessionReport(
             isSuccess: !stopped && failedTracks == 0 && okTracks > 0,
             title: title,
-            summary: "Extracted \(okTracks)/\(trackCount) Red Book tracks (\(failedTracks) errors) from \(liveCD.mountPath) (DiscID \(liveCD.musicBrainzDiscID)) to \(outDir.path).",
+            summary: "Extracted \(okTracks)/\(trackCount) Red Book tracks (\(failedTracks) errors) from \(liveCD.mountPath) (DiscID \(liveCD.musicBrainzDiscID)) to \((folder?.url ?? root).path).",
             driveModel: drive?.displayName ?? "Optical Drive",
             firmwareRevision: drive?.firmware ?? "—",
             mediaFormattedName: "Red Book Audio CD (\(trackCount) Audio Tracks)",
@@ -270,6 +285,6 @@ extension StateStore {
             elapsedDurationText: String(format: "%02d:%02d", elapsed / 60, elapsed % 60),
             diagnosticAdvice: advice
         )
-        if okTracks > 0 { OSDesktopBridge.revealInFinder(url: outDir) }
+        if okTracks > 0, let folder { OSDesktopBridge.revealInFinder(url: folder.url) }
     }
 }

@@ -57,6 +57,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 30 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); display may sleep during burns (decided 2026-11-28, agent/decisions-small); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
 | 31 | Burner cards burn the whole deck for every disc of a span | Implemented (agent/per-disc-burns; owner chose per-disc builds 2026-11-28); server cards refuse split decks (agent/server-fixes); burner check left; server cards in the pool later | A burner | Contributor; Owner for server cards in the pool |
 | 36 | Deep analysis, January 2027: findings waiting for review | Open (2027-01-01); nothing fixed yet | A second reviewer; a Mac with Xcode 27.2; a burner for some findings | Owner |
+| 37 | What does macOS give for a scratched audio CD: an error, a short read or silence? | Open (2027-01-02) | CD drive; a scratched CD | Contributor |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -550,3 +551,10 @@ without that Mac can still open a PR and let CI check it.
 - **Needs:** a second reviewer (Gemini, through the cross-review issue the README names); a Mac with Xcode 27.2 for `swift test` and `swift run krouton-verify`; a burner for the findings that say so.
 - **Answer by:** a verdict per finding id (Confirmed, Rejected with the line that rules it out, or Unclear), then fix PRs by theme, starting from the README's table of the most serious findings.
 - **Who decides:** Owner (which findings to fix, and the choices under "Decisions for the owner" in the README).
+
+### 37. What does macOS give for a scratched audio CD?
+- **Status:** open (2027-01-02).
+- **Known:** rips read the AIFF files macOS shows for the CD, with `ExtAudioFileRead`. Since PR 119 a track fails when a read returns an error, or fewer frames come than the file says it has (`RipTrackCopy`). If macOS fills an unreadable sector with silence, or hides a shortfall some other way, the rip still counts as complete, and only AccurateRip shows it.
+- **Needs:** a CD drive and a CD scratched until a player skips.
+- **Answer by:** rip the scratched track and a clean copy of it as WAV. Note the message, or the two CRC-32s in Extraction.log and where the samples differ.
+- **Who decides:** Contributor.

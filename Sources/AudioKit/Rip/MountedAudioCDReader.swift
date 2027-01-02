@@ -1,6 +1,7 @@
 import AudioToolbox
 import CryptoKit
 import Foundation
+import OpticalCore
 
 // MARK: - Audio CD Ripping (from the volume macOS mounts)
 
@@ -72,8 +73,13 @@ public enum MountedAudioCDReader {
                 if !mounts.contains(p), fm.fileExists(atPath: "\(p)/.TOC.plist") { mounts.append(p) }
             }
         }
-        guard let mountPath = mounts.first,
-              let plistData = try? Data(contentsOf: URL(fileURLWithPath: "\(mountPath)/.TOC.plist")),
+        return mounts.first.flatMap(audioCD(mountedAt:))
+    }
+
+    /// The audio CD mounted at `mountPath`, from its table of contents; nil when there is none.
+    static func audioCD(mountedAt mountPath: String) -> MountedAudioCDSnapshot? {
+        let fm = FileManager.default
+        guard let plistData = try? Data(contentsOf: URL(fileURLWithPath: "\(mountPath)/.TOC.plist")),
               let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
               let sessions = plist["Sessions"] as? [[String: Any]],
               let firstSession = sessions.first,
@@ -132,13 +138,23 @@ public enum MountedAudioCDReader {
         )
     }
 
+    /// Whether `disc` is still the disc mounted where it was scanned.
+    public static func isStillMounted(_ disc: MountedAudioCDSnapshot) -> Bool {
+        audioCD(mountedAt: disc.mountPath)?.musicBrainzDiscID == disc.musicBrainzDiscID
+    }
+
+    // MARK: - Ripping a Track
+
     private static let opticalRipLock = NSLock()
 
-    /// Rips one track to `codec` in `outputDirectory`, one track at a time across the app.
+    /// Rips one track of `disc` to `codec` in `folder`, one track at a time across the app. The
+    /// track gets its name only when all of it was read and saved: until then it is written
+    /// beside it, and an earlier rip of the track stays as it is when this throws.
     public static func extractSingleTrack(
         track: MountedCDTrackDescriptor,
+        of disc: MountedAudioCDSnapshot,
         codec: RipCodec,
-        outputDirectory: URL,
+        into folder: RipFolder,
         fileStem: String? = nil,
         shouldCancel: (@Sendable () -> Bool)? = nil,
         onProgress: (@Sendable (Double, Int64) -> Void)? = nil
@@ -146,11 +162,117 @@ public enum MountedAudioCDReader {
         opticalRipLock.lock()
         defer { opticalRipLock.unlock() }
 
-        let fm = FileManager.default
-        try fm.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-        let safeTitle = track.title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
+        let destURL = outputURL(track: track, codec: codec, folder: folder.url, fileStem: fileStem)
+        try FileManager.default.createDirectory(at: destURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let output = try OutputFileReplacement.begin(replacing: [destURL])
+        defer { output.discard() }
 
-        let ext = codec.fileExtension
+        let crc = try copyTrack(track, of: disc, codec: codec, to: output.stagedURL(for: destURL),
+                                shouldCancel: shouldCancel ?? { false }, onProgress: onProgress)
+        try output.commit()
+
+        let finalSize = (try? FileManager.default.attributesOfItem(atPath: destURL.path)[.size] as? Int64) ?? track.byteSize
+        onProgress?(1.0, finalSize)
+        return RippedTrackResult(
+            trackNumber: track.trackNumber,
+            outputURL: destURL,
+            crc32Hex: String(format: "%08X", crc),
+            bytesWritten: finalSize
+        )
+    }
+
+    /// Where the track goes. `fileStem` is the naming pattern's result; a "/" in it makes folders.
+    static func outputURL(track: MountedCDTrackDescriptor, codec: RipCodec, folder: URL, fileStem: String?) -> URL {
+        let parts = RipFolder.pathParts(fileStem ?? "")
+        guard let last = parts.last else {
+            let title = track.title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return folder.appendingPathComponent(
+                String(format: "%02d - %@.%@", track.trackNumber, title.isEmpty ? "Track" : title, codec.fileExtension))
+        }
+        return parts.dropLast().reduce(folder) { $0.appendingPathComponent($1, isDirectory: true) }
+            .appendingPathComponent("\(last).\(codec.fileExtension)")
+    }
+
+    /// Copies all of the track to a new file at `destination` and returns the CRC-32 of its
+    /// samples, or throws.
+    private static func copyTrack(
+        _ track: MountedCDTrackDescriptor,
+        of disc: MountedAudioCDSnapshot,
+        codec: RipCodec,
+        to destination: URL,
+        shouldCancel: () -> Bool,
+        onProgress: (@Sendable (Double, Int64) -> Void)?
+    ) throws -> UInt32 {
+        let number = track.trackNumber
+        var source: ExtAudioFileRef?
+        var status: OSStatus = -1
+        for attempt in 1...4 {
+            status = ExtAudioFileOpenURL(track.sourceAIFFURL as CFURL, &source)
+            if status == noErr, source != nil { break }
+            Thread.sleep(forTimeInterval: Double(attempt) * 0.25)
+        }
+        guard status == noErr, let srcRef = source else { throw AudioRipError.cannotOpen(track: number, status: status) }
+        defer { ExtAudioFileDispose(srcRef) }
+        // Checked with the file open: every CD without a name mounts at the same path, and this
+        // one can't be swapped now without the reads below failing.
+        guard isStillMounted(disc) else { throw AudioRipError.discChanged }
+
+        var clientDesc = AudioStreamBasicDescription(
+            mSampleRate: 44100.0, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0
+        )
+        let descSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        status = ExtAudioFileSetProperty(srcRef, kExtAudioFileProperty_ClientDataFormat, descSize, &clientDesc)
+        guard status == noErr else { throw AudioRipError.cannotOpen(track: number, status: status) }
+        var fileFrames: Int64 = 0
+        var fileFramesSize = UInt32(MemoryLayout<Int64>.size)
+        status = ExtAudioFileGetProperty(srcRef, kExtAudioFileProperty_FileLengthFrames, &fileFramesSize, &fileFrames)
+        guard status == noErr else { throw AudioRipError.cannotOpen(track: number, status: status) }
+        // All of the file macOS shows for the track. The table of contents can give a longer
+        // track than that, never a reason to read past it.
+        let expected = min(fileFrames, Int64(max(75, track.frameCount75fps)) * 588)
+
+        var destinationRef = try createFile(at: destination, codec: codec)
+        defer { if let open = destinationRef { ExtAudioFileDispose(open) } }
+        guard let dstRef = destinationRef else { throw AudioRipError.cannotCreate(file: destination.lastPathComponent, status: -1) }
+        status = ExtAudioFileSetProperty(dstRef, kExtAudioFileProperty_ClientDataFormat, descSize, &clientDesc)
+        guard status == noErr else { throw AudioRipError.cannotCreate(file: destination.lastPathComponent, status: status) }
+
+        let framesPerChunk: Int64 = 14_700
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: Int(framesPerChunk) * 4, alignment: 16)
+        defer { buffer.deallocate() }
+        func bufferList(frames: Int64) -> AudioBufferList {
+            AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(frames * 4), mData: buffer))
+        }
+        var crc: UInt32 = 0xFFFFFFFF
+        try RipTrackCopy.run(
+            track: number, expected: expected, framesPerChunk: framesPerChunk, shouldCancel: shouldCancel,
+            read: { wanted in
+                var frames = UInt32(wanted)
+                var list = bufferList(frames: wanted)
+                let readStatus = ExtAudioFileRead(srcRef, &frames, &list)
+                guard readStatus == noErr else { throw AudioRipError.readFailed(track: number, status: readStatus) }
+                return Int64(frames)
+            },
+            write: { frames in
+                let bytes = buffer.assumingMemoryBound(to: UInt8.self)
+                for i in 0..<Int(frames * 4) { crc = CRC32.update(crc, bytes[i]) }
+                var list = bufferList(frames: frames)
+                let writeStatus = ExtAudioFileWrite(dstRef, UInt32(frames), &list)
+                guard writeStatus == noErr else { throw AudioRipError.writeFailed(track: number, status: writeStatus) }
+            },
+            onProgress: { onProgress?(min(0.99, Double($0) / Double(expected)), $0 * 4) }
+        )
+        // Closing writes what the encoder still holds, so a disk can turn out full only here.
+        destinationRef = nil
+        status = ExtAudioFileDispose(dstRef)
+        guard status == noErr else { throw AudioRipError.writeFailed(track: number, status: status) }
+        return ~crc
+    }
+
+    private static func createFile(at url: URL, codec: RipCodec) throws -> ExtAudioFileRef? {
         let formatID: AudioFormatID
         let fileTypeID: AudioFileTypeID
         switch codec {
@@ -159,115 +281,17 @@ public enum MountedAudioCDReader {
         case .wav: formatID = kAudioFormatLinearPCM; fileTypeID = kAudioFileWAVEType
         case .aiff: formatID = kAudioFormatLinearPCM; fileTypeID = kAudioFileAIFFType
         }
-
-        // `fileStem` is the naming pattern's result; a "/" in it makes folders.
-        var destURL: URL
-        let parts = (fileStem ?? "").split(separator: "/").map {
-            $0.replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
-        }.filter { !$0.isEmpty && $0 != "." && $0 != ".." }
-        if let last = parts.last {
-            destURL = outputDirectory
-            for folder in parts.dropLast() { destURL.appendPathComponent(folder, isDirectory: true) }
-            try fm.createDirectory(at: destURL, withIntermediateDirectories: true)
-            destURL.appendPathComponent("\(last).\(ext)")
-        } else {
-            let outName = String(format: "%02d - %@.%@", track.trackNumber, safeTitle.isEmpty ? "Track" : safeTitle, ext)
-            destURL = outputDirectory.appendingPathComponent(outName)
-        }
-        if fm.fileExists(atPath: destURL.path) { try? fm.removeItem(at: destURL) }
-
-        var inFile: ExtAudioFileRef?
-        var openStatus: OSStatus = -1
-        for attempt in 1...4 {
-            openStatus = ExtAudioFileOpenURL(track.sourceAIFFURL as CFURL, &inFile)
-            if openStatus == noErr, inFile != nil { break }
-            Thread.sleep(forTimeInterval: Double(attempt) * 0.25)
-        }
-        guard openStatus == noErr, let srcRef = inFile else {
-            throw NSError(domain: "MountedAudioCDReader", code: Int(openStatus), userInfo: [NSLocalizedDescriptionKey: "Cannot open optical track \(track.sourceAIFFURL.lastPathComponent) (OSStatus \(openStatus))"])
-        }
-
-        var clientDesc = AudioStreamBasicDescription(
-            mSampleRate: 44100.0, mFormatID: kAudioFormatLinearPCM,
-            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
-            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0
+        let isPCM = formatID == kAudioFormatLinearPCM
+        var flags: AudioFormatFlags = isPCM ? kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked : 0
+        if codec == .aiff { flags |= kAudioFormatFlagIsBigEndian }
+        var format = AudioStreamBasicDescription(
+            mSampleRate: 44100.0, mFormatID: formatID, mFormatFlags: flags,
+            mBytesPerPacket: isPCM ? 4 : 0, mFramesPerPacket: isPCM ? 1 : 0,
+            mBytesPerFrame: isPCM ? 4 : 0, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0
         )
-        ExtAudioFileSetProperty(srcRef, kExtAudioFileProperty_ClientDataFormat, UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &clientDesc)
-
-        var outDesc = AudioStreamBasicDescription(
-            mSampleRate: 44100.0, mFormatID: formatID,
-            mFormatFlags: formatID == kAudioFormatLinearPCM ? (fileTypeID == kAudioFileAIFFType ? (kAudioFormatFlagIsBigEndian | kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked) : (kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked)) : 0,
-            mBytesPerPacket: formatID == kAudioFormatLinearPCM ? 4 : 0, mFramesPerPacket: formatID == kAudioFormatLinearPCM ? 1 : 0,
-            mBytesPerFrame: formatID == kAudioFormatLinearPCM ? 4 : 0, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0
-        )
-
-        var outFile: ExtAudioFileRef?
-        let createStatus = ExtAudioFileCreateWithURL(destURL as CFURL, fileTypeID, &outDesc, nil, AudioFileFlags.eraseFile.rawValue, &outFile)
-        guard createStatus == noErr, let dstRef = outFile else {
-            ExtAudioFileDispose(srcRef)
-            throw NSError(domain: "MountedAudioCDReader", code: Int(createStatus), userInfo: [NSLocalizedDescriptionKey: "Cannot create output file \(destURL.lastPathComponent) (OSStatus \(createStatus))"])
-        }
-        ExtAudioFileSetProperty(dstRef, kExtAudioFileProperty_ClientDataFormat, UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &clientDesc)
-
-        // The whole track as the TOC sizes it; the read stops early if the file is shorter.
-        let maxAudioFrames = Int64(max(75, track.frameCount75fps)) * 588
-        let totalExpectedBytes = max(1, maxAudioFrames * 4)
-        let framesPerChunk: UInt32 = 14_700
-        let bufBytes = Int(framesPerChunk * 4)
-        let rawBuffer = UnsafeMutableRawPointer.allocate(byteCount: bufBytes, alignment: 16)
-        defer { rawBuffer.deallocate() }
-
-        var framesReadTotal: Int64 = 0
-        var bytesProcessed: Int64 = 0
-        var crc: UInt32 = 0xFFFFFFFF
-
-        while framesReadTotal < maxAudioFrames {
-            if shouldCancel?() == true {
-                ExtAudioFileDispose(dstRef)
-                ExtAudioFileDispose(srcRef)
-                try? fm.removeItem(at: destURL)
-                throw NSError(domain: "MountedAudioCDReader", code: -999, userInfo: [NSLocalizedDescriptionKey: "Canceled"])
-            }
-            let remainingFrames = UInt32(min(Int64(framesPerChunk), maxAudioFrames - framesReadTotal))
-            var numFrames = remainingFrames
-            let audioBuf = AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(Int(remainingFrames) * 4), mData: rawBuffer)
-            var bufList = AudioBufferList(mNumberBuffers: 1, mBuffers: audioBuf)
-            let readErr = ExtAudioFileRead(srcRef, &numFrames, &bufList)
-            if readErr != noErr || numFrames == 0 { break }
-
-            let validBytes = Int(numFrames * 4)
-            let bytePtr = rawBuffer.assumingMemoryBound(to: UInt8.self)
-            for i in stride(from: 0, to: validBytes, by: 4) {
-                crc = CRC32.update(crc, bytePtr[i])
-                crc = CRC32.update(crc, bytePtr[i + 1])
-                crc = CRC32.update(crc, bytePtr[i + 2])
-                crc = CRC32.update(crc, bytePtr[i + 3])
-            }
-
-            let writeErr = ExtAudioFileWrite(dstRef, numFrames, &bufList)
-            if writeErr != noErr { break }
-
-            framesReadTotal += Int64(numFrames)
-            bytesProcessed += Int64(validBytes)
-            onProgress?(min(0.99, Double(bytesProcessed) / Double(totalExpectedBytes)), bytesProcessed)
-        }
-
-        ExtAudioFileDispose(dstRef)
-        ExtAudioFileDispose(srcRef)
-        Thread.sleep(forTimeInterval: 0.15)
-
-        guard bytesProcessed > 0 else {
-            try? fm.removeItem(at: destURL)
-            throw NSError(domain: "MountedAudioCDReader", code: -5, userInfo: [NSLocalizedDescriptionKey: "Zero PCM frames readable on track \(track.trackNumber) (optical media error)"])
-        }
-
-        let finalSize = (try? fm.attributesOfItem(atPath: destURL.path)[.size] as? Int64) ?? bytesProcessed
-        onProgress?(1.0, finalSize)
-        return RippedTrackResult(
-            trackNumber: track.trackNumber,
-            outputURL: destURL,
-            crc32Hex: String(format: "%08X", ~crc),
-            bytesWritten: finalSize
-        )
+        var file: ExtAudioFileRef?
+        let status = ExtAudioFileCreateWithURL(url as CFURL, fileTypeID, &format, nil, AudioFileFlags.eraseFile.rawValue, &file)
+        guard status == noErr else { throw AudioRipError.cannotCreate(file: url.lastPathComponent, status: status) }
+        return file
     }
 }

@@ -55,6 +55,7 @@ Worth keeping as it is:
   (at `758e19f`)
 - **Severity:** high · data loss · confidence high · effort M
 - **Status:** partly confirmed
+- **Fixed in PR 119 (2027-01-02).** What macOS reports for a scratched disc still needs a real drive: open question 37.
 - **How it happens:** extractSingleTrack treats any ExtAudioFileRead error and any ExtAudioFileWrite
   error like the end of the track: it leaves the loop. After the loop the only check is that at
   least one chunk was copied. So a scratched disc that fails halfway through track 5, or a

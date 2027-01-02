@@ -227,8 +227,11 @@ extension CopyAndRipWorkspaceView {
                 return
             }
             let outRoot = URL(fileURLWithPath: ("~/Movies/Krouton Extracts" as NSString).expandingTildeInPath)
-                .appendingPathComponent(activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "_"))
             let ffmpeg = videoExtractMode.contains("MKV") ? OpticalDiscVolumeScanner.locateFFmpeg() : nil
+            let chosenIDs = Set(chosenTitles.map(\.id))
+            let outputs = OpticalDiscVolumeScanner.outputURLs(
+                titles: activeDisc.titleSegmentURLs.filter { chosenIDs.contains($0.key) },
+                asMKV: ffmpeg != nil, volumeLabel: activeDisc.volumeLabel, in: outRoot)
             copyStatusBanner = ffmpeg == nil
                 ? "Extracting \(chosenTitles.count) title(s) from \(activeDisc.volumeLabel) as MPEG files (install ffmpeg for MKV)..."
                 : "Remuxing \(chosenTitles.count) title(s) from \(activeDisc.volumeLabel) to MKV..."
@@ -237,32 +240,31 @@ extension CopyAndRipWorkspaceView {
                 var lastError: String? = nil
                 var extractedCount = 0
                 var totalWritten: Int64 = 0
+                var savedFolder = outRoot
                 let countD = Double(chosenTitles.count)
                 for (idx, item) in chosenTitles.enumerated() {
                     if token.isCancelled { break }
-                    guard let segments = activeDisc.titleSegmentURLs[item.id], !segments.isEmpty else { continue }
+                    guard let segments = activeDisc.titleSegmentURLs[item.id], !segments.isEmpty,
+                          let output = outputs[item.id] else { continue }
                     do {
+                        let saved: (outputURL: URL, bytesWritten: Int64)
                         if let ffmpeg {
-                            let safeVolume = activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "_")
-                            let output = outRoot.appendingPathComponent("\(safeVolume) \(item.id).mkv")
                             Task { @MainActor in ripProgressFraction = (Double(idx) + 0.5) / countD }
-                            totalWritten += try OpticalDiscVolumeScanner.remuxTitleToMKV(segments: segments, outputURL: output, ffmpegURL: ffmpeg)
-                            extractedCount += 1
-                            continue
+                            saved = try OpticalDiscVolumeScanner.remuxTitleToMKV(
+                                segments: segments, outputURL: output, ffmpegURL: ffmpeg, shouldCancel: { token.isCancelled })
+                        } else {
+                            saved = try OpticalDiscVolumeScanner.extractTitleSegments(
+                                segments, to: output,
+                                shouldCancel: { token.isCancelled },
+                                onProgress: { frac in
+                                    let overall = (Double(idx) + frac) / countD
+                                    Task { @MainActor in ripProgressFraction = overall }
+                                }
+                            )
                         }
-                        let res = try OpticalDiscVolumeScanner.extractTitleSegments(
-                            titleID: item.id,
-                            segments: segments,
-                            volumeLabel: activeDisc.volumeLabel,
-                            outputDirectory: outRoot,
-                            shouldCancel: { token.isCancelled },
-                            onProgress: { frac in
-                                let overall = (Double(idx) + frac) / countD
-                                Task { @MainActor in ripProgressFraction = overall }
-                            }
-                        )
                         extractedCount += 1
-                        totalWritten += res.bytesWritten
+                        totalWritten += saved.bytesWritten
+                        savedFolder = saved.outputURL.deletingLastPathComponent()
                     } catch {
                         lastError = error.localizedDescription
                         break
@@ -270,15 +272,16 @@ extension CopyAndRipWorkspaceView {
                 }
                 let sizeStr = ByteCountFormatter.string(fromByteCount: totalWritten, countStyle: .file)
                 let failure = lastError
+                let folderPath = savedFolder.path
                 await MainActor.run {
                     isRippingCD = false
                     ripProgressFraction = extractedCount > 0 ? 1.0 : 0.0
                     if token.isCancelled {
                         copyStatusBanner = "Canceled video extraction."
                     } else if let failure {
-                        copyStatusBanner = "Extraction stopped: \(failure)"
+                        copyStatusBanner = "Extraction stopped after \(extractedCount) title(s): \(failure)"
                     } else {
-                        copyStatusBanner = "Extracted \(extractedCount) title(s) (\(sizeStr)) to \(outRoot.path)"
+                        copyStatusBanner = "Extracted \(extractedCount) title(s) (\(sizeStr)) to \(folderPath)"
                     }
                 }
             }

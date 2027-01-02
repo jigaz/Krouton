@@ -110,6 +110,30 @@ extension CopyAndRipWorkspaceView {
         }.resume()
     }
 
+    /// Each track's file name by the pattern in Settings, without the extension, one per track.
+    private func ripFileStems(of cd: MountedAudioCDSnapshot, titles: [Int: String]) -> [Int: String] {
+        let stems = cd.tracks.map { track -> (Int, String) in
+            let edited = titles[track.trackNumber] ?? ""
+            let title = edited.isEmpty ? track.title : edited
+            return (track.trackNumber, RipSettings.ripFileStem(
+                tokens: store.namingTokens, number: track.trackNumber,
+                artist: track.performer.isEmpty ? store.cdTextAlbumPerformer : track.performer,
+                album: store.cdTextAlbumTitle, title: title.isEmpty ? "Track" : title, year: cdInfoYear))
+        }
+        return RipFolder.distinctStems(Dictionary(stems, uniquingKeysWith: { first, _ in first }))
+    }
+
+    /// False, with the new disc's track list on screen, when `cd` is no longer the disc in the
+    /// drive: nothing is ripped under another disc's names.
+    private func showsMountedDisc(_ cd: MountedAudioCDSnapshot) -> Bool {
+        if MountedAudioCDReader.isStillMounted(cd) { return true }
+        rescanOpticalDiscForCopyTask(isAudioRipTask: true)
+        if mountedCDSnapshot != nil {
+            copyStatusBanner = KroutonL10n.tr("The disc was changed. Check the album and track names, then rip again.")
+        }
+        return false
+    }
+
     func startHardwareAudioCDExtraction(onlyTrackNumber: Int?) {
         guard !isRippingCD else { return }
         let snap = mountedCDSnapshot ?? MountedAudioCDReader.scanMountedAudioCD()
@@ -117,6 +141,7 @@ extension CopyAndRipWorkspaceView {
             copyStatusBanner = "Insert an Audio CD into your optical drive first (/Volumes/Audio CD/.TOC.plist not found)."
             return
         }
+        guard showsMountedDisc(cd) else { return }
         let selectedNums: Set<Int> = onlyTrackNumber != nil ? [onlyTrackNumber!] : audioRipSelectedTracks
         let editedTitles = Dictionary(uniqueKeysWithValues: audioRipTracks.map { ($0.num, $0.title) })
         let selected: [MountedCDTrackDescriptor] = cd.tracks.compactMap { t in
@@ -131,8 +156,14 @@ extension CopyAndRipWorkspaceView {
         }
         let expandedBase = (copyOutputFolderPath as NSString).expandingTildeInPath
         let baseRoot = expandedBase.hasPrefix("/Volumes/Audio CD") ? ("~/Music/Krouton Rips" as NSString).expandingTildeInPath : expandedBase
-        let safeAlbum = store.cdTextAlbumTitle.replacingOccurrences(of: "/", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
-        let outDir = URL(fileURLWithPath: baseRoot).appendingPathComponent(safeAlbum.isEmpty ? "Audio CD Rip" : safeAlbum)
+        let folder: RipFolder
+        do {
+            folder = try RipFolder.open(forDisc: cd.musicBrainzDiscID, album: store.cdTextAlbumTitle, in: URL(fileURLWithPath: baseRoot))
+        } catch {
+            copyStatusBanner = String(format: KroutonL10n.tr("Couldn't create the folder for this rip: %@"), error.localizedDescription)
+            return
+        }
+        let outDir = folder.url
         let chosenCodec = audioRipCodec
         let writeCueLog = audioRipGenerateCueLog
         let albTitle = store.cdTextAlbumTitle
@@ -148,8 +179,7 @@ extension CopyAndRipWorkspaceView {
         baseTags.discTotal = Int(cdInfoDiscTotal) ?? 0
         baseTags.isCompilation = cdInfoIsCompilation
         let albumTags = baseTags
-        let namingTokens = store.namingTokens
-        let year = cdInfoYear
+        let fileStems = ripFileStems(of: cd, titles: editedTitles)
         let checkAccurateRip = store.verifyAccurateRip
         let arDisc = AccurateRipDiscID(trackStarts: cd.tracks.map(\.startBlockLBA), leadout: cd.leadoutBlockLBA)
         let discTrackNumbers = cd.tracks.map(\.trackNumber)
@@ -169,11 +199,13 @@ extension CopyAndRipWorkspaceView {
         DispatchQueue.global(qos: .userInitiated).async {
             var logLines = [
                 "KROUTON HARDWARE RED BOOK AUDIO CD EXTRACTION LOG",
+                "Ripped: \(Date().formatted(.iso8601))",
                 "Source Mount: \(cd.mountPath) | DiscID: \(cd.musicBrainzDiscID) | Leadout LBA: \(cd.leadoutBlockLBA)",
                 "Album: \(albTitle) | Artist: \(albPerf) | Codec: \(chosenCodec.title)",
                 "------------------------------------------------------------------------"
             ]
-            var cueLines = ["REM DISCID \(cd.musicBrainzDiscID)", "PERFORMER \"\(albPerf)\"", "TITLE \"\(albTitle)\""]
+            var savedTracks: [RipFolder.SavedTrack] = []
+            var firstProblem: String?
             let totalTracks = Double(selected.count)
             var okCount = 0, errCount = 0, cancelCount = 0
             var rippedURLs: [Int: URL] = [:]
@@ -197,11 +229,7 @@ extension CopyAndRipWorkspaceView {
                 }
                 do {
                     let res = try MountedAudioCDReader.extractSingleTrack(
-                        track: trk, codec: chosenCodec, outputDirectory: outDir,
-                        fileStem: RipSettings.ripFileStem(
-                            tokens: namingTokens, number: trk.trackNumber,
-                            artist: trk.performer.isEmpty ? albPerf : trk.performer,
-                            album: albTitle, title: trk.title.isEmpty ? "Track" : trk.title, year: year),
+                        track: trk, of: cd, codec: chosenCodec, into: folder, fileStem: fileStems[trk.trackNumber],
                         shouldCancel: { token.isCancelled || token.canceledTracks.contains(trk.trackNumber) }
                     ) { trackFrac, bytesDone in
                         let overall = (Double(idx) + trackFrac) / totalTracks
@@ -223,10 +251,7 @@ extension CopyAndRipWorkspaceView {
                     if !tagged { logLines.append("Track \(trk.trackNumber): audio saved, but the tags could not be written") }
                     let statusBadge = "CRC \(res.crc32Hex)"
                     logLines.append(String(format: "Track %02d : %@ | %lld bytes | CRC32: %@", trk.trackNumber, res.outputURL.lastPathComponent, res.bytesWritten, res.crc32Hex))
-                    cueLines.append("FILE \"\(res.outputURL.path.replacingOccurrences(of: outDir.path + "/", with: ""))\" WAVE")
-                    cueLines.append(String(format: "  TRACK %02d AUDIO", trk.trackNumber))
-                    cueLines.append("    TITLE \"\(trk.title)\"")
-                    cueLines.append("    INDEX 01 00:00:00")
+                    savedTracks.append(RipFolder.SavedTrack(number: trk.trackNumber, title: trk.title, file: res.outputURL))
                     DispatchQueue.main.async {
                         perTrackProgress[trk.trackNumber] = 1.0
                         if let rowIdx = audioRipTracks.firstIndex(where: { $0.num == trk.trackNumber }) {
@@ -234,8 +259,9 @@ extension CopyAndRipWorkspaceView {
                         }
                     }
                 } catch {
-                    let isCancelledErr = (error as NSError).code == -999
+                    let isCancelledErr = error as? AudioRipError == .canceled
                     if isCancelledErr { cancelCount += 1 } else { errCount += 1 }
+                    if !isCancelledErr, firstProblem == nil { firstProblem = error.localizedDescription }
                     logLines.append("Track \(trk.trackNumber) \(isCancelledErr ? "CANCELED" : "ERROR"): \(error.localizedDescription)")
                     DispatchQueue.main.async {
                         if let rowIdx = audioRipTracks.firstIndex(where: { $0.num == trk.trackNumber }) {
@@ -270,9 +296,13 @@ extension CopyAndRipWorkspaceView {
                 }
             }
             if writeCueLog && okCount > 0 {
-                try? cueLines.joined(separator: "\n").write(to: outDir.appendingPathComponent("Album.cue"), atomically: true, encoding: .utf8)
-                try? logLines.joined(separator: "\n").write(to: outDir.appendingPathComponent("Extraction.log"), atomically: true, encoding: .utf8)
+                do {
+                    try folder.record(album: albTitle, performer: albPerf, tracks: savedTracks, log: logLines)
+                } catch {
+                    firstProblem = firstProblem ?? error.localizedDescription
+                }
             }
+            let problem = firstProblem
             DispatchQueue.main.async {
                 isRippingCD = false
                 activeRippingTrackNum = nil
@@ -285,6 +315,7 @@ extension CopyAndRipWorkspaceView {
                     copyStatusBanner = String(format: KroutonL10n.tr("Ripped %lld/%lld Track(s) (%lld canceled, %lld errors)"),
                                               Int64(okCount), Int64(selected.count), Int64(cancelCount), Int64(errCount))
                 }
+                if let problem { copyStatusBanner += " " + problem }
                 NotificationPoster.shared.dispatchEvent(
                     id: errCount == 0 ? "done" : "err",
                     title: errCount == 0 ? KroutonL10n.tr("Audio CD Extraction Complete") : KroutonL10n.tr("Audio CD Extraction Notice"),
