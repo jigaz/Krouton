@@ -6,8 +6,15 @@ on:
     paths: [ "krouton-server/**", "Vectors/**", ".github/workflows/krouton-server.yml" ]
   pull_request:
     branches: [ main ]
+    types: [ opened, synchronize, reopened, ready_for_review, labeled ]
     paths: [ "krouton-server/**", "Vectors/**", ".github/workflows/krouton-server.yml" ]
+  merge_group:
   workflow_dispatch:
+
+# Cancel superseded PR runs; never cancel main runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -19,7 +26,9 @@ env:
 
 jobs:
   lint:
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -29,27 +38,47 @@ jobs:
       # --locked: builds use the committed Cargo.lock, and fail if it's out of date.
       - run: cargo clippy --workspace --all-targets --locked
 
-  # Native tests on each OS family the server runs on.
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, macos-latest, macos-15-intel, windows-latest ]
-    runs-on: ${{ matrix.os }}
+  # Native Linux tests (always run, including on draft PRs, with kernel UDF mounting).
+  test-linux:
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      # Real mastering tests: the built-in writer everywhere, hdiutil on macOS and IMAPI2FS on
-      # Windows. udftools gives udfinfo; the extra modules give the kernel's UDF driver.
-      - if: runner.os == 'Linux'
-        run: |
+      # Real mastering tests: the built-in writer; udftools gives udfinfo and the extra modules
+      # give the kernel's UDF driver.
+      - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq udftools
           sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" || true
           sudo modprobe udf
       - run: cargo test --workspace --locked
         env:
-          KROUTON_REQUIRE_MASTERING: ${{ runner.os == 'Linux' && '1' || '' }}
+          KROUTON_REQUIRE_MASTERING: "1"
+          KROUTON_DISC_OUT: ${{ runner.temp }}/discs
+      # The same images, mounted by this system's own UDF, ISO 9660 and Joliet drivers.
+      - name: Mount the built-in writer's images
+        shell: bash
+        run: python3 scripts/check_disc_images.py "${{ runner.temp }}/discs"
+
+  # Native macOS and Windows tests (hdiutil / IMAPI2FS): run on main, merge_group, dispatch,
+  # Ready-for-review PRs, or draft PRs labeled `run-ci`.
+  test:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-ci'))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-latest, macos-15-intel, windows-latest ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace --locked
+        env:
           KROUTON_DISC_OUT: ${{ runner.temp }}/discs
       # The same images, mounted by this system's own UDF, ISO 9660 and Joliet drivers.
       - name: Mount the built-in writer's images
@@ -58,11 +87,13 @@ jobs:
 
   # ARM Linux under QEMU: 64-bit Raspberry Pi OS, and 32-bit ARMv7 where usize is 32 bits.
   test-arm:
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
     strategy:
       fail-fast: false
       matrix:
         target: [ aarch64-unknown-linux-gnu, armv7-unknown-linux-gnueabihf ]
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -77,8 +108,12 @@ jobs:
             -v ${{ github.workspace }}/Vectors:${{ github.workspace }}/Vectors:ro
 
   # Release binaries for every supported burn box.
+  # Runs on main, merge_group, dispatch, non-draft PRs, or draft PRs labeled `run-ci`.
   build:
     needs: [ lint ]
+    if: >-
+      (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-ci'))
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +132,7 @@ jobs:
           - { name: macos-arm64,   os: macos-latest,   target: aarch64-apple-darwin }
           - { name: macos-x86_64,  os: macos-latest,   target: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
     env:
       MACOSX_DEPLOYMENT_TARGET: "12.0"
     steps:

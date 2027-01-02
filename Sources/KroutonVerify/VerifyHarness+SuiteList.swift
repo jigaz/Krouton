@@ -115,4 +115,57 @@ extension VerifyHarness {
         Suite(39, "Window Layout") { $0.runVerifyWindowLayoutSuite() },
         Suite(40, "Burn Coordinator") { $0.runVerifyBurnCoordinatorSuite() },
     ]
+
+    /// Why `--suite` arguments could not be parsed.
+    enum SuiteSelectionError: Error, LocalizedError, Equatable {
+        case unknownFlag(String)
+        case missingValue(String)
+        case invalidSuiteNumber(String)
+        case unknownSuiteNumber(Int, maxSuite: Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .unknownFlag(let flag):
+                return "Unknown argument '\(flag)'. Usage: krouton-verify [--suite N[,M...]]"
+            case .missingValue(let flag):
+                return "Missing suite number after '\(flag)'. Usage: krouton-verify [--suite N[,M...]]"
+            case .invalidSuiteNumber(let raw):
+                return "Invalid suite number '\(raw)'. Expected an integer between 1 and \(VerifyHarness.allSuites.count)."
+            case .unknownSuiteNumber(let number, let maxSuite):
+                return "Suite \(number) does not exist (valid suites are 1...\(maxSuite))."
+            }
+        }
+    }
+
+    /// Parses CLI arguments (`--suite N`, `--suite=N`, comma-separated or repeated) and returns the
+    /// selected suites in canonical suite-number order. With no arguments, returns `allSuites`.
+    static func selectSuites(arguments: [String]) throws -> [Suite] {
+        guard !arguments.isEmpty else { return allSuites }
+        var requested = Set<Int>()
+        var index = 0
+        while index < arguments.count {
+            let arg = arguments[index]
+            let rawList: String
+            if arg == "--suite" {
+                guard index + 1 < arguments.count else { throw SuiteSelectionError.missingValue(arg) }
+                rawList = arguments[index + 1]
+                index += 2
+            } else if arg.hasPrefix("--suite=") {
+                rawList = String(arg.dropFirst("--suite=".count))
+                guard !rawList.isEmpty else { throw SuiteSelectionError.missingValue("--suite") }
+                index += 1
+            } else {
+                throw SuiteSelectionError.unknownFlag(arg)
+            }
+            for token in rawList.split(separator: ",", omittingEmptySubsequences: false) {
+                let text = String(token)
+                guard let number = Int(text) else { throw SuiteSelectionError.invalidSuiteNumber(text) }
+                guard (1...allSuites.count).contains(number) else {
+                    throw SuiteSelectionError.unknownSuiteNumber(number, maxSuite: allSuites.count)
+                }
+                requested.insert(number)
+            }
+        }
+        return allSuites.filter { requested.contains($0.number) }
+    }
 }

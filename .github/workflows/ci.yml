@@ -5,15 +5,92 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+    types: [ opened, synchronize, reopened, ready_for_review, labeled ]
+  merge_group:
+  schedule:
+    # Nightly sweep (includes unused-code report).
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+# Cancel superseded PR runs so rapid pushes never stack Mac jobs; never cancel main runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify-macos:
-    # Xcode 27.2 / Swift 6.4, the toolchain Krouton is developed on (Scripts/ci-select-xcode.sh).
-    runs-on: xcode-27
+  changes:
+    # Fast Linux gate deciding whether macOS runners are needed for this event:
+    # - Always true on push to main, merge_group, schedule, workflow_dispatch, or `run-ci` label.
+    # - Draft PRs run only fast Linux checks until marked Ready for review (or labeled `run-ci`).
+    # - Non-draft PRs changing only docs or krouton-server skip macOS jobs.
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run_macos: ${{ steps.decide.outputs.run_macos }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          HAS_RUN_CI_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-ci') }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run_macos=true" >> "$GITHUB_OUTPUT"
+            echo "Event \`$EVENT_NAME\`: running full macOS CI." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$HAS_RUN_CI_LABEL" = "true" ]; then
+            echo "run_macos=true" >> "$GITHUB_OUTPUT"
+            echo "PR has \`run-ci\` label: running full macOS CI." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$PR_DRAFT" = "true" ]; then
+            echo "run_macos=false" >> "$GITHUB_OUTPUT"
+            echo "Draft PR: running fast Linux doc/script checks only. Mark **Ready for review** or add the \`run-ci\` label to run macOS CI." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)
+          if [ -z "$files" ]; then
+            echo "run_macos=true" >> "$GITHUB_OUTPUT"
+            echo "Could not list changed files; defaulting to full macOS CI." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          needs_macos=false
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              docs/schema/*)
+                needs_macos=true
+                ;;
+              dev-notes/*|docs/*|krouton-server/*|.github/workflows/krouton-server.yml|.github/pull_request_template.md|README.md|CHANGELOG.md|CONTRIBUTING.md|CLAUDE.md|ARCHITECTURE.md|AGENTS.md|GEMINI.md|SECURITY.md|LICENSE|LICENSE.md)
+                ;;
+              *)
+                needs_macos=true
+                ;;
+            esac
+          done <<< "$files"
+          echo "run_macos=$needs_macos" >> "$GITHUB_OUTPUT"
+          if [ "$needs_macos" = "true" ]; then
+            echo "PR touches Swift/Xcode/schema/workflow files: running full macOS CI." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Docs/Rust-only PR: skipping macOS CI jobs (Linux doc/script and server checks still run)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  docs-and-scripts:
+    # Pure Python checks run on every PR (including drafts) in ~20s without using a Mac runner.
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - name: Xcode 27.2 and Swift 6.4
-        run: Scripts/ci-select-xcode.sh 27.2
       - name: Manual on krouton.app matches the app's manual
         run: python3 Scripts/build-manual.py --check
       - name: Local review host fleet (fake Ollama servers)
@@ -22,6 +99,19 @@ jobs:
         run: python3 Scripts/extract-strings.py --check
       - name: US English spelling (Scripts/check-spelling.py)
         run: python3 Scripts/check-spelling.py --check
+
+  verify-macos:
+    # Xcode 27.2 / Swift 6.4, the toolchain Krouton is developed on (Scripts/ci-select-xcode.sh).
+    # Unit tests skip `KroutonVerifyTests.testEverySuite` because the next step runs all 40 suites
+    # once through `krouton-verify` (also writing the classic HFS image for `hfs-linux-mount`).
+    needs: [ changes ]
+    if: needs.changes.outputs.run_macos == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode 27.2 and Swift 6.4
+        run: Scripts/ci-select-xcode.sh 27.2
       - name: String Catalog compiles
         run: |
           out="$(mktemp -d)"
@@ -31,8 +121,8 @@ jobs:
       - name: Build All Targets
         run: swift build
       - name: Run Unit Tests
-        run: swift test
-      - name: Run Deterministic Verification Harness
+        run: swift test --skip 'KroutonVerifyTests/testEverySuite'
+      - name: Run Deterministic Verification Harness (all 40 suites)
         run: swift run krouton-verify
         env:
           KROUTON_HFS_OUT: ${{ runner.temp }}/hfs
@@ -51,7 +141,10 @@ jobs:
     # chosen by each value's type. extract-strings.py guesses the types; swiftc knows them. Build
     # the app with -emit-localized-strings (what Xcode does for its catalogs) and fail if the
     # compiler looks up a format key the catalog doesn't have.
+    needs: [ changes ]
+    if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -72,7 +165,10 @@ jobs:
     # krouton-verify Suite 36 converts, authors and images them, then libbluray (what VLC, Kodi
     # and mpv play Blu-rays with) opens the folder and the UDF 2.50 image, reads the title, clips
     # and chapters and seeks through the EP map, and hdiutil mounts the image.
+    needs: [ changes ]
+    if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -87,7 +183,7 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=25 -f lavfi -i sine=frequency=330:sample_rate=48000 \
             -t 8 -c:v libx264 -pix_fmt yuv420p -c:a aac -ac 6 "$RUNNER_TEMP/avchd/b.mov"
       - name: Convert, author and image them (Suite 36)
-        run: swift run krouton-verify
+        run: swift run krouton-verify --suite 36
         env:
           KROUTON_AVCHD_INPUTS: ${{ runner.temp }}/avchd/a.mp4,${{ runner.temp }}/avchd/b.mov
           KROUTON_AVCHD_OUT: ${{ runner.temp }}/avchd/out
@@ -112,11 +208,13 @@ jobs:
           name: dvd-vector
           path: ${{ runner.temp }}/avchd/out/dvd-vector.iso
 
-
   xcode-app:
     # The Xcode project (XcodeHost/project.yml, generated with XcodeGen): the app target, the
     # widget extension and the App Intents metadata only an Xcode build produces.
+    needs: [ changes ]
+    if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -147,7 +245,10 @@ jobs:
     # Build) instead of --build-system native (dev-notes/open-questions.md #12). Checks that the
     # String Catalog ends up as .lproj folders in the app and in its resource bundle, and says in
     # the summary whether the build compiled them or the script's xcstringstool step did.
+    needs: [ changes ]
+    if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -175,8 +276,11 @@ jobs:
 
   unused-code:
     # A report, not a gate: outskirts (the maintained fork of the archived Periphery) lists
-    # declarations nothing uses, from the compiler's index.
+    # declarations nothing uses, from the compiler's index. Runs on main, nightly, and manual
+    # dispatch so pull requests don't spend an extra Mac runner on a non-gating report.
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
+    timeout-minutes: 30
     continue-on-error: true
     env:
       GH_TOKEN: ${{ github.token }}
@@ -225,8 +329,10 @@ jobs:
   hfs-linux-mount:
     # Linux's own HFS driver mounts the classic HFS image Suite 38 wrote (macOS can't read
     # HFS Standard any more), and the files read back as written.
-    needs: verify-macos
+    needs: [ changes, verify-macos ]
+    if: needs.changes.outputs.run_macos == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -245,18 +351,27 @@ jobs:
   ipados-portable-core:
     # The libraries an iPad app would share (krouton-verify Suite 31) must compile for iPadOS.
     # NetworkSpool pulls in OpticalCore; LabelKit pulls in AudioKit. RescueKit is built on its own.
+    # All four build in one Mac runner so they share the checkout and derived data.
+    needs: [ changes ]
+    if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
-    strategy:
-      fail-fast: false
-      matrix:
-        scheme: [ NetworkSpool, LabelKit, Persistence, RescueKit ]
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
         run: Scripts/ci-select-xcode.sh 27.2
-      - name: Build ${{ matrix.scheme }} for iPadOS
+      - name: Build portable schemes for iPadOS
         run: |
-          xcodebuild -scheme '${{ matrix.scheme }}' -destination 'generic/platform=iOS' \
-            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 && status=0 || status=$?
-          grep -E 'error:|warning:|BUILD (SUCCEEDED|FAILED)' build.log | sort -u | head -n 80
-          exit "$status"
+          failed=0
+          for scheme in NetworkSpool LabelKit Persistence RescueKit; do
+            echo "=== Building $scheme for iPadOS ==="
+            xcodebuild -scheme "$scheme" -destination 'generic/platform=iOS' \
+              -derivedDataPath "$RUNNER_TEMP/ipados-dd" \
+              -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build > "build-$scheme.log" 2>&1 && status=0 || status=$?
+            grep -E 'error:|warning:|BUILD (SUCCEEDED|FAILED)' "build-$scheme.log" | sort -u | head -n 80
+            if [ "$status" -ne 0 ]; then
+              echo "::error::iPadOS build failed for scheme $scheme (exit $status)"
+              failed=1
+            fi
+          done
+          exit "$failed"
