@@ -38,6 +38,12 @@ final class DriveHardwareWatcher {
         self.onChange = onChange
     }
 
+    /// IOKit and DiskArbitration hold this object's address, and DiskArbitration keeps its session
+    /// alive while a queue is set: without this, they would go on calling a freed watcher.
+    isolated deinit {
+        stop()
+    }
+
     /// True while the watcher is registered with IOKit or DiskArbitration.
     var isRunning: Bool { notifyPort != nil || diskSession != nil }
 
@@ -73,7 +79,6 @@ final class DriveHardwareWatcher {
     }
 
     /// Unregisters everything. Pending changes are dropped.
-    // periphery:ignore - the app watches for its whole run; used by tests.
     func stop() {
         if let session = diskSession {
             DASessionSetDispatchQueue(session, nil)

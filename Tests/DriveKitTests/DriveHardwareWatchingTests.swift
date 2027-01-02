@@ -50,6 +50,23 @@ final class DriveHardwareWatchingTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(600))
         XCTAssertEqual(changes.count, 1)
     }
+
+    /// DiskArbitration reports every existing disk to a new session, after `start()` has returned.
+    /// A watcher released before that must not be called: it used to crash the process.
+    @MainActor
+    func testAReleasedWatcherIsNotCalled() async throws {
+        let changes = ChangeCounter()
+        weak var released: DriveHardwareWatcher?
+        for _ in 0..<50 {
+            let watcher = DriveHardwareWatcher { changes.count += 1 }
+            watcher.start()
+            XCTAssertTrue(watcher.isRunning)
+            released = watcher
+        }
+        XCTAssertNil(released)
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(changes.count, 0)
+    }
 }
 
 @MainActor
