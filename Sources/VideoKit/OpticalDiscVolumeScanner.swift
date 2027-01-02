@@ -22,8 +22,8 @@ public struct ScannedOpticalVideoDisc: Sendable, Equatable {
     public var titleSegmentURLs: [String: [URL]]
 }
 
-/// Finds the titles of a mounted DVD-Video or Blu-ray volume (or folder), and copies a title's
-/// segments into one file.
+/// Finds the titles of a mounted DVD-Video or Blu-ray volume (or folder). Saving a title is in
+/// `OpticalDiscVolumeScanner+Extraction.swift`.
 public enum OpticalDiscVolumeScanner {
 
     private static let ignoredSystemVolumes: Set<String> = [
@@ -305,98 +305,7 @@ public enum OpticalDiscVolumeScanner {
         return String(format: "%02d:%02d:%02d", hh, mm, ss)
     }
 
-    // MARK: - Joining Segments and Making Images
-
-    /// Concatenates one or more VOB/M2TS segments for a title into a single clean stream file in `outputDirectory`.
-    public static func extractTitleSegments(
-        titleID: String,
-        segments: [URL],
-        volumeLabel: String,
-        outputDirectory: URL,
-        shouldCancel: () -> Bool,
-        onProgress: (Double) -> Void
-    ) throws -> (outputURL: URL, bytesWritten: Int64) {
-        let fm = FileManager.default
-        try fm.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-
-        let ext = segments.first?.pathExtension.lowercased() == "m2ts" ? "m2ts" : "mpg"
-        let safeVol = volumeLabel.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: " ", with: "_")
-        let outURL = outputDirectory.appendingPathComponent("\(safeVol)_\(titleID).\(ext)")
-        if fm.fileExists(atPath: outURL.path) {
-            try? fm.removeItem(at: outURL)
-        }
-        fm.createFile(atPath: outURL.path, contents: nil)
-        let outHandle = try FileHandle(forWritingTo: outURL)
-        defer { try? outHandle.close() }
-
-        let totalBytes = max(1, segments.reduce(Int64(0)) { acc, u in
-            acc + Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        })
-        var written: Int64 = 0
-        let chunkSize = 1024 * 1024 // 1 MB buffer
-
-        for seg in segments {
-            let inHandle = try FileHandle(forReadingFrom: seg)
-            defer { try? inHandle.close() }
-            // Read once, front to back: keep the disc's gigabytes out of the file cache, where
-            // they would push out memory the rest of the Mac is using.
-            _ = fcntl(inHandle.fileDescriptor, F_NOCACHE, 1)
-            while true {
-                if shouldCancel() {
-                    throw NSError(domain: "OpticalDiscVolumeScanner", code: -999, userInfo: [NSLocalizedDescriptionKey: "Canceled by user"])
-                }
-                // Each chunk's buffer is freed before the next is read, also on threads with no
-                // autorelease pool of their own.
-                let count: Int = try autoreleasepool {
-                    guard let chunk = try inHandle.read(upToCount: chunkSize), !chunk.isEmpty else { return 0 }
-                    try outHandle.write(contentsOf: chunk)
-                    return chunk.count
-                }
-                guard count > 0 else { break }
-                written += Int64(count)
-                onProgress(min(1.0, Double(written) / Double(totalBytes)))
-            }
-        }
-        return (outURL, written)
-    }
-
-    /// ffmpeg, if installed (Homebrew puts it in /opt/homebrew/bin or /usr/local/bin).
-    public static func locateFFmpeg() -> URL? {
-        DVDVideoIFORelinker.locateFFmpegExecutable()
-    }
-
-    /// Joins a title's VOB (or M2TS) segments into one Matroska file without re-encoding: the
-    /// main video, every audio track and every subtitle track, copied as they are. Discs with copy
-    /// protection give unplayable output; Krouton doesn't remove it.
-    public static func remuxTitleToMKV(segments: [URL], outputURL: URL, ffmpegURL: URL) throws -> Int64 {
-        let fm = FileManager.default
-        try fm.createDirectory(at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fm.fileExists(atPath: outputURL.path) { try fm.removeItem(at: outputURL) }
-        let process = Process()
-        process.executableURL = ffmpegURL
-        process.qualityOfService = .userInitiated
-        process.arguments = [
-            "-y", "-hide_banner", "-loglevel", "error", "-nostdin",
-            "-fflags", "+genpts",
-            "-i", "concat:" + segments.map(\.path).joined(separator: "|"),
-            "-map", "0:v:0", "-map", "0:a?", "-map", "0:s?",
-            "-c", "copy",
-            outputURL.path,
-        ]
-        let errors = Pipe()
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = errors
-        try process.run()
-        let message = errors.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0, fm.fileExists(atPath: outputURL.path) else {
-            let text = String(decoding: message, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            throw NSError(domain: "OpticalDiscVolumeScanner", code: Int(process.terminationStatus), userInfo: [
-                NSLocalizedDescriptionKey: text.isEmpty ? "ffmpeg couldn't remux the title (status \(process.terminationStatus))." : String(text.suffix(300)),
-            ])
-        }
-        return Int64((try? outputURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-    }
+    // MARK: - Making Images
 
     /// Creates a real hybrid UDF/ISO-9660 `.iso` image from a mounted optical volume or directory using `/usr/bin/hdiutil makehybrid`.
     public static func buildOpticalISOImage(
