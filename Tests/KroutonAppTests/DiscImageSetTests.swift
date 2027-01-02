@@ -42,6 +42,56 @@ final class DiscImageSetTests: XCTestCase {
         XCTAssertEqual(jobs.map(\.volumeLabel), ["BACKUP_D01", "BACKUP_D02", "BACKUP_D03"])
     }
 
+    // MARK: - Nothing Saved Is Replaced (DATA-03)
+
+    private func paths(_ cardPath: String, labels: [String] = ["A"], writer: DiscImageSet.Writer, taken: Set<String>) -> [String] {
+        DiscImageSet.jobsReplacingNothing(cardPath: cardPath, volumeLabels: labels, writer: writer,
+                                          isTaken: { taken.contains($0) }).map(\.path)
+    }
+
+    func testAFreeNameIsTheCardsName() {
+        XCTAssertEqual(paths("/a/Disc.iso", writer: .diskImageTool, taken: ["/a/Other.iso"]), ["/a/Disc.iso"])
+    }
+
+    func testANameInUseGetsANumber() {
+        XCTAssertEqual(paths("/a/Disc.iso", writer: .diskImageTool, taken: ["/a/Disc.iso"]), ["/a/Disc 2.iso"])
+        XCTAssertEqual(paths("/a/Disc.iso", writer: .diskImageTool, taken: ["/a/Disc.iso", "/a/Disc 2.iso"]), ["/a/Disc 3.iso"])
+    }
+
+    /// hdiutil adds .cdr or .dmg to a name; the other writers change the extension.
+    func testTheNamesAWriterGivesCountToo() {
+        XCTAssertEqual(paths("/a/Disc.iso", writer: .diskImageTool, taken: ["/a/Disc.iso.cdr"]), ["/a/Disc 2.iso"])
+        XCTAssertEqual(paths("/a/Photos v1.3", writer: .finishedImage, taken: ["/a/Photos v1.iso"]), ["/a/Photos v1 2.3"])
+        XCTAssertEqual(paths("/a/Album.cue", writer: .audio, taken: ["/a/Album.bin"]), ["/a/Album 2.cue"])
+    }
+
+    /// One disc's name in use numbers the whole set, so its images stay together.
+    func testASetKeepsOneNumber() {
+        XCTAssertEqual(paths("/a/Backup.iso", labels: ["A", "B"], writer: .diskImageTool, taken: ["/a/Backup_Disc_2.iso"]),
+                       ["/a/Backup 2_Disc_1.iso", "/a/Backup 2_Disc_2.iso"])
+    }
+
+    func testARealFileIsSeen() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("KroutonImageSet_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = folder.appendingPathComponent("KROUTON_DISC.iso")
+        try Data("first".utf8).write(to: image)
+        let jobs = DiscImageSet.jobsReplacingNothing(cardPath: image.path, volumeLabels: [], writer: .diskImageTool)
+        XCTAssertEqual(jobs.map(\.path), [folder.appendingPathComponent("KROUTON_DISC 2.iso").path])
+    }
+
+    // MARK: - Choosing the Folder (DATA-01)
+
+    func testChoosingAFolderKeepsTheFileName() {
+        let folder = URL(fileURLWithPath: "/Volumes/Archive", isDirectory: true)
+        XCTAssertEqual(DiscImageSet.cardPath("~/Desktop/Backup.iso", movedTo: folder, defaultName: "X.dmg"), "/Volumes/Archive/Backup.iso")
+        XCTAssertEqual(DiscImageSet.cardPath("", movedTo: folder, defaultName: "X.dmg"), "/Volumes/Archive/X.dmg")
+        XCTAssertEqual(DiscImageSet.cardPath("~/Desktop/", movedTo: folder, defaultName: "X.dmg"), "/Volumes/Archive/X.dmg")
+    }
+
+    // MARK: - Files and Labels
+
     func testAnAudioCueImageIsTheCueAndItsBin() {
         XCTAssertEqual(DiscImageSet.files(ofImageAt: "/tmp/A_Disc_2.cue"), ["/tmp/A_Disc_2.cue", "/tmp/A_Disc_2.bin"])
         XCTAssertEqual(DiscImageSet.files(ofImageAt: "/tmp/A.iso"), ["/tmp/A.iso"])

@@ -29,8 +29,39 @@ extension CopyAndRipWorkspaceView {
         }
     }
 
+    /// Scans again before a copy, in case the disc was swapped since the last scan: the copy would
+    /// otherwise get the earlier disc's name. With nothing mounted the last scan stands, since a
+    /// copy that stopped leaves its disc unmounted.
+    private func noticeChangedDisc() {
+        guard let mounted = OpticalDiscVolumeScanner.scanMountedVideoOrDataDisc(preferredPath: copySourceOverrideLabel),
+              mounted != scannedVideoDisc else { return }
+        scannedVideoDisc = mounted
+        videoExtractTitles = mounted.titles
+        videoExtractSelectedTitles = Set(mounted.titles.map(\.id))
+    }
+
+    /// Copies every sector of the disc in the drive to the Desktop, named after its volume. The
+    /// banner ends with what the rescue engine says, which gives the image's name.
+    private func startSectorCopy(of disc: ScannedOpticalVideoDisc) {
+        let rescue = store.rescue
+        guard !rescue.isRunning else {
+            copyStatusBanner = "A rescue or copy is already reading a disc."
+            return
+        }
+        rescue.outputFolder = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
+        rescue.imageName = disc.volumeLabel.replacingOccurrences(of: "/", with: "-")
+        rescue.retryPasses = 1
+        copyStatusBanner = "Copying every sector of \(disc.volumeLabel) to the Desktop…"
+        let run = rescue.start(driveID: primarySelectedDrive?.id, driveController: WindowRouter.shared.driveController)
+        Task { @MainActor in
+            await run?.value
+            copyStatusBanner = rescue.status
+        }
+    }
+
     func startVideoOrDiscExtraction(isShrinkTask: Bool) {
         guard !isRippingCD else { return }
+        if isShrinkTask { noticeChangedDisc() }
         let disc = scannedVideoDisc ?? OpticalDiscVolumeScanner.scanMountedVideoOrDataDisc(preferredPath: copySourceOverrideLabel)
         guard let activeDisc = disc else {
             copyStatusBanner = "Insert a Video/Data disc or click 'Folder...' to select a VIDEO_TS, BDMV, or volume directory first."
@@ -46,15 +77,7 @@ extension CopyAndRipWorkspaceView {
         let wantsShrink = store.fitToDiscDVD9Shrink && activeDisc.totalBytes > 4_700_000_000 && activeDisc.discKind.contains("VIDEO_TS")
         let stripsMenus = !store.preserveMenusAndExtras && activeDisc.discKind.contains("VIDEO_TS")
         if isShrinkTask, !wantsShrink, !stripsMenus, copySourceOverrideLabel.isEmpty {
-            guard !store.rescue.isRunning else {
-                copyStatusBanner = "A rescue or copy is already reading a disc."
-                return
-            }
-            store.rescue.outputFolder = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
-            store.rescue.imageName = activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "-")
-            store.rescue.retryPasses = 1
-            store.rescue.start(driveID: primarySelectedDrive?.id, driveController: WindowRouter.shared.driveController)
-            copyStatusBanner = "Copying every sector to \(store.rescue.imageURL.lastPathComponent) on the Desktop…"
+            startSectorCopy(of: activeDisc)
             return
         }
 
@@ -66,7 +89,8 @@ extension CopyAndRipWorkspaceView {
         if isShrinkTask {
             let destDir = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
             let safeName = activeDisc.volumeLabel.replacingOccurrences(of: " ", with: "_")
-            let isoURL = destDir.appendingPathComponent("\(safeName).iso")
+            // An image already on the Desktop is kept: this one gets a name nothing has.
+            let isoURL = URL(fileURLWithPath: FreeFileName.first(for: destDir.appendingPathComponent("\(safeName).iso").path))
             let shouldShrink = wantsShrink
             let preserveMenus = store.preserveMenusAndExtras
             let retryKbps = shouldShrink ? shrinkRetryKbps : nil

@@ -1795,7 +1795,8 @@
             "value": "另存为..."
           }
         }
-      }
+      },
+      "extractionState": "stale"
     },
     "Save Image": {},
     "Save Log…": {},
@@ -2108,6 +2109,7 @@
     "The format this card rips to. Each album gets its own folder inside the one shown.": {},
     "The images listed were finished and kept.": {},
     "The keychain didn't let Krouton delete this Mac's server keys. Delete the Krouton items in Keychain Access, then try again.": {},
+    "The name on the card was already in use, so a number was added to it and nothing was replaced.": {},
     "The PDF prints the label at 1:1 on US Letter, with the rim and hub marked, to cut out or to check sizes on plain paper.": {},
     "The photo's length differs from this track's": {},
     "The photo's length matches this track": {},

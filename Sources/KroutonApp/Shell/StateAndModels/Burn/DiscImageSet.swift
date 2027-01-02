@@ -63,6 +63,48 @@ enum DiscImageSet {
         return nil
     }
 
+    // MARK: - Names That Are Free
+
+    /// How a disc's image is written, which decides the names its files can get.
+    enum Writer: Equatable, Sendable {
+        /// A .cue and the .bin beside it, whatever extension was typed.
+        case audio
+        /// A finished image from one of Krouton's writers, saved as an .iso or a .cdr.
+        case finishedImage
+        /// hdiutil, which writes the name it is given or adds .cdr or .dmg to it.
+        case diskImageTool
+    }
+
+    /// Every file an image at `path` may be written as.
+    static func possibleFiles(ofImageAt path: String, writer: Writer) -> [String] {
+        let stem = (path as NSString).deletingPathExtension
+        switch writer {
+        case .audio: return [stem + ".cue", stem + ".bin"]
+        case .finishedImage: return [stem + ".iso", stem + ".cdr"]
+        case .diskImageTool: return [path, path + ".cdr", path + ".dmg"]
+        }
+    }
+
+    /// `jobs(cardPath:volumeLabels:)` under a name that replaces nothing: the card's, or the
+    /// card's with a number ("Backup 2.iso") when any file of any disc is already there. A set
+    /// keeps one number for all its discs.
+    static func jobsReplacingNothing(cardPath: String, volumeLabels: [String], writer: Writer,
+                                     isTaken: (String) -> Bool = { FreeFileName.isTaken($0) }) -> [DiscImageJob] {
+        let path = FreeFileName.first(for: cardPath) { candidate in
+            jobs(cardPath: candidate, volumeLabels: volumeLabels)
+                .contains { possibleFiles(ofImageAt: $0.path, writer: writer).contains(where: isTaken) }
+        }
+        return jobs(cardPath: path, volumeLabels: volumeLabels)
+    }
+
+    /// A card's path moved to `folder`, keeping its file name: `defaultName` when it has none,
+    /// as when the path is a folder.
+    static func cardPath(_ cardPath: String, movedTo folder: URL, defaultName: String) -> String {
+        let hasName = OutputFileReplacement.refusal(forOutputPath: cardPath, defaultExtension: "iso") == nil
+        let name = hasName ? (cardPath.trimmingCharacters(in: .whitespacesAndNewlines) as NSString).lastPathComponent : defaultName
+        return folder.appendingPathComponent(name).path
+    }
+
     /// The files an image at `path` consists of: a .cue and the .bin beside it, or the one file.
     static func files(ofImageAt path: String) -> [String] {
         let ns = path as NSString

@@ -8,7 +8,9 @@ import os
 // MARK: - Rescue Controller
 
 /// Runs a disc rescue and keeps its map on screen and on disk. The image and its mapfile sit side
-/// by side (`Name.iso`, `Name.iso.map`); starting again with the same name resumes where it stopped.
+/// by side (`Name.iso`, `Name.iso.map`); starting again with the same name and the same disc
+/// resumes where it stopped. Another disc, or a name whose image is finished, gets the next free
+/// name (`Name 2.iso`): nothing already saved is written over (`RescueDestination`).
 @Observable
 @MainActor
 final class RescueController {
@@ -22,16 +24,23 @@ final class RescueController {
     /// Whether the last run copied every sector. False while one runs, and after a failed or
     /// stopped one.
     private(set) var lastRunCopiedEverySector = false
+    /// The image the last run wrote: `imageURL`, or the numbered name it got when that was taken.
+    /// Nil until a run has found its name.
+    private(set) var savedImageURL: URL?
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
     var imageURL: URL { outputFolder.appendingPathComponent(imageName.isEmpty ? "Rescued Disc" : imageName).appendingPathExtension("iso") }
     var mapURL: URL { imageURL.appendingPathExtension("map") }
 
-    /// Whether an earlier attempt's image and mapfile are both waiting at the chosen name. A mapfile
-    /// without its image can't be resumed: the sectors it lists as copied are gone.
+    /// Whether an unfinished copy, its image and its mapfile, is waiting at the chosen name. A
+    /// mapfile without its image can't be resumed: the sectors it lists as copied are gone. Whether
+    /// it is a copy of the disc in the drive is checked when the rescue starts.
     var canResume: Bool {
-        FileManager.default.fileExists(atPath: mapURL.path) && FileManager.default.fileExists(atPath: imageURL.path)
+        guard FileManager.default.fileExists(atPath: imageURL.path),
+              let text = try? String(contentsOf: mapURL, encoding: .utf8),
+              let map = RescueMap.parse(mapfile: text) else { return false }
+        return map.bytes(.finished) < map.totalBytes
     }
 
     /// Starts a rescue. Returns its task, to wait for the end (a Disc Image File card in Copy
@@ -41,9 +50,9 @@ final class RescueController {
         guard !isRunning else { return nil }
         isRunning = true
         lastRunCopiedEverySector = false
+        savedImageURL = nil
         status = "Unmounting the disc and opening the drive…"
-        let imageURL = imageURL, mapURL = mapURL, plan = RescuePlan(retryPasses: retryPasses)
-        let previous = canResume ? (try? String(contentsOf: mapURL, encoding: .utf8)).flatMap(RescueMap.parse(mapfile:)) : nil
+        let imageURL = imageURL, plan = RescuePlan(retryPasses: retryPasses)
         // Erase and Eject are refused on the drive being read until the rescue ends: the drive
         // `openDriveForRescue` opens, or every drive when it can't be told which.
         let readDriveID = (driveID?.isEmpty == false ? driveID : nil) ?? driveController.selectedDrive?.id
@@ -61,24 +70,33 @@ final class RescueController {
                 self.status = Self.describe(error)
                 return
             }
-            let outcome = await Self.rescue(session: session, imageURL: imageURL, mapURL: mapURL, plan: plan, previous: previous) { [weak self] map in
+            let destination: RescueDestination
+            switch await Self.destination(named: imageURL, session: session) {
+            case .success(let found):
+                destination = found
+            case .failure(let error):
+                await session.close()
+                self.status = Self.stopStatus(error)
+                return
+            }
+            self.savedImageURL = destination.imageURL
+            let outcome = await Self.rescue(session: session, destination: destination, plan: plan) { [weak self] map in
                 Task { @MainActor in self?.show(map) }
             }
             await session.close()
+            let saved = destination.imageURL.lastPathComponent
+            let renamed = saved == imageURL.lastPathComponent ? ""
+                : " \(imageURL.lastPathComponent) was already there and was kept, so this copy is \(saved)."
             switch outcome {
             case .success(let map):
                 self.show(map)
                 let bad = map.bytes(.badSector) / Int64(DataSector.size)
                 self.lastRunCopiedEverySector = bad == 0
                 self.status = bad == 0
-                    ? "Every sector was copied. The image is \(imageURL.lastPathComponent); eject the disc to use it again."
-                    : "Finished with \(bad) unreadable sector\(bad == 1 ? "" : "s"), saved as zeros. Clean the disc or try another drive, then start again with the same name to retry only those."
-            case .failure(SectorReadError.driveFailed(let reason)):
-                self.status = "The drive stopped answering: \(reason). Check its cable and power, then start again with the same name to carry on."
+                    ? "Every sector was copied. The image is \(saved); eject the disc to use it again.\(renamed)"
+                    : "Finished with \(bad) unreadable sector\(bad == 1 ? "" : "s"), saved as zeros in \(saved). Clean the disc or try another drive, then start again with the same name to retry only those.\(renamed)"
             case .failure(let error):
-                self.status = error is CancellationError
-                    ? "Stopped. Start again with the same name to carry on where it stopped."
-                    : "The rescue stopped: \(error.localizedDescription) Start again with the same name to carry on."
+                self.status = Self.stopStatus(error) + renamed
             }
         }
         return task
@@ -105,23 +123,47 @@ final class RescueController {
         status = "\(phase): \(done) of \(total) copied, \(map.bytes(.badSector) / size) bad sectors so far."
     }
 
+    /// Why a run ended before its last sector, and how to go on.
+    private static func stopStatus(_ error: any Error) -> String {
+        if case SectorReadError.driveFailed(let reason) = error {
+            return "The drive stopped answering: \(reason). Check its cable and power, then start again with the same name to carry on."
+        }
+        return error is CancellationError
+            ? "Stopped. Start again with the same name to carry on where it stopped."
+            : "The rescue stopped: \(error.localizedDescription) Start again with the same name to carry on."
+    }
+
+    /// Where the disc in `session` is copied to, off the main actor: the image named `imageURL`
+    /// to carry on or create, or the next free name.
+    nonisolated private static func destination(
+        named imageURL: URL, session: MMCDeviceSession
+    ) async -> Result<RescueDestination, any Error> {
+        let source = MMCSectorSource(transport: session)
+        do {
+            let totalBytes = try await source.sectorCount() * Int64(DataSector.size)
+            return .success(try await RescueDestination.choose(named: imageURL, source: source, totalBytes: totalBytes))
+        } catch {
+            return .failure(error)
+        }
+    }
+
     /// The rescue itself, off the main actor. Saves the mapfile every few seconds, at the end, and
     /// when the rescue stops early, and passes the map on a few times a second rather than per read.
     nonisolated private static func rescue(
-        session: MMCDeviceSession, imageURL: URL, mapURL: URL, plan: RescuePlan,
-        previous: RescueMap?, progress: @escaping @Sendable (RescueMap) -> Void
+        session: MMCDeviceSession, destination: RescueDestination, plan: RescuePlan,
+        progress: @escaping @Sendable (RescueMap) -> Void
     ) async -> Result<RescueMap, any Error> {
         let source = MMCSectorSource(transport: session)
-        let saver = MapSaver(url: mapURL)
+        let saver = MapSaver(url: destination.mapURL)
         do {
             let sectors = try await source.sectorCount()
             let totalBytes = sectors * Int64(DataSector.size)
-            // The rescuer resumes only a map of this disc's size; anything else starts from zeros.
-            let resuming = previous?.totalBytes == totalBytes
-            let sink: any SectorSink = try ImageFileSink(url: imageURL, totalBytes: totalBytes, keepingExistingData: resuming)
+            // A new image is created, and refused if a file has taken its name since.
+            let sink: any SectorSink = try ImageFileSink(url: destination.imageURL, totalBytes: totalBytes,
+                                                         keepingExistingData: destination.resuming != nil)
             defer { try? sink.close() }
             let rescuer = DiscRescuer(source: source, sink: sink, plan: plan)
-            let map = try await rescuer.run(resuming: resuming ? previous : nil) { map in
+            let map = try await rescuer.run(resuming: destination.resuming) { map in
                 if saver.record(map) { progress(map) }
             }
             saver.save(map)

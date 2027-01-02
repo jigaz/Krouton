@@ -4,7 +4,6 @@ import Foundation
 import NetworkSpool
 import OpticalCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 // MARK: - Destination Card
 
@@ -226,28 +225,18 @@ struct DestinationCardView: View {
 
 // MARK: - Disc Image Card's Path Row
 
-/// An empty document for the Save As panel, which only picks a path: the file the panel
-/// creates is deleted at once, and the image is written there when the card runs.
-struct DiscImagePlaceholderDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.data, .diskImage] }
-    init() {}
-    init(configuration: ReadConfiguration) throws {}
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data())
-    }
-}
-
+/// The path a disc image card saves to: the file name is typed, and **Choose Folder…** changes
+/// only the folder. Choosing never creates, empties or deletes a file; the panel is the main
+/// window's one SwiftUI `.fileImporter` (`StageImporterBridge`).
 struct DiscImageTargetRowView: View {
     let defaultVolumeTitle: String
     @Binding var pathText: String
-    var onSaveAsURLSelected: ((URL) -> Void)? = nil
-    @State private var isShowingSaveExporter: Bool = false
 
-    private var resolvedDefaultFilename: String {
+    private var defaultFilename: String {
         let ext = URL(fileURLWithPath: (pathText as NSString).expandingTildeInPath).pathExtension.lowercased()
         let activeExt = ["dmg", "iso", "cue"].contains(ext) ? ext : "dmg"
-        let cleanBase = defaultVolumeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Krouton_Master" : defaultVolumeTitle
-        return "\(cleanBase).\(activeExt)"
+        let title = defaultVolumeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "\(title.isEmpty ? "Krouton_Master" : title.replacingOccurrences(of: "/", with: "-")).\(activeExt)"
     }
 
     var body: some View {
@@ -255,25 +244,16 @@ struct DiscImageTargetRowView: View {
             TextField("~/Desktop/Krouton_Master.dmg", text: $pathText)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11, design: .monospaced))
-            Button(KroutonL10n.tr("Save As...")) {
-                isShowingSaveExporter = true
-            }
-            .controlSize(.small)
-            .fileExporter(
-                isPresented: $isShowingSaveExporter,
-                document: DiscImagePlaceholderDocument(),
-                contentType: .diskImage,
-                defaultFilename: resolvedDefaultFilename
-            ) { result in
-                if case .success(let savedURL) = result {
-                    try? FileManager.default.removeItem(at: savedURL)
-                    pathText = savedURL.path
-                    onSaveAsURLSelected?(savedURL)
+            Button("Choose Folder…") {
+                StageImporterBridge.shared.presentImporter(allowedTypes: [.folder], allowsMultiple: false) { urls in
+                    guard let folder = urls.first else { return }
+                    pathText = DiscImageSet.cardPath(pathText, movedTo: folder, defaultName: defaultFilename)
                 }
             }
+            .controlSize(.small)
+            .help("Choose the folder this card saves into")
         }
     }
-
 }
 
 extension DestinationCardView {
