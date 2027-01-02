@@ -47,8 +47,7 @@ extension CopyAndRipWorkspaceView {
             }
         } else {
             if let disc = OpticalDiscVolumeScanner.scanMountedVideoOrDataDisc(preferredPath: copySourceOverrideLabel) {
-                scannedVideoDisc = disc
-                videoExtractTitles = disc.titles
+                showScannedDisc(disc)
                 videoExtractSelectedTitles = Set(disc.titles.map(\.id))
                 if store.discVolumeTitle.isEmpty {
                     store.discVolumeTitle = disc.volumeLabel

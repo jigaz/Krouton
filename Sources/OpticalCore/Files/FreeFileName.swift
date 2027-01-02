@@ -14,11 +14,13 @@ public enum FreeFileName {
     }
 
     /// Which number `name` is of `first`: 1 for the name itself, 2 for "Backup 2.iso" of
-    /// "Backup.iso", or nil when it is another name.
+    /// "Backup.iso", or nil when it is another name. Case is ignored, as most Mac volumes do:
+    /// open the file by `numbered(_:_:)` to know that it is there.
     public static func number(of name: String, in first: String) -> Int? {
-        if name == first { return 1 }
+        if name.caseInsensitiveCompare(first) == .orderedSame { return 1 }
         let digits = name.dropFirst(NSString(string: first).deletingPathExtension.count + 1).prefix(while: \.isNumber)
-        guard let number = Int(digits), number > 1, numbered(first, number) == name else { return nil }
+        guard let number = Int(digits), number > 1,
+              numbered(first, number).caseInsensitiveCompare(name) == .orderedSame else { return nil }
         return number
     }
 

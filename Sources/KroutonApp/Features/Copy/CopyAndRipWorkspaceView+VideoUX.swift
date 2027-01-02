@@ -34,33 +34,56 @@ extension CopyAndRipWorkspaceView {
         isShrinkTask && store.rescue.isRunning ? store.rescue.status : copyStatusBanner
     }
 
+    /// Where the disc in the selected drive is mounted, or nil when nothing from it is.
+    private var selectedDriveVolume: URL? {
+        guard let volume = primarySelectedDrive?.mountedVolumes.first(where: { !$0.isAudioCD }),
+              FileManager.default.fileExists(atPath: volume.mountPath) else { return nil }
+        return URL(fileURLWithPath: volume.mountPath)
+    }
+
     /// Scans the disc in the selected drive again before a copy, in case it was swapped since the
-    /// last scan: the copy would otherwise get the earlier disc's name. Only that drive's volume
-    /// counts, never another disk's. With nothing mounted from it the last scan stands, since a
-    /// copy that stopped can leave its disc unmounted.
+    /// last scan. Only that drive's volume counts, never another disk's.
     private func noticeChangedDisc() {
-        guard copySourceOverrideLabel.isEmpty,
-              let volume = primarySelectedDrive?.mountedVolumes.first(where: { !$0.isAudioCD }),
-              FileManager.default.fileExists(atPath: volume.mountPath) else { return }
-        let mounted = OpticalDiscVolumeScanner.scanVolume(at: URL(fileURLWithPath: volume.mountPath))
-        guard mounted != scannedVideoDisc else { return }
-        scannedVideoDisc = mounted
-        videoExtractTitles = mounted.titles
-        videoExtractSelectedTitles = Set(mounted.titles.map(\.id))
+        guard copySourceOverrideLabel.isEmpty, let volume = selectedDriveVolume else { return }
+        showScannedDisc(OpticalDiscVolumeScanner.scanVolume(at: volume))
+    }
+
+    /// Shows `disc` as the one to copy or extract. Another disc than before gets its titles
+    /// selected, and doesn't keep the bitrate worked out for shrinking the last one.
+    func showScannedDisc(_ disc: ScannedOpticalVideoDisc) {
+        let isSame = disc.mountPath == scannedVideoDisc?.mountPath && disc.totalBytes == scannedVideoDisc?.totalBytes
+            && disc.titles == scannedVideoDisc?.titles
+        scannedVideoDisc = disc
+        guard !isSame else { return }
+        shrinkRetryKbps = nil
+        videoExtractTitles = disc.titles
+        videoExtractSelectedTitles = Set(disc.titles.map(\.id))
+    }
+
+    /// The name for a sector copy of the disc in the selected drive: its volume's, or, when a copy
+    /// that stopped left the disc unmounted, the name that copy had. Never another disk's, which a
+    /// scan of everything mounted can find.
+    private var sectorCopyName: String? {
+        selectedDriveVolume?.lastPathComponent ?? store.rescue.duplicatedDiscNames[primarySelectedDrive?.id ?? ""]
     }
 
     /// Copies every sector of the disc in the drive to the Desktop, named after its volume. The
     /// banner ends with what the rescue engine says, which gives the image's name.
-    private func startSectorCopy(of disc: ScannedOpticalVideoDisc) {
+    private func startSectorCopy() {
         let rescue = store.rescue
         guard !rescue.isRunning else {
             copyStatusBanner = "A rescue or copy is already reading a disc."
             return
         }
+        guard let name = sectorCopyName else {
+            copyStatusBanner = "No disc from the selected drive is mounted. Eject the disc and insert it again, or use Rescue a Damaged Disc."
+            return
+        }
+        rescue.duplicatedDiscNames[primarySelectedDrive?.id ?? ""] = name
         rescue.outputFolder = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
-        rescue.imageName = disc.volumeLabel.replacingOccurrences(of: "/", with: "-")
+        rescue.imageName = name.replacingOccurrences(of: "/", with: "-")
         rescue.retryPasses = 1
-        copyStatusBanner = "Copying every sector of \(disc.volumeLabel) to the Desktop…"
+        copyStatusBanner = "Copying every sector of \(name) to the Desktop…"
         let run = rescue.start(driveID: primarySelectedDrive?.id, driveController: WindowRouter.shared.driveController)
         Task { @MainActor in
             await run?.value
@@ -73,6 +96,11 @@ extension CopyAndRipWorkspaceView {
         if isShrinkTask { noticeChangedDisc() }
         let disc = scannedVideoDisc ?? OpticalDiscVolumeScanner.scanMountedVideoOrDataDisc(preferredPath: copySourceOverrideLabel)
         guard let activeDisc = disc else {
+            if isShrinkTask, copySourceOverrideLabel.isEmpty, sectorCopyName != nil {
+                // A copy that stopped left its disc unmounted: carry on with it.
+                startSectorCopy()
+                return
+            }
             copyStatusBanner = "Insert a Video/Data disc or click 'Folder...' to select a VIDEO_TS, BDMV, or volume directory first."
             return
         }
@@ -86,7 +114,7 @@ extension CopyAndRipWorkspaceView {
         let wantsShrink = store.fitToDiscDVD9Shrink && activeDisc.totalBytes > 4_700_000_000 && activeDisc.discKind.contains("VIDEO_TS")
         let stripsMenus = !store.preserveMenusAndExtras && activeDisc.discKind.contains("VIDEO_TS")
         if isShrinkTask, !wantsShrink, !stripsMenus, copySourceOverrideLabel.isEmpty {
-            startSectorCopy(of: activeDisc)
+            startSectorCopy()
             return
         }
 

@@ -110,10 +110,11 @@ public struct OutputFileReplacement: Sendable, Equatable {
     /// How staging folders are named. A writer given a staged path can make its own inside this one.
     private static let stagingPrefix = ".krouton-partial-"
 
-    /// The files in the staging folder, a .cue last.
+    /// The files in the staging folder, a .cue last. "._Name" isn't one: on a volume without
+    /// extended attributes macOS keeps a file's in it, and moves it along with the file.
     private func stagedNames() throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: stagingFolder.path)
-            .filter { !$0.hasPrefix(Self.stagingPrefix) }
+            .filter { !$0.hasPrefix(Self.stagingPrefix) && !$0.hasPrefix("._") }
             .sorted { lhs, rhs in
                 let lhsCue = lhs.lowercased().hasSuffix(".cue"), rhsCue = rhs.lowercased().hasSuffix(".cue")
                 return lhsCue == rhsCue ? lhs < rhs : rhsCue

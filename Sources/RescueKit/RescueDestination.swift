@@ -52,9 +52,9 @@ public struct RescueDestination: Sendable, Equatable {
     private static func unfinished(named imageURL: URL) -> [(image: URL, map: RescueMap)] {
         let folder = imageURL.deletingLastPathComponent()
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        return names.filter { $0.hasSuffix(".map") }
+        let numbers = names.filter { $0.hasSuffix(".map") }
             .compactMap { FreeFileName.number(of: String($0.dropLast(4)), in: imageURL.lastPathComponent) }
-            .sorted()
+        return Set(numbers).sorted()
             .compactMap { number in
                 let image = URL(fileURLWithPath: FreeFileName.numbered(imageURL.path, number))
                 return unfinishedMap(of: image).map { (image, $0) }

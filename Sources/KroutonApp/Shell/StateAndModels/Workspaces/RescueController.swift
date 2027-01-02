@@ -27,6 +27,9 @@ final class RescueController {
     /// The image the last run wrote: `imageURL`, or the numbered name it got when that was taken.
     /// Nil until a run has found its name.
     private(set) var savedImageURL: URL?
+    /// The name of the last disc Duplicate Disc copied from each drive, by drive. A copy that
+    /// stops can leave its disc unmounted, and then nothing else tells the name to carry on with.
+    @ObservationIgnored var duplicatedDiscNames: [String: String] = [:]
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -81,12 +84,13 @@ final class RescueController {
             await session.close()
             let saved = destination.imageURL.lastPathComponent
             let renamed = saved == imageURL.lastPathComponent ? ""
+                : destination.resuming != nil ? " This carried on the unfinished \(saved)."
                 : " \(kept.lastPathComponent) was already there and was kept, so this copy is \(saved)."
             switch outcome {
             case .success(let map):
                 self.show(map)
                 let bad = map.bytes(.badSector) / Int64(DataSector.size)
-                self.lastRunCopiedEverySector = bad == 0
+                self.lastRunCopiedEverySector = map.bytes(.finished) == map.totalBytes
                 self.status = bad == 0
                     ? "Every sector was copied. The image is \(saved); eject the disc to use it again.\(renamed)"
                     : "Finished with \(bad) unreadable sector\(bad == 1 ? "" : "s"), saved as zeros in \(saved). Clean the disc or try another drive, then start again with the same name to retry only those.\(renamed)"

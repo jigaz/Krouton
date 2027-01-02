@@ -249,5 +249,22 @@ final class RescueDestinationTests: XCTestCase {
         XCTAssertEqual(choice.imageURL.path, image.path)
         XCTAssertNotNil(choice.resuming)
     }
+    func testSectorsCopiedInPartAreReadAgain() async throws {
+        let disc = Disc(label: 7, blank: 0..<0)
+        for status in RescueMap.Status.allCases where status != .finished {
+            let url = folder.appendingPathComponent("Part \(status).iso")
+            try await save(disc, copied: disc.sectors, at: url)
+            let hole = (600 * Self.size + 512)..<(600 * Self.size + 1_024)
+            var map = RescueMap(totalBytes: disc.sectors * Self.size)
+            map.mark(0..<map.totalBytes, as: .finished)
+            map.mark(hole, as: status)
+            let sink = try ImageFileSink(url: url, totalBytes: map.totalBytes)
+            try sink.write([UInt8](repeating: 0, count: 512), atByte: hole.lowerBound)
+            let result = try await DiscRescuer(source: disc, sink: sink).run(resuming: map)
+            try sink.close()
+            XCTAssertEqual(result.bytes(.finished), map.totalBytes)
+            XCTAssertTrue(try Data(contentsOf: url).allSatisfy { $0 == 7 }, "\(status)")
+        }
+    }
 }
 #endif

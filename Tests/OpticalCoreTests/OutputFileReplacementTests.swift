@@ -174,4 +174,11 @@ final class OutputFileReplacementTests: XCTestCase {
         try inner.commit()
         XCTAssertEqual(try output.commitReplacingNothing().map(\.lastPathComponent), ["Backup.iso"])
     }
+    func testAnAttributesCompanionIsNotAnOutput() throws {
+        let image = folder.appendingPathComponent("Backup.iso")
+        let output = try OutputFileReplacement.begin(replacing: [image])
+        try Data("new".utf8).write(to: output.stagedURL(for: image))
+        try Data().write(to: output.stagingFolder.appendingPathComponent("._Backup.iso"))
+        XCTAssertEqual(try output.commitReplacingNothing().map(\.lastPathComponent), ["Backup.iso"])
+    }
 }

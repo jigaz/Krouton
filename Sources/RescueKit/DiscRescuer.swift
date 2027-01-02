@@ -105,6 +105,12 @@ public struct DiscRescuer: Sendable {
         let total = sectors * Int64(DataSector.size)
         var map = previous.flatMap { $0.totalBytes == total ? $0 : nil } ?? RescueMap(totalBytes: total)
         let size = Int64(DataSector.size)
+        // ddrescue can stop inside a sector. Reads are whole sectors, so a sector with more than
+        // one state is read again, as one.
+        for block in map.blocks where block.position % size != 0 {
+            let start = block.position / size * size
+            map.mark(start..<(start + size), as: .nonTried)
+        }
 
         // 1. Copy.
         map.phase = .copying
