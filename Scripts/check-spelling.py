@@ -26,8 +26,7 @@ context: `isCancelled` allows Apple's property, `"cancelled"` allows only the qu
 string, `.cancelled` only the enum case.
 
 Not checked: .git, Vectors/ (compared byte for byte), the generated String Catalog (run
-extract-strings.py) and docs/manual (run build-manual.py), the rename history
-(Scripts/renames.tsv, Scripts/apply-renames.py), the dated readability-pass records, the
+extract-strings.py) and docs/manual (run build-manual.py), the dated readability-pass records, the
 review-case snapshots (Scripts/local-review-cases.json) and the released sections of
 CHANGELOG.md (only [Unreleased] is checked). Standard library only.
 """
@@ -49,8 +48,6 @@ EXCLUDED = [
     "Vectors/*",
     "Sources/KroutonApp/Resources/Localizable.xcstrings",
     "docs/manual/*",
-    "Scripts/renames.tsv",
-    "Scripts/apply-renames.py",
     "Scripts/check-spelling.py",      # holds the British spellings on purpose
     "Scripts/spelling-allow.txt",
     "Scripts/local-review-cases.json",
