@@ -4,9 +4,28 @@ import OpticalCore
 // MARK: - Catalog Records
 
 extension HFSImageWriter {
+    /// Placeholder records with exact key and payload lengths (70/46/102 bytes) for counting
+    /// catalog B-tree nodes before the allocation block size is chosen.
+    static func catalogNodeEstimateRecords(_ items: [Item]) -> [HFSBTree.Record] {
+        var records: [HFSBTree.Record] = []
+        let dirPlaceholder = [UInt8](repeating: 0, count: 70)
+        let threadPlaceholder = [UInt8](repeating: 0, count: 46)
+        let filePlaceholder = [UInt8](repeating: 0, count: 102)
+        for item in items {
+            let parentID: UInt32 = item.cnid == 2 ? 1 : items[item.parent].cnid
+            if item.isDir {
+                records.append(.init(parent: parentID, name: item.name, data: dirPlaceholder))
+                records.append(.init(parent: item.cnid, name: [], data: threadPlaceholder))
+            } else {
+                records.append(.init(parent: parentID, name: item.name, data: filePlaceholder))
+            }
+        }
+        return records.sorted { HFSOrder.precedes(($0.parent, $0.name), ($1.parent, $1.name)) }
+    }
+
     /// Every catalog record, in catalog order: for each folder its record (under its parent)
     /// and its thread (under itself, with an empty name); for each file its record.
-    static func catalogRecords(_ items: [Item], stamp: UInt32, blockSize: UInt64) -> [HFSBTree.Record] {
+    static func catalogRecords(_ items: [Item], stamp: UInt32, blockSize: UInt64) throws -> [HFSBTree.Record] {
         var records: [HFSBTree.Record] = []
         for item in items {
             let parentID: UInt32 = item.cnid == 2 ? 1 : items[item.parent].cnid
@@ -14,7 +33,7 @@ extension HFSImageWriter {
                 records.append(.init(parent: parentID, name: item.name, data: directoryRecord(item, stamp: stamp)))
                 records.append(.init(parent: item.cnid, name: [], data: threadRecord(type: 3, parent: parentID, name: item.name)))
             } else {
-                records.append(.init(parent: parentID, name: item.name, data: fileRecord(item, blockSize: blockSize)))
+                records.append(.init(parent: parentID, name: item.name, data: try fileRecord(item, blockSize: blockSize)))
             }
         }
         return records.sorted { HFSOrder.precedes(($0.parent, $0.name), ($1.parent, $1.name)) }
@@ -35,31 +54,42 @@ extension HFSImageWriter {
     }
 
     /// cdrFilRec, 102 bytes: one extent per fork, as the forks are contiguous.
-    static func fileRecord(_ item: Item, blockSize: UInt64) -> [UInt8] {
+    static func fileRecord(_ item: Item, blockSize: UInt64) throws -> [UInt8] {
+        guard blockSize > 0 else { throw HFSError.tooLarge }
+        let dataPhysical = roundUp(item.dataLength, blockSize)
+        let resourceLength = UInt64(item.resource.count)
+        let resourcePhysical = roundUp(resourceLength, blockSize)
+        guard let dataStart16 = UInt16(exactly: item.dataStart),
+              let dataLen32 = UInt32(exactly: item.dataLength),
+              let dataPhys32 = UInt32(exactly: dataPhysical),
+              let resourceStart16 = UInt16(exactly: item.resourceStart),
+              let resourceLen32 = UInt32(exactly: resourceLength),
+              let resourcePhys32 = UInt32(exactly: resourcePhysical),
+              let dataBlocks16 = UInt16(exactly: dataPhysical / blockSize),
+              let resourceBlocks16 = UInt16(exactly: resourcePhysical / blockSize) else {
+            throw HFSError.tooLarge
+        }
         var d = [UInt8](repeating: 0, count: 102)
         d[0] = 2
         d[2] = 0x80 // record in use
         d.replaceSubrange(4..<20, with: item.finderInfo[0..<16])
         d.replaceSubrange(20..<24, with: ByteOrder.be32(item.cnid))
-        let dataPhysical = roundUp(item.dataLength, blockSize)
-        let resourceLength = UInt64(item.resource.count)
-        let resourcePhysical = roundUp(resourceLength, blockSize)
-        d.replaceSubrange(24..<26, with: ByteOrder.be16(UInt16(item.dataStart)))
-        d.replaceSubrange(26..<30, with: ByteOrder.be32(UInt32(item.dataLength)))
-        d.replaceSubrange(30..<34, with: ByteOrder.be32(UInt32(dataPhysical)))
-        d.replaceSubrange(34..<36, with: ByteOrder.be16(UInt16(item.resourceStart)))
-        d.replaceSubrange(36..<40, with: ByteOrder.be32(UInt32(resourceLength)))
-        d.replaceSubrange(40..<44, with: ByteOrder.be32(UInt32(resourcePhysical)))
+        d.replaceSubrange(24..<26, with: ByteOrder.be16(dataStart16))
+        d.replaceSubrange(26..<30, with: ByteOrder.be32(dataLen32))
+        d.replaceSubrange(30..<34, with: ByteOrder.be32(dataPhys32))
+        d.replaceSubrange(34..<36, with: ByteOrder.be16(resourceStart16))
+        d.replaceSubrange(36..<40, with: ByteOrder.be32(resourceLen32))
+        d.replaceSubrange(40..<44, with: ByteOrder.be32(resourcePhys32))
         d.replaceSubrange(44..<48, with: ByteOrder.be32(item.modified))
         d.replaceSubrange(48..<52, with: ByteOrder.be32(item.modified))
         d.replaceSubrange(56..<72, with: item.finderInfo[16..<32])
         if dataPhysical > 0 {
-            d.replaceSubrange(74..<76, with: ByteOrder.be16(UInt16(item.dataStart)))
-            d.replaceSubrange(76..<78, with: ByteOrder.be16(UInt16(dataPhysical / blockSize)))
+            d.replaceSubrange(74..<76, with: ByteOrder.be16(dataStart16))
+            d.replaceSubrange(76..<78, with: ByteOrder.be16(dataBlocks16))
         }
         if resourcePhysical > 0 {
-            d.replaceSubrange(86..<88, with: ByteOrder.be16(UInt16(item.resourceStart)))
-            d.replaceSubrange(88..<90, with: ByteOrder.be16(UInt16(resourcePhysical / blockSize)))
+            d.replaceSubrange(86..<88, with: ByteOrder.be16(resourceStart16))
+            d.replaceSubrange(88..<90, with: ByteOrder.be16(resourceBlocks16))
         }
         return d
     }

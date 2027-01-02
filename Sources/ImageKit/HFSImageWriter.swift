@@ -82,15 +82,27 @@ public enum HFSImageWriter {
         items[0].modified = stamp
 
         // Sizes, then the allocation block size that keeps the count under 65,536.
-        let forkBytes = items.reduce(UInt64(0)) { $0 + roundUp($1.dataLength, 512) + roundUp(UInt64($1.resource.count), 512) }
+        let maxVolumeBytes: UInt64 = 2 * 1024 * 1024 * 1024 - 1024 * 1024
+        var forkBytes: UInt64 = 0
+        for item in items where !item.isDir {
+            let resourceLength = UInt64(item.resource.count)
+            guard item.dataLength < maxVolumeBytes, resourceLength < maxVolumeBytes else {
+                throw HFSError.tooLarge
+            }
+            let itemBytes = roundUp(item.dataLength, 512) + roundUp(resourceLength, 512)
+            let (sum, overflow) = forkBytes.addingReportingOverflow(itemBytes)
+            guard !overflow, sum < maxVolumeBytes else { throw HFSError.tooLarge }
+            forkBytes = sum
+        }
         let records = 2 * items.filter(\.isDir).count + items.filter { !$0.isDir }.count
-        // Record sizes don't depend on the block size, so a draft gives the tree's exact size.
-        let neededNodes = HFSBTree.nodesNeeded(records: catalogRecords(items, stamp: stamp, blockSize: 512))
+        // Record sizes don't depend on block size or fork lengths, so zeroed placeholders give the exact node count.
+        let neededNodes = HFSBTree.nodesNeeded(records: catalogNodeEstimateRecords(items))
         let catalogNodes = max(8, records / 3 + 16, neededNodes)
-        let estimate = forkBytes + UInt64(catalogNodes + 8) * 512 + 64 * 1024
+        let overhead = UInt64(catalogNodes + 8) * 512 + 64 * 1024
+        let (estimate, estimateOverflow) = forkBytes.addingReportingOverflow(overhead)
+        guard !estimateOverflow, estimate < maxVolumeBytes else { throw HFSError.tooLarge }
         var blockSize: UInt64 = 512
         while estimate / blockSize > 60_000 { blockSize += 512 }
-        guard estimate < 2 * 1024 * 1024 * 1024 - 1024 * 1024 else { throw HFSError.tooLarge }
 
         let extentsBlocks = max(1, roundUp(512 * 4, blockSize) / blockSize)
         let catalogBlocks = roundUp(UInt64(catalogNodes) * 512, blockSize) / blockSize
@@ -113,7 +125,7 @@ public enum HFSImageWriter {
         let imageSectors = UInt64(mapBlocks) + volumeSectors
 
         // Catalog.
-        let catalog = try HFSBTree.build(records: catalogRecords(items, stamp: stamp, blockSize: blockSize),
+        let catalog = try HFSBTree.build(records: try catalogRecords(items, stamp: stamp, blockSize: blockSize),
                                                 maxKeyLength: 37, nodeCount: Int(catalogBlocks * blockSize / 512))
         let extents = try HFSBTree.build(records: [], maxKeyLength: 7, nodeCount: Int(extentsBlocks * blockSize / 512))
 

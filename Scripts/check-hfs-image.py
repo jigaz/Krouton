@@ -36,7 +36,7 @@ def fail(message):
     sys.exit(1)
 
 
-def main(path):
+def main(path, compare_folder=None):
     img = open(path, "rb").read()
     if img[0:2] != b"ER":
         fail("no driver descriptor")
@@ -118,6 +118,11 @@ def main(path):
             rfork = img[block(rst):block(rst) + rlen] if rlen else b""
             files[full] = (ftype, creator, fork, rfork)
     print("volume:", vname.decode("mac_roman"), "| files:", sorted(files))
+    if nmalblks * alblksiz < len(catalog):
+        fail("allocation blocks don't cover the catalog")
+    if compare_folder is not None:
+        verify_against_folder(compare_folder, files, filcnt)
+        return
     expect = {
         "Read Me": (None, None, b"Read me first\r", b""),
         "SimpleText": (b"APPL", b"ttxt", b"", bytes((i * 7) & 0xFF for i in range(5000))),
@@ -137,10 +142,43 @@ def main(path):
         fail("the long name wasn't cut to 31 characters")
     if vname != b"Krouton Classic" or filcnt != 7 or dircnt != 2:
         fail(f"MDB counts: {vname} {filcnt} files {dircnt} folders")
-    if nmalblks * alblksiz < len(catalog):
-        fail("allocation blocks don't cover the catalog")
     print("HFS image OK")
 
 
+def verify_against_folder(folder, files, filcnt):
+    import hashlib
+    import os
+
+    expected = {}
+    for root, dirnames, filenames in os.walk(folder):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for fname in filenames:
+            if fname.startswith("."):
+                continue
+            full_path = os.path.join(root, fname)
+            rel = os.path.relpath(full_path, folder).replace(os.sep, "/")
+            expected[rel] = full_path
+    if filcnt != len(expected):
+        fail(f"MDB file count {filcnt} != folder file count {len(expected)}")
+    total_bytes = 0
+    for rel, full_path in sorted(expected.items()):
+        if rel not in files:
+            fail(f"{rel} is missing from HFS image")
+        got_data = files[rel][2]
+        with open(full_path, "rb") as f:
+            want_data = f.read()
+        if len(got_data) != len(want_data):
+            fail(f"{rel}: length {len(got_data)} != {len(want_data)}")
+        if hashlib.sha256(got_data).digest() != hashlib.sha256(want_data).digest():
+            fail(f"{rel}: SHA-256 mismatch")
+        total_bytes += len(want_data)
+    print(f"HFS image matches folder ({len(expected)} files, {total_bytes} bytes) OK")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if len(sys.argv) == 4 and sys.argv[1] == "--compare-folder":
+        main(sys.argv[3], compare_folder=sys.argv[2])
+    elif len(sys.argv) == 2:
+        main(sys.argv[1])
+    else:
+        fail("Usage: check-hfs-image.py [--compare-folder DIR] IMAGE")
