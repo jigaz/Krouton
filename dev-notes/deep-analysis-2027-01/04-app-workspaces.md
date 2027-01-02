@@ -798,6 +798,7 @@ Worth keeping as it is:
   `Sources/AudioKit/Rip/MountedAudioCDReader.swift:213` (at `758e19f`)
 - **Severity:** high · wrong result · confidence high · effort S
 - **Status:** partly confirmed
+- **Partly fixed in PR 120 (2027-01-02):** a changed disc is noticed before and during a rip. The album title and artist of the last disc still stay until they are edited or looked up.
 - **How it happens:** Scan CD A, rip, press Eject (the snapshot is kept), insert CD B, press Rip
   Selected. B mounts at the same "/Volumes/Audio CD" paths. Reading stops at A's frame count, so
   longer tracks of B are truncated and extra tracks are missed, with success shown. Even after Scan,
@@ -831,6 +832,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+VideoUX.swift:122` (at `758e19f`)
 - **Severity:** medium (the analyst said high) · data loss · confidence high · effort M
 - **Status:** partly confirmed
+- **Fixed in PR 120 (2027-01-02)**; the shrink part in PR 115.
 - **How it happens:** Retry one track of a good rip: the old file is deleted before the source is
   opened (gone if the retry fails or is stopped), and Album.cue and Extraction.log are rewritten
   listing only that track. Two discs with the same label overwrite each other's videos. An oversize
