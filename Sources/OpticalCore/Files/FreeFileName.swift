@@ -13,6 +13,15 @@ public enum FreeFileName {
         return whole.pathExtension.isEmpty ? stem : "\(stem).\(whole.pathExtension)"
     }
 
+    /// Which number `name` is of `first`: 1 for the name itself, 2 for "Backup 2.iso" of
+    /// "Backup.iso", or nil when it is another name.
+    public static func number(of name: String, in first: String) -> Int? {
+        if name == first { return 1 }
+        let digits = name.dropFirst(NSString(string: first).deletingPathExtension.count + 1).prefix(while: \.isNumber)
+        guard let number = Int(digits), number > 1, numbered(first, number) == name else { return nil }
+        return number
+    }
+
     /// The first of `path`, "… 2", "… 3"… that isn't taken. `isTaken` answers for everything
     /// that would be written under a name, such as a .cue's .bin.
     public static func first(for path: String, isTaken: (String) -> Bool = { Self.isTaken($0) }) -> String {

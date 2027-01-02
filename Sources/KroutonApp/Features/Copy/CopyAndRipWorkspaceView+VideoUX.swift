@@ -29,12 +29,21 @@ extension CopyAndRipWorkspaceView {
         }
     }
 
-    /// Scans again before a copy, in case the disc was swapped since the last scan: the copy would
-    /// otherwise get the earlier disc's name. With nothing mounted the last scan stands, since a
-    /// copy that stopped leaves its disc unmounted.
+    /// The banner's text. A sector copy reports through the rescue engine that does it.
+    func copyBannerText(isShrinkTask: Bool) -> String {
+        isShrinkTask && store.rescue.isRunning ? store.rescue.status : copyStatusBanner
+    }
+
+    /// Scans the disc in the selected drive again before a copy, in case it was swapped since the
+    /// last scan: the copy would otherwise get the earlier disc's name. Only that drive's volume
+    /// counts, never another disk's. With nothing mounted from it the last scan stands, since a
+    /// copy that stopped can leave its disc unmounted.
     private func noticeChangedDisc() {
-        guard let mounted = OpticalDiscVolumeScanner.scanMountedVideoOrDataDisc(preferredPath: copySourceOverrideLabel),
-              mounted != scannedVideoDisc else { return }
+        guard copySourceOverrideLabel.isEmpty,
+              let volume = primarySelectedDrive?.mountedVolumes.first(where: { !$0.isAudioCD }),
+              FileManager.default.fileExists(atPath: volume.mountPath) else { return }
+        let mounted = OpticalDiscVolumeScanner.scanVolume(at: URL(fileURLWithPath: volume.mountPath))
+        guard mounted != scannedVideoDisc else { return }
         scannedVideoDisc = mounted
         videoExtractTitles = mounted.titles
         videoExtractSelectedTitles = Set(mounted.titles.map(\.id))
@@ -89,7 +98,8 @@ extension CopyAndRipWorkspaceView {
         if isShrinkTask {
             let destDir = URL(fileURLWithPath: ("~/Desktop" as NSString).expandingTildeInPath)
             let safeName = activeDisc.volumeLabel.replacingOccurrences(of: " ", with: "_")
-            // An image already on the Desktop is kept: this one gets a name nothing has.
+            // An image already on the Desktop is kept: this one gets a name nothing has, now and
+            // again when it is moved into place, which can be hours later.
             let isoURL = URL(fileURLWithPath: FreeFileName.first(for: destDir.appendingPathComponent("\(safeName).iso").path))
             let shouldShrink = wantsShrink
             let preserveMenus = store.preserveMenusAndExtras
@@ -134,16 +144,17 @@ extension CopyAndRipWorkspaceView {
                     defer {
                         if let tmp = tempShrinkRoot { try? FileManager.default.removeItem(at: tmp) }
                     }
+                    let output = try OutputFileReplacement.begin(replacing: [isoURL])
+                    defer { output.discard() }
                     let writtenBytes = try OpticalDiscVolumeScanner.buildOpticalISOImage(
                         sourceDirectory: sourceToImage,
-                        outputISOURL: isoURL,
+                        outputISOURL: output.stagedURL(for: isoURL),
                         volumeLabel: activeDisc.volumeLabel
                     )
                     let sizeStr = ByteCountFormatter.string(fromByteCount: writtenBytes, countStyle: .file)
                     // A shrunk image must fit the single-layer blank it was made for.
                     let dvd5Bytes = VideoTargetMedium.dvd5SingleLayer.capacityBytes
                     if let usedKbps, writtenBytes > dvd5Bytes {
-                        try? FileManager.default.removeItem(at: isoURL)
                         let retry = usedKbps * 95 / 100
                         let limitStr = ByteCountFormatter.string(fromByteCount: dvd5Bytes, countStyle: .file)
                         await MainActor.run {
@@ -154,10 +165,11 @@ extension CopyAndRipWorkspaceView {
                         }
                         return
                     }
+                    let savedPath = try output.commitReplacingNothing().first?.path ?? isoURL.path
                     await MainActor.run {
                         isRippingCD = false
                         ripProgressFraction = 1.0
-                        copyStatusBanner = "Created \(isoURL.path) (\(sizeStr))"
+                        copyStatusBanner = "Created \(savedPath) (\(sizeStr))"
                     }
                 } catch {
                     let suggested: Int?

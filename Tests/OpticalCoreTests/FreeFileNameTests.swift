@@ -53,4 +53,11 @@ final class FreeFileNameTests: XCTestCase {
         }
         XCTAssertEqual(name, "/a/Album 3.cue")
     }
+    func testTheNumberInAName() {
+        XCTAssertEqual(FreeFileName.number(of: "MOVIE.iso", in: "MOVIE.iso"), 1)
+        XCTAssertEqual(FreeFileName.number(of: "MOVIE 12.iso", in: "MOVIE.iso"), 12)
+        for other in ["MOVIE 1.iso", "MOVIE 02.iso", "MOVIE 2.dmg", "MOVIE 2 copy.iso", "MOVIE2.iso", "M", "OTHER 2.iso"] {
+            XCTAssertNil(FreeFileName.number(of: other, in: "MOVIE.iso"), other)
+        }
+    }
 }

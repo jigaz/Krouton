@@ -23,11 +23,18 @@ public final class ImageFileSink: SectorSink {
     /// is then created, and a file already at `url` is refused and left as it is
     /// (`RescueDestination` finds a free name). Otherwise the image there is carried on.
     public init(url: URL, totalBytes: Int64, keepingExistingData: Bool = true) throws {
-        if !keepingExistingData || !FileManager.default.fileExists(atPath: url.path) {
-            try Data().write(to: url, options: .withoutOverwriting)
+        let isNew = !keepingExistingData || !FileManager.default.fileExists(atPath: url.path)
+        if isNew { try Data().write(to: url, options: .withoutOverwriting) }
+        let file: FileHandle
+        do {
+            file = try FileHandle(forWritingTo: url)
+            try file.truncate(atOffset: UInt64(max(0, totalBytes)))
+        } catch {
+            // No room, or too large for the volume: the empty file just created isn't left behind.
+            if isNew { try? FileManager.default.removeItem(at: url) }
+            throw error
         }
-        handle = try FileHandle(forWritingTo: url)
-        try handle.truncate(atOffset: UInt64(max(0, totalBytes)))
+        handle = file
     }
 
     public func write(_ bytes: [UInt8], atByte offset: Int64) throws {

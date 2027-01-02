@@ -197,5 +197,57 @@ final class RescueDestinationTests: XCTestCase {
             XCTAssertTrue(bytes.dropFirst(16 * DataSector.size).allSatisfy { $0 == UInt8(label) }, name)
         }
     }
+    // MARK: - Numbered and Partial Images
+
+    func testANumberedCopyCarriesOnAfterTheFirstNameIsFree() async throws {
+        let disc = Disc(label: 2)
+        try await save(disc, copied: 600, at: second)
+        let choice = try await choose(for: disc)
+        XCTAssertEqual(choice.imageURL.path, second.path)
+        XCTAssertNotNil(choice.resuming)
+        XCTAssertEqual(RescueDestination.unfinishedCopies(named: image).map(\.path), [second.path])
+    }
+
+    func testACopyWithSomethingInItComesBeforeABlankOne() async throws {
+        let disc = Disc(label: 2)
+        try await save(disc, copied: 0, at: image)
+        try await save(disc, copied: 600, at: second)
+        let choice = try await choose(for: disc)
+        XCTAssertEqual(choice.imageURL.path, second.path)
+    }
+
+    func testAnImageThatEndsWhereDdrescueStoppedCarriesOn() async throws {
+        let disc = Disc(label: 1)
+        try await save(disc, copied: 600, at: image)
+        let handle = try FileHandle(forWritingTo: image)
+        try handle.truncate(atOffset: UInt64(600 * Self.size))
+        try handle.close()
+        let whole = try await choose(for: disc)
+        XCTAssertNotNil(whole.resuming)
+        XCTAssertEqual(whole.imageURL.path, image.path)
+
+        // Shorter than the map says: some of what is listed as copied is gone.
+        let cut = try FileHandle(forWritingTo: image)
+        try cut.truncate(atOffset: UInt64(500 * Self.size))
+        try cut.close()
+        let short = try await choose(for: disc)
+        XCTAssertNil(short.resuming)
+        XCTAssertEqual(short.imageURL.path, second.path)
+    }
+
+    func testASectorCopiedInPartIsNotCompared() async throws {
+        let disc = Disc(label: 1, blank: 0..<0)
+        try await save(disc, copied: 600, at: image)
+        // ddrescue counts 512-byte sectors: the first quarter of sector 0 wasn't read.
+        let handle = try FileHandle(forWritingTo: image)
+        try handle.write(contentsOf: Data(count: 512))
+        try handle.close()
+        var map = RescueMap(totalBytes: disc.sectors * Self.size)
+        map.mark(512..<(600 * Self.size), as: .finished)
+        try map.mapfile().write(to: image.appendingPathExtension("map"), atomically: true, encoding: .utf8)
+        let choice = try await choose(for: disc)
+        XCTAssertEqual(choice.imageURL.path, image.path)
+        XCTAssertNotNil(choice.resuming)
+    }
 }
 #endif

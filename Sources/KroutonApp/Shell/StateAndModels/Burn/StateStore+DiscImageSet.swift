@@ -48,9 +48,10 @@ extension StateStore {
                                                               total: total, written: [], since: started)
             return
         }
+        let writer = planned.discs.first.map { Self.imageWriter(for: $0) } ?? .diskImageTool
         let jobs = DiscImageSet.jobsReplacingNothing(
-            cardPath: target.hardwareOrPath, volumeLabels: wanted.map(\.volumeLabel),
-            writer: planned.discs.first.map { Self.imageWriter(for: $0) } ?? .diskImageTool)
+            cardPath: target.hardwareOrPath, volumeLabels: wanted.map(\.volumeLabel), writer: writer)
+        var renamed = jobs != wanted
         let abortCount = driveController.beginDriveWork(total > 1
             ? String(format: KroutonL10n.tr("Saving %lld disc images..."), Int64(total))
             : String(format: KroutonL10n.tr("Preparing %@ for the Image..."), discVolumeTitle))
@@ -79,6 +80,7 @@ extension StateStore {
             // was seen is complete and stays (the next disc's turn reports the stop).
             switch result {
             case .success(let urls):
+                renamed = renamed || DiscImageSet.wasRenamed(urls, job: job, writer: writer)
                 for url in urls {
                     let bytes = await Self.fileSizeOffMain(url)
                     written.append(SavedImageFile(url: url, bytes: bytes))
@@ -91,7 +93,7 @@ extension StateStore {
             }
         }
         driveController.endDriveWork(since: abortCount)
-        driveController.completionReport = imageSetReport(outcome, total: total, written: written, renamed: jobs != wanted,
+        driveController.completionReport = imageSetReport(outcome, total: total, written: written, renamed: renamed,
                                                           since: started)
     }
 
@@ -115,45 +117,55 @@ extension StateStore {
     }
 
     /// Writes disc `job.number`'s image from `disc`, as planned when the card's turn started, and
-    /// returns the files it wrote. Throws the reason, in the words the report shows, when the disc
-    /// can't be built.
+    /// returns the files it wrote. They are built in a staging folder beside their final names and
+    /// moved there once complete, replacing nothing: a name taken in the meantime gets a number.
+    /// Throws the reason, in the words the report shows, when the disc can't be built.
     private func writeDiscImage(_ job: DiscImageJob, disc: PlannedBurnDisc, compress: Bool,
                                 driveController: DriveController) async throws -> [URL] {
+        if disc.format.support == .bluRayVideo {
+            try FileManager.default.createDirectory(at: job.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        let output = try OutputFileReplacement.begin(replacing: [job.url])
+        do {
+            try await buildDiscImage(job, disc: disc, at: output.stagedURL(for: job.url), compress: compress,
+                                     driveController: driveController)
+            return try await Task.detached(priority: .userInitiated) { try output.commitReplacingNothing() }.value
+        } catch {
+            output.discard()
+            throw error
+        }
+    }
+
+    /// Builds `disc`'s image at `staged`, with the extension its writer uses.
+    private func buildDiscImage(_ job: DiscImageJob, disc: PlannedBurnDisc, at staged: URL, compress: Bool,
+                                driveController: DriveController) async throws {
+        func named(_ ext: String) -> URL {
+            staged.pathExtension.lowercased() == ext ? staged : staged.deletingPathExtension().appendingPathExtension(ext)
+        }
         if let project = disc.audioProject {
-            let cue = job.url.pathExtension.lowercased() == "cue"
-                ? job.url : job.url.deletingPathExtension().appendingPathExtension("cue")
-            try await writeAudioImage(project, cueURL: cue)
-            return [cue, cue.deletingPathExtension().appendingPathExtension("bin")]
+            try await writeAudioImage(project, cueURL: named("cue"))
+            return
         }
         if disc.format.support == .bluRayVideo {
             // Refused for a set (`DiscImageSet.setRefusal`): the one BDMV folder is one disc.
-            let root: URL
             switch await bluRayVideoRoot() {
-            case .success(let found): root = found
+            case .success(let root): _ = try await buildBluRayImage(root: root, output: named("iso"))
             case .failure(let problem): throw BurnInputError(message: problem.message)
             }
-            let output = job.url.pathExtension.lowercased() == "iso"
-                ? job.url : job.url.deletingPathExtension().appendingPathExtension("iso")
-            return [try await buildBluRayImage(root: root, output: output)]
+            return
         }
         let input = try await burnInputFiles(files: disc.files, volumeLabel: disc.volumeLabel, burnFormat: disc.format,
                                              discTotal: disc.total)
         defer { Self.removeTemporaryItem(input.folder) }
         // Large-file UDF, DVD-Video and Mac OS 9 arrive as a finished image from Krouton's writers.
         if Self.arrivesAsFinishedImage(disc.format), let image = input.files.first?.url {
-            let output = job.url.deletingPathExtension().appendingPathExtension(image.pathExtension)
-            try await Self.replaceItem(at: output, with: image)
-            return [output]
+            try await Self.moveFile(image, to: named(image.pathExtension))
+            return
         }
         let report = await driveController.createDiscImageFile(
             stagedFiles: input.files, volumeLabel: disc.volumeLabel,
-            outputPathString: job.path, compressImage: compress)
+            outputPathString: staged.path, shownPath: job.url.path, compressImage: compress)
         guard report.isSuccess else { throw BurnInputError(message: report.summary) }
-        // hdiutil can add .cdr or .dmg to the name it was given.
-        let made = [job.url.path, job.url.path + ".cdr", job.url.path + ".dmg"]
-            .filter { FileManager.default.fileExists(atPath: $0) }
-            .map { URL(fileURLWithPath: $0) }
-        return made.isEmpty ? [job.url] : made
     }
 
     /// How `writeDiscImage` writes `disc`, for the names its files can get.
@@ -169,30 +181,20 @@ extension StateStore {
         return id.writesUDF250DataImage || id == .dvdVideo || id == .macos9HFS
     }
 
-    /// Renders one disc's tracks, stopping part-way on Abort, and saves them as `cueURL` and
-    /// the .bin beside it. Both are written beside their final names and moved into place
-    /// together once complete: a .cue/.bin saved there earlier stays if this one fails or stops.
+    /// Renders one disc's tracks, stopping part-way on Abort, and writes them as `cueURL` and
+    /// the .bin beside it.
     private func writeAudioImage(_ project: AudioProject, cueURL: URL) async throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("KroutonAudioImage_\(UUID().uuidString)", isDirectory: true)
         defer { Self.removeTemporaryItem(folder) }
-        let output = try OutputFileReplacement.begin(
-            replacing: [cueURL, cueURL.deletingPathExtension().appendingPathExtension("bin")])
-        do {
-            let tracks = try await Self.cancellableDetached {
-                try AudioDiscRenderer.render(project: project, into: folder, isCancelled: { Task.isCancelled })
-            }
-            try Task.checkCancellation()
-            let stagedCue = output.stagedURL(for: cueURL)
-            try await Self.cancellableDetached {
-                try AudioDiscRenderer.writeBinCue(tracks, project: project, cueURL: stagedCue)
-            }
-            try Task.checkCancellation()
-            _ = try await Task.detached(priority: .userInitiated) { try output.commit() }.value
-        } catch {
-            output.discard()
-            throw error
+        let tracks = try await Self.cancellableDetached {
+            try AudioDiscRenderer.render(project: project, into: folder, isCancelled: { Task.isCancelled })
         }
+        try Task.checkCancellation()
+        try await Self.cancellableDetached {
+            try AudioDiscRenderer.writeBinCue(tracks, project: project, cueURL: cueURL)
+        }
+        try Task.checkCancellation()
     }
 }
 

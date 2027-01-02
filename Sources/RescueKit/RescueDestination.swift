@@ -25,31 +25,51 @@ public struct RescueDestination: Sendable, Equatable {
     /// Throws `SectorReadError.driveFailed` when the drive stops answering, and
     /// `CancellationError` when the task is canceled. Writes nothing.
     public static func choose(named imageURL: URL, source: any SectorSource, totalBytes: Int64) async throws -> RescueDestination {
-        var number = 1
-        while true {
+        let copies = unfinished(named: imageURL).filter { $0.map.totalBytes == totalBytes }
+        // A blank image is used again only when no copy with something in it is this disc's.
+        for copy in copies.filter({ $0.map.bytes(.finished) > 0 }) + copies.filter({ $0.map.bytes(.finished) == 0 }) {
             try Task.checkCancellation()
-            let image = URL(fileURLWithPath: FreeFileName.numbered(imageURL.path, number))
-            if !FreeFileName.isTaken(image.path), !FreeFileName.isTaken(mapURL(of: image).path) {
-                return RescueDestination(imageURL: image, resuming: nil)
+            if try await isCopy(of: source, image: copy.image, map: copy.map) {
+                return RescueDestination(imageURL: copy.image, resuming: copy.map)
             }
-            if let map = unfinishedMap(of: image, totalBytes: totalBytes),
-               try await isCopy(of: source, image: image, map: map) {
-                return RescueDestination(imageURL: image, resuming: map)
-            }
-            number += 1
         }
+        let path = FreeFileName.first(for: imageURL.path) { path in
+            FreeFileName.isTaken(path) || FreeFileName.isTaken(mapURL(of: URL(fileURLWithPath: path)).path)
+        }
+        return RescueDestination(imageURL: URL(fileURLWithPath: path), resuming: nil)
+    }
+
+    /// The unfinished copies under the name `imageURL`, with or without a number, lowest number
+    /// first. Which disc each came from isn't checked.
+    public static func unfinishedCopies(named imageURL: URL) -> [URL] {
+        unfinished(named: imageURL).map(\.image)
     }
 
     private static func mapURL(of image: URL) -> URL { image.appendingPathExtension("map") }
 
-    /// The map beside `image`, when both are of a disc of `totalBytes` with something left to read.
-    private static func unfinishedMap(of image: URL, totalBytes: Int64) -> RescueMap? {
+    /// Every image and map under the name `imageURL`, or a numbered one, with sectors left to read.
+    /// All the numbers in the folder are looked at, since an earlier name may have become free.
+    private static func unfinished(named imageURL: URL) -> [(image: URL, map: RescueMap)] {
+        let folder = imageURL.deletingLastPathComponent()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { $0.hasSuffix(".map") }
+            .compactMap { FreeFileName.number(of: String($0.dropLast(4)), in: imageURL.lastPathComponent) }
+            .sorted()
+            .compactMap { number in
+                let image = URL(fileURLWithPath: FreeFileName.numbered(imageURL.path, number))
+                return unfinishedMap(of: image).map { (image, $0) }
+            }
+    }
+
+    /// The map beside `image`, when sectors are left to read and the image holds all it lists as
+    /// copied. ddrescue makes the image only as long as what it has copied.
+    private static func unfinishedMap(of image: URL) -> RescueMap? {
         guard let text = try? String(contentsOf: mapURL(of: image), encoding: .utf8),
-              let map = RescueMap.parse(mapfile: text),
-              map.totalBytes == totalBytes, map.bytes(.finished) < totalBytes,
+              let map = RescueMap.parse(mapfile: text), map.bytes(.finished) < map.totalBytes,
               let attributes = try? FileManager.default.attributesOfItem(atPath: image.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
-              (attributes[.size] as? NSNumber)?.int64Value == totalBytes else { return nil }
+              let size = (attributes[.size] as? NSNumber)?.int64Value,
+              size >= map.blocks(.finished).last?.end ?? 0, size <= map.totalBytes else { return nil }
         return map
     }
 
@@ -94,7 +114,11 @@ public struct RescueDestination: Sendable, Equatable {
     /// What to compare: the copied part of the disc's start, then single copied sectors spread
     /// over the rest that aren't blank in the image.
     private static func partsToCompare(_ handle: FileHandle, map: RescueMap) throws -> [[Range<Int64>]] {
-        let copied = map.blocks(.finished).map { ($0.position / sectorSize)..<($0.end / sectorSize) }
+        // Whole sectors only: ddrescue can stop in the middle of one.
+        let copied = map.blocks(.finished).compactMap { block -> Range<Int64>? in
+            let first = (block.position + sectorSize - 1) / sectorSize, end = block.end / sectorSize
+            return first < end ? first..<end : nil
+        }
         var head: [Range<Int64>] = []
         for range in copied {
             let end = min(range.upperBound, headSectors)

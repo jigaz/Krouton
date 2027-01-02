@@ -90,6 +90,21 @@ final class DiscImageSetTests: XCTestCase {
         XCTAssertEqual(DiscImageSet.cardPath("~/Desktop/", movedTo: folder, defaultName: "X.dmg"), "/Volumes/Archive/X.dmg")
     }
 
+    func testAnExtensionInCapitalsIsLookedForAsTyped() {
+        let image = DiscImageSet.jobsReplacingNothing(cardPath: "/v/Movie.ISO", volumeLabels: ["A"], writer: .finishedImage,
+                                                      isTaken: { $0 == "/v/Movie.ISO" })
+        XCTAssertEqual(image.map(\.path), ["/v/Movie 2.ISO"])
+        let album = DiscImageSet.jobsReplacingNothing(cardPath: "/v/Album.CUE", volumeLabels: ["A"], writer: .audio,
+                                                      isTaken: { $0 == "/v/Album.CUE" })
+        XCTAssertEqual(album.map(\.path), ["/v/Album 2.CUE"])
+    }
+
+    func testANumberAddedAtTheEndIsNoticed() {
+        let job = DiscImageSet.jobs(cardPath: "/v/Backup.img", volumeLabels: ["A"])[0]
+        XCTAssertFalse(DiscImageSet.wasRenamed([URL(fileURLWithPath: "/v/Backup.img.dmg")], job: job, writer: .diskImageTool))
+        XCTAssertTrue(DiscImageSet.wasRenamed([URL(fileURLWithPath: "/v/Backup.img 2.dmg")], job: job, writer: .diskImageTool))
+    }
+
     // MARK: - Files and Labels
 
     func testAnAudioCueImageIsTheCueAndItsBin() {

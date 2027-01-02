@@ -78,9 +78,13 @@ enum DiscImageSet {
     /// Every file an image at `path` may be written as.
     static func possibleFiles(ofImageAt path: String, writer: Writer) -> [String] {
         let stem = (path as NSString).deletingPathExtension
+        // An extension typed in capitals is kept, which is another file on a case-sensitive volume.
+        func typed(_ extensions: String...) -> [String] {
+            extensions.contains((path as NSString).pathExtension.lowercased()) ? [path] : []
+        }
         switch writer {
-        case .audio: return [stem + ".cue", stem + ".bin"]
-        case .finishedImage: return [stem + ".iso", stem + ".cdr"]
+        case .audio: return typed("cue") + [stem + ".cue", stem + ".bin"]
+        case .finishedImage: return typed("iso", "cdr") + [stem + ".iso", stem + ".cdr"]
         case .diskImageTool: return [path, path + ".cdr", path + ".dmg"]
         }
     }
@@ -95,6 +99,13 @@ enum DiscImageSet {
                 .contains { possibleFiles(ofImageAt: $0.path, writer: writer).contains(where: isTaken) }
         }
         return jobs(cardPath: path, volumeLabels: volumeLabels)
+    }
+
+    /// Whether `files`, as written, got another name than `job` has: its name was taken while the
+    /// image was being built.
+    static func wasRenamed(_ files: [URL], job: DiscImageJob, writer: Writer) -> Bool {
+        let expected = possibleFiles(ofImageAt: job.url.lastPathComponent, writer: writer)
+        return !files.allSatisfy { expected.contains($0.lastPathComponent) }
     }
 
     /// A card's path moved to `folder`, keeping its file name: `defaultName` when it has none,

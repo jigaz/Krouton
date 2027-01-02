@@ -62,23 +62,7 @@ public enum OpticalDiscVolumeScanner {
 
         // First pass: look for VIDEO_TS or BDMV structure
         for root in candidateRoots {
-            let videoTS = root.appendingPathComponent("VIDEO_TS")
-            if fm.fileExists(atPath: videoTS.path) {
-                return scanVideoTSDirectory(videoTSDir: videoTS, volumeRoot: root)
-            }
-            let bdmvStream = root.appendingPathComponent("BDMV/STREAM")
-            if fm.fileExists(atPath: bdmvStream.path) {
-                return scanBDMVStreamDirectory(streamDir: bdmvStream, volumeRoot: root)
-            }
-            // Also check if root itself contains VTS_*.VOB or *.m2ts files directly
-            if let children = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
-                if children.contains(where: { $0.pathExtension.uppercased() == "VOB" }) {
-                    return scanVideoTSDirectory(videoTSDir: root, volumeRoot: root)
-                }
-                if children.contains(where: { $0.pathExtension.lowercased() == "m2ts" }) {
-                    return scanBDMVStreamDirectory(streamDir: root, volumeRoot: root)
-                }
-            }
+            if let disc = scanVideoFolders(volumeRoot: root) { return disc }
         }
 
         // Second pass: if an explicit non-system volume or override folder was provided, scan it as a Data/Video disc
@@ -94,6 +78,35 @@ public enum OpticalDiscVolumeScanner {
             return scanGenericOpticalVolume(volumeRoot: root)
         }
 
+        return nil
+    }
+
+    /// Scans the one volume at `volumeRoot`, whatever else is mounted.
+    public static func scanVolume(at volumeRoot: URL) -> ScannedOpticalVideoDisc {
+        scanVideoFolders(volumeRoot: volumeRoot) ?? scanGenericOpticalVolume(volumeRoot: volumeRoot)
+    }
+
+    /// The DVD-Video or Blu-ray video at `root`, or nil when it has neither.
+    private static func scanVideoFolders(volumeRoot root: URL) -> ScannedOpticalVideoDisc? {
+        let fm = FileManager.default
+        let videoTS = root.appendingPathComponent("VIDEO_TS")
+        if fm.fileExists(atPath: videoTS.path) {
+            return scanVideoTSDirectory(videoTSDir: videoTS, volumeRoot: root)
+        }
+        let bdmvStream = root.appendingPathComponent("BDMV/STREAM")
+        if fm.fileExists(atPath: bdmvStream.path) {
+            return scanBDMVStreamDirectory(streamDir: bdmvStream, volumeRoot: root)
+        }
+        // Also check if root itself contains VTS_*.VOB or *.m2ts files directly
+        guard let children = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+            return nil
+        }
+        if children.contains(where: { $0.pathExtension.uppercased() == "VOB" }) {
+            return scanVideoTSDirectory(videoTSDir: root, volumeRoot: root)
+        }
+        if children.contains(where: { $0.pathExtension.lowercased() == "m2ts" }) {
+            return scanBDMVStreamDirectory(streamDir: root, volumeRoot: root)
+        }
         return nil
     }
 

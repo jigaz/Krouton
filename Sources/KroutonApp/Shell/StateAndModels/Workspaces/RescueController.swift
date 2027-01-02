@@ -31,17 +31,10 @@ final class RescueController {
     @ObservationIgnored private var task: Task<Void, Never>?
 
     var imageURL: URL { outputFolder.appendingPathComponent(imageName.isEmpty ? "Rescued Disc" : imageName).appendingPathExtension("iso") }
-    var mapURL: URL { imageURL.appendingPathExtension("map") }
 
-    /// Whether an unfinished copy, its image and its mapfile, is waiting at the chosen name. A
-    /// mapfile without its image can't be resumed: the sectors it lists as copied are gone. Whether
-    /// it is a copy of the disc in the drive is checked when the rescue starts.
-    var canResume: Bool {
-        guard FileManager.default.fileExists(atPath: imageURL.path),
-              let text = try? String(contentsOf: mapURL, encoding: .utf8),
-              let map = RescueMap.parse(mapfile: text) else { return false }
-        return map.bytes(.finished) < map.totalBytes
-    }
+    /// Whether an unfinished copy, its image and its mapfile, is waiting at the chosen name or a
+    /// numbered one. Whether it is a copy of the disc in the drive is checked when the rescue starts.
+    var canResume: Bool { !RescueDestination.unfinishedCopies(named: imageURL).isEmpty }
 
     /// Starts a rescue. Returns its task, to wait for the end (a Disc Image File card in Copy
     /// does), or nil when one is already running.
@@ -79,6 +72,8 @@ final class RescueController {
                 self.status = Self.stopStatus(error)
                 return
             }
+            // What kept the copy from the name asked for: an image, or a map left without one.
+            let kept = FreeFileName.isTaken(imageURL.path) ? imageURL : imageURL.appendingPathExtension("map")
             self.savedImageURL = destination.imageURL
             let outcome = await Self.rescue(session: session, destination: destination, plan: plan) { [weak self] map in
                 Task { @MainActor in self?.show(map) }
@@ -86,7 +81,7 @@ final class RescueController {
             await session.close()
             let saved = destination.imageURL.lastPathComponent
             let renamed = saved == imageURL.lastPathComponent ? ""
-                : " \(imageURL.lastPathComponent) was already there and was kept, so this copy is \(saved)."
+                : " \(kept.lastPathComponent) was already there and was kept, so this copy is \(saved)."
             switch outcome {
             case .success(let map):
                 self.show(map)
@@ -96,7 +91,10 @@ final class RescueController {
                     ? "Every sector was copied. The image is \(saved); eject the disc to use it again.\(renamed)"
                     : "Finished with \(bad) unreadable sector\(bad == 1 ? "" : "s"), saved as zeros in \(saved). Clean the disc or try another drive, then start again with the same name to retry only those.\(renamed)"
             case .failure(let error):
-                self.status = Self.stopStatus(error) + renamed
+                // A new copy that read nothing leaves no image.
+                let hasImage = FileManager.default.fileExists(atPath: destination.imageURL.path)
+                if !hasImage { self.savedImageURL = nil }
+                self.status = Self.stopStatus(error) + (hasImage ? renamed : "")
             }
         }
         return task
@@ -163,17 +161,25 @@ final class RescueController {
                                                          keepingExistingData: destination.resuming != nil)
             defer { try? sink.close() }
             let rescuer = DiscRescuer(source: source, sink: sink, plan: plan)
-            let map = try await rescuer.run(resuming: destination.resuming) { map in
-                if saver.record(map) { progress(map) }
+            do {
+                let map = try await rescuer.run(resuming: destination.resuming) { map in
+                    if saver.record(map) { progress(map) }
+                }
+                saver.save(map)
+                return .success(map)
+            } catch {
+                // Canceled or the drive failed: keep the newest map, not the one from up to 3 s
+                // ago. With no map, nothing was read: the blank image this run created goes, since
+                // it would look like a copy and take the name.
+                if let latest = saver.latest {
+                    saver.save(latest)
+                    progress(latest)
+                } else if destination.resuming == nil {
+                    try? FileManager.default.removeItem(at: destination.imageURL)
+                }
+                return .failure(error)
             }
-            saver.save(map)
-            return .success(map)
         } catch {
-            // Canceled or the drive failed: keep the newest map, not the one from up to 3 s ago.
-            if let latest = saver.latest {
-                saver.save(latest)
-                progress(latest)
-            }
             return .failure(error)
         }
     }
