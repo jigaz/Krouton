@@ -42,6 +42,7 @@ public actor SpoolServerConnection {
 
     // periphery:ignore - holds the connection so it stays open.
     private let connection: NWConnection
+    private let readyGate: SpoolConnectionReadyGate
     private let channel: any SpoolTransportChannel
     private let continuation: AsyncThrowingStream<Event, Error>.Continuation
     private var decoder = SpoolFrameDecoder()
@@ -54,12 +55,17 @@ public actor SpoolServerConnection {
         let fileBytes: UInt64
     }
 
-    private init(connection: NWConnection, exporter: Data, serverPin: Data) {
+    private init(connection: NWConnection, exporter: Data, serverPin: Data, readyGate: SpoolConnectionReadyGate) {
         self.connection = connection
+        self.readyGate = readyGate
         self.channel = NWSpoolChannel(connection)
         self.exporter = exporter
         self.serverPin = serverPin
         (events, continuation) = AsyncThrowingStream.makeStream(of: Event.self, throwing: Error.self)
+        let eventsContinuation = continuation
+        readyGate.setPostReadyFailureHandler { failure in
+            eventsContinuation.finish(throwing: failure)
+        }
     }
 
     // MARK: - Opening
@@ -70,6 +76,7 @@ public actor SpoolServerConnection {
         to endpoint: NWEndpoint,
         identity: SecIdentity,
         policy: SpoolEndpointPolicy,
+        connectTimeout: TimeInterval = 15,
         acceptPin: @escaping @Sendable (Data) -> Bool
     ) async throws -> SpoolServerConnection {
         let queue = DispatchQueue(label: "app.krouton.spool.tls")
@@ -84,55 +91,50 @@ public actor SpoolServerConnection {
         ) else { throw Failure.protocolError("Could not set up TLS") }
 
         let connection = NWConnection(to: endpoint, using: parameters)
-        try await waitUntilReady(connection, queue: queue)
+        let readyGate = SpoolConnectionReadyGate(timeout: connectTimeout) {
+            connection.cancel()
+        }
+        try await waitUntilReady(connection, queue: queue, readyGate: readyGate)
 
         if let reached = SpoolIPAddress(reached: connection.currentPath?.remoteEndpoint) {
             let verdict: SpoolAddressVerdict = policy.evaluate(reached)
             if case .denied(let reason) = verdict {
+                readyGate.markClosedByCaller()
                 connection.cancel()
                 throw Failure.refusedAddress(reason)
             }
         }
         guard let pin = seenPin.withLock({ $0 }), let exporter = SpoolTLS.exporterSecret(of: connection) else {
+            readyGate.markClosedByCaller()
             connection.cancel()
             throw Failure.untrustedServer
         }
-        let opened = SpoolServerConnection(connection: connection, exporter: exporter, serverPin: pin)
+        let opened = SpoolServerConnection(connection: connection, exporter: exporter, serverPin: pin, readyGate: readyGate)
         await opened.startPump()
         return opened
     }
 
-    private static func waitUntilReady(_ connection: NWConnection, queue: DispatchQueue) async throws {
-        let resumed = OSAllocatedUnfairLock(initialState: false)
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            let finish: @Sendable (Result<Void, Error>) -> Void = { result in
-                let first = resumed.withLock { (done: inout Bool) -> Bool in
-                    defer { done = true }
-                    return !done
-                }
-                if first { continuation.resume(with: result) }
+    private static func waitUntilReady(
+        _ connection: NWConnection,
+        queue: DispatchQueue,
+        readyGate: SpoolConnectionReadyGate
+    ) async throws {
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                readyGate.handleStateChange(.ready)
+            case .failed(let error):
+                readyGate.handleStateChange(.failed(error.localizedDescription))
+            case .waiting(let error):
+                readyGate.handleStateChange(.waiting(error.localizedDescription))
+            case .cancelled:
+                readyGate.handleStateChange(.canceled)
+            default:
+                break
             }
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    finish(.success(()))
-                case .failed(let error):
-                    finish(.failure(Failure.unreachable(error.localizedDescription)))
-                case .waiting(let error):
-                    // TLS rejections and unreachable hosts land here; do not wait for a retry.
-                    connection.cancel()
-                    finish(.failure(Failure.unreachable(error.localizedDescription)))
-                case .cancelled:
-                    finish(.failure(Failure.closed))
-                default:
-                    break
-                }
-            }
+        }
+        try await readyGate.waitUntilReady {
             connection.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + 15) {
-                connection.cancel()
-                finish(.failure(Failure.unreachable("Timed out")))
-            }
         }
     }
 
@@ -204,11 +206,12 @@ public actor SpoolServerConnection {
 
     /// Stops receiving, closes any upload file and the connection, and ends `events`.
     public func close() async {
+        readyGate.markClosedByCaller()
+        continuation.finish()
         pump?.cancel()
         if let upload { try? upload.file.close() }
         upload = nil
         await channel.cancel()
-        continuation.finish()
     }
 
     // MARK: - Upload Pipeline
