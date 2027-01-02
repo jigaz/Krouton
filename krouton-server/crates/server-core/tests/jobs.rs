@@ -244,3 +244,190 @@ fn a_finished_upload_is_not_taken_over() {
     assert_eq!(jobs.begin_upload(&submission("mac", "j1"), &manifest).err(), Some(SubmitError::AlreadySubmitted));
     assert!(jobs.has_complete_upload("mac", "j1", &manifest));
 }
+
+// MARK: - Canceling during mastering (CONC-01)
+
+fn small_folder_bundle() -> (Vec<u8>, TransferManifest) {
+    let mut writer = krsp::bundle::BundleWriter::new(Vec::new());
+    writer.file("README.txt", 12, 1_767_225_601, &mut &b"hello world\n"[..]).unwrap();
+    let bytes = writer.finish().unwrap();
+    let manifest = TransferManifest::from_image(&bytes, 2048, 4).unwrap();
+    (bytes, manifest)
+}
+
+#[derive(Debug)]
+struct MasteringCancelBackend {
+    burns: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    master_entered: std::sync::Mutex<Option<std::sync::mpsc::SyncSender<()>>>,
+    master_release: std::sync::Mutex<Option<std::sync::mpsc::Receiver<()>>>,
+    burn_gate: std::sync::Mutex<Option<std::sync::mpsc::Receiver<()>>>,
+}
+
+impl server_core::backend::Backend for MasteringCancelBackend {
+    fn kind(&self) -> BackendKind {
+        BackendKind::Simulate
+    }
+
+    fn discover(&self) -> Vec<server_core::backend::Drive> {
+        vec![server_core::backend::Drive {
+            id: "sim-1".into(),
+            name: "Simulated Drive 1".into(),
+            device: "sim:1".into(),
+        }]
+    }
+
+    fn media(&self, _drive: &server_core::backend::Drive) -> krsp::control::MediaState {
+        krsp::control::MediaState::Blank
+    }
+
+    fn burn(
+        &self,
+        request: &server_core::backend::BurnRequest<'_>,
+        _progress: &mut dyn FnMut(server_core::backend::Progress),
+    ) -> Result<(), String> {
+        if let Some(gate) = self.burn_gate.lock().unwrap().take() {
+            let _ = gate.recv();
+        }
+        if request.cancel.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("Canceled".into());
+        }
+        self.burns.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn eject(&self, _drive: &server_core::backend::Drive) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn file_systems(&self) -> Vec<server_core::backend::FileSystem> {
+        vec![server_core::backend::FileSystem::Iso9660]
+    }
+
+    fn master(
+        &self,
+        request: &server_core::backend::MasterRequest<'_>,
+        _progress: &mut dyn FnMut(Option<f64>),
+    ) -> Result<Vec<server_core::backend::FileSystem>, String> {
+        std::fs::write(request.output, vec![0u8; 4096]).map_err(|e| e.to_string())?;
+        if let Some(tx) = self.master_entered.lock().unwrap().take() {
+            let _ = tx.send(());
+        }
+        if let Some(rx) = self.master_release.lock().unwrap().take() {
+            let _ = rx.recv();
+        }
+        // Returns Ok even though `request.cancel` was set, as happens when cancel lands while
+        // syncing or renaming the finished image.
+        Ok(vec![server_core::backend::FileSystem::Iso9660])
+    }
+
+    fn diagnose(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+fn upload_folder(jobs: &JobManager, job: &str) {
+    let (bundle, manifest) = small_folder_bundle();
+    let sub =
+        Submission { owner: "mac", job, drive: "sim-1", label: "L", content: UploadContent::Files, options: &OPTIONS };
+    let staged = jobs.begin_upload(&sub, &manifest).unwrap();
+    for i in 0..manifest.extent_count() {
+        staged.commit(i, &extent(&bundle, &manifest, i)).unwrap();
+    }
+    jobs.finish_upload(&staged).unwrap();
+}
+
+fn wait_terminal(rx: &std::sync::mpsc::Receiver<server_core::jobs::Event>, job_id: &str) -> JobState {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        assert!(!remaining.is_zero(), "timed out waiting for {job_id} to reach a terminal state");
+        match rx.recv_timeout(remaining).unwrap() {
+            server_core::jobs::Event::Job(info) if info.job == job_id && info.state.is_terminal() => {
+                return info.state;
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Canceling a folder job while `master()` is running (even if `master()` still returns `Ok`,
+/// e.g. cancel arrived during sync/rename) must end `Canceled`, delete `disc.iso`, and never burn.
+#[test]
+fn canceling_during_mastering_does_not_burn_the_job() {
+    let tmp = TempDir::new("jobs-cancel-mastering");
+    let mut config = Config::defaults(tmp.path());
+    config.backend = BackendKind::Simulate;
+    config.min_free_bytes = 0;
+
+    let burns = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (entered_tx, entered_rx) = std::sync::mpsc::sync_channel(1);
+    let (release_tx, release_rx) = std::sync::mpsc::sync_channel(1);
+    let backend = Box::new(MasteringCancelBackend {
+        burns: std::sync::Arc::clone(&burns),
+        master_entered: std::sync::Mutex::new(Some(entered_tx)),
+        master_release: std::sync::Mutex::new(Some(release_rx)),
+        burn_gate: std::sync::Mutex::new(None),
+    });
+    let jobs = JobManager::new(config, backend).unwrap();
+    let (_sub_id, rx) = jobs.subscribe("mac", None);
+    jobs.start_workers();
+
+    upload_folder(&jobs, "folder-cancel");
+    entered_rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+    assert!(jobs.cancel("mac", "folder-cancel"));
+    release_tx.send(()).unwrap();
+
+    let final_state = wait_terminal(&rx, "folder-cancel");
+    jobs.shutdown();
+
+    assert_eq!(final_state, JobState::Canceled);
+    assert_eq!(burns.load(std::sync::atomic::Ordering::SeqCst), 0, "canceled folder job was burned");
+    assert!(!tmp.path().join("spool/folder-cancel/disc.iso").exists(), "finished disc.iso was left behind");
+}
+
+/// Canceling right as mastering finishes (racing the transition from `Mastering` to `Queued`)
+/// must never burn the canceled job.
+#[test]
+fn canceling_as_mastering_finishes_does_not_burn_the_job() {
+    for round in 0..20 {
+        let tmp = TempDir::new(&format!("jobs-cancel-mastering-race-{round}"));
+        let mut config = Config::defaults(tmp.path());
+        config.backend = BackendKind::Simulate;
+        config.min_free_bytes = 0;
+
+        let burns = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (entered_tx, entered_rx) = std::sync::mpsc::sync_channel(1);
+        let (burn_gate_tx, burn_gate_rx) = std::sync::mpsc::sync_channel(1);
+        let backend = Box::new(MasteringCancelBackend {
+            burns: std::sync::Arc::clone(&burns),
+            master_entered: std::sync::Mutex::new(Some(entered_tx)),
+            master_release: std::sync::Mutex::new(None),
+            burn_gate: std::sync::Mutex::new(Some(burn_gate_rx)),
+        });
+        let jobs = JobManager::new(config, backend).unwrap();
+        let (_sub_id, rx) = jobs.subscribe("mac", None);
+        jobs.start_workers();
+
+        // Hold the drive worker busy with an unrelated image job while the folder job masters.
+        let (image, manifest) = small_image();
+        let blocker = jobs.begin_upload(&submission("mac", "blocker"), &manifest).unwrap();
+        for i in 0..manifest.extent_count() {
+            blocker.commit(i, &extent(&image, &manifest, i)).unwrap();
+        }
+        jobs.finish_upload(&blocker).unwrap();
+
+        upload_folder(&jobs, "folder-race");
+        entered_rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        // Cancel immediately after `master()` signals, racing cleanup and state transition.
+        assert!(jobs.cancel("mac", "folder-race"));
+
+        let final_state = wait_terminal(&rx, "folder-race");
+        let _ = burn_gate_tx.send(());
+        let blocker_state = wait_terminal(&rx, "blocker");
+        jobs.shutdown();
+
+        assert_eq!(blocker_state, JobState::Done);
+        assert_eq!(final_state, JobState::Canceled, "round {round}");
+        assert_eq!(burns.load(std::sync::atomic::Ordering::SeqCst), 1, "round {round}: canceled job was burned");
+    }
+}

@@ -6,7 +6,7 @@
 //! the job is done, so a retry after a failed burn neither uploads nor masters again; `tree/` is
 //! deleted as soon as the image exists.
 
-use super::{Job, JobManager, MASTER_TEMP, MASTERED_FILE, Save, TREE_DIR};
+use super::{Event, Job, JobManager, MASTER_TEMP, MASTERED_FILE, Save, TREE_DIR, unix_now};
 use crate::disc::{FileSystem, MasterRequest};
 use crate::extract::extract_bundle;
 use crate::store::IMAGE_FILE;
@@ -56,42 +56,65 @@ impl JobManager {
         let outcome = if disc.exists() { Ok(Vec::new()) } else { self.build(job, &dir, &cancel) };
         let _ = std::fs::remove_dir_all(dir.join(TREE_DIR));
         let _ = std::fs::remove_file(dir.join(MASTER_TEMP));
-        self.lock().cancels.remove(&job.id);
-        if !self.lock().jobs.get(&job.id).is_some_and(|j| j.state == JobState::Mastering) {
-            return; // canceled before the worker saw the flag
-        }
-        match outcome {
-            Ok(systems) => {
-                let bytes = std::fs::metadata(&disc).map_or(0, |m| m.len());
-                let built =
-                    if systems.is_empty() { String::new() } else { format!(" ({})", FileSystem::summary(&systems)) };
-                crate::log(&format!("master {}: built {bytes} bytes{built}", job.id));
-                self.update(
-                    &job.id,
-                    |j| {
+        let bytes = if outcome.is_ok() { std::fs::metadata(&disc).map_or(0, |m| m.len()) } else { 0 };
+        let transition = {
+            let mut state = self.lock();
+            let flag = state.cancels.remove(&job.id);
+            let canceled = flag.is_some_and(|f| f.load(Ordering::SeqCst)) || cancel.load(Ordering::SeqCst);
+            let Some(j) = state.jobs.get_mut(&job.id) else {
+                drop(state);
+                let _ = std::fs::remove_file(&disc);
+                return;
+            };
+            if j.state != JobState::Mastering {
+                // Canceled before the worker saw the flag.
+                drop(state);
+                let _ = std::fs::remove_file(&disc);
+                return;
+            }
+            let (queued, log_line) = if canceled {
+                j.state = JobState::Canceled;
+                j.fraction = None;
+                j.message = "Canceled".into();
+                (false, format!("master {}: Canceled", job.id))
+            } else {
+                match outcome {
+                    Ok(systems) => {
+                        let built = if systems.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" ({})", FileSystem::summary(&systems))
+                        };
                         j.state = JobState::Queued;
                         j.fraction = None;
                         j.image_bytes = bytes;
                         j.message = format!("Disc built{built}; waiting for the drive");
                         j.queue_order = self.next_queue_order.fetch_add(1, Ordering::SeqCst);
-                    },
-                    Save::Yes,
-                );
-                self.wake.notify_all();
-            }
-            Err(message) => {
-                let canceled = cancel.load(Ordering::SeqCst);
-                crate::log(&format!("master {}: {message}", job.id));
-                self.update(
-                    &job.id,
-                    |j| {
-                        j.state = if canceled { JobState::Canceled } else { JobState::Failed };
+                        (true, format!("master {}: built {bytes} bytes{built}", job.id))
+                    }
+                    Err(message) => {
+                        let log_line = format!("master {}: {message}", job.id);
+                        j.state = JobState::Failed;
                         j.fraction = None;
-                        j.message = if canceled { "Canceled".into() } else { message };
-                    },
-                    Save::Yes,
-                );
-            }
+                        j.message = message;
+                        (false, log_line)
+                    }
+                }
+            };
+            j.updated_at = unix_now();
+            let snapshot = j.clone();
+            let info = Self::job_info_in(&state, &snapshot);
+            (canceled, queued, log_line, snapshot, info)
+        };
+        let (canceled, queued, log_line, snapshot, info) = transition;
+        if canceled {
+            let _ = std::fs::remove_file(&disc);
+        }
+        crate::log(&log_line);
+        self.save_job(&snapshot);
+        self.send_to_owner(&snapshot.owner, &Event::Job(info));
+        if queued {
+            self.wake.notify_all();
         }
         self.resend_queue_positions(&job.drive);
     }
