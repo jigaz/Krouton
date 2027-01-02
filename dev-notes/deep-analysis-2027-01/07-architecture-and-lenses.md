@@ -585,6 +585,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+DiscImageSet.swift:74` (at `758e19f`)
 - **Severity:** high · data loss · confidence high · effort S
 - **Status:** confirmed
+- **Fix:** Fixed in PR 115 (2027-01-02): Save As on a Disc Image File card no longer uses a placeholder `fileExporter` that overwrites and deletes an existing image.
 - **How it happens:** The card's Save As button only needs a path, but it uses a file exporter with
   an empty document. The person picks last month's Backup.iso and accepts the system's Replace
   prompt, expecting it to be replaced when the new image is ready. The exporter writes an empty file
@@ -617,6 +618,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+DiscImageSet.swift:140` (at `758e19f`)
 - **Severity:** high · data loss · confidence high · effort M
 - **Status:** confirmed
+- **Fix:** Fixed in PR 115 (2027-01-02): `StateStore+DiscImageSet` and `FreeFileName` choose a free file name and `OutputFileReplacement.commitReplacingNothing()` refuses to overwrite an existing image.
 - **How it happens:** An untitled deck saves to ~/Desktop/KROUTON_DISC.iso. The person clears the
   deck, adds other files, leaves the title empty and runs the card again: the second image replaces
   the first and the report says success. Two cards of one queue with the same default path do the
@@ -1160,6 +1162,7 @@ Worth keeping as it is:
   `Sources/RescueKit/DiscRescuer.swift:30` (at `758e19f`)
 - **Severity:** critical (the analyst said high) · data loss · confidence high · effort S
 - **Status:** partly confirmed
+- **Fix:** Fixed in PR 115 (2027-01-02): Duplicate Disc refreshes the drive/disc before naming the copy and picks a free file name instead of truncating an existing image.
 - **How it happens:** Duplicate disc A (label MOVIE_A). Eject, insert disc B, click Duplicate to
   .ISO. The cached scan of A is reused, so the target is ~/Desktop/MOVIE_A.iso. If B's size differs,
   the rescue engine truncates A's finished image and writes B into it. If the sizes match, it
@@ -1222,6 +1225,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+SectorCopyCard.swift:25` (at `758e19f`)
 - **Severity:** high · user experience · confidence high · effort S
 - **Status:** confirmed
+- **Fix:** Partly fixed in PR 115 (2027-01-02): the banner now shows how the copy ended. Still left: Duplicate to .ISO still runs without `beginDriveWork`, Stop/Abort handling, or a completion report.
 - **How it happens:** Click Duplicate to .ISO on a scratched data disc. While it runs, the banner
   mirrors rescue.status. When it ends (unreadable sectors zeroed, drive failure, or success) the
   banner reverts to "Copying every sector to X.iso on the Desktop…" and stays. No report appears.

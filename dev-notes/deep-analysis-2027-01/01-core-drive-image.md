@@ -316,6 +316,7 @@ Worth keeping as it is:
   `Sources/DriveKit/Hardware/DriveHardwareWatcher.swift:182` (at `758e19f`)
 - **Severity:** high · crash · confidence medium · effort S
 - **Status:** confirmed
+- **Fix:** Partly fixed in PR 113 (2027-01-02): `DriveHardwareWatcher` now stops itself in `isolated deinit`, which stopped the `DriveKitTests` crash and dangling callbacks. Still left: `KroutonShortcutsIntents.swift:54` and `CLIRunner.swift:78` still construct their own `DriveController`.
 - **How it happens:** The List Optical Drives intent (in-process, openAppWhenRun false) creates a
   local DriveController. Its init starts a DriveHardwareWatcher, which registers IOKit matching and
   interest notifications and DiskArbitration callbacks with an unretained self pointer. When

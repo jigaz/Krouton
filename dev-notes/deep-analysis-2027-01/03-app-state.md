@@ -51,6 +51,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+SectorCopyCard.swift:20` (at `758e19f`)
 - **Severity:** high · data loss · confidence high · effort M
 - **Status:** confirmed
+- **Fix:** Fixed in PR 115 (2027-01-02): `RescueDestination`, `FreeFileName`, and `OutputFileReplacement` prevent overwriting or wrongly resuming another disc's image.
 - **How it happens:** Duplicate Disc names the image after the volume label on the Desktop; the Copy
   queue's image card and the Rescue workspace also reuse a fixed name. Copy disc A labeled
   DVD_VIDEO, then disc B with the same label. B's size differs from A's map, so `resuming` is false
@@ -260,6 +261,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Shell/StateAndModels/Workspaces/AVCHDController.swift:94` (at `758e19f`)
 - **Severity:** low · data loss · confidence medium · effort S
 - **Status:** partly confirmed
+- **Fix:** Fixed in PR 116 (2027-01-02): `AVCHDController.saveImage` chooses a free name, builds beside it, and commits only after the capacity check passes.
 - **How it happens:** The image path is the output folder plus the project name (default "HD
   Video"). Make "HD Video.iso" from a project that fits. Later add clips under the same name so the
   result is too long for the disc. `UDFImageWriter.build` writes the whole image (up to tens of GB)

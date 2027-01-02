@@ -368,6 +368,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+SectorCopyCard.swift:20` (at `758e19f`)
 - **Severity:** critical (the analyst said high) · data loss · confidence high · effort S
 - **Status:** partly confirmed
+- **Fix:** Fixed in PR 115 (2027-01-02): `RescueDestination` and `FreeFileName` check a disc fingerprint before resuming and choose a free name instead of truncating an existing image.
 - **How it happens:** The image name defaults to "Rescued Disc" on the Desktop
   (RescueController.swift:18-20). Rescue disc A, then put in disc B and press the button (it reads
   Resume Rescue because A's image and map exist, and it calls `start` directly). B's size differs

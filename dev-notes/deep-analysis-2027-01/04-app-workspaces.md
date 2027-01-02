@@ -683,6 +683,7 @@ Worth keeping as it is:
   `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+VideoUX.swift:53` (at `758e19f`)
 - **Severity:** critical · data loss · confidence high · effort M
 - **Status:** confirmed
+- **Fix:** Fixed in PR 115 (2027-01-02): `RescueDestination` verifies a disc fingerprint before resuming and chooses a free name rather than truncating an existing `.iso`.
 - **How it happens:** The name defaults to "Rescued Disc" (rescue) or the volume label (Duplicate,
   on the Desktop). The button reads Resume Rescue whenever .iso and .map exist. If the new disc has
   another size, the old image is truncated to zero. If the size matches (two DVD+RW or DVD-RAM
