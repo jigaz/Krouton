@@ -82,7 +82,7 @@ Worth keeping as it is:
   Grepped all Swift files for BurnSetScheduler, OpticalDrive, verifyMismatch, failVerify and
   .verify( (no scheduler use under Tests/, no verifyMismatch in KroutonVerify).
 - **Needs:** a Mac with Xcode 27.2
-- **Related:** DRV-05
+- **Related:** CONC-03, DRV-05, ERR-05
 
 ### VFY-06: Shell-injection gate misses most of what CLAUDE.md bans
 
@@ -194,7 +194,7 @@ Worth keeping as it is:
   the wrong text. It needs to be extended first. Then list '`RunMarker` — `RunLock`' and
   '`AudioRenderError` — `AudioDiscRenderer`' in the API section; both owners satisfy the existing
   owner checks.
-- **Related:** CORE-05, PROJ-08
+- **Related:** CONC-05, CORE-05, PROJ-08
 
 ## Unit tests
 
@@ -553,7 +553,7 @@ Worth keeping as it is:
   bundle fix in #2 in the Xcode build.
 - **Needs:** a Mac with Xcode 27.2
 - **Already recorded:** Q13 (these cases are not listed there)
-- **Related:** DRV-01
+- **Related:** DATA-02, DRV-01
 
 ### CI-01: `krouton span --medium cd800` plans for 700 MB discs
 

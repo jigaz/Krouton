@@ -546,7 +546,7 @@ without that Mac can still open a PR and let CI check it.
 
 ### 36. Deep analysis, January 2027: findings waiting for review
 - **Status:** open (2027-01-01). The note records findings; it fixes nothing.
-- **Known:** `dev-notes/deep-analysis-2027-01/` holds 146 findings on the app and Krouton Server, read at `758e19f`, each checked once by a second AI agent. No Swift was built or run (no Mac in the cloud sandbox); the Rust checks pass. A further 32 security findings were reported to the owner privately, as `SECURITY.md` asks. The note's README lists what was not covered and gives ready-made briefs for it.
+- **Known:** `dev-notes/deep-analysis-2027-01/` holds 174 findings on the app and Krouton Server, read at `758e19f`, each checked once by a second AI agent. No Swift was built or run (no Mac in the cloud sandbox); the Rust checks pass. A further 33 security findings were reported to the owner privately, as `SECURITY.md` asks. The note's README lists what was not covered and gives ready-made briefs for it.
 - **Needs:** a second reviewer (Gemini, through the cross-review issue the README names); a Mac with Xcode 27.2 for `swift test` and `swift run krouton-verify`; a burner for the findings that say so.
 - **Answer by:** a verdict per finding id (Confirmed, Rejected with the line that rules it out, or Unclear), then fix PRs by theme, starting from the README's table of the most serious findings.
 - **Who decides:** Owner (which findings to fix, and the choices under "Decisions for the owner" in the README).

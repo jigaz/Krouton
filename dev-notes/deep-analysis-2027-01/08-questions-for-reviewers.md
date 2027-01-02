@@ -469,3 +469,72 @@ Questions that touch security are in the private report.
 8. Are the Merkle root and endpoint-policy rules covered by cases in krsp-golden-v1.txt beyond the
    happy path (odd leaf counts, a single extent, IPv4-mapped IPv6 addresses)? I located both twins
    but did not compare them.
+
+### Concurrency lens
+
+1. Network analyst: is using two Krouton Servers at once a supported case? The one shared session
+   slot in SpoolServerClient rules it out today.
+2. Server analyst: SRV-07 rates the probe and eject overlap low. During the queued-cancel race the
+   drive does not count as busy although it is burning; does that change your rating?
+3. Drive analyst: on real hardware, does DiscRecording leave a blank usable when `abort()` arrives
+   about 0.4 seconds after `writeLayout`? That decides whether Abort Now spoils the waiting drives'
+   discs.
+4. App analyst: on a cold launch from Finder, does `application(_:open:)` arrive before or after the
+   main window's `onAppear`? Either order can lose the file, but the order sets how often.
+
+### Data-integrity lens
+
+1. With a Mac: does SwiftUI's fileExporter overwrite the chosen file in place, and is the old file
+   recoverable from the Trash?
+2. With a Mac: does FileManager.replaceItemAt on a symbolic link replace the link or the file it
+   points to, and does it work on SMB, exFAT and iCloud placeholder destinations?
+3. With a burner: what does DiscRecording's own verify (DRBurnVerifyDiscKey) compare for a
+   folder-based burn: every file, or a sample?
+4. With a burner: does a folder burned through DiscRecording keep symbolic links on the HFS+ and ISO
+   sides, and what does a link to an absolute path become?
+5. Does every server burn backend (xorriso, macOS, Windows) read back the full image when verify is
+   on, and does it fail the job on a read error?
+6. Do the Shortcuts actions that save an image go through OutputFileReplacement and the same
+   overwrite rule?
+7. Is it intended that a Disc Image File card replaces an existing file without asking? I found no
+   confirmation in the app.
+
+### Error-handling lens
+
+1. Do hdiutil makehybrid and the DiscRecording folder burn drop, follow or keep symbolic links and
+   unreadable files, and do they report it? This decides whether the first finding reaches ordinary
+   single-disc burns too.
+2. Does layout.rs or tree.rs refuse a file of 4 GiB or more, or more than 65,535 folders, before
+   disc/iso.rs:120 and :135 clamp the values?
+3. Should the server stop accepting jobs when it cannot write job.json, or only refuse to start
+   burns?
+4. Can hdiutil makehybrid print more than about 64 KB to stderr in practice, for example one warning
+   per file name? If so, OpticalDiscVolumeScanner.swift:433 is a real hang.
+5. Would the owner accept turning on clippy's indexing_slicing and arithmetic_side_effects lints for
+   the krsp crate only, where all network parsing lives?
+6. Is the system journal on a Raspberry Pi the only place an operator would see a spool write
+   failure, or should the app show it on the server card?
+
+### Performance lens
+
+1. On a Mac with Instruments (SwiftUI template) and eight real or simulated drives reporting
+   telemetry: does every DestinationCardView body re-run whenever any one drive's `driveTelemetry`
+   entry changes (Sources/KroutonApp/Shell/DestinationQueue/DestinationCardView.swift:52 reads the
+   shared dictionary), and what does a pass cost with a deck of 2,000 entries, given that Disc Image
+   cards also re-plan the deck? This extends the over-tracking audit left open in open question 25.
+2. With a Server card on a Mac, stage two same-named files from different folders and burn: does the
+   report read 'Add files to the disc, then try again'?
+
+### User experience, accessibility and localization lens
+
+1. With a Mac: after Tidy Titles in Audio CD, is Edit > Undo disabled, and does Command-Z work
+   inside any text field of the main window?
+2. With a DVD drive: copy disc A with Duplicate to .ISO, swap to disc B without Scan Disc, and click
+   again. What file name is used and what happens to A's image?
+3. For a multi-CD release, does GET
+   https://musicbrainz.org/ws/2/discid/&lt;id>?inc=recordings+artists return every medium in
+   `media`, each with its `discs` list?
+4. With VoiceOver on, can the selection in the Finder layout icon view be moved at all, and what are
+   the tag buttons called?
+5. With a Mac in German: which SwiftUI literals with interpolated counts actually resolve against
+   the catalog, and do any show raw format keys?

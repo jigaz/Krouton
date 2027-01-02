@@ -392,7 +392,7 @@ Worth keeping as it is:
 - **Needs:** the owner's decision on the wording; a Mac with Xcode 27.2 to confirm in the app
 - **Ask:** Is there any confirmation outside the *Rescue*.swift files (for example for the Disc
   Image File card under Rescue a Damaged Disc) before RescueController.start runs?
-- **Related:** BRN-01, FEAT-02, PROJ-06, VID-05
+- **Related:** BRN-01, FEAT-02, PROJ-06, UX-02, UX-03, UX-06, VID-05
 
 ### VID-03: Shrink renumbers copied audio and subpicture streams in every cell even when ffmpeg finds them all; a late audio stream fails the whole shrink
 
@@ -517,7 +517,7 @@ Worth keeping as it is:
   cells. Sum each distinct cell once (the secondsByCell / totalSeconds logic that readTitleSetCells
   already has), or take the longest chain. Never hide a title on the strength of a parsed duration
   alone.
-- **Related:** FEAT-08
+- **Related:** FEAT-08, UX-06
 
 ### VID-05: Rescue mapfile is saved without flushing the image first, so after a power cut the map can list sectors the image does not hold
 

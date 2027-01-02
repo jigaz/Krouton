@@ -326,7 +326,7 @@ Worth keeping as it is:
   DefaultsKey/Defaults).
 - **Ask:** Please search for any other save path (session snapshot, Codable restore) for these
   values; I found none under Shell/StateAndModels, Services or App.
-- **Related:** PROJ-08, TEST-07
+- **Related:** PROJ-08, TEST-07, UX-05
 
 ### SET-06: VoiceOver cannot tell which option is selected in Settings, and several controls have no useful name
 
@@ -702,7 +702,7 @@ Worth keeping as it is:
   CAPACITY); checked `git show --stat 758e19f` for the files PR #112 changed; ImageFileSinkTests pin
   the truncation as intended behavior. Not run; no drive here.
 - **Needs:** nothing to fix; a drive and two discs to confirm
-- **Related:** BRN-01, PROJ-06, VID-01, VID-05
+- **Related:** BRN-01, PROJ-06, UX-02, VID-01, VID-05
 
 ### FEAT-03: Every ripped file gets the volume name, usually "Audio CD", as its artist, ignoring the artist typed or looked up
 
@@ -819,6 +819,7 @@ Worth keeping as it is:
   Scan button calls the lookup (fetchMetadata: true), which replaces title, artist and year on a
   match (AudioExtraction.swift:89-98). Without a …
 - **Needs:** a Mac and two audio CDs to confirm
+- **Related:** UX-04
 
 ### FEAT-06: Rip, extract and shrink delete or replace earlier good outputs; Stop leaves a partial video file
 
@@ -886,4 +887,4 @@ Worth keeping as it is:
   whole job. For a second audio rip started after returning to Copy, the two runs do not write at
   once: extractSingleTrack holds a process-wide lock …
 - **Needs:** a Mac with Xcode 27.2
-- **Related:** FEAT-06, VID-06
+- **Related:** FEAT-06, UX-03, UX-06, VID-06

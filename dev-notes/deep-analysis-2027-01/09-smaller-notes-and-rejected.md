@@ -820,6 +820,137 @@ One line each, as the analysts wrote them. **Not checked by a second agent**: tr
   (Sources/ImageKit/ParityRecoveryWriter.swift:13); a built-in PAR2 writer would make the archival
   format work on a fresh Mac and remove one Process call.
 
+### Concurrency lens
+
+- krouton-server/crates/server-core/src/jobs/events.rs:120-134: `job.json` is written after the lock
+  is released, so two threads updating one job could leave the older state on disk; narrow, not
+  reproduced.
+- krouton-server/crates/server-core/src/backend/tool.rs:48-52: after the tool exits, its reader
+  threads are joined with no cancel check, so a grandchild holding the pipe open would block the
+  drive's worker.
+- krouton-server/crates/server-core/src/jobs/burning.rs:122-131: the final state is published before
+  the cancel flag is removed and nothing is notified afterward; a folder job resubmitted in that gap
+  may wait for the next wake-up.
+- Sources/BurnKit/BurnPowerAndBandwidthArbiter.swift:167: `waiters[drive] = resume` would drop an
+  earlier continuation for the same drive without resuming it; the current scheduler never makes two
+  requests for one drive.
+- Sources/NetworkSpool/SpoolServerClient+Pairing.swift:97-100: the pairing continuation has no
+  cancellation handler, and a second `pair()` overwrites the first one unresumed (near SET-05).
+- Sources/DriveKit/Burning/BurnFolderStager.swift:33-38: cancellation is checked only between staged
+  items, so Abort waits for a whole folder when it must be copied rather than cloned (documented in
+  the code).
+- Sources/DriveKit/Controller/DriveController+MultiCopyRuns.swift:52-59: the one-second Auto-Load
+  tick calls the synchronous `refreshDrives()` on the main actor even while another burn runs, which
+  the other polling paths skip.
+- Sources/Persistence/SessionStore.swift:157-159: a failed flush keeps the pending session but
+  schedules no retry, so it is written only at the next change.
+- Sources/KroutonApp/Shell/StateAndModels/Workspaces/AVCHDController.swift:49: every progress
+  callback starts its own main-actor task with no throttling.
+- Sources/KroutonVerify/SourceRules/VerifyHarness+ModulesAndBannedSymbolsSuite.swift:50: the ban
+  covers `@unchecked Sendable` and `nonisolated(unsafe)` but not
+  `OSAllocatedUnfairLock(uncheckedState:)`, used in six files, each behind its lock.
+
+### Data-integrity lens
+
+- Sources/OpticalCore/Files/OutputFileReplacement.swift:72 - commit places the .bin before the .cue;
+  if the second move fails, the new .bin stays with the old .cue
+- Sources/DriveKit/Controller/DriveController+SectorConversion.swift:142 - same .bin then .cue order
+  when converting, with the .cue written after the .bin is replaced
+- Sources/OpticalCore/Files/OutputFileReplacement.swift:92 - fileExists follows links, so a broken
+  symbolic link at the output makes the final move fail after the whole build
+- Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+DiscImageSet.swift:149 - the report lists
+  any older .cdr or .dmg that sits beside the output as if this run had written it
+- Sources/KroutonApp/Shell/DestinationQueue/BurnSetController.swift:155 - a set can be resumed only
+  if the images of all its discs exist, even of discs already burned, so losing one finished disc's
+  image blocks the rest
+- Sources/KroutonApp/Shell/DestinationQueue/BurnSetController.swift:156 - only the newest unfinished
+  set is offered; the images of older ones stay until the newer one is finished or discarded
+- Sources/ImageKit/DiscImageInspector.swift:110 - extractRawBinToISO removes the output first and
+  writes to the final name, so source == output would destroy the source; only krouton-verify calls
+  it today
+- Sources/DriveKit/Burning/BurnFolderStager.swift:33 - Abort is seen only between top-level items,
+  so one large folder or file is copied to the end first
+- Sources/KroutonApp/Shell/StateAndModels/Depot/StateStore+InternetArchive.swift:31 - the cached
+  image is removed before the new download is moved in, so a failed move leaves neither
+- Sources/KroutonApp/Shell/StateAndModels/StateStore+DiskReads.swift:28 - listing a prepared
+  folder's children swallows errors, so an unreadable item could drop out of the burn without a
+  message
+- Sources/OpticalCore/Models/Project/KroutonDomainIdentity.swift:68 - a set's frozen images live in
+  Caches, which macOS may delete on its own when space is short, ending a resumable set
+
+### Error-handling lens
+
+- Sources/VideoKit/OpticalDiscVolumeScanner.swift:433 calls waitUntilExit() before reading hdiutil's
+  stderr pipe; more output than the pipe holds would hang the image build (same pattern as VID-04).
+- Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:182 saves the rescue
+  mapfile with try?; a failed save is never shown, although the status tells the person they can
+  carry on later.
+- Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift:274-275 writes
+  Album.cue and Extraction.log with try?; the log is the only place a failed tag write is mentioned.
+- Sources/KroutonApp/Shell/StateAndModels/Destinations/StateStore+DestinationExecution.swift:233
+  drops the error of extractSingleTrack, so a full disk or a denied folder looks like an unreadable
+  track (near SND-01).
+- Sources/KroutonApp/Shell/StateAndModels/Project/ProjectFile.swift:309 returns silently if encoding
+  the project throws, so Save Project would appear to do nothing.
+- Sources/KroutonApp/Shell/StateAndModels/Project/CrashRecoveryController.swift:87 starts fresh
+  without a notice when the saved session cannot be read (near TEST-01).
+- Sources/VideoKit/DVDVideoPlayAllNavigation.swift:60 drops the titles of a title set whose IFO
+  cannot be read, and no caller is told.
+- Sources/AudioKit/Rip/AudioTagWriter.swift:160 and :175 call replaceSubrange(4..&lt;8) without
+  checking that the file has 8 bytes; a truncated output would trap.
+- krouton-server/crates/server-core/src/jobs/submission.rs:86 and session.rs:279 turn a failed
+  free-space query into 0 bytes free, so the client reads "no space" instead of the real problem.
+- krouton-server/crates/server-core/src/disc/iso.rs:135 clamps directory numbers above 65,535 and
+  :120 clamps sizes over 4 GiB instead of refusing, so a folder beyond those limits would get wrong
+  ISO 9660 tables with no error.
+
+### Performance lens
+
+- Sources/VideoKit/OpticalDiscVolumeScanner.swift:433 `hdiutil makehybrid` is waited on before its
+  stderr pipe is read (line 442); more than a pipe buffer of warnings would hang it. Q30 moved
+  convert, attach and verify to runCapturing but not this call.
+- Sources/NetworkSpool/SpoolServerConnection.swift:299 The pre-upload hashing pass over the whole
+  image reports no progress and checks no cancellation, so a 50 GB image sits at 0% before the first
+  byte is sent (related to NET-04).
+- Sources/NetworkSpool/SpoolServerConnection.swift:288 `forImage` reads without F_NOCACHE, unlike
+  StreamingFileIO, so hashing a 50 GB image can push the user's files out of the cache.
+- Sources/KroutonApp/Shell/Workspace/CapacityBarView.swift:16 On the Copy tab,
+  `attributesOfFileSystem` runs on the main actor inside a property that body evaluates.
+- krouton-server/crates/server-core/src/disc/tree.rs:178 `!first.contains(i)` is quadratic when
+  VIDEO_TS holds very many files; the Swift writer uses a Set
+  (Sources/ImageKit/UDFImageWriter.swift:255).
+- krouton-server/crates/server-core/src/jobs/submission.rs:84 Feature idea: folder jobs need three
+  times the disc size (documented). Writing the image straight from the bundle, without unpacking a
+  tree, would cut that to two and save a full disc's worth of SD-card writes on a Pi.
+
+### User experience, accessibility and localization lens
+
+- Sources/KroutonApp/Resources/Localizable.xcstrings: 139 keys carry integer counts and none has
+  plural variations, so English shows "1 Tracks • 3:45 Total"
+  (RedBookAudioWorkspaceView+TrackRows.swift:70), "1 items" and "1 Titles".
+- Sources/KroutonApp/Features/Video/VideoAuthoringWorkspaceView.swift:100: the Expert empty state
+  tells you to click a "Mux & Chapters pill" that line 108 says no row has.
+- Sources/KroutonApp/Features/Video/VideoAuthoringWorkspaceView.swift:99: the drop zone invites MKV,
+  MP4 or MOV for DVD-Video, but StateStore+BurnInput.swift:53 refuses anything without VIDEO_TS.
+- Sources/KroutonApp/Shell/Workspace/CrashRecoveryBannerView.swift:42: Start Empty discards the
+  saved session and its backup at once, with no confirmation.
+- Sources/KroutonApp/Shell/StateAndModels/Project/CrashRecoveryController.swift:134: nothing is
+  saved while the recovery banner is up, and Restore Session (line 276) then replaces files added
+  meanwhile.
+- Sources/KroutonApp/Shell/StateAndModels/Project/CrashRecoveryController.swift:110: both crash
+  reasons are English plain strings shown with Text(verbatim:).
+- Sources/KroutonApp/Shell/DestinationQueue/BurnSetSheetView.swift:97: Discard Its Staged Images
+  deletes an unfinished set's images without a confirmation.
+- Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView.swift:128: Duplicate Disc and Extract
+  Video show the audio "TRACK RIP RESULTS" card.
+- Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+RescueUX.swift:85: VoiceOver hears only
+  "percent copied" for the rescue map; unreadable sectors are conveyed by red slices and the status
+  text.
+- Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift:291: a partly
+  canceled rip with no read errors is announced as "Audio CD Extraction Complete".
+- Sources/KroutonApp: 495 fixed-size .system(size:) fonts, 106 of them under 10 pt; none of these
+  follows a text-size preference.
+
 ## Candidates that did not survive checking
 
 Listed so nobody raises them again without new evidence, and so a reviewer can challenge the rejection.
@@ -832,3 +963,18 @@ Listed so nobody raises them again without new evidence, and so a reviewer can c
   DRV-07 says testOpenWriteOnceDiscAppendsWithoutOverwrite pins appending on purpose, that the fix
   must update it by passing the burn kind, and gives the same fix. 'Whoever fixes DRV-07 turns these
   red' is also wrong in substance: appending stays correct for data burns, so that …
+
+### Error-handling lens
+
+- **ERR-06: An unreadable clients.list counts as no paired Macs, and the next pairing overwrites
+  it** (`krouton-server/crates/server-core/src/clients.rs:65`; already known): OPS-05 in
+  dev-notes/deep-analysis-2027-01/05-krouton-server.md already cites clients.rs:65, says the read
+  error is ignored, zero clients load without a warning and the next pairing overwrites the others,
+  and proposes the same fix: treat only NotFound as empty, report other errors and refuse to save.
+  The code does behave this way.
+- **ERR-08: A network burn hides why the disc image could not be built and tells the person to add
+  files** (`Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+NetworkBurn.swift:66`; already
+  known): dev-notes/deep-analysis-2027-01/09-smaller-notes-and-rejected.md (about line 245) already
+  says that at StateStore+NetworkBurn.swift:69 every image-build failure reports 'Add files to the
+  disc, then try again.', even when staging or hdiutil failed for another reason, and the real error
+  is only logged. The finding adds nothing material beyond a suggested fix. The code does …

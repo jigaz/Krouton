@@ -75,6 +75,7 @@ Worth keeping as it is:
 - **Checked:** Read the whole file. Grepped the whole repository for 'krouton-partial' (only line
   50) and for begin(): six production writers, matching the claim. Grepped CHANGELOG.md, dev-notes
   and PENDING_INTEGRATION.md for staging or partial folder: nothing recorded.
+- **Related:** DATA-03
 
 ### CORE-03: A real DiscJuggler .cdi is never recognized as a Dreamcast image: the identifier reads only the first 73,728 bytes
 
@@ -140,7 +141,7 @@ Worth keeping as it is:
 - **Ask:** Start two `swift run Krouton` processes while the first burns to a disc image or a drive:
   does the second show the first one's burn as interrupted, and whose session is restored after both
   quit?
-- **Related:** PROJ-08, TEST-01, VFY-05
+- **Related:** CONC-05, PROJ-08, TEST-01, VFY-05
 
 ### CORE-04: Session restore: every file on a volume slower than 2 seconds is reported missing and dropped from the deck, and 64 stuck lookups can stop the timeouts from firing
 
@@ -258,6 +259,7 @@ Worth keeping as it is:
   containing %, CR or LF. That is a comment fix.
 - **Ask:** On a Mac, confirm /usr/bin/shasum -a 256 -c gives the same 'FAILED open or read' for a
   line with %25.
+- **Related:** DATA-07
 
 ## DriveKit and BurnKit
 
@@ -414,7 +416,7 @@ Worth keeping as it is:
   path is reachable. Neither the manual paragraph (manual-07-video-and-more.md:50) nor CHANGELOG or
   the dev-notes says .cdi burns are not verified.
 - **Needs:** nothing for the report fix; a CD burner and a CD-RW to test real verification
-- **Related:** ARCH-07
+- **Related:** ARCH-07, DATA-08
 
 ### DRV-05: The spin-up token is given back at the first poll, so drives are staggered by 10 seconds only
 
@@ -445,7 +447,7 @@ Worth keeping as it is:
 - **Needs:** two burners on one hub to measure the effect; nothing to change the mapping
 - **Ask:** How long do real drives stay in DRStatusStatePreparing for CD, DVD and BD? If it is
   always under 10 s the spacing alone may be enough.
-- **Related:** VFY-03
+- **Related:** CONC-03, ERR-05, VFY-03
 
 ### DRV-06: Converting name.iso replaces name.bin and name.cue beside it without asking
 
@@ -479,7 +481,7 @@ Worth keeping as it is:
 - **Needs:** the owner's decision on the naming; nothing else
 - **Ask:** testAnEarlierConvertedImageIsReplaced pins replacement for the .bin to .iso direction;
   does any test pin the .iso to .bin output names?
-- **Related:** FEAT-06
+- **Related:** ERR-07, FEAT-06
 
 ### DRV-07: An open, not-blank write-once disc is accepted for every kind of burn, including disc images
 
@@ -514,7 +516,7 @@ Worth keeping as it is:
   appendable media
 - **Ask:** Does DiscRecording itself refuse DRBurn.layout(forImageFile:) on a disc that already has
   a session? If it does, only the missing notice for data burns remains.
-- **Related:** SBURN-01
+- **Related:** DATA-06, SBURN-01
 
 ### DRV-08: driveForID falls back to another drive, so Auto-Load can eject and wait on the wrong burner
 
@@ -713,6 +715,7 @@ Worth keeping as it is:
 - **Needs:** a Mac with Xcode 27.2, and the owner's decision between the two
 - **Ask:** Mount an image built with a custom layout on macOS and see whether Finder applies any of
   it; my claim that Finder ignores the file rests on the format description, not on a run.
+- **Related:** PERF-01
 
 ### IMG-06: The Swift UDF writer's claim of the same bytes as Rust is pinned only by two small all-ASCII folders; one divergence is visible by reading
 

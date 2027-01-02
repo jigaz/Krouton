@@ -70,7 +70,7 @@ Worth keeping as it is:
   open-questions, CHANGELOG and the manual: not recorded. Manual chapter 7 documents resuming by the
   same name, which any fix must keep. Not run.
 - **Needs:** a Mac with Xcode 27.2
-- **Related:** FEAT-02, PROJ-06, VID-01, VID-05
+- **Related:** FEAT-02, PROJ-06, UX-02, UX-03, UX-06, VID-01, VID-05
 
 ### BRN-02: A network burn never marks the drive controller busy, so a second click starts a duplicate run and Abort never appears
 
@@ -189,7 +189,7 @@ Worth keeping as it is:
 - **Checked:** Grepped Tests and Sources/KroutonVerify for all the listed symbols plus
   ImageFileSink, .rescue and .avchd. Did not run the tests.
 - **Needs:** a Mac with Xcode 27.2
-- **Related:** BRN-02, RACK-02
+- **Related:** BRN-02, DATA-02, RACK-02
 
 ### BRN-03: Network burns and Blu-ray image building read the live deck and format after long awaits instead of the burn's snapshot
 
@@ -222,7 +222,7 @@ Worth keeping as it is:
   deck holds a BDMV folder, builds and sends that other deck instead of the prepared files. Treat
   (b) as a defensive guard fix.
 - **Needs:** a Mac with Xcode 27.2
-- **Related:** ARCH-05, BRN-02
+- **Related:** ARCH-05, BRN-02, PERF-02
 
 ### BRN-06: Run All keeps only the last card's report, and label cards post a notification built from another job's report
 
@@ -348,7 +348,7 @@ Worth keeping as it is:
   and DocumentGroup (no other handler). Checked NSApplicationDelegateAdaptor at KroutonApp.swift:11
   and the document types in XcodeHost/Info.plist.
 - **Needs:** A Mac with the XcodeGen project built: double-click a saved .krut and watch the deck.
-- **Related:** PROJ-06, PROJ-08
+- **Related:** CONC-05, PROJ-06, PROJ-08
 
 ### PROJ-06: The sleep hold and the Quit guard cover drive-controller jobs and multi-disc sets only, not a disc rescue, AVCHD build or download
 
@@ -386,7 +386,7 @@ Worth keeping as it is:
   `dm.isBusy`?
 - **Already recorded:** Q25/Q30 decided that the display may sleep during burns; this is idle system
   sleep and Quit during non-burn long tasks, which those notes do not cover as far as my greps show.
-- **Related:** BRN-01, FEAT-02, PROJ-04, PROJ-08, VID-01
+- **Related:** BRN-01, DATA-02, DATA-07, FEAT-02, PROJ-04, PROJ-08, VID-01
 
 ### PROJ-07: The Shortcuts 'Build Hybrid ISO' action replaces any file at the typed output path without confirmation, against the intents' stated policy
 
@@ -457,4 +457,4 @@ Worth keeping as it is:
   pending save is written by flushNow already exists or is easy to add.
 - **Already recorded:** Q24 (session saves; 'mostly settled') covers ordering and main-thread work,
   not the missing flush at quit.
-- **Related:** CORE-05, PROJ-04, PROJ-06, SET-01, TEST-07, VFY-05
+- **Related:** CONC-05, CORE-05, PROJ-04, PROJ-06, SET-01, TEST-07, VFY-05

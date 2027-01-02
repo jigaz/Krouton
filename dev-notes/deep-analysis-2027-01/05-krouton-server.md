@@ -144,7 +144,7 @@ Worth keeping as it is:
 - **Ask:** Pick another server in a Krouton Server card's picker while watching the server's log: do
   two TLS connections arrive, and does the banner sometimes say the server could not prove its
   paired identity?
-- **Related:** TEST-03
+- **Related:** CONC-04, TEST-03
 
 ### NET-07: One message type or job state the app doesn't know closes the connection, and no version is compared to explain why
 
@@ -274,7 +274,7 @@ Worth keeping as it is:
 - **Ask:** During a Krouton Server burn, is driveController.isBusy true, and what does the Abort
   button do? I found no isBusy or abort handler in StateStore+NetworkBurn.swift (grep), but did not
   read the whole shell.
-- **Related:** BRN-02
+- **Related:** BRN-02, CONC-04
 
 ## Swift client against Rust server, line by line
 
@@ -346,7 +346,7 @@ Worth keeping as it is:
 - **Needs:** A check of whether the title field in the UI limits length; a macOS run to confirm the
   hang.
 - **Ask:** UI analyst: is discVolumeTitle length-limited in its text field?
-- **Related:** KRSP-03, NET-03, SRV-08, WIRE-01, WIRE-02
+- **Related:** CONC-04, KRSP-03, NET-03, SRV-08, WIRE-01, WIRE-02
 
 ### WIRE-01: Any server error during an upload fails that upload in the app, but the upload keeps running and the disc is burned
 
@@ -759,6 +759,7 @@ Worth keeping as it is:
   v2_stale_disc): submit a 4,000-byte folder bundle, cancel during the burn, resubmit the same id
   with a 900,000-byte bundle. disc.iso stayed 43,008 bytes, the log printed 'built 43008 bytes' with
   no file-system summary (the build was skipped), and the job went to Burning.
+- **Related:** CONC-01, ERR-03
 
 ### SRV-03: Failed and canceled uploads hold spool space for 48 hours, the app cannot reuse or discard them, and retries are refused for lack of space
 
@@ -790,7 +791,7 @@ Worth keeping as it is:
   retry under the same id)
 - **Ask:** A person with a Mac: after a remote burn fails, does any path in the app resubmit with
   the same job id? I found only the new UUID at SpoolServerClient+Burn.swift:98.
-- **Related:** SBURN-04
+- **Related:** CONC-01, CONC-02, CONC-04, ERR-03, SBURN-04
 
 ### SRV-08: Drives are discovered once at start: a burner attached or switched on later is never seen
 
@@ -1110,7 +1111,7 @@ Worth keeping as it is:
   the drive?
 - **Already recorded:** OPS-03 (stopping the service kills a burn) is a different trigger for the
   same missing graceful stop.
-- **Related:** SBURN-01, SBURN-06, SRV-03, SRV-07
+- **Related:** CONC-01, CONC-02, ERR-03, SBURN-01, SBURN-06, SRV-03, SRV-07
 
 ## Server binary, installers and operations
 
@@ -1396,3 +1397,4 @@ Worth keeping as it is:
 - **Ask:** Check the wording of UDF 2.50 on where the Metadata Mirror File's entry and the reserve
   sequence should be recorded (section 2.2.13 and the Blu-ray recommendations); I state the observed
   layout and mkudffs's, not the specification text.
+- **Related:** CONC-01

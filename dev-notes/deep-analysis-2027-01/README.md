@@ -1,6 +1,6 @@
 # Deep analysis, January 2027
 
-2027-01-01. Status: open, waiting for review. This note changes nothing in the code.
+2027-01-01. Status: open, waiting for review. The analysis itself changed nothing in the code.
 
 A team of AI agents (Claude) read the whole repository at `758e19f`, the app and Krouton Server,
 looking for defects and for possible improvements. This folder holds what they reported. It is
@@ -10,14 +10,14 @@ missed.
 
 ## Read this first
 
-- **146 findings** are in files `01` to `07`, each with an id, a location, the sequence of events, a
+- **174 findings** are in files `01` to `07`, each with an id, a location, the sequence of events, a
   suggested fix and a status. All of them have been checked by a second agent that tried to refute
-  them from the code (73 confirmed as written, 73 confirmed with a correction). 1 more candidate was
-  already recorded; it is listed in `09-smaller-notes-and-rejected.md`.
+  them from the code (89 confirmed as written, 85 confirmed with a correction). 3 more candidates
+  were rejected or were already recorded; they are listed in `09-smaller-notes-and-rejected.md`.
 - **No Swift code was built or run.** There was no Mac, so every finding about the app comes from
   reading the source. The Rust server was built and tested, and a few server findings were
   reproduced in a scratch copy (they say so).
-- **32 security findings are not in this folder.** `SECURITY.md` asks for security problems to be
+- **33 security findings are not in this folder.** `SECURITY.md` asks for security problems to be
   reported privately, so they went to the owner in a private document. The area files name their
   ids, so a gap in the numbering is explained.
 - **CI on `main` is red, and has been since `5560adf` (14 December 2026).** In the `verify-macos`
@@ -71,28 +71,27 @@ one finding or one theme each, after the owner has chosen, and each must pass th
 ## How it was done
 
 - The repository was split into 21 parts (the library and app areas, the server's crates, the
-  tests, the build and the documentation), and three cross-cutting lenses were added: security, the
-  Swift client against the Rust server line by line, and architecture. One agent per part read
+  tests, the build and the documentation), and eight cross-cutting lenses were added: security, the
+  Swift client against the Rust server line by line, architecture, concurrency, data integrity,
+  error handling, performance, and user experience with accessibility. One agent per part read
   every file in its scope in full and returned at most eight findings, most serious first, with
   smaller notes, questions, and the things worth keeping as they are.
 - A second agent then took each part's findings and tried to refute them from the code: the cited
   lines, the callers, the guards upstream, the tests. Its verdict is the finding's **Status**, with
   its correction where it had one. Most second checks ran on a smaller model than the one that
   wrote the findings.
-- Of the 179 findings checked this way (the private ones included), none was rejected outright and 1
-  turned out to be recorded already, 93 were corrected (a location, a cause or a fix) and 58 had
-  their severity changed, most of them downward. So few rejections is a reason for doubt as much as
-  for confidence: the agents are the same family of model and share blind spots, which is why this
-  note asks a different reviewer to check.
+- Of the 210 findings checked this way (the private ones included), 3 were rejected or were already
+  recorded, 105 were corrected (a location, a cause or a fix) and 64 had their severity changed,
+  most of them downward. So few rejections is a reason for doubt as much as for confidence: the
+  agents are the same family of model and share blind spots, which is why this note asks a different
+  reviewer to check.
 - Findings rated high or critical that survived were to be re-derived from scratch by a third
   agent ("confirmed twice").
 
 The run was stopped three times by a usage limit, so part of that plan is missing:
 
-- Of the 31 findings rated high or critical (the private ones included), 0 were re-derived by a
+- Of the 38 findings rated high or critical (the private ones included), 0 were re-derived by a
   third agent.
-- Five cross-cutting lenses were planned and not run: concurrency, data integrity, error handling,
-  performance, and user experience with accessibility and localization.
 - One experiment that runs code was prepared and not run.
 - Everything that did not run has a ready-made brief in `10-tasks-not-run.md`.
 
@@ -123,6 +122,7 @@ text.
 | Id | Severity | Status | Finding | Where | File |
 |---|---|---|---|---|---|
 | FEAT-02 | critical | confirmed | Rescue and Duplicate Disc overwrite an existing .iso, or resume another disc's mapfile and report success | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [04](04-app-workspaces.md) |
+| UX-02 | critical | partly confirmed | Copying a second disc without pressing Scan names it after the first disc and empties the first image | `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+VideoUX.swift:34` | [07](07-architecture-and-lenses.md) |
 | VID-01 | critical | partly confirmed | Starting a rescue under a name that already has an image empties that image without asking when the disc differs | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [02](02-audio-video-labels.md) |
 | ACD-01 | high | confirmed | On a manual disc break, the disc 2+ title, artist and UPC fields read different storage from what they write | `Sources/KroutonApp/Features/AudioCD/AudioProjectController+Bindings.swift:66` | [04](04-app-workspaces.md) |
 | ACD-02 | high | confirmed | MP3 CD disc splitting is planned from source file sizes, not the converted MP3 sizes | `Sources/KroutonApp/Features/AudioCD/CarAudio/CarSafeAudioWorkspaceView.swift:108` | [04](04-app-workspaces.md) |
@@ -138,6 +138,11 @@ text.
 | LBL-02 | high | confirmed | Auto Label leaves a 12 mm unprinted band when it moves square or landscape artwork off the hub | `Sources/LabelKit/AutoLabelComposer.swift:184` | [02](02-audio-video-labels.md) |
 | LBL-03 | high | confirmed | The Disc Size override is lost: Save as Preset stores the old preset, and projects never save or restore it | `Sources/KroutonApp/Features/Label/DiscLabelWorkspaceView+DiscSizeInspector.swift:93` | [02](02-audio-video-labels.md) |
 | ARCH-01 | high | confirmed | Save Project leaves out the Audio CD editor's project, so track edits are gone when a .krut is reopened | `Sources/KroutonApp/Shell/StateAndModels/Project/ProjectFile.swift:138` | [07](07-architecture-and-lenses.md) |
+| CONC-01 | high | confirmed | Canceling a folder job while its disc image is being finished is acknowledged, but the disc is burned anyway | `krouton-server/crates/server-core/src/jobs/mastering.rs:56-80` | [07](07-architecture-and-lenses.md) |
+| DATA-01 | high | confirmed | Save As on a Disc Image File card deletes an existing image as soon as it is chosen, before anything replaces it | `Sources/KroutonApp/Shell/DestinationQueue/DestinationCardView.swift:262` | [07](07-architecture-and-lenses.md) |
+| DATA-03 | high | confirmed | A Disc Image File card replaces an earlier image at its path without asking, and untitled decks all default to the same file | `Sources/KroutonApp/Shell/StateAndModels/Destinations/StateStore+DestinationQueue.swift:18` | [07](07-architecture-and-lenses.md) |
+| UX-01 | high | confirmed | Edit > Undo is wired only to the label editor, so Audio CD and disc-repack undo can't be invoked | `Sources/KroutonApp/Shell/App/WorkspaceCommands+EditAndView.swift:11` | [07](07-architecture-and-lenses.md) |
+| UX-03 | high | confirmed | Duplicate Disc never shows how the sector copy ended, and offers no Stop or Abort | `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView.swift:99` | [07](07-architecture-and-lenses.md) |
 | VID-03 | high | confirmed | Shrink renumbers copied audio and subpicture streams in every cell even when ffmpeg finds them all; a late audio stream fails the … | `Sources/VideoKit/DVDVideoIFORelinker.swift:170` | [02](02-audio-video-labels.md) |
 | VID-04 | high | confirmed | AVCHD encode never drains ffmpeg's stderr: a noisy source stalls the build and Stop stops working | `Sources/VideoKit/AVCHDAuthoring.swift:266` | [02](02-audio-video-labels.md) |
 | FEAT-01 | high | partly confirmed | Rip status is wrong both ways: a cut-short track passes as ripped, and an AccurateRip-verified track shows as Not Ripped | `Sources/AudioKit/Rip/MountedAudioCDReader.swift:236` | [04](04-app-workspaces.md) |
@@ -145,6 +150,7 @@ text.
 | SND-01 | high | partly confirmed | A rip that hits a read error or a full disk is reported as a good track | `Sources/AudioKit/Rip/MountedAudioCDReader.swift:236` | [02](02-audio-video-labels.md) |
 | CONF-01 | high | partly confirmed | DVD-Video images ignore the sector numbers inside the IFO files: for a dvdauthor folder without a main menu, the title set is not … | `krouton-server/crates/server-core/src/disc/layout.rs:80` | [05](05-krouton-server.md) |
 | LBL-01 | high | partly confirmed | Label Undo is disabled after the first edit, and any slider or drag gesture overwrites the state from before it | `Sources/KroutonApp/Shell/StateAndModels/Label/LabelWorkspaceStore.swift:41` | [02](02-audio-video-labels.md) |
+| ERR-01 | high | partly confirmed | A multi-disc set silently leaves out unreadable folders and symbolic links, then says every disc was burned and verified | `Sources/BurnKit/BurnSetPlanner.swift:101` | [07](07-architecture-and-lenses.md) |
 | NET-01 | high | partly confirmed | Every connection to a Krouton Server is canceled 15 seconds after it starts | `Sources/NetworkSpool/SpoolServerConnection.swift:132` | [05](05-krouton-server.md) |
 | SBURN-01 | high | partly confirmed | The server never requires a blank disc: on Linux an open write-once disc gets a second, unreadable session, and a used rewritable … | `krouton-server/crates/server-core/src/backend/probe.rs:41` | [05](05-krouton-server.md) |
 | VID-02 | high | partly confirmed | DVD-9 shrink turns soft-telecined NTSC film into a 29.97 fps stream with 24 pictures a second and no repeat flags | `Sources/VideoKit/DVDVideoIFORelinker.swift:172` | [02](02-audio-video-labels.md) |
@@ -157,22 +163,24 @@ neighbors, so it is worth choosing by theme.
 
 - **Existing files are replaced, emptied or left half-written.** Pull request 112 made saving an
   image safe. The same care is missing on other paths: a rescue or sector copy under a name that
-  already exists, rip and shrink outputs, converted images, the Shortcuts action, and what a crash
-  leaves behind. Findings: FEAT-02, BRN-01, VID-01, FEAT-06, DRV-06, PROJ-07, BRN-08, CORE-02,
-  VID-05.
+  already exists, a second disc saved under the first one's name, the Save As button, rip and shrink
+  outputs, converted images, the Shortcuts action, and what a crash leaves behind. Findings:
+  FEAT-02, BRN-01, VID-01, FEAT-06, DRV-06, PROJ-07, BRN-08, CORE-02, VID-05, UX-02, DATA-01,
+  DATA-03, DATA-02, DATA-07.
 - **Success is reported when the work failed or was never checked.** A rip that hit a read error, a
   verify that compared nothing, a read error hashed as zeros, AccurateRip results that mean "could
   not compare", and the reverse: the app says failed while the server burns the disc. Findings:
-  SND-01, FEAT-01, DRV-04, NET-02, SND-06, WIRE-01, NET-03.
+  SND-01, FEAT-01, DRV-04, NET-02, SND-06, WIRE-01, NET-03, ERR-01, DATA-04, DATA-05, DATA-08,
+  ERR-05, ERR-07, UX-03, UX-05, UX-06.
 - **Multi-disc sets and the burn pool can skip a disc or burn from a changed plan.** The set's
   bookkeeping reads live state while discs burn: Next, Copies, added burners and deck edits between
   discs all reach it. Findings: RACK-01, RACK-02, BRN-04, BRN-05, BRN-03, ACD-01, ACD-02, BRN-06,
-  DRV-05.
+  DRV-05, CONC-03, ERR-04.
 - **Krouton Server sessions: time-outs, uploads that cannot be stopped, and no way to grow the
   protocol.** The app's connection and the server's job handling disagree about who ends what, and
   neither side compares versions, so an older app breaks on anything new. Findings: NET-01, WIRE-02,
   WIRE-03, NET-04, NET-05, BRN-02, SRV-02, SRV-03, SRV-04, SRV-07, SRV-08, ARCH-02, NET-07, WIRE-07,
-  WIRE-04, WIRE-06, KRSP-03.
+  WIRE-04, WIRE-06, KRSP-03, CONC-01, CONC-02, CONC-04, ERR-03, PERF-02.
 - **Krouton Server's burn backends and its disc writer.** What the server does with the drive and
   how it lays a disc out: no check that the disc is blank, DVD-Video files that are not where their
   own IFO files say (the app's writer orders them the same way), a cancel that kills the burning
@@ -181,13 +189,13 @@ neighbors, so it is worth choosing by theme.
 - **State that is not saved, not restored, or not cleared.** Edits and settings that do not survive
   a save, a relaunch or opening another project, and a saved format about to be frozen by the first
   release. Findings: ARCH-01, SET-01, LBL-03, LBL-04, LBL-01, PROJ-08, PROJ-04, ARCH-03, CORE-04,
-  CORE-05.
+  CORE-05, CONC-05, UX-01.
 - **The wrong drive, the wrong disc, or no question asked.** Drive look-ups that fall back to
   another drive, a disc swap the app does not notice, media checks that accept too much, and erase
   without confirmation. Findings: DRV-03, DRV-08, FEAT-04, DRV-07, RACK-03.
 - **Audio: what ends up on the disc or in the file.** Trim steps, missing dither, tags and index
   marks that never arrive, and title clean-ups that remove real text. Findings: SND-02, SND-05,
-  SND-03, SND-04, SND-07, FEAT-03, ACD-03, ACD-04, ACD-05, ACD-06.
+  SND-03, SND-04, SND-07, FEAT-03, ACD-03, ACD-04, ACD-05, ACD-06, UX-04.
 - **Video: shrink, AVCHD and extraction.** Frame-rate and stream handling in the DVD-9 shrink, a
   child process that can stall, and Stop buttons that do nothing. Findings: VID-02, VID-03, VID-04,
   VID-06, VID-07, FEAT-08.
@@ -205,7 +213,9 @@ neighbors, so it is worth choosing by theme.
   that is stopped mid-burn by its own service manager. Findings: CI-02, CI-03, CI-05, CI-06, OPS-03,
   OPS-05, OPS-07, OPS-08, OPS-06, DOC-02, DOC-04, DOC-05, ARCH-05, PROJ-06, CI-07.
 - **Accessibility.** Selection state, drawn controls and color as the only signal. Findings: SET-06,
-  ACD-07, RACK-06, SET-07.
+  ACD-07, RACK-06, SET-07, UX-07, UX-08.
+- **Disk space and speed.** No free-space check before staging, and a Finder view that sorts the
+  whole deck per cell. Findings: DATA-06, PERF-01.
 - **Settings, the guided tours and the Depot.** Actions that change more than they say. Findings:
   FEAT-05, SET-02, SET-03, SET-04, SET-05.
 - **Architecture.** Duplicated burn paths, the unwired public types due on 2027-01-31, and a
@@ -239,8 +249,13 @@ neighbors, so it is worth choosing by theme.
 | Build, CI, scripts, Xcode host | 8 | 0 | 2 | 5 | 0 | 0 | 0 | 0 | 1 |
 | Documentation and the manual | 5 | 0 | 2 | 1 | 0 | 0 | 0 | 0 | 2 |
 | Architecture and product | 8 | 0 | 3 | 5 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency lens | 5 | 0 | 3 | 2 | 0 | 0 | 0 | 0 | 0 |
+| Data-integrity lens | 8 | 0 | 5 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Error-handling lens | 8 | 0 | 1 | 4 | 0 | 0 | 0 | 2 | 1 |
+| Performance lens | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| User experience, accessibility and localization lens | 8 | 0 | 6 | 2 | 0 | 0 | 0 | 0 | 0 |
 | Security lens (end to end) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 |
-| **Total** | 179 | 0 | 73 | 73 | 0 | 0 | 0 | 1 | 32 |
+| **Total** | 210 | 0 | 89 | 85 | 0 | 0 | 0 | 3 | 33 |
 
 ## Coverage
 
@@ -273,6 +288,11 @@ What each analyst was given. "Files" and "Lines" are the tracked files in its sc
 | Documentation and the manual | 45 | 3,910 | yes | 5 | 5 | 0 |
 | Security lens (end to end) | cross-cutting | cross-cutting | yes | 7 | 7 | 0 |
 | Architecture and product | cross-cutting | cross-cutting | yes | 8 | 8 | 0 |
+| Concurrency lens | cross-cutting | cross-cutting | yes | 5 | 5 | 0 |
+| Data-integrity lens | cross-cutting | cross-cutting | yes | 8 | 8 | 0 |
+| Error-handling lens | cross-cutting | cross-cutting | yes | 8 | 8 | 0 |
+| Performance lens | cross-cutting | cross-cutting | yes | 2 | 2 | 0 |
+| User experience, accessibility and localization lens | cross-cutting | cross-cutting | yes | 8 | 8 | 0 |
 | Experiment: the server's disc images read back with independent tools | cross-cutting | cross-cutting | yes | 2 | 2 | 0 |
 
 `Sources/KroutonMain/main.swift` (the three-line entry point) is in no scope. Binary files, the
@@ -280,17 +300,17 @@ String Catalog's translations and `Vectors/` were not read as text.
 
 ## What the findings need
 
-What it takes to confirm or fix each finding is on its **Needs** line. Over the 146 public
+What it takes to confirm or fix each finding is on its **Needs** line. Over the 174 public
 findings:
 
 | Needs | Findings |
 |---|---|
-| A Mac with Xcode | 71 |
-| Nothing more than reading the code | 37 |
-| A burner and discs | 20 |
-| The owner's decision | 9 |
-| Something else (see the finding) | 5 |
-| A person (listening or VoiceOver) | 4 |
+| A Mac with Xcode | 76 |
+| Nothing more than reading the code | 51 |
+| A burner and discs | 24 |
+| The owner's decision | 11 |
+| Something else (see the finding) | 7 |
+| A person (listening or VoiceOver) | 5 |
 
 ## Decisions for the owner
 
@@ -299,6 +319,8 @@ These findings turn on a choice more than on a fix:
 - **VID-01** (critical, partly confirmed): Starting a rescue under a name that already has an image
   empties that image without asking when the disc differs. Needs: the owner's decision on the
   wording; a Mac with Xcode 27.2 to confirm in the app
+- **DATA-03** (high, confirmed): A Disc Image File card replaces an earlier image at its path
+  without asking, and untitled decks all default to the same file. Needs: owner's decision
 - **SND-04** (medium, confirmed): Extra index marks never reach a disc or an exported cue, and the
   inspector places them elsewhere. Needs: the owner's decision; a burner and a player that shows
   indexes if the feature stays
@@ -312,6 +334,8 @@ These findings turn on a choice more than on a fix:
   decision between the two
 - **ARCH-03** (medium, confirmed): The first release would freeze inert .krut fields, an unchecked
   schema version and English display text as saved values. Needs: the owner's decision
+- **DATA-05** (medium, confirmed): Symbolic links vanish from UDF and multi-disc set discs without a
+  message, so Mac apps and frameworks on them are broken. Needs: owner's decision
 - **NET-07** (medium, confirmed): One message type or job state the app doesn't know closes the
   connection, and no version is compared to explain why. Needs: The owner's decision (a protocol
   rule; touches the Rust side and Vectors/krsp-control-v1.txt).
