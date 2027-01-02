@@ -122,6 +122,10 @@ final class TitleExtractionTests: XCTestCase {
         XCTAssertThrowsError(try remux("echo 'av_write: No space left on device' >&2; exit 1")) {
             XCTAssertEqual($0 as? OpticalDiscVolumeScanner.ExtractionError, .diskFull)
         }
+        // A full disk leaves no room for the message, only ffmpeg's exit status.
+        XCTAssertThrowsError(try remux("exit 228")) {
+            XCTAssertEqual($0 as? OpticalDiscVolumeScanner.ExtractionError, .diskFull)
+        }
         XCTAssertEqual(saved(), [])
     }
 

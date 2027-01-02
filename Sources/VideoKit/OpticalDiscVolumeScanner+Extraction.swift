@@ -140,10 +140,12 @@ extension OpticalDiscVolumeScanner {
     }
 
     /// What went wrong in an ffmpeg remux, or nil when the file is complete. The exit status isn't
-    /// enough: after a read error ffmpeg closes the file it has so far and exits with 0.
+    /// enough: after a read error ffmpeg closes the file it has so far and exits with 0. Nor are
+    /// the messages: on a full disk they can't be saved either, and only the status tells (the
+    /// low byte of ffmpeg's AVERROR(ENOSPC), and of AVERROR(EIO)).
     static func remuxProblem(status: Int32, messages: String) -> ExtractionError? {
-        if messages.contains("No space left on device") { return .diskFull }
-        if messages.contains("Input/output error") || messages.contains("Error during demuxing") { return .damaged }
+        if status == (-ENOSPC & 0xFF) || messages.contains("No space left on device") { return .diskFull }
+        if status == (-EIO & 0xFF) || messages.contains("Input/output error") || messages.contains("Error during demuxing") { return .damaged }
         guard status != 0 else { return nil }
         let text = messages.trimmingCharacters(in: .whitespacesAndNewlines)
         return .ffmpeg(text.isEmpty ? "ffmpeg couldn't remux the title (status \(status))." : String(text.suffix(300)))

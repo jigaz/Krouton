@@ -218,13 +218,7 @@ public enum MountedAudioCDReader {
         // one can't be swapped now without the reads below failing.
         guard isStillMounted(disc) else { throw AudioRipError.discChanged }
 
-        var clientDesc = AudioStreamBasicDescription(
-            mSampleRate: 44100.0, mFormatID: kAudioFormatLinearPCM,
-            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
-            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0
-        )
-        let descSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        status = ExtAudioFileSetProperty(srcRef, kExtAudioFileProperty_ClientDataFormat, descSize, &clientDesc)
+        status = setSampleFormat(of: srcRef)
         guard status == noErr else { throw AudioRipError.cannotOpen(track: number, status: status) }
         var fileFrames: Int64 = 0
         var fileFramesSize = UInt32(MemoryLayout<Int64>.size)
@@ -237,39 +231,88 @@ public enum MountedAudioCDReader {
         var destinationRef = try createFile(at: destination, codec: codec)
         defer { if let open = destinationRef { ExtAudioFileDispose(open) } }
         guard let dstRef = destinationRef else { throw AudioRipError.cannotCreate(file: destination.lastPathComponent, status: -1) }
-        status = ExtAudioFileSetProperty(dstRef, kExtAudioFileProperty_ClientDataFormat, descSize, &clientDesc)
+        status = setSampleFormat(of: dstRef)
         guard status == noErr else { throw AudioRipError.cannotCreate(file: destination.lastPathComponent, status: status) }
 
-        let framesPerChunk: Int64 = 14_700
-        let buffer = UnsafeMutableRawPointer.allocate(byteCount: Int(framesPerChunk) * 4, alignment: 16)
-        defer { buffer.deallocate() }
-        func bufferList(frames: Int64) -> AudioBufferList {
-            AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(frames * 4), mData: buffer))
-        }
-        var crc: UInt32 = 0xFFFFFFFF
+        let samples = SampleBuffer()
+        var crc = CRC32.initialValue
         try RipTrackCopy.run(
-            track: number, expected: expected, framesPerChunk: framesPerChunk, shouldCancel: shouldCancel,
+            track: number, expected: expected, framesPerChunk: SampleBuffer.frames, shouldCancel: shouldCancel,
             read: { wanted in
-                var frames = UInt32(wanted)
-                var list = bufferList(frames: wanted)
-                let readStatus = ExtAudioFileRead(srcRef, &frames, &list)
+                let (readStatus, frames) = samples.read(wanted, from: srcRef)
                 guard readStatus == noErr else { throw AudioRipError.readFailed(track: number, status: readStatus) }
-                return Int64(frames)
+                return frames
             },
             write: { frames in
-                let bytes = buffer.assumingMemoryBound(to: UInt8.self)
-                for i in 0..<Int(frames * 4) { crc = CRC32.update(crc, bytes[i]) }
-                var list = bufferList(frames: frames)
+                crc = samples.crc(crc, frames: frames)
+                var list = samples.list(frames: frames)
                 let writeStatus = ExtAudioFileWrite(dstRef, UInt32(frames), &list)
                 guard writeStatus == noErr else { throw AudioRipError.writeFailed(track: number, status: writeStatus) }
             },
             onProgress: { onProgress?(min(0.99, Double($0) / Double(expected)), $0 * 4) }
         )
-        // Closing writes what the encoder still holds, so a disk can turn out full only here.
         destinationRef = nil
         status = ExtAudioFileDispose(dstRef)
         guard status == noErr else { throw AudioRipError.writeFailed(track: number, status: status) }
+        // When the disk fills up in the last moments of a track, macOS reports no error, not even
+        // on closing, and a FLAC or ALAC file still gives its full length. So read it back.
+        guard let saved = savedSamples(of: destination), saved.frames == expected, saved.crc == crc else {
+            throw AudioRipError.damagedFile(track: number)
+        }
         return ~crc
+    }
+
+    /// The number of frames in a finished rip and their CRC-32, not yet inverted; nil when it
+    /// can't be read to its end.
+    private static func savedSamples(of url: URL) -> (frames: Int64, crc: UInt32)? {
+        var file: ExtAudioFileRef?
+        guard ExtAudioFileOpenURL(url as CFURL, &file) == noErr, let opened = file else { return nil }
+        defer { ExtAudioFileDispose(opened) }
+        guard setSampleFormat(of: opened) == noErr else { return nil }
+        let samples = SampleBuffer()
+        var total: Int64 = 0
+        var crc = CRC32.initialValue
+        while true {
+            let (status, frames) = samples.read(SampleBuffer.frames, from: opened)
+            guard status == noErr else { return nil }
+            guard frames > 0 else { return (total, crc) }
+            crc = samples.crc(crc, frames: frames)
+            total += frames
+        }
+    }
+
+    /// Asks for the file's samples as 16-bit stereo, and gives them so to a file being written.
+    private static func setSampleFormat(of file: ExtAudioFileRef) -> OSStatus {
+        var format = AudioStreamBasicDescription(
+            mSampleRate: 44100.0, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0
+        )
+        return ExtAudioFileSetProperty(
+            file, kExtAudioFileProperty_ClientDataFormat, UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &format)
+    }
+
+    /// Room for a chunk of 16-bit stereo samples.
+    private final class SampleBuffer {
+        static let frames: Int64 = 14_700
+        private let bytes = UnsafeMutablePointer<UInt8>.allocate(capacity: Int(frames) * 4)
+
+        deinit { bytes.deallocate() }
+
+        func list(frames: Int64) -> AudioBufferList {
+            AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(frames * 4), mData: bytes))
+        }
+
+        func read(_ wanted: Int64, from file: ExtAudioFileRef) -> (status: OSStatus, frames: Int64) {
+            var count = UInt32(wanted)
+            var list = list(frames: wanted)
+            let status = ExtAudioFileRead(file, &count, &list)
+            return (status, Int64(count))
+        }
+
+        func crc(_ start: UInt32, frames: Int64) -> UInt32 {
+            (0..<Int(frames * 4)).reduce(start) { CRC32.update($0, bytes[$1]) }
+        }
     }
 
     private static func createFile(at url: URL, codec: RipCodec) throws -> ExtAudioFileRef? {

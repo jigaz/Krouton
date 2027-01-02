@@ -23,15 +23,36 @@ public struct RipFolder: Sendable, Equatable {
     /// The folder for the disc `discID` in `root`, named after `album`; created if needed.
     public static func open(forDisc discID: String, album: String, in root: URL) throws -> RipFolder {
         let name = folderName(album)
+        // This disc's own folder first: it can be "Hits 2" while "Hits" has been moved away.
+        let url = existing(name, in: root).first { recordedDiscID(of: $0) == discID }
+            ?? firstFree(name, in: root)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        setDiscID(discID, on: url)
+        return RipFolder(url: url, discID: discID)
+    }
+
+    /// "Hits", "Hits 2"…: not `FreeFileName.numbered`, which takes the end of "Vol. 2" for an extension.
+    private static func numbered(_ name: String, _ number: Int) -> String {
+        number == 1 ? name : "\(name) \(number)"
+    }
+
+    /// The folders in `root` called `name` or `name` with a number, lowest number first.
+    private static func existing(_ name: String, in root: URL) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        let numbers = names.compactMap { found -> Int? in
+            if found.caseInsensitiveCompare(name) == .orderedSame { return 1 }
+            guard let number = found.split(separator: " ").last.flatMap({ Int($0) }), number > 1,
+                  numbered(name, number).caseInsensitiveCompare(found) == .orderedSame else { return nil }
+            return number
+        }
+        return numbers.sorted().map { root.appendingPathComponent(numbered(name, $0), isDirectory: true) }
+    }
+
+    private static func firstFree(_ name: String, in root: URL) -> URL {
         var number = 1
         while true {
-            // Not `FreeFileName.numbered`, which takes the end of "Vol. 2" for an extension.
-            let url = root.appendingPathComponent(number == 1 ? name : "\(name) \(number)", isDirectory: true)
-            if isFree(url, for: discID) {
-                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-                setDiscID(discID, on: url)
-                return RipFolder(url: url, discID: discID)
-            }
+            let url = root.appendingPathComponent(numbered(name, number), isDirectory: true)
+            if isFree(url) { return url }
             number += 1
         }
     }
@@ -41,12 +62,11 @@ public struct RipFolder: Sendable, Equatable {
         return ["", ".", ".."].contains(name) ? "Audio CD Rip" : name
     }
 
-    /// Nothing is there, or an empty folder, or this disc's folder.
-    private static func isFree(_ url: URL, for discID: String) -> Bool {
+    /// Nothing is there, or an empty folder.
+    private static func isFree(_ url: URL) -> Bool {
         guard FreeFileName.isTaken(url.path) else { return true }
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: url.path) else { return false }
-        if names.allSatisfy({ $0.hasPrefix(".") }) { return true }
-        return recordedDiscID(of: url) == discID
+        return names.allSatisfy { $0.hasPrefix(".") }
     }
 
     // MARK: - Which Disc a Folder Holds
@@ -93,7 +113,8 @@ public struct RipFolder: Sendable, Equatable {
         var parts = stems.mapValues(pathParts)
         while true {
             let groups = Dictionary(grouping: parts.keys.filter { parts[$0]?.isEmpty == false }) {
-                (parts[$0] ?? []).joined(separator: "/").lowercased()
+                // As the disk compares names: "Weiß" and "Weiss" are one file.
+                (parts[$0] ?? []).joined(separator: "/").folding(options: .caseInsensitive, locale: nil)
             }
             let shared = groups.values.filter { $0.count > 1 }.joined()
             if shared.isEmpty { return parts.mapValues { $0.joined(separator: "/") } }
@@ -132,16 +153,19 @@ public struct RipFolder: Sendable, Equatable {
     }
 
     /// Writes `name` with what `contents` makes of the text there now (nil when there is none).
-    /// When it can't be read, or `contents` gives nil, it isn't ours: a free name is used.
+    /// A file that can't be read, or that `contents` gives nil for, isn't ours: the next number
+    /// is tried ("Album 2.cue"), which an earlier rip may have made.
     private func save(_ name: String, contents: (String?) -> String?) throws {
-        let target = url.appendingPathComponent(name)
-        if !FreeFileName.isTaken(target.path) {
-            try Data((contents(nil) ?? "").utf8).write(to: target, options: .atomic)
-        } else if let earlier = Self.text(of: target), let merged = contents(earlier) {
-            try Data(merged.utf8).write(to: target, options: .atomic)
-        } else {
-            let free = URL(fileURLWithPath: FreeFileName.first(for: target.path))
-            try Data((contents(nil) ?? "").utf8).write(to: free, options: .withoutOverwriting)
+        var number = 1
+        while true {
+            let target = url.appendingPathComponent(FreeFileName.numbered(name, number))
+            if !FreeFileName.isTaken(target.path) {
+                return try Data((contents(nil) ?? "").utf8).write(to: target, options: .withoutOverwriting)
+            }
+            if let earlier = Self.text(of: target), let merged = contents(earlier) {
+                return try Data(merged.utf8).write(to: target, options: .atomic)
+            }
+            number += 1
         }
     }
 

@@ -233,8 +233,9 @@ requests. ACD-01 and ACD-02 don't touch it and can be done at any time.
 
 - **Needs:** Mac with a drive and two CDs without names. **Priority:** medium.
 - **Where:** `rescanOpticalDiscForCopyTask` in `Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift`.
-- **What's left:** pull request 119 compares the disc when a rip starts and while it runs: another disc shows
-  its own track list, and nothing is ripped until you ask again. A scan still replaces the album title only
+- **What's left:** pull request 119 compares the disc when a rip starts: another disc shows its own track
+  list, and nothing is ripped until you ask again. If the disc is swapped during a rip, the tracks left fail
+  with a message to scan again. A scan still replaces the album title only
   when it is empty or starts with "Audio CD", so disc A's title and artist stay for disc B unless MusicBrainz
   knows it. The same two fields hold the title of the Audio CD project, so they can't just be cleared.
 - **Help wanted:** give the ripper its own album title and artist (HELP-01), reset when the disc changes.

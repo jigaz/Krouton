@@ -12,8 +12,18 @@ public enum AudioRipError: Error, LocalizedError, Sendable, Equatable {
     case cannotCreate(file: String, status: Int32)
     case readFailed(track: Int, status: Int32)
     case writeFailed(track: Int, status: Int32)
+    /// The saved file doesn't hold what was read from the disc.
+    case damagedFile(track: Int)
     /// The disc gave fewer samples than the track has.
     case incomplete(track: Int, frames: Int64, expected: Int64)
+
+    /// The file couldn't be written, rather than the disc read.
+    public var isAboutSaving: Bool {
+        switch self {
+        case .cannotCreate, .writeFailed, .damagedFile: return true
+        case .canceled, .discChanged, .cannotOpen, .readFailed, .incomplete: return false
+        }
+    }
 
     public var errorDescription: String? {
         switch self {
@@ -29,6 +39,8 @@ public enum AudioRipError: Error, LocalizedError, Sendable, Equatable {
             return "Track \(track) couldn't be read to its end (error \(status)). Clean the disc and try again."
         case .writeFailed(let track, let status):
             return "Track \(track) couldn't be saved (error \(status)). The disk it is saved on may be full."
+        case .damagedFile(let track):
+            return "Track \(track) couldn't be saved whole. The disk it is saved on may be full."
         case .incomplete(let track, let frames, let expected):
             let percent = expected > 0 ? Int(Double(frames) / Double(expected) * 100) : 0
             return "Only \(percent)% of track \(track) could be read. Clean the disc and try again."

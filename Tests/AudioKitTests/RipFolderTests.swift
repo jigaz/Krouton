@@ -42,6 +42,12 @@ final class RipFolderTests: XCTestCase {
         XCTAssertEqual(try open("CCC", "Hits"), "Hits 3")
     }
 
+    func testADiscKeepsItsNumberedFolderWhenTheFirstIsGone() throws {
+        try put("REM DISCID BBB\n", at: "Hits 2/Album.cue")
+        XCTAssertEqual(try open("BBB", "Hits"), "Hits 2")
+        XCTAssertEqual(try open("AAA", "Hits"), "Hits")
+    }
+
     func testFoldersMadeBeforeAreKnownByTheirCueSheetOrLog() throws {
         try put("REM DISCID AAA\nPERFORMER \"X\"", at: "Cue/Album.cue")
         try put("LOG\nSource Mount: /Volumes/Audio CD | DiscID: AAA | Leadout LBA: 1", at: "Log/Extraction.log")
@@ -75,6 +81,7 @@ final class RipFolderTests: XCTestCase {
         XCTAssertEqual(
             RipFolder.distinctStems([1: "Interlude", 2: "Song", 3: "interlude", 4: "Interlude 03"]),
             [1: "Interlude 01", 2: "Song", 3: "interlude 03 03", 4: "Interlude 03 04"])
+        XCTAssertEqual(RipFolder.distinctStems([1: "Weiß", 2: "WEISS"]), [1: "Weiß 01", 2: "WEISS 02"])
         XCTAssertEqual(RipFolder.distinctStems([1: "01 - A", 2: "02 - A"]), [1: "01 - A", 2: "02 - A"])
         XCTAssertEqual(RipFolder.distinctStems([1: "X/A", 2: "Y/A"]), [1: "X/A", 2: "Y/A"])
         XCTAssertEqual(RipFolder.distinctStems([1: "..", 2: ""]), [1: "", 2: ""])
@@ -121,7 +128,9 @@ final class RipFolderTests: XCTestCase {
         try put(own, at: "Hits/Album.cue")
         try rip(folder, [1])
         XCTAssertEqual(try text("Hits/Album.cue"), own)
-        XCTAssertTrue(try text("Hits/Album 2.cue").contains(entry(1, "T1")))
+        try rip(folder, [2])
+        XCTAssertTrue(try text("Hits/Album 2.cue").contains(entry(1, "T1") + "\n" + entry(2, "T2")))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.url.appendingPathComponent("Album 3.cue").path))
     }
 
     func testLineBreaksInATitleDontBreakTheCueSheet() throws {

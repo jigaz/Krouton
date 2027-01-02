@@ -259,13 +259,13 @@ extension CopyAndRipWorkspaceView {
                         }
                     }
                 } catch {
-                    let isCancelledErr = error as? AudioRipError == .canceled
+                    let ripError = error as? AudioRipError, isCancelledErr = ripError == .canceled
                     if isCancelledErr { cancelCount += 1 } else { errCount += 1 }
                     if !isCancelledErr, firstProblem == nil { firstProblem = error.localizedDescription }
                     logLines.append("Track \(trk.trackNumber) \(isCancelledErr ? "CANCELED" : "ERROR"): \(error.localizedDescription)")
                     DispatchQueue.main.async {
                         if let rowIdx = audioRipTracks.firstIndex(where: { $0.num == trk.trackNumber }) {
-                            audioRipTracks[rowIdx].arStatus = isCancelledErr ? "Canceled" : "Read Error"
+                            audioRipTracks[rowIdx].arStatus = isCancelledErr ? "Canceled" : (ripError?.isAboutSaving == true ? "Save Error" : "Read Error")
                         }
                     }
                 }
