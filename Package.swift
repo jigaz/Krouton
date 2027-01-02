@@ -85,6 +85,7 @@ let package = Package(
         .testTarget(name: "RescueKitTests", dependencies: ["OpticalCore", "RescueKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "LabelKitTests", dependencies: ["OpticalCore", "AudioKit", "LabelKit"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "VideoKitTests", dependencies: ["OpticalCore", "VideoKit"], swiftSettings: strictSwiftSettings),
+        .testTarget(name: "NetworkSpoolTests", dependencies: ["OpticalCore", "NetworkSpool"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "PersistenceTests", dependencies: ["OpticalCore", "Persistence"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "KroutonAppTests", dependencies: ["OpticalCore", "AudioKit", "LabelKit", "DriveKit", "BurnKit", "KroutonApp"], swiftSettings: strictSwiftSettings),
         .testTarget(name: "KroutonVerifyTests", dependencies: ["KroutonVerify"], swiftSettings: strictSwiftSettings)
