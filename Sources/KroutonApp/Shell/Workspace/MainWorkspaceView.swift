@@ -78,6 +78,7 @@ struct MainWorkspaceView: View {
             .modifier(StageImporterModifier(store: store))
             .modifier(ProjectSheetModifier(store: store, driveController: driveController))
             .modifier(HybridLBALayoutSheetModifier(store: store))
+            .modifier(EraseConfirmationModifier(store: store, driveController: driveController, host: .mainWindow))
             .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("krouton.toggleLeftSidebar"))) { _ in
                 toggleSideColumn(.sidebar)
             }

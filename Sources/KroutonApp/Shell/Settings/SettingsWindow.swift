@@ -228,6 +228,7 @@ struct SettingsWindowView: View {
         .frame(minWidth: SettingsWindowView.minimumSize.width, minHeight: SettingsWindowView.minimumSize.height)
         .preferredColorScheme(store.resolvedColorScheme)
         .tint(store.activeAccent)
+        .modifier(EraseConfirmationModifier(store: store, driveController: driveController, host: .settingsWindow))
     }
 
     @ViewBuilder

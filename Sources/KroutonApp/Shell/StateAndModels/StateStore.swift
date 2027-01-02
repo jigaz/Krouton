@@ -157,6 +157,8 @@ final class StateStore {
     var destinationQueue: [DestinationCard] = StateStore.defaultDestinationQueue {
         didSet { if destinationQueue != oldValue { scheduleSessionSave() } }
     }
+    /// Pending Quick Erase or Full Erase waiting for confirmation.
+    var pendingErase: PendingEraseRequest?
 
     // MARK: - Background Work
     /// The pending debounced session save (`scheduleSessionSave()`), and when the first change
