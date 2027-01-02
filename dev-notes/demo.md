@@ -33,8 +33,7 @@ server's setup and drives.
 
 Pairing survives restarts. On later runs click **Connect** next to "Demo Burner" in the same
 settings pane. To burn: add a Krouton Server destination, choose "Demo Burner" and a drive, and
-click **Burn Disc**. The `pair` command's own hint names an older menu path
-("Burn Servers › Add Server"); follow the steps above instead.
+click **Burn Disc**.
 
 ## Reset
 

@@ -1,8 +1,8 @@
 # Naming and structure
 
-Written 2026-11-28. A plan, not yet applied: several PRs are open, and renaming under them would
-make every one of them conflict. When they've merged, `Scripts/apply-renames.py` applies the
-renames below from `Scripts/renames.tsv`, one module per PR (see [Sequencing](#sequencing)).
+Written 2026-11-28. Status: applied in November 2026 (followed by the December readability pass in
+`dev-notes/readability-pass/`). Kept as a record of the naming rules and completed type and file
+renames.
 
 ## The rules
 
@@ -10,9 +10,9 @@ renames below from `Scripts/renames.tsv`, one module per PR (see [Sequencing](#s
    a destination card is `DestinationCard`, not `KroutonBakeBatchItem`. Suite 1 already bans food
    words in type names (`Toast`, `Recipe`, `Crust`…); the themed names that got past it
    (`Bake`, `Kitchen`, `Roast`, `Garnish`, `Crouton`, `Foosh`) go too.
-2. **One name per concept.** The crossfade editor is *Splice* in code (`SpliceWorkspaceView`,
-   `SpliceOverlapMath`), so `TrackMontageWindowState` becomes `SpliceWindowState`. The manual's
-   "Track Montage Editor" is the window title; the glossary should say they're the same thing.
+2. **One name per concept.** This plan originally proposed *Splice* for the crossfade editor, but on
+   2026-12-04 the owner chose **Montage** to match the "Track Montage Editor" window title
+   (`Montage…` types and files; see `dev-notes/readability-pass/README.md`).
 3. **The module is the namespace: no `Krouton` prefix on types.** Half the code already does
    without it (`AudioProject`, `SpliceWorkspaceView`, `BurnSetScheduler`), and most file names
    already drop it (`UDFImageWriter.swift` holds `KroutonUDFImageWriter`). Keep `Krouton` only
@@ -711,7 +711,7 @@ KroutonApp/KroutonVerify `SpliceWaveformCanvas.swift` 396, `VerifyHarness+LabelA
 | `PENDING_INTEGRATION.md` (Suite 28) | entries name public types | rewritten with them |
 | The manual and CI scripts | `build-manual.py` globs `KroutonMenuCommands*.swift` (not renamed) and names `KroutonManualDocument` in its docstring (row allows `ci`); `ci.yml` greps `KroutonEjectIntent` (kept) | refused unless the row allows `ci`/`manual` |
 | NSError domains | `"KroutonRealCDExtractor"`, `"DiscImageDepotOperations"` | change with the type; nothing compares them |
-| History | `CHANGELOG.md`, `dev-notes/project_history.md` and the dated hand-offs | never rewritten |
+| History | `CHANGELOG.md` and the archived notes | never rewritten |
 
 ### Dry run on 2026-11-28 (branch from `agents/git-worktrees`, commit `ecaff7d`)
 
