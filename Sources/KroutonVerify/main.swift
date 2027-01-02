@@ -2,10 +2,18 @@ import Foundation
 
 // MARK: - Krouton Verify Executable Entry Point
 
+let selectedSuites: [VerifyHarness.Suite]
+do {
+    selectedSuites = try VerifyHarness.selectSuites(arguments: Array(CommandLine.arguments.dropFirst()))
+} catch {
+    FileHandle.standardError.write(Data("error: \(error.localizedDescription)\n".utf8))
+    exit(2)
+}
+
 print("=== KROUTON ARCHITECTURE & CORE INVARIANT SUITE (krouton-verify) ===")
 var harness = VerifyHarness()
 
-for suite in VerifyHarness.allSuites {
+for suite in selectedSuites {
     suite.run(&harness)
 }
 

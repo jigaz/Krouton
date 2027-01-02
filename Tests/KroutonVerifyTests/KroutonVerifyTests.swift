@@ -31,6 +31,22 @@ final class KroutonVerifyTests: XCTestCase {
         XCTAssertEqual(VerifyHarness.allSuites.map(\.number), Array(1...VerifyHarness.allSuites.count))
     }
 
+    func testSelectSuitesParsesSingleListAndErrors() throws {
+        XCTAssertEqual(try VerifyHarness.selectSuites(arguments: []).map(\.number),
+                       VerifyHarness.allSuites.map(\.number))
+        XCTAssertEqual(try VerifyHarness.selectSuites(arguments: ["--suite", "36"]).map(\.number), [36])
+        XCTAssertEqual(try VerifyHarness.selectSuites(arguments: ["--suite=38"]).map(\.number), [38])
+        XCTAssertEqual(try VerifyHarness.selectSuites(arguments: ["--suite", "38,1,36"]).map(\.number), [1, 36, 38])
+        XCTAssertEqual(try VerifyHarness.selectSuites(arguments: ["--suite", "36", "--suite", "1", "--suite=36"]).map(\.number), [1, 36])
+
+        XCTAssertThrowsError(try VerifyHarness.selectSuites(arguments: ["--suite"]))
+        XCTAssertThrowsError(try VerifyHarness.selectSuites(arguments: ["--suite="]))
+        XCTAssertThrowsError(try VerifyHarness.selectSuites(arguments: ["--suite", "abc"]))
+        XCTAssertThrowsError(try VerifyHarness.selectSuites(arguments: ["--suite", "0"]))
+        XCTAssertThrowsError(try VerifyHarness.selectSuites(arguments: ["--suite", "\(VerifyHarness.allSuites.count + 1)"]))
+        XCTAssertThrowsError(try VerifyHarness.selectSuites(arguments: ["--unknown"]))
+    }
+
     // MARK: - The function-length scanner itself
 
     func testScannerMeasuresBodiesAndIgnoresBracesInStringsAndComments() {
