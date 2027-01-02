@@ -56,7 +56,7 @@ Related notes: `pure-swiftui-shell.md` (the one AppKit file), `removed-formats.m
 | 29 | Audio resources: streaming decode, Accelerate | Implemented (agent/res-audio); Core Audio resampling kept (decided 2026-11-28); listening check left | A Mac and a person | Contributor |
 | 30 | Resource pass: drive watching, staging and image I/O | Partly settled (agent/res-drive-io); display may sleep during burns (decided 2026-11-28, agent/decisions-small); hardware checks left | A drive; Mac with Xcode 27.2 | Contributor; Owner for idle pausing |
 | 31 | Burner cards burn the whole deck for every disc of a span | Implemented (agent/per-disc-burns; owner chose per-disc builds 2026-11-28); server cards refuse split decks (agent/server-fixes); burner check left; server cards in the pool later | A burner | Contributor; Owner for server cards in the pool |
-| 36 | Deep analysis, January 2027: findings waiting for review | Open (2027-01-01); nothing fixed yet | A second reviewer; a Mac with Xcode 27.2; a burner for some findings | Owner |
+| 36 | Deep analysis, January 2027: findings waiting for review | Open (2027-01-01); PR #113, #115, #116 fixed DRV-01 (mostly), image overwrites, and BRN-08 | A second reviewer; a Mac with Xcode 27.2; a burner for some findings | Owner |
 
 "Mac with Xcode 27.2" means the change is Swift and needs `swift build`, `swift test` and
 `swift run krouton-verify` to check it. CI runs them on every pull request, so a contributor
@@ -545,7 +545,7 @@ without that Mac can still open a PR and let CI check it.
 - **Who decides:** Owner (the saved-format change and which rounding for INDEX 01).
 
 ### 36. Deep analysis, January 2027: findings waiting for review
-- **Status:** open (2027-01-01). The note records findings; it fixes nothing.
+- **Status:** open (2027-01-01). The note itself changed nothing in the code; PR #113 (DRV-01, mostly), PR #115 (FEAT-02, UX-02, VID-01, BRN-01, DATA-01, DATA-03, and the first half of UX-03), and PR #116 (BRN-08) have since landed on `main` (2027-01-02). Review and remaining findings are open.
 - **Known:** `dev-notes/deep-analysis-2027-01/` holds 174 findings on the app and Krouton Server, read at `758e19f`, each checked once by a second AI agent. No Swift was built or run (no Mac in the cloud sandbox); the Rust checks pass. A further 33 security findings were reported to the owner privately, as `SECURITY.md` asks. The note's README lists what was not covered and gives ready-made briefs for it.
 - **Needs:** a second reviewer (Gemini, through the cross-review issue the README names); a Mac with Xcode 27.2 for `swift test` and `swift run krouton-verify`; a burner for the findings that say so.
 - **Answer by:** a verdict per finding id (Confirmed, Rejected with the line that rules it out, or Unclear), then fix PRs by theme, starting from the README's table of the most serious findings.

@@ -20,11 +20,11 @@ missed.
 - **33 security findings are not in this folder.** `SECURITY.md` asks for security problems to be
   reported privately, so they went to the owner in a private document. The area files name their
   ids, so a gap in the numbering is explained.
-- **CI on `main` is red, and has been since `5560adf` (14 December 2026).** In the `verify-macos`
-  job the DriveKitTests process crashes on most runs, and `krouton-verify` is then skipped. Finding
-  DRV-01 (`01-core-drive-image.md`) is the likely cause, and a test added in that commit triggers it.
-  Anyone who runs `swift test` at `758e19f` should expect the crash, though not every time.
-  Pull request 113 carries a fix, the only code change that came with this note.
+- **CI on `main` was red from `5560adf` (14 December 2026) through `758e19f`, and is green again
+  after pull request 113 (2027-01-02).** At `758e19f`, `verify-macos` crashed in `DriveKitTests` on
+  most runs and skipped `krouton-verify`. Finding DRV-01 (`01-core-drive-image.md`) was the cause;
+  pull request 113 stopped `DriveHardwareWatcher` in `isolated deinit`, and subsequent runs on
+  `main` (`5ce4655`, `1a427d9`, `43dde6d`) are green.
 - Line numbers are those of `758e19f` and drift as the code changes.
 - A finding here is a claim to test, not a decision. Nothing should change only because this note
   says so.
@@ -37,9 +37,8 @@ between AIs, and they apply here.
 1. **Build and run the checks at `758e19f`** on a Mac with Xcode 27.2: `swift build`, `swift test`
    and `swift run krouton-verify`, then in `krouton-server/` `cargo test --workspace` and
    `cargo clippy --workspace --all-targets`. Report any failure before anything else; `swift test`
-   often crashes in the DriveKit tests (finding DRV-01), and a backtrace of that crash is
-   the most useful first result. Repeat on current `main` and say which findings no longer apply
-   there.
+   at `758e19f` often crashed in the DriveKit tests (finding DRV-01, fixed in PR 113). Repeat on
+   current `main` and say which findings no longer apply there.
 2. **Check the most serious findings** (the table below), then the rest of files `01` to `07`. Open
    the cited lines, trace the path with concrete values, and try to prove the finding wrong. Where
    a finding says it needs a Mac, write a failing unit test or run the steps, and say what happened.
@@ -106,7 +105,7 @@ The run was stopped three times by a usage limit, so part of that plan is missin
 | `python3 Scripts/check-spelling.py --check`, `build-manual.py --check`, `extract-strings.py --check` | pass |
 | Krouton Server's disc writer on test folders, with the images read back by tools it did not write (`isoinfo`, `xorriso`, 7-Zip, `udfinfo` and others) | run; see the `CONF` findings in `05-krouton-server.md` |
 | `swift build`, `swift test`, `swift run krouton-verify` | **not run** here (no Mac) |
-| The same three in CI (`verify-macos`, macOS runner) | `swift build` passes; in `swift test` the DriveKitTests process crashed in both runs on `main` (`5560adf`, `758e19f`) and in two of three on pull request 113 (see DRV-01). The run that did not crash passed everything, `krouton-verify` included |
+| The same three in CI (`verify-macos`, macOS runner) | `swift build` passed; in `swift test` the DriveKitTests process crashed at `5560adf` and `758e19f` (see DRV-01). Fixed in PR 113 (2027-01-02); `main` is green again |
 | Anything with a drive: burning, ripping, rescue, erase | **not run** |
 | The app itself, VoiceOver, printing | **not run** |
 
@@ -121,9 +120,9 @@ text.
 
 | Id | Severity | Status | Finding | Where | File |
 |---|---|---|---|---|---|
-| FEAT-02 | critical | confirmed | Rescue and Duplicate Disc overwrite an existing .iso, or resume another disc's mapfile and report success | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [04](04-app-workspaces.md) |
-| UX-02 | critical | partly confirmed | Copying a second disc without pressing Scan names it after the first disc and empties the first image | `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+VideoUX.swift:34` | [07](07-architecture-and-lenses.md) |
-| VID-01 | critical | partly confirmed | Starting a rescue under a name that already has an image empties that image without asking when the disc differs | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [02](02-audio-video-labels.md) |
+| FEAT-02 | critical | confirmed; fixed in PR 115 (2027-01-02) | Rescue and Duplicate Disc overwrite an existing .iso, or resume another disc's mapfile and report success | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [04](04-app-workspaces.md) |
+| UX-02 | critical | partly confirmed; fixed in PR 115 (2027-01-02) | Copying a second disc without pressing Scan names it after the first disc and empties the first image | `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView+VideoUX.swift:34` | [07](07-architecture-and-lenses.md) |
+| VID-01 | critical | partly confirmed; fixed in PR 115 (2027-01-02) | Starting a rescue under a name that already has an image empties that image without asking when the disc differs | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [02](02-audio-video-labels.md) |
 | ACD-01 | high | confirmed | On a manual disc break, the disc 2+ title, artist and UPC fields read different storage from what they write | `Sources/KroutonApp/Features/AudioCD/AudioProjectController+Bindings.swift:66` | [04](04-app-workspaces.md) |
 | ACD-02 | high | confirmed | MP3 CD disc splitting is planned from source file sizes, not the converted MP3 sizes | `Sources/KroutonApp/Features/AudioCD/CarAudio/CarSafeAudioWorkspaceView.swift:108` | [04](04-app-workspaces.md) |
 | FEAT-03 | high | confirmed | Every ripped file gets the volume name, usually "Audio CD", as its artist, ignoring the artist typed or looked up | `Sources/AudioKit/Rip/MountedAudioCDReader.swift:117` | [04](04-app-workspaces.md) |
@@ -131,18 +130,18 @@ text.
 | RACK-01 | high | confirmed | 'Next' stays live while its disc burns, so a disc of the set is counted done without being written | `Sources/KroutonApp/Shell/DestinationQueue/DestinationRackColumnView+WaitingPool.swift:88` | [04](04-app-workspaces.md) |
 | RACK-02 | high | confirmed | Adding a burner or changing Copies during a burn re-deals the pool and can skip a disc | `Sources/KroutonApp/Shell/DestinationQueue/DestinationRackColumnView+WaitingPool.swift:243` | [04](04-app-workspaces.md) |
 | RACK-03 | high | confirmed | Quick and Full Erase start at once, with no confirmation, from three places | `Sources/KroutonApp/Shell/DestinationQueue/DestinationCardView.swift:200` | [04](04-app-workspaces.md) |
-| BRN-01 | high | confirmed | Sector copy and rescue empty or wrongly resume an existing image of the same name | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [03](03-app-state.md) |
+| BRN-01 | high | confirmed; fixed in PR 115 (2027-01-02) | Sector copy and rescue empty or wrongly resume an existing image of the same name | `Sources/KroutonApp/Shell/StateAndModels/Workspaces/RescueController.swift:46` | [03](03-app-state.md) |
 | BRN-02 | high | confirmed | A network burn never marks the drive controller busy, so a second click starts a duplicate run and Abort never appears | `Sources/KroutonApp/Shell/StateAndModels/Burn/StateStore+NetworkBurn.swift:38` | [03](03-app-state.md) |
-| DRV-01 | high | confirmed | A throwaway DriveController leaves IOKit callbacks pointing at freed memory | `Sources/KroutonApp/Shell/Services/SystemSurfaces/KroutonShortcutsIntents.swift:54` | [01](01-core-drive-image.md) |
+| DRV-01 | high | confirmed; partly fixed in PR 113 (2027-01-02) | A throwaway DriveController leaves IOKit callbacks pointing at freed memory | `Sources/KroutonApp/Shell/Services/SystemSurfaces/KroutonShortcutsIntents.swift:54` | [01](01-core-drive-image.md) |
 | IMG-01 | high | confirmed | A Mac OS 9 (HFS) disc with any file over 32 MB crashes the app while the image is built | `Sources/ImageKit/HFSImageWriter.swift:88` | [01](01-core-drive-image.md) |
 | LBL-02 | high | confirmed | Auto Label leaves a 12 mm unprinted band when it moves square or landscape artwork off the hub | `Sources/LabelKit/AutoLabelComposer.swift:184` | [02](02-audio-video-labels.md) |
 | LBL-03 | high | confirmed | The Disc Size override is lost: Save as Preset stores the old preset, and projects never save or restore it | `Sources/KroutonApp/Features/Label/DiscLabelWorkspaceView+DiscSizeInspector.swift:93` | [02](02-audio-video-labels.md) |
 | ARCH-01 | high | confirmed | Save Project leaves out the Audio CD editor's project, so track edits are gone when a .krut is reopened | `Sources/KroutonApp/Shell/StateAndModels/Project/ProjectFile.swift:138` | [07](07-architecture-and-lenses.md) |
 | CONC-01 | high | confirmed | Canceling a folder job while its disc image is being finished is acknowledged, but the disc is burned anyway | `krouton-server/crates/server-core/src/jobs/mastering.rs:56-80` | [07](07-architecture-and-lenses.md) |
-| DATA-01 | high | confirmed | Save As on a Disc Image File card deletes an existing image as soon as it is chosen, before anything replaces it | `Sources/KroutonApp/Shell/DestinationQueue/DestinationCardView.swift:262` | [07](07-architecture-and-lenses.md) |
-| DATA-03 | high | confirmed | A Disc Image File card replaces an earlier image at its path without asking, and untitled decks all default to the same file | `Sources/KroutonApp/Shell/StateAndModels/Destinations/StateStore+DestinationQueue.swift:18` | [07](07-architecture-and-lenses.md) |
+| DATA-01 | high | confirmed; fixed in PR 115 (2027-01-02) | Save As on a Disc Image File card deletes an existing image as soon as it is chosen, before anything replaces it | `Sources/KroutonApp/Shell/DestinationQueue/DestinationCardView.swift:262` | [07](07-architecture-and-lenses.md) |
+| DATA-03 | high | confirmed; fixed in PR 115 (2027-01-02) | A Disc Image File card replaces an earlier image at its path without asking, and untitled decks all default to the same file | `Sources/KroutonApp/Shell/StateAndModels/Destinations/StateStore+DestinationQueue.swift:18` | [07](07-architecture-and-lenses.md) |
 | UX-01 | high | confirmed | Edit > Undo is wired only to the label editor, so Audio CD and disc-repack undo can't be invoked | `Sources/KroutonApp/Shell/App/WorkspaceCommands+EditAndView.swift:11` | [07](07-architecture-and-lenses.md) |
-| UX-03 | high | confirmed | Duplicate Disc never shows how the sector copy ended, and offers no Stop or Abort | `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView.swift:99` | [07](07-architecture-and-lenses.md) |
+| UX-03 | high | confirmed; partly fixed in PR 115 (2027-01-02) | Duplicate Disc never shows how the sector copy ended, and offers no Stop or Abort | `Sources/KroutonApp/Features/Copy/CopyAndRipWorkspaceView.swift:99` | [07](07-architecture-and-lenses.md) |
 | VID-03 | high | confirmed | Shrink renumbers copied audio and subpicture streams in every cell even when ffmpeg finds them all; a late audio stream fails the … | `Sources/VideoKit/DVDVideoIFORelinker.swift:170` | [02](02-audio-video-labels.md) |
 | VID-04 | high | confirmed | AVCHD encode never drains ffmpeg's stderr: a noisy source stalls the build and Stop stops working | `Sources/VideoKit/AVCHDAuthoring.swift:266` | [02](02-audio-video-labels.md) |
 | FEAT-01 | high | partly confirmed | Rip status is wrong both ways: a cut-short track passes as ripped, and an AccurateRip-verified track shows as Not Ripped | `Sources/AudioKit/Rip/MountedAudioCDReader.swift:236` | [04](04-app-workspaces.md) |
