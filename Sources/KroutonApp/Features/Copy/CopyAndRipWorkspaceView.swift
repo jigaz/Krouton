@@ -358,7 +358,7 @@ struct CopyAndRipWorkspaceView: View {
                     .accessibilityValue("\(ripped) ripped, \(failed) read errors, \(canceled) canceled, \(waiting) not ripped")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], spacing: 4) {
                         Label("Ripped: \(ripped)/\(outcomes.count)", systemImage: "checkmark.circle.fill").foregroundStyle(.green).lineLimit(1)
-                        Label("Read Errors: \(failed)", systemImage: "exclamationmark.octagon.fill").foregroundStyle(.red).lineLimit(1)
+                        Label("Errors: \(failed)", systemImage: "exclamationmark.octagon.fill").foregroundStyle(.red).lineLimit(1)
                         Label("Canceled: \(canceled)", systemImage: "xmark.circle").foregroundStyle(.orange).lineLimit(1)
                         Label("Not Ripped: \(waiting)", systemImage: "circle").foregroundStyle(.secondary).lineLimit(1)
                     }.font(.system(size: 9.5, weight: .semibold, design: .monospaced))
@@ -376,7 +376,7 @@ enum RipTrackOutcome: Equatable {
     case notRipped
 
     init(status: String) {
-        if status.contains("Read Error") {
+        if status.contains("Error") {
             self = .readError
         } else if status.contains("Canceled") {
             self = .canceled

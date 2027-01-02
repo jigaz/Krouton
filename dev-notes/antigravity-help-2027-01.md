@@ -39,12 +39,11 @@ Parts D to F list what needs a burner, what the owner has to decide, and how thi
    | Order | Item | Why first | Needs |
    |---|---|---|---|
    | 1 | RACK-01 and RACK-02 | A disc of a set is reported done and was never written | Mac |
-   | 2 | SND-01 with FEAT-06 | A damaged rip passes as good and replaces the good one | Mac |
-   | 3 | RACK-03 | One stray click erases a disc | Mac, burner to confirm |
-   | 4 | ARCH-01 and FEAT-05 | Audio CD edits are lost on save, or wiped from another screen | Mac |
-   | 5 | IMG-01 | A Mac OS 9 disc with a file over 32 MB crashes the app | Mac |
-   | 6 | CONC-01 | A canceled job is burned anyway | nothing |
-   | 7 | NET-01 | Krouton Server connections drop after 15 seconds | Mac |
+   | 2 | RACK-03 | One stray click erases a disc | Mac, burner to confirm |
+   | 3 | ARCH-01 and FEAT-05 | Audio CD edits are lost on save, or wiped from another screen | Mac |
+   | 4 | IMG-01 | A Mac OS 9 disc with a file over 32 MB crashes the app | Mac |
+   | 5 | CONC-01 | A canceled job is burned anyway | nothing |
+   | 6 | NET-01 | Krouton Server connections drop after 15 seconds | Mac |
 
 ### How to work
 
@@ -82,6 +81,7 @@ The deep analysis still shows these as open (HELP-13 asks you to mark them).
 | Pull request 113 | DRV-01, the crash in the DriveKit tests. What's left is small: `KroutonShortcutsIntents.swift:54` and `CLIRunner.swift:78` still build their own `DriveController`. |
 | Pull request 115 | FEAT-02, UX-02, VID-01, BRN-01, DATA-01, DATA-03: disc images overwritten. Also the first half of UX-03. |
 | Pull request 116 | BRN-08: the AVCHD builder replaced an image of the same name. |
+| Pull request 120 | SND-01 and FEAT-06: a bad rip passed as good, and rips and video titles replaced earlier files. Also most of FEAT-04: see what's left below. |
 
 Paths that start with `Shell/` or `Features/` are under `Sources/KroutonApp/`. After its first mention in this
 note, or beside another file, a file may be named without its folder; Swift file names are unique (except
@@ -226,46 +226,20 @@ note, or beside another file, a file may be named without its folder; Swift file
 
 ### A2. Audio CDs and ripping
 
-The first five (SND-01 to HELP-01) touch `Features/Copy/`. Do those in this order, in separate pull
+The first four (FEAT-04 to HELP-01) touch `Features/Copy/`. Do those in this order, in separate pull
 requests. ACD-01 and ACD-02 don't touch it and can be done at any time.
 
-#### SND-01 and FEAT-06: a bad rip passes as good, and replaces the good one
+#### FEAT-04: after swapping CDs, the last disc's album title and artist stay
 
-- **Needs:** Mac; a scratched CD for one question. **Priority:** high.
-- **Where:** `Sources/AudioKit/Rip/MountedAudioCDReader.swift:177`, `:225`, `:236`, `:248`, `:255`, `:259`;
-  `Sources/VideoKit/OpticalDiscVolumeScanner.swift:324`, `:374`;
-  `Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift:134`, `:273`;
-  `Shell/StateAndModels/Destinations/StateStore+DestinationExecution.swift:226`.
-- **What happens:**
-  - The rip loop treats a read or write error like the end of the track. Anything over 0 bytes gets a
-    checksum and counts as ripped.
-  - The earlier file is deleted *before* the disc is opened, so a failed second try costs the good copy.
-  - Extract Video Disc deletes first too. Names come from the disc's volume name, and many DVDs are called
-    `DVD_VIDEO` (Krouton's own fallback title as well), so a second disc removes the first one's titles.
-  - Two albums with one title share a folder, and ripping one track again rewrites `Album.cue` and
-    `Extraction.log` with only that track.
-- **Checked:** by reading. No test names any of the three functions.
-- **Help wanted:** throw on a nonzero status, and when fewer frames arrive than
-  `kExtAudioFileProperty_FileLengthFrames` says (not the table of contents, which can be longer). Write
-  through `OutputFileReplacement` and `FreeFileName` in `Sources/OpticalCore/Files/`; please don't write
-  another helper. Give a different disc with the same title its own folder. Use the same code for the queue's
-  rip card.
-- **Done when:** in tests, an earlier file is unchanged after Stop, a failed read, a full disk and a failed
-  ffmpeg run (use a stub); a second `DVD_VIDEO` gets a free name; ripping one track again keeps the others in
-  `Album.cue`. `open-questions.md` records what macOS returns for a bad sector: an error, a short read or
-  silence.
-
-#### FEAT-04: after swapping CDs, the new disc is ripped with the old track list
-
-- **Needs:** Mac with a drive and two CDs without names. **Priority:** high.
-- **Where:** `Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift:16`, `:115`,
-  `CopyAndRipWorkspaceView.swift:243`.
-- **What happens:** nothing clears the last scan on eject or disc change. Two unnamed CDs mount at the same
-  paths, so disc B is cut to disc A's track lengths, with A's titles, and reported as a success.
-- **Help wanted:** read the table of contents again when a rip starts and compare the disc id. If it
-  differs, show the new disc and stop. `noticeChangedDisc` does this for Duplicate Disc.
-- **Done when:** a test of that decision passes, and by hand: scan A, insert B, press Rip, and nothing is
-  written until you ask again.
+- **Needs:** Mac with a drive and two CDs without names. **Priority:** medium.
+- **Where:** `rescanOpticalDiscForCopyTask` in `Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift`.
+- **What's left:** pull request 120 compares the disc when a rip starts: another disc shows its own track
+  list, and nothing is ripped until you ask again. If the disc is swapped during a rip, the tracks left fail
+  with a message to scan again. A scan still replaces the album title only
+  when it is empty or starts with "Audio CD", so disc A's title and artist stay for disc B unless MusicBrainz
+  knows it. The same two fields hold the title of the Audio CD project, so they can't just be cleared.
+- **Help wanted:** give the ripper its own album title and artist (HELP-01), reset when the disc changes.
+- **Done when:** by hand: scan A, insert B, press Rip, and B's list shows with no trace of A.
 
 #### FEAT-03: ripped files get "Audio CD" as their artist
 
@@ -293,7 +267,7 @@ requests. ACD-01 and ACD-02 don't touch it and can be done at any time.
 
 #### HELP-01: move the Copy workspace's work out of the view
 
-- **Needs:** Mac with a drive. **Priority:** high, after the four above. **It's behind FEAT-04 and FEAT-08,
+- **Needs:** Mac with a drive. **Priority:** high, after the three above. **It's behind FEAT-04 and FEAT-08,
   and why none of this code has tests.**
 - **Where:** `Features/Copy/CopyAndRipWorkspaceView.swift` (398 lines, 27 `@State`; the next view has 11),
   `CopyAndRipWorkspaceView+AudioExtraction.swift:113` (189-line function),
@@ -816,7 +790,7 @@ HELP-16, failures too.
 |---|---|
 | Data disc with Verify on; an audio CD; an AVCHD disc in a player | HELP-16 |
 | Erase a CD-RW from each of the three places | RACK-03 |
-| Rip a scratched CD; swap two unnamed CDs without Scan | SND-01, FEAT-04 |
+| Rip a scratched CD (open question 37); swap two unnamed CDs without Scan | SND-01, FEAT-04 |
 | After UX-03 is fixed: stop Duplicate to .ISO halfway, then start it again | UX-03 |
 | Shrink a DVD-9 that has DTS or several subtitles, and an NTSC film | VID-02, VID-03 |
 | Play one Krouton and one `genisoimage` DVD from a folder without a menu | CONF-01 |

@@ -56,13 +56,28 @@ extension CopyAndRipWorkspaceView {
     /// Shows `disc` as the one to copy or extract. Another disc than before gets its titles
     /// selected, and doesn't keep the bitrate worked out for shrinking the last one.
     func showScannedDisc(_ disc: ScannedOpticalVideoDisc) {
-        let isSame = disc.mountPath == scannedVideoDisc?.mountPath && disc.totalBytes == scannedVideoDisc?.totalBytes
-            && disc.titles == scannedVideoDisc?.titles
+        let isSame = scannedVideoDisc.map { isSameDisc($0, disc) } ?? false
         scannedVideoDisc = disc
         videoExtractTitles = disc.titles
         guard !isSame else { return }
         shrinkRetryKbps = nil
         videoExtractSelectedTitles = Set(disc.titles.map(\.id))
+    }
+
+    private func isSameDisc(_ one: ScannedOpticalVideoDisc, _ other: ScannedOpticalVideoDisc) -> Bool {
+        one.mountPath == other.mountPath && one.totalBytes == other.totalBytes && one.titles == other.titles
+    }
+
+    /// False, with the new disc's titles on screen, when the disc they were read from was changed:
+    /// its list would save only part of another disc's titles. A folder chosen with "Folder…" stays.
+    private func showsInsertedVideoDisc() -> Bool {
+        guard copySourceOverrideLabel.isEmpty, let shown = scannedVideoDisc else { return true }
+        if isSameDisc(OpticalDiscVolumeScanner.scanVolume(at: URL(fileURLWithPath: shown.mountPath)), shown) { return true }
+        rescanOpticalDiscForCopyTask(isAudioRipTask: false)
+        if scannedVideoDisc != nil {
+            copyStatusBanner = KroutonL10n.tr("The disc was changed. Check its titles, then extract again.")
+        }
+        return false
     }
 
     /// The name for a sector copy of the disc in the selected drive: its volume's, or, when a copy
@@ -101,7 +116,7 @@ extension CopyAndRipWorkspaceView {
 
     func startVideoOrDiscExtraction(isShrinkTask: Bool) {
         guard !isRippingCD else { return }
-        if isShrinkTask { noticeChangedDisc() }
+        if isShrinkTask { noticeChangedDisc() } else if !showsInsertedVideoDisc() { return }
         let disc = scannedVideoDisc ?? OpticalDiscVolumeScanner.scanMountedVideoOrDataDisc(preferredPath: copySourceOverrideLabel)
         guard let activeDisc = disc else {
             if isShrinkTask, copySourceOverrideLabel.isEmpty, sectorCopyName != nil {
@@ -227,58 +242,63 @@ extension CopyAndRipWorkspaceView {
                 return
             }
             let outRoot = URL(fileURLWithPath: ("~/Movies/Krouton Extracts" as NSString).expandingTildeInPath)
-                .appendingPathComponent(activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "_"))
             let ffmpeg = videoExtractMode.contains("MKV") ? OpticalDiscVolumeScanner.locateFFmpeg() : nil
+            let chosenIDs = Set(chosenTitles.map(\.id))
+            let outputs = OpticalDiscVolumeScanner.outputURLs(
+                titles: activeDisc.titleSegmentURLs.filter { chosenIDs.contains($0.key) },
+                asMKV: ffmpeg != nil, volumeLabel: activeDisc.volumeLabel, in: outRoot)
             copyStatusBanner = ffmpeg == nil
                 ? "Extracting \(chosenTitles.count) title(s) from \(activeDisc.volumeLabel) as MPEG files (install ffmpeg for MKV)..."
                 : "Remuxing \(chosenTitles.count) title(s) from \(activeDisc.volumeLabel) to MKV..."
 
             Task.detached(priority: .userInitiated) {
-                var lastError: String? = nil
+                var failedTitles: [String] = []
+                var firstProblem = ""
                 var extractedCount = 0
                 var totalWritten: Int64 = 0
+                var savedFolder = outRoot
                 let countD = Double(chosenTitles.count)
                 for (idx, item) in chosenTitles.enumerated() {
                     if token.isCancelled { break }
-                    guard let segments = activeDisc.titleSegmentURLs[item.id], !segments.isEmpty else { continue }
+                    guard let segments = activeDisc.titleSegmentURLs[item.id], !segments.isEmpty,
+                          let output = outputs[item.id] else { continue }
                     do {
+                        let saved: (outputURL: URL, bytesWritten: Int64)
                         if let ffmpeg {
-                            let safeVolume = activeDisc.volumeLabel.replacingOccurrences(of: "/", with: "_")
-                            let output = outRoot.appendingPathComponent("\(safeVolume) \(item.id).mkv")
                             Task { @MainActor in ripProgressFraction = (Double(idx) + 0.5) / countD }
-                            totalWritten += try OpticalDiscVolumeScanner.remuxTitleToMKV(segments: segments, outputURL: output, ffmpegURL: ffmpeg)
-                            extractedCount += 1
-                            continue
+                            saved = try OpticalDiscVolumeScanner.remuxTitleToMKV(
+                                segments: segments, outputURL: output, ffmpegURL: ffmpeg, shouldCancel: { token.isCancelled })
+                        } else {
+                            saved = try OpticalDiscVolumeScanner.extractTitleSegments(
+                                segments, to: output,
+                                shouldCancel: { token.isCancelled },
+                                onProgress: { frac in
+                                    let overall = (Double(idx) + frac) / countD
+                                    Task { @MainActor in ripProgressFraction = overall }
+                                }
+                            )
                         }
-                        let res = try OpticalDiscVolumeScanner.extractTitleSegments(
-                            titleID: item.id,
-                            segments: segments,
-                            volumeLabel: activeDisc.volumeLabel,
-                            outputDirectory: outRoot,
-                            shouldCancel: { token.isCancelled },
-                            onProgress: { frac in
-                                let overall = (Double(idx) + frac) / countD
-                                Task { @MainActor in ripProgressFraction = overall }
-                            }
-                        )
                         extractedCount += 1
-                        totalWritten += res.bytesWritten
+                        totalWritten += saved.bytesWritten
+                        savedFolder = saved.outputURL.deletingLastPathComponent()
                     } catch {
-                        lastError = error.localizedDescription
-                        break
+                        // One damaged title (a trailer) doesn't keep the film after it from being saved.
+                        if failedTitles.isEmpty { firstProblem = error.localizedDescription }
+                        failedTitles.append(item.id)
                     }
                 }
                 let sizeStr = ByteCountFormatter.string(fromByteCount: totalWritten, countStyle: .file)
-                let failure = lastError
+                let failed = failedTitles.joined(separator: ", "), problem = firstProblem
+                let folderPath = savedFolder.path
                 await MainActor.run {
                     isRippingCD = false
                     ripProgressFraction = extractedCount > 0 ? 1.0 : 0.0
                     if token.isCancelled {
                         copyStatusBanner = "Canceled video extraction."
-                    } else if let failure {
-                        copyStatusBanner = "Extraction stopped: \(failure)"
+                    } else if !failed.isEmpty {
+                        copyStatusBanner = "Extracted \(extractedCount) title(s) (\(sizeStr)) to \(folderPath). Not saved: \(failed). \(problem)"
                     } else {
-                        copyStatusBanner = "Extracted \(extractedCount) title(s) (\(sizeStr)) to \(outRoot.path)"
+                        copyStatusBanner = "Extracted \(extractedCount) title(s) (\(sizeStr)) to \(folderPath)"
                     }
                 }
             }

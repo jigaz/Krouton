@@ -21,6 +21,8 @@ To copy a DVD-Video without its menus, turn off **Keep the DVD menus** next to t
 - **MKV, all audio and subtitles**: each title becomes one .mkv file with every audio and subtitle track, copied without re-encoding. This needs ffmpeg.
 - **MPEG file, copied as it is**: each title's pieces are joined into one .mpg file. This works without ffmpeg. If you choose MKV and ffmpeg isn't installed, Krouton falls back to this and tells you.
 
+The titles go in a folder named after the disc. When that folder already has one of them, which happens with the many discs called DVD_VIDEO, they go in a new one (DVD_VIDEO 2), so nothing is replaced. A title is saved only when all of it was read: a title that can't be read to its end gives an error instead of a shortened video, and Krouton goes on with the next one. If you changed the disc after the scan, its titles are shown first. Stop removes the title it was working on.
+
 Unprotected discs only: Krouton doesn't remove copy protection.
 
 ## Rescue

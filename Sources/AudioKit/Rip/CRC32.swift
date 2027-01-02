@@ -6,7 +6,6 @@ import Foundation
 /// Check value: `checksum(of: Array("123456789".utf8)) == 0xCBF43926`.
 enum CRC32 {
     /// The value to start from.
-    // periphery:ignore - used by tests, which feed bytes through `update` themselves.
     static let initialValue: UInt32 = 0xFFFF_FFFF
 
     static let table: [UInt32] = (0..<256).map { index -> UInt32 in
