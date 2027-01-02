@@ -217,6 +217,7 @@ struct DestinationCardView: View {
                 } label: {
                     Text(KroutonL10n.tr("Remove Destination Card"))
                 }
+                .disabled(item.isPoolTicketClaimed)
             }
         }
     }

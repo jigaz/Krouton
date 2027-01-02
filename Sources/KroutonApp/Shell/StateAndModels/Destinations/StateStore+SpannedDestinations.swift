@@ -52,7 +52,10 @@ extension StateStore {
     func syncSpannedDestinations(driveController: DriveController) {
         guard selectedCategory == .burn || selectedCategory == .depot || selectedCategory == .copy else {
             waitingBurnPool.removeAll()
+            completedPoolTicketCount = 0
+            completedPoolTicketSequences.removeAll()
             burnPoolPlanKey = []
+            burnPoolDiscKey = []
             return
         }
         retireSpannedImageCards()
@@ -64,7 +67,10 @@ extension StateStore {
         }
 
         waitingBurnPool.removeAll()
+        completedPoolTicketCount = 0
+        completedPoolTicketSequences.removeAll()
         burnPoolPlanKey = []
+        burnPoolDiscKey = []
         // The first image card follows the deck's title: one disc's label, or for a set the
         // title alone (each disc's image adds "_Disc_N").
         if selectedCategory == .burn, let index = destinationQueue.firstIndex(where: { $0.kind == .discImage }) {
@@ -104,12 +110,16 @@ extension StateStore {
     /// Synchronizes the upper assigned physical burner slots and the lower `waitingBurnPool`
     /// based on spanned disc count, requested copy count, and connected burner write speeds.
     /// The burner cards are put fastest first every time; the tickets are dealt again only when
-    /// the plan changed, not when a drive's disc did (a blank going in mid-run).
+    /// the disc plan itself changed. When only the burners or copy count changed, existing claims
+    /// and finished tickets are kept.
     func syncBurnPoolTickets(driveController: DriveController) {
         let burnerIndices = destinationQueue.indices.filter { destinationQueue[$0].kind == .physicalBurner }
         guard !burnerIndices.isEmpty else {
             waitingBurnPool.removeAll()
+            completedPoolTicketCount = 0
+            completedPoolTicketSequences.removeAll()
             burnPoolPlanKey = []
+            burnPoolDiscKey = []
             return
         }
 
@@ -128,12 +138,15 @@ extension StateStore {
             : labels
         let byteEstimates = activeSpannedDiscByteEstimates()
 
+        let discKey = resolvedLabels + byteEstimates.map { String($0) }
         let burnerCardIDs = destinationQueue.filter { $0.kind == .physicalBurner }.map(\.id.uuidString).sorted()
-        let planKey = resolvedLabels + byteEstimates.map { String($0) } + ["copies \(effectiveCopies)"] + burnerCardIDs
+        let planKey = discKey + ["copies \(effectiveCopies)"] + burnerCardIDs
         let poolIsEmpty = waitingBurnPool.isEmpty && completedPoolTicketCount == 0
             && !destinationQueue.contains { $0.assignedPoolTicket != nil || $0.pendingApprovalTicket != nil }
         guard planKey != burnPoolPlanKey || poolIsEmpty else { return }
+        let sameDiscPlan = !poolIsEmpty && !burnPoolDiscKey.isEmpty && discKey == burnPoolDiscKey
         burnPoolPlanKey = planKey
+        burnPoolDiscKey = discKey
 
         let allTickets = DrivePoolState.buildTickets(
             spannedVolumeLabels: resolvedLabels,
@@ -141,7 +154,11 @@ extension StateStore {
             totalCopies: effectiveCopies
         )
 
-        withBurnPool { $0.fill(with: allTickets) }
+        if sameDiscPlan {
+            withBurnPool { $0.reconcile(with: allTickets) }
+        } else {
+            withBurnPool { $0.fill(with: allTickets) }
+        }
     }
 
     /// Puts the burner cards in fastest-drive-first order (e.g. 24x -> 10x -> 4x) in the places
@@ -200,10 +217,10 @@ extension StateStore {
         withBurnPool { $0.demote(cardID: cardID) }
     }
 
-    /// A burner card finished its ticket; it gets the next one (pending approval with Ask / Manual).
+    /// The operator clicked "Next" on an idle burner card; refuses a card whose burn is in flight.
     @discardableResult
     func advancePoolAfterCardBurnCompleted(cardID: UUID) -> PoolBurnTicket? {
-        withBurnPool { $0.advanceAfterBurn(cardID: cardID, mode: self.poolDispatchMode) }
+        withBurnPool { $0.advanceManually(cardID: cardID, mode: self.poolDispatchMode) }
     }
 
     /// Approves the pending ticket on a burner card.
@@ -218,19 +235,31 @@ extension StateStore {
 
     /// Which tickets the burner cards hold (claimed or offered) and which wait, for the rack.
     var burnPoolSnapshot: BurnPoolSnapshot {
-        BurnPool(cards: destinationQueue, waiting: waitingBurnPool, completedTicketCount: completedPoolTicketCount).snapshot
+        BurnPool(
+            cards: destinationQueue,
+            waiting: waitingBurnPool,
+            completedTicketCount: completedPoolTicketCount,
+            completedSequenceNumbers: completedPoolTicketSequences
+        ).snapshot
     }
 
     /// Runs `body` on the burn pool (the queue's cards, the waiting tickets and the finished
     /// count) and keeps what it changed.
     @discardableResult
     func withBurnPool<Result>(_ body: (inout BurnPool<DestinationCard>) -> Result) -> Result {
-        var pool = BurnPool(cards: destinationQueue, waiting: waitingBurnPool,
-                                        completedTicketCount: completedPoolTicketCount)
+        var pool = BurnPool(
+            cards: destinationQueue,
+            waiting: waitingBurnPool,
+            completedTicketCount: completedPoolTicketCount,
+            completedSequenceNumbers: completedPoolTicketSequences
+        )
         let result = body(&pool)
         if pool.cards != destinationQueue { destinationQueue = pool.cards }
         if pool.waiting != waitingBurnPool { waitingBurnPool = pool.waiting }
         if pool.completedTicketCount != completedPoolTicketCount { completedPoolTicketCount = pool.completedTicketCount }
+        if pool.completedSequenceNumbers != completedPoolTicketSequences {
+            completedPoolTicketSequences = pool.completedSequenceNumbers
+        }
         return result
     }
 

@@ -34,13 +34,16 @@ extension StateStore {
         }
         // The card's pool ticket was only offered until now; with a blank in the drive it becomes
         // the card's. Claimed before the image is built, so the image is for the ticket it holds.
-        guard let holdsClaim = claimPoolTicket(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController) else {
+        guard let claimResult = claimPoolTicket(for: target, isAutoLoadedCopy: isAutoLoadedCopy, driveController: driveController) else {
             return
         }
+        let claimedSequence: Int? = if case .claimed(let ticket) = claimResult { ticket.sequenceNumber } else { nil }
         var burnStarted = false
         defer {
             // Stopped before writing: the ticket waits again, offered to this card.
-            if holdsClaim && !burnStarted { withBurnPool { $0.returnClaim(cardID: target.id) } }
+            if let claimedSequence, !burnStarted {
+                withBurnPool { $0.returnClaim(cardID: target.id, claimedSequence: claimedSequence) }
+            }
         }
         // The disc the card's ticket asks for: one disc of a split deck, or the whole deck.
         let disc: PlannedBurnDisc
@@ -126,7 +129,8 @@ extension StateStore {
         let step = withBurnPool { pool in
             BurnCoordinator.stepAfterBurn(
                 of: target, copiesToBurn: target.copiesToBurn, succeeded: report.isSuccess, pool: &pool,
-                mode: self.poolDispatchMode, autoLoadNextDisc: self.autoLoadNextDiscBatchMode)
+                mode: self.poolDispatchMode, autoLoadNextDisc: self.autoLoadNextDiscBatchMode,
+                claimedTicketSequence: claimedSequence)
         }
         guard case .waitForNextBlank(let completedCopy, let totalCopies) = step else { return }
         keepForNextCopy = prepared.temporaryFolder != nil
@@ -171,19 +175,18 @@ extension StateStore {
     }
 
     /// Claims the card's pool ticket when its drive holds a disc it can write (a blank, or, for a
-    /// burn a person started, a rewritable disc it may erase). Returns whether the card holds a
-    /// claim, or nil, having said why, when the other burners took the tickets that were left.
+    /// burn a person started, a rewritable disc it may erase). Returns the pool claim (`.notPooled`
+    /// or `.claimed`), or nil, having said why, when the other burners took the tickets that were left.
     /// With no usable disc nothing is claimed, and the drive controller says what's wrong as before.
     private func claimPoolTicket(
         for target: DestinationCard, isAutoLoadedCopy: Bool, driveController: DriveController
-    ) -> Bool? {
+    ) -> PoolClaim? {
         let drive = driveController.availableDrives.first { $0.id == target.targetDriveID } ?? driveController.selectedDrive
         let usable = drive.map { $0.isMediaPresent && ($0.isMediaBlank || ($0.isMediaErasable && !isAutoLoadedCopy)) } ?? true
-        guard usable else { return false }
+        guard usable else { return .notPooled }
         let claim: PoolClaim = withBurnPool { $0.claim(cardID: target.id, continuingRun: isAutoLoadedCopy) }
         switch claim {
-        case .notPooled: return false
-        case .claimed: return true
+        case .notPooled, .claimed: return claim
         case .nothingLeft:
             preparedBurnCache.discard(cardID: target.id)
             if isAutoLoadedCopy { driveController.endCopyRun(for: copyDriveKey(target, driveController)) }

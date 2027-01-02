@@ -105,6 +105,7 @@ extension DestinationCardView {
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
+                .disabled(item.isPoolTicketClaimed)
 
                 Spacer(minLength: 2)
 
@@ -187,6 +188,7 @@ extension DestinationCardView {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .disabled(item.isPoolTicketClaimed)
                     .accessibilityLabel(KroutonL10n.tr("Remove Destination Card"))
                     .help(KroutonL10n.tr("Remove Destination Card"))
                 }

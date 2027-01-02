@@ -103,6 +103,7 @@ extension DestinationCardView {
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .disabled(item.isPoolTicketClaimed)
                         .help("Mark this slot's current disc finished and pull the next waiting task from the pool")
                     }
                     Button {
@@ -115,6 +116,7 @@ extension DestinationCardView {
                             .foregroundStyle(store.uiSecondaryAccent)
                     }
                     .buttonStyle(.plain)
+                    .disabled(item.isPoolTicketClaimed)
                     .help("Move this task back down into the Waiting Burn Pool")
                 }
                 .padding(.horizontal, 8)
