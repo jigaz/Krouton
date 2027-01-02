@@ -157,10 +157,14 @@ extension DriveController {
     /// NOTE(status, 2026-11): format-agnostic. Formats with their own image are handled before
     /// this: audio CDs become .cue/.bin (`AudioDiscRenderer.writeBinCue`) and Blu-ray
     /// video a UDF 2.50 image (`UDFImageWriter`); `burnRefusal(for:)` stops the rest.
+    ///
+    /// `outputPathString` is where the image is written, and `shownPath` what progress and the
+    /// report call it: a card's image is written in a staging folder first.
     public func createDiscImageFile(
         stagedFiles: [StagedFileEntry],
         volumeLabel: String,
         outputPathString: String,
+        shownPath: String,
         compressImage: Bool
     ) async -> BurnSessionReport {
         // A folder, or a path with no file name, is refused before any work: nothing is staged,
@@ -204,7 +208,7 @@ extension DriveController {
 
             activeJobPhase = isISO ? "Mastering Hybrid UDF / ISO9660 Image..." : "Mastering macOS Disk Image (.dmg)..."
             activeJobProgress = 0.65
-            activeJobDetail = expandedPath
+            activeJobDetail = shownPath
 
             let args = DiscImageArguments.make(
                 outputPath: output.stagedURL(for: finalURL).path, sourcePath: tempRoot.path, volumeLabel: volumeLabel,
@@ -220,7 +224,7 @@ extension DriveController {
                 output.discard()
                 Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
                 releaseDriveWork()
-                return imageAbortedReport(volumeLabel: volumeLabel, outputPath: expandedPath)
+                return imageAbortedReport(volumeLabel: volumeLabel, outputPath: shownPath)
             }
 
             Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: tempRoot) }
@@ -231,13 +235,13 @@ extension DriveController {
                 try output.commit()
                 activeJobProgress = 1.0
                 activeJobPhase = "Disc Image Created Successfully"
-                activeJobDetail = expandedPath
+                activeJobDetail = shownPath
                 releaseDriveWork()
                 /* Acoustic cue handled by KroutonApp UI layer */
                 let report = BurnSessionReport(
                     isSuccess: true,
                     title: "Disc Image Mastered Successfully",
-                    summary: "Created a mountable hybrid disc image containing \(stagedFiles.count) items at \(expandedPath).",
+                    summary: "Created a mountable hybrid disc image containing \(stagedFiles.count) items at \(shownPath).",
                     driveModel: "Apple DiskImages Virtual Mastering Engine",
                     firmwareRevision: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)",
                     mediaFormattedName: isISO ? "ISO9660 / Joliet / UDF / HFS+ Hybrid" : (compressImage ? "Compressed UDZO .dmg" : "Read/Write UDRW .dmg"),

@@ -95,12 +95,12 @@ struct CopyAndRipWorkspaceView: View {
                     if isScanningTOC {
                         ProgressView().controlSize(.small)
                     }
-                    // A sector copy reports through the rescue engine that does it.
-                    Text(verbatim: isShrinkTask && store.rescue.isRunning ? store.rescue.status : copyStatusBanner)
+                    Text(verbatim: copyBannerText(isShrinkTask: isShrinkTask))
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(store.activeAccent)
-                        .lineLimit(1)
+                        .lineLimit(3)
                         .truncationMode(.middle)
+                        .help(copyBannerText(isShrinkTask: isShrinkTask))
                     Spacer(minLength: 4)
                     if isRippingCD {
                         ProgressView(value: ripProgressFraction)

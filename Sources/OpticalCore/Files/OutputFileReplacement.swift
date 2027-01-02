@@ -10,6 +10,8 @@ import Foundation
 ///   name: a .cue written there names its .bin as it will be called.
 /// - Only when it is complete is it moved into place (`commit()`). An existing regular file is
 ///   replaced by that move, never removed first; a folder in the way is refused and left alone.
+/// - A writer that must replace nothing uses `commitReplacingNothing()` instead: a name that was
+///   taken, even while the file was being built, gets a number (`FreeFileName`).
 /// - On failure or Abort, `discard()` removes the staging folder and nothing else.
 ///
 /// Use: `let output = try OutputFileReplacement.begin(replacing: [cue, bin])`, write to
@@ -47,7 +49,7 @@ public struct OutputFileReplacement: Sendable, Equatable {
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
             throw Refusal(message: "The folder \(folder.path) doesn't exist: choose a folder that does, or create it first.")
         }
-        let staging = folder.appendingPathComponent(".krouton-partial-\(UUID().uuidString)", isDirectory: true)
+        let staging = folder.appendingPathComponent("\(stagingPrefix)\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
         return OutputFileReplacement(folder: folder, stagingFolder: staging)
     }
@@ -63,19 +65,60 @@ public struct OutputFileReplacement: Sendable, Equatable {
     /// call `discard()` for the rest.
     @discardableResult
     public func commit() throws -> [URL] {
-        let names = try FileManager.default.contentsOfDirectory(atPath: stagingFolder.path)
-            .sorted { lhs, rhs in
-                let lhsCue = lhs.lowercased().hasSuffix(".cue"), rhsCue = rhs.lowercased().hasSuffix(".cue")
-                return lhsCue == rhsCue ? lhs < rhs : rhsCue
-            }
         var placed: [URL] = []
-        for name in names {
+        for name in try stagedNames() {
             let target = folder.appendingPathComponent(name)
             try Self.place(stagingFolder.appendingPathComponent(name), at: target)
             placed.append(target)
         }
         try? FileManager.default.removeItem(at: stagingFolder)
         return placed
+    }
+
+    /// `commit()` for files that must replace nothing: when something has one of their names, all
+    /// of them get the same number ("Album 2.cue" and "Album 2.bin"), and a .cue names its .bin by
+    /// the new name. Returns the files placed.
+    public func commitReplacingNothing() throws -> [URL] {
+        let names = try stagedNames()
+        var number = 1
+        while names.contains(where: { FreeFileName.isTaken(target(for: $0, number: number).path) }) { number += 1 }
+        if number > 1 {
+            for cue in names where cue.lowercased().hasSuffix(".cue") {
+                let url = stagingFolder.appendingPathComponent(cue)
+                var text = try String(contentsOf: url, encoding: .utf8)
+                for name in names where name != cue {
+                    text = text.replacingOccurrences(of: "FILE \"\(name)\"", with: "FILE \"\(FreeFileName.numbered(name, number))\"")
+                }
+                try Data(text.utf8).write(to: url)
+            }
+        }
+        var placed: [URL] = []
+        for name in names {
+            // A move, unlike a replacement, fails when something is there.
+            try FileManager.default.moveItem(at: stagingFolder.appendingPathComponent(name), to: target(for: name, number: number))
+            placed.append(target(for: name, number: number))
+        }
+        try? FileManager.default.removeItem(at: stagingFolder)
+        return placed
+    }
+
+    /// Where the staged file `name` goes, with `number` in its name from 2 on.
+    private func target(for name: String, number: Int) -> URL {
+        folder.appendingPathComponent(FreeFileName.numbered(name, number))
+    }
+
+    /// How staging folders are named. A writer given a staged path can make its own inside this one.
+    private static let stagingPrefix = ".krouton-partial-"
+
+    /// The files in the staging folder, a .cue last. "._Name" isn't one: on a volume without
+    /// extended attributes macOS keeps a file's in it, and moves it along with the file.
+    private func stagedNames() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: stagingFolder.path)
+            .filter { !$0.hasPrefix(Self.stagingPrefix) && !$0.hasPrefix("._") }
+            .sorted { lhs, rhs in
+                let lhsCue = lhs.lowercased().hasSuffix(".cue"), rhsCue = rhs.lowercased().hasSuffix(".cue")
+                return lhsCue == rhsCue ? lhs < rhs : rhsCue
+            }
     }
 
     /// Removes the staging folder and what was written in it: nothing outside it is touched.

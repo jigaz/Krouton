@@ -19,16 +19,22 @@ extension SectorSink {
 public final class ImageFileSink: SectorSink {
     let handle: FileHandle
 
-    /// Opens (or creates) the image at `totalBytes`. Pass `keepingExistingData: false` when no
-    /// rescue is being resumed: an older file of that name is then emptied first, so sectors this
-    /// rescue never reads come out as zeros and not as another disc's bytes.
+    /// Opens the image at `totalBytes`. Pass `keepingExistingData: false` for a new copy: the file
+    /// is then created, and a file already at `url` is refused and left as it is
+    /// (`RescueDestination` finds a free name). Otherwise the image there is carried on.
     public init(url: URL, totalBytes: Int64, keepingExistingData: Bool = true) throws {
-        if !FileManager.default.fileExists(atPath: url.path) {
-            FileManager.default.createFile(atPath: url.path, contents: nil)
+        let isNew = !keepingExistingData || !FileManager.default.fileExists(atPath: url.path)
+        if isNew { try Data().write(to: url, options: .withoutOverwriting) }
+        let file: FileHandle
+        do {
+            file = try FileHandle(forWritingTo: url)
+            try file.truncate(atOffset: UInt64(max(0, totalBytes)))
+        } catch {
+            // No room, or too large for the volume: the empty file just created isn't left behind.
+            if isNew { try? FileManager.default.removeItem(at: url) }
+            throw error
         }
-        handle = try FileHandle(forWritingTo: url)
-        if !keepingExistingData { try handle.truncate(atOffset: 0) }
-        try handle.truncate(atOffset: UInt64(max(0, totalBytes)))
+        handle = file
     }
 
     public func write(_ bytes: [UInt8], atByte offset: Int64) throws {
@@ -99,6 +105,12 @@ public struct DiscRescuer: Sendable {
         let total = sectors * Int64(DataSector.size)
         var map = previous.flatMap { $0.totalBytes == total ? $0 : nil } ?? RescueMap(totalBytes: total)
         let size = Int64(DataSector.size)
+        // ddrescue can stop inside a sector. Reads are whole sectors, so a sector with more than
+        // one state is read again, as one.
+        for block in map.blocks where block.position % size != 0 {
+            let start = block.position / size * size
+            map.mark(start..<(start + size), as: .nonTried)
+        }
 
         // 1. Copy.
         map.phase = .copying

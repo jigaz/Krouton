@@ -133,4 +133,52 @@ final class OutputFileReplacementTests: XCTestCase {
         XCTAssertThrowsError(try OutputFileReplacement.begin(replacing: []))
         XCTAssertEqual(try contents(), [])
     }
+    // MARK: - Replacing Nothing
+
+    func testAFileThatAppearsDuringTheBuildIsKept() throws {
+        let image = folder.appendingPathComponent("MOVIE.iso")
+        let output = try OutputFileReplacement.begin(replacing: [image])
+        try Data("new".utf8).write(to: output.stagedURL(for: image))
+        try Data("someone else's".utf8).write(to: image)
+        XCTAssertEqual(try output.commitReplacingNothing().map(\.lastPathComponent), ["MOVIE 2.iso"])
+        XCTAssertEqual(try String(contentsOf: image, encoding: .utf8), "someone else's")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("MOVIE 2.iso"), encoding: .utf8), "new")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.stagingFolder.path))
+    }
+
+    func testAFreeNameIsKeptAsItIs() throws {
+        let image = folder.appendingPathComponent("Backup.iso")
+        let output = try OutputFileReplacement.begin(replacing: [image])
+        try Data("new".utf8).write(to: output.stagedURL(for: image))
+        XCTAssertEqual(try output.commitReplacingNothing().map(\.lastPathComponent), ["Backup.iso"])
+    }
+
+    func testACueAndItsBinGetOneNumberAndStillMatch() throws {
+        let cue = folder.appendingPathComponent("Album.cue"), bin = folder.appendingPathComponent("Album.bin")
+        let output = try OutputFileReplacement.begin(replacing: [cue, bin])
+        try Data("TITLE \"Album.bin\"\nFILE \"Album.bin\" BINARY\n".utf8).write(to: output.stagedURL(for: cue))
+        try Data("new".utf8).write(to: output.stagedURL(for: bin))
+        try Data("old".utf8).write(to: bin)
+        XCTAssertEqual(try output.commitReplacingNothing().map(\.lastPathComponent), ["Album 2.bin", "Album 2.cue"])
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Album 2.cue"), encoding: .utf8),
+                       "TITLE \"Album.bin\"\nFILE \"Album 2.bin\" BINARY\n")
+        XCTAssertEqual(try String(contentsOf: bin, encoding: .utf8), "old")
+    }
+
+    func testAWriterCanStageInsideTheStagingFolder() throws {
+        let image = folder.appendingPathComponent("Backup.iso")
+        let output = try OutputFileReplacement.begin(replacing: [image])
+        let staged = output.stagedURL(for: image)
+        let inner = try OutputFileReplacement.begin(replacing: [staged])
+        try Data("new".utf8).write(to: inner.stagedURL(for: staged))
+        try inner.commit()
+        XCTAssertEqual(try output.commitReplacingNothing().map(\.lastPathComponent), ["Backup.iso"])
+    }
+    func testAnAttributesCompanionIsNotAnOutput() throws {
+        let image = folder.appendingPathComponent("Backup.iso")
+        let output = try OutputFileReplacement.begin(replacing: [image])
+        try Data("new".utf8).write(to: output.stagedURL(for: image))
+        try Data().write(to: output.stagingFolder.appendingPathComponent("._Backup.iso"))
+        XCTAssertEqual(try output.commitReplacingNothing().map(\.lastPathComponent), ["Backup.iso"])
+    }
 }
