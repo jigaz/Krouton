@@ -336,16 +336,23 @@ Worth keeping as it is:
   XcodeHost/App/KroutonAppMain.swift:17-18 includes KroutonAppIntentsPackage, so the Xcode build
   exposes the intent. Nothing was run.
 - **Seen in CI:** The unit tests hit this. `DriveActionGateTests.testAReleasedHoldNoLongerRefuses`,
-  added in `5560adf` (14 December 2026), builds a `DriveController()` and lets it go; it is the only
-  test that does. Since that commit the `verify-macos` job has failed on `main` (at `5560adf` and at
-  `758e19f`) and on pull request 113: the DriveKitTests process dies with signal 11 or signal 5,
-  between a few milliseconds and about 280 ms after that test, inside later tests that never make a
-  controller. On a runner with no optical drive only the DiskArbitration callbacks can fire:
-  DiskArbitration reports every existing disk to a new session, and those reports arrive after the
-  watcher is gone. The 250 ms coalescing delay in `signal()` fits the two crashes that came about
-  270 ms later. The same tests passed once, on the pull request branch that added the test, so it
-  does not crash every time. There is no backtrace and nothing was run on a Mac; the log evidence is
-  in a comment on pull request 113.
+  added with `5560adf` (14 December 2026), is the only test that builds a `DriveController()`, and
+  it lets it go at once. Of the six `verify-macos` runs looked at that contain that test, four
+  crashed (signal 11 on `main` at `5560adf` and `758e19f`, signal 5 twice on pull request 113) and
+  two passed. Three of the six, all on pull request 113, had identical Swift code: one passed and
+  two crashed, so the outcome is chance. Each crash came in a later test that makes no controller,
+  at its first `await` (when the main queue next runs) or about 270 ms after it, which fits the 250
+  ms delay in `signal()`. There is no backtrace, and nobody has reproduced it on a Mac yet.
+- **Settled from Apple's source:** The second question under Ask is answered.
+  `DASessionSetDispatchQueue` retains the session until its queue is set to nil (`CFRetain( session
+  )` in DiskArbitration's `DASession.c`), so dropping the Swift reference does not stop delivery.
+  `diskarbitrationd` also queues an appeared callback for every existing disk when one is
+  registered, so on a runner with no optical drive a freed watcher is still called.
+- **Settled from the compiler's source:** `isolated deinit` can be used with this package's macOS 14
+  target. Swift 6.4 requires macOS 15.4 for it only on classes isolated to some other actor; for a
+  `@MainActor` class it back-deploys (`test/Concurrency/deinit_isolation_availability.swift`). So
+  `isolated deinit { stop() }` on `DriveHardwareWatcher` should be the whole fix for the crash. It
+  has not been compiled or run.
 - **Needs:** a Mac with Xcode 27.2 (Address Sanitizer or Zombies), and a drive or disc event after
   the Shortcut has run
 - **Ask:** Confirm on a Mac that the watcher is deallocated when perform() returns and that an IOKit

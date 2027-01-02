@@ -20,10 +20,10 @@ missed.
 - **32 security findings are not in this folder.** `SECURITY.md` asks for security problems to be
   reported privately, so they went to the owner in a private document. The area files name their
   ids, so a gap in the numbering is explained.
-- **CI on `main` is red, and has been since `5560adf` (14 December 2026).** The `verify-macos` job
-  fails in `swift test`: the DriveKitTests process crashes, so `krouton-verify` is skipped. Finding
-  DRV-01 (`01-core-drive-image.md`) describes the cause, and a test added in that commit triggers
-  it. Anyone who runs `swift test` at `758e19f` should expect the crash, though not on every run.
+- **CI on `main` is red, and has been since `5560adf` (14 December 2026).** In the `verify-macos`
+  job the DriveKitTests process crashes on most runs, and `krouton-verify` is then skipped. Finding
+  DRV-01 (`01-core-drive-image.md`) is the likely cause, and a test added in that commit triggers it.
+  Anyone who runs `swift test` at `758e19f` should expect the crash, though not every time.
 - Line numbers are those of `758e19f` and drift as the code changes.
 - A finding here is a claim to test, not a decision. Nothing should change only because this note
   says so.
@@ -36,7 +36,7 @@ between AIs, and they apply here.
 1. **Build and run the checks at `758e19f`** on a Mac with Xcode 27.2: `swift build`, `swift test`
    and `swift run krouton-verify`, then in `krouton-server/` `cargo test --workspace` and
    `cargo clippy --workspace --all-targets`. Report any failure before anything else; `swift test`
-   is expected to crash in the DriveKit tests (finding DRV-01), and a backtrace of that crash is
+   often crashes in the DriveKit tests (finding DRV-01), and a backtrace of that crash is
    the most useful first result. Repeat on current `main` and say which findings no longer apply
    there.
 2. **Check the most serious findings** (the table below), then the rest of files `01` to `07`. Open
@@ -106,7 +106,7 @@ The run was stopped three times by a usage limit, so part of that plan is missin
 | `python3 Scripts/check-spelling.py --check`, `build-manual.py --check`, `extract-strings.py --check` | pass |
 | Krouton Server's disc writer on test folders, with the images read back by tools it did not write (`isoinfo`, `xorriso`, 7-Zip, `udfinfo` and others) | run; see the `CONF` findings in `05-krouton-server.md` |
 | `swift build`, `swift test`, `swift run krouton-verify` | **not run** here (no Mac) |
-| The same three in CI (`verify-macos`, macOS runner) | `swift build` passes; `swift test` **fails** on `main` at `5560adf` and `758e19f` and on pull request 113 (the DriveKitTests process crashes, see DRV-01); `krouton-verify` is skipped after that |
+| The same three in CI (`verify-macos`, macOS runner) | `swift build` passes; in `swift test` the DriveKitTests process crashed in both runs on `main` (`5560adf`, `758e19f`) and in two of three on pull request 113 (see DRV-01). The run that did not crash passed everything, `krouton-verify` included |
 | Anything with a drive: burning, ripping, rescue, erase | **not run** |
 | The app itself, VoiceOver, printing | **not run** |
 
