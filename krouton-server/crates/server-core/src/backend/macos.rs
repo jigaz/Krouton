@@ -47,22 +47,12 @@ impl Backend for MacBackend {
         let mut cmd = Command::new(DRUTIL);
         cmd.arg("list");
         let listed = run_captured(cmd).map(|(_, text)| parse_drutil_list(&text)).unwrap_or_default();
-        // hdiutil only needs `-device` when there is more than one burner; it then wants the
-        // IOService path, which `hdiutil burn -list` prints in the same registry order.
-        let paths = if self.only_drives.is_empty() && listed.len() > 1 {
-            self.burn_device_paths()
-        } else {
-            self.only_drives.clone()
-        };
-        listed
-            .into_iter()
-            .enumerate()
-            .map(|(i, (index, name))| Drive {
-                id: format!("mac-{index}"),
-                name,
-                device: paths.get(i).cloned().unwrap_or_default(),
-            })
-            .collect()
+        // hdiutil only needs `-device` when there is more than one burner; fetch paths whenever
+        // there are multiple burners or `drive =` filtering is configured so matching by IOService
+        // path works with one or more drives.
+        let burn_paths =
+            if listed.len() > 1 || !self.only_drives.is_empty() { self.burn_device_paths() } else { Vec::new() };
+        pair_and_filter_drives(listed, &burn_paths, &self.only_drives)
     }
 
     fn media(&self, drive: &Drive) -> MediaState {
@@ -324,6 +314,34 @@ pub fn hdiutil_master(
     Ok(if udf_only { vec![FileSystem::Udf] } else { vec![FileSystem::Iso9660, FileSystem::Joliet, FileSystem::Udf] })
 }
 
+/// Pairs `drutil list` rows with `hdiutil burn -list` IOService paths, then filters by `only_drives`.
+///
+/// When `only_drives` is non-empty, a drive is kept if any entry matches its `mac-<index>` id,
+/// its `drutil` index (`"1"`, `"2"`, …), or its `IOService:…` device path.
+#[must_use]
+pub fn pair_and_filter_drives(
+    listed: Vec<(String, String)>,
+    burn_paths: &[String],
+    only_drives: &[String],
+) -> Vec<Drive> {
+    listed
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, (index, name))| {
+            let id = format!("mac-{index}");
+            let device = burn_paths.get(i).cloned().unwrap_or_default();
+            if !only_drives.is_empty()
+                && !only_drives
+                    .iter()
+                    .any(|wanted| wanted == &id || wanted == &index || (!device.is_empty() && wanted == &device))
+            {
+                return None;
+            }
+            Some(Drive { id, name, device })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -375,6 +393,42 @@ mod tests {
             parse_hdiutil_list("IOService:/AppleARMPE/arm-io/IODVDServices\n\tPIONEER BD-RW\n"),
             vec!["IOService:/AppleARMPE/arm-io/IODVDServices".to_string()]
         );
+    }
+
+    #[test]
+    fn only_drives_filters_instead_of_re_pairing_by_position() {
+        let listed = vec![("1".into(), "PIONEER BD-RW BDR-XD07".into()), ("2".into(), "HL-DT-ST DVDRW GX50N".into())];
+        let burn_paths = vec!["IOService:/AppleARMPE/usb/Pioneer".into(), "IOService:/AppleARMPE/usb/LG".into()];
+
+        // Filtering by the second burner's IOService path must keep only mac-2 with its own path.
+        let by_path = pair_and_filter_drives(listed.clone(), &burn_paths, &["IOService:/AppleARMPE/usb/LG".into()]);
+        assert_eq!(
+            by_path,
+            vec![Drive {
+                id: "mac-2".into(),
+                name: "HL-DT-ST DVDRW GX50N".into(),
+                device: "IOService:/AppleARMPE/usb/LG".into(),
+            }]
+        );
+
+        // Filtering by mac-<index> or raw drutil index keeps the matching drive and its IOService path.
+        let by_id = pair_and_filter_drives(listed.clone(), &burn_paths, &["mac-2".into()]);
+        assert_eq!(by_id, by_path);
+
+        let by_index = pair_and_filter_drives(listed.clone(), &burn_paths, &["2".into()]);
+        assert_eq!(by_index, by_path);
+
+        // An unknown drive entry must return nothing rather than mis-pairing drive 1.
+        let missing = pair_and_filter_drives(listed.clone(), &burn_paths, &["IOService:/missing".into()]);
+        assert!(missing.is_empty(), "{missing:?}");
+
+        // Empty filter keeps all drives paired in order.
+        let all = pair_and_filter_drives(listed, &burn_paths, &[]);
+        assert_eq!(all.len(), 2);
+        assert_eq!(all[0].id, "mac-1");
+        assert_eq!(all[0].device, "IOService:/AppleARMPE/usb/Pioneer");
+        assert_eq!(all[1].id, "mac-2");
+        assert_eq!(all[1].device, "IOService:/AppleARMPE/usb/LG");
     }
 
     #[cfg(target_os = "macos")]
