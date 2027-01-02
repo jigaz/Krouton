@@ -62,6 +62,28 @@ struct ProjectSourceRecord: Codable, Hashable, Sendable {
         self.measuredSectors = entry.measuredSectors
     }
 
+    init(audioTrackURL url: URL, startsNewDisc: Bool, relativeTo projectURL: URL? = nil) {
+        self.absolutePath = Self.redactHomePath(url.path)
+        if let baseDir = projectURL?.deletingLastPathComponent().path,
+           url.path.hasPrefix(baseDir + "/") {
+            let rel = String(url.path.dropFirst(baseDir.count + 1))
+            self.relativePath = KrutSecurity.normalizeCrossFilesystemPath(rel)
+        } else {
+            self.relativePath = nil
+        }
+        self.bookmarkData = try? url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+        self.name = url.lastPathComponent.precomposedStringWithCanonicalMapping
+        self.isDirectory = false
+        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+        self.byteSize = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+        self.itemCount = 1
+        self.posixPermissions = "0644"
+        self.showOnMac = true
+        self.showOnPC = true
+        self.startsNewDisc = startsNewDisc
+        self.measuredSectors = nil
+    }
+
     /// 4-tier cross-filesystem resolver (APFS Inode -> Safe Relative Path -> Case-Insensitive ext4/Btrfs/NTFS -> Expanded '~' Path)
     func resolveURL(relativeTo projectURL: URL? = nil) -> (url: URL, isMissing: Bool) {
         let fm = FileManager.default
@@ -91,6 +113,13 @@ struct ProjectSourceRecord: Codable, Hashable, Sendable {
         let absURL = URL(fileURLWithPath: expandedAbs)
         return (absURL, !fm.fileExists(atPath: absURL.path))
     }
+}
+
+/// The Audio CD project saved inside a `.krut` file, paired with `ProjectSourceRecord` entries
+/// so moved folders still resolve via relative paths and bookmarks.
+struct SavedAudioProject: Codable, Equatable, Sendable {
+    var project: AudioProject
+    var trackSources: [ProjectSourceRecord]
 }
 
 /// A destination card in a `.krut` project. Each card saves only the settings its kind
@@ -135,7 +164,7 @@ struct SavedDestinationRecord: Codable, Hashable, Sendable {
     }
 }
 
-struct ProjectManifest: Codable, Hashable, Sendable {
+struct ProjectManifest: Codable, Equatable, Sendable {
     var schemaURL: String = WebEndpoints.krutSchemaURLString
     var generatorURL: String = WebEndpoints.homeURLString
     var schemaVersion: String = "1.0"
@@ -160,6 +189,9 @@ struct ProjectManifest: Codable, Hashable, Sendable {
     var activeContentKindKey: String?
     /// The decks of the other kinds, by `ContentKind.storageKey`. Absent when there are none.
     var otherDeckSources: [String: [ProjectSourceRecord]]?
+    /// The Audio CD editor's project (titles, performers, ISRC, UPC, pauses, crossfades, disc
+    /// breaks) and track source records. Absent in older projects and sidecars.
+    var audioProject: SavedAudioProject? = nil
 
     static let maxAllowedKrutBytes: Int = 16 * 1024 * 1024
 
@@ -280,6 +312,17 @@ extension StateStore {
         embeddedLabel.printSettings = self.labelPrint
         embeddedLabel.useVisionForegroundCutout = self.labelUseVisionForeground
 
+        let savedAudioProject: SavedAudioProject? = if !isSidecar && (!audioController.project.tracks.isEmpty || audioController.project != AudioProject()) {
+            SavedAudioProject(
+                project: audioController.project,
+                trackSources: audioController.project.tracks.map {
+                    ProjectSourceRecord(audioTrackURL: $0.source, startsNewDisc: $0.startsNewDisc, relativeTo: projectURL)
+                }
+            )
+        } else {
+            nil
+        }
+
         return ProjectManifest(
             savedAtISO8601: ISO8601DateFormatter().string(from: Date()),
             isSidecarFile: isSidecar,
@@ -301,7 +344,8 @@ extension StateStore {
             otherDeckSources: otherKindFiles.isEmpty || isSidecar ? nil : Dictionary(
                 uniqueKeysWithValues: otherKindFiles.map { kind, files in
                     (kind.storageKey, files.map { ProjectSourceRecord(from: $0, relativeTo: projectURL) })
-                })
+                }),
+            audioProject: savedAudioProject
         )
     }
 

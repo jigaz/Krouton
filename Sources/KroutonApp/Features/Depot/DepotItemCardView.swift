@@ -14,7 +14,7 @@ struct DepotItemCardView: View {
     let isSelectedInHero: Bool
 
     var body: some View {
-        let isStaged = (store.stagedDepotItemID == item.id && !store.stagedFiles.isEmpty)
+        let isStaged = (store.stagedDepotItemID == item.id && store.stagedImageDeckEntry != nil)
         let activeProgress = store.depotDownloadProgress[item.id]
         let useHarmony = store.enableSecondaryAccentUITints
         let pillAccent: Color = useHarmony ? store.activeSecondaryAccent : store.activeAccent

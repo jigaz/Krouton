@@ -169,7 +169,7 @@ struct DepotWorkspaceView: View {
                 DepotHeroBannerView(store: store, item: heroItem, isNarrow: isNarrowWorkspace)
 
                 // Row 3: Active Staged Image Ready-to-Burn Dock
-                if let stagedEntry = store.stagedFiles.first {
+                if let stagedEntry = store.stagedImageDeckEntry {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.seal.fill")
                             .font(.system(size: 14))
@@ -196,8 +196,7 @@ struct DepotWorkspaceView: View {
                         Spacer(minLength: 4)
 
                         Button {
-                            store.selectedCategory = .burn
-                            store.selectedTaskID = "image-burn"
+                            store.openStagedDepotImage()
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "waveform.path.ecg.rectangle.fill")
@@ -215,8 +214,7 @@ struct DepotWorkspaceView: View {
                         .buttonStyle(.plain)
 
                         Button {
-                            store.clearStagedFiles()
-                            store.stagedDepotItemID = nil
+                            store.clearStagedImageDeck()
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 13))

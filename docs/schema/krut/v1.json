@@ -237,6 +237,27 @@
           "$ref": "#/properties/stagedSources/items"
         }
       }
+    },
+    "audioProject": {
+      "type": "object",
+      "description": "The Audio CD editor's project (titles, performers, ISRC, UPC, pauses, crossfades and manual disc breaks) paired with source records so moved folders still resolve. Absent in older projects and sidecars.",
+      "required": [
+        "project",
+        "trackSources"
+      ],
+      "properties": {
+        "project": {
+          "type": "object",
+          "description": "The AudioProject value: album metadata, per-disc metadata, transitions and tracks."
+        },
+        "trackSources": {
+          "type": "array",
+          "description": "One source record per track in project.tracks, in the same order.",
+          "items": {
+            "$ref": "#/properties/stagedSources/items"
+          }
+        }
+      }
     }
   },
   "$defs": {

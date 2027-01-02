@@ -63,13 +63,32 @@ extension StateStore {
         activeContentKind = activeKind
         stagedFiles = placed.active
         restoreOtherDecks(placed.others, includeAudio: true)
-        // The audio deck is the audio project: the project's tracks are the saved audio list.
-        let audioDeck = activeContentKind == .audio ? placed.active : (otherKindFiles[.audio] ?? [])
-        if activeContentKind == .audio || otherKindFiles[.audio] != nil {
-            audioController.clearAll()
-            audioController.add(audioDeck.map(\.url))
+        // The audio deck is the audio project: restore the full edited project when present,
+        // resolving moved track paths through `ProjectSourceRecord`; older files rebuild from paths.
+        if let savedAudio = manifest.audioProject {
+            let resolved = await Self.restoredProjectEntries(savedAudio.trackSources, projectURL: projectURL)
+            for name in resolved.missing where !missingNames.contains(name) {
+                missingNames.append(name)
+            }
+            var restoredProject = savedAudio.project
+            for (track, entry) in zip(savedAudio.project.tracks, resolved.entries) {
+                restoredProject.update(track.id) { $0.source = entry.url }
+            }
+            audioController.restore(restoredProject)
+            if activeContentKind == .audio {
+                stagedFiles = resolved.entries
+                syncAudioDeckWithProject()
+            } else if !resolved.entries.isEmpty {
+                otherKindFiles[.audio] = resolved.entries
+            }
+        } else {
+            let audioDeck = activeContentKind == .audio ? placed.active : (otherKindFiles[.audio] ?? [])
+            if activeContentKind == .audio || otherKindFiles[.audio] != nil {
+                audioController.clearAll()
+                audioController.add(audioDeck.map(\.url))
+            }
+            if activeContentKind == .audio { syncAudioDeckWithProject() }
         }
-        if activeContentKind == .audio { syncAudioDeckWithProject() }
 
         if !missingNames.isEmpty {
             rejectedDropNotice = "Offline Media Notice: \(missingNames.count) source file(s) (\(missingNames.joined(separator: ", "))) could not be found at their original path."
