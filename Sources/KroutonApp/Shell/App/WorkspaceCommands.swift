@@ -232,10 +232,10 @@ struct WorkspaceCommands: Commands {
 
             Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                 Button(KroutonL10n.tr("Quick Erase")) {
-                    wm.driveController.eraseRewritableDisc(driveID: wm.driveController.selectedDrive?.id, fullErase: false) { _ in }
+                    wm.store.requestErase(driveID: wm.driveController.selectedDrive?.id, fullErase: false, host: .mainWindow, driveController: wm.driveController)
                 }
                 Button(KroutonL10n.tr("Full Erase")) {
-                    wm.driveController.eraseRewritableDisc(driveID: wm.driveController.selectedDrive?.id, fullErase: true) { _ in }
+                    wm.store.requestErase(driveID: wm.driveController.selectedDrive?.id, fullErase: true, host: .mainWindow, driveController: wm.driveController)
                 }
             }
             .disabled(wm.driveController.driveActionRefusal(for: wm.driveController.selectedDrive?.id) != nil)

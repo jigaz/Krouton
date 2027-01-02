@@ -198,10 +198,10 @@ struct DestinationCardView: View {
                 .disabled(!driveActionsAllowed(on: activeCardDriveID))
                 Menu(KroutonL10n.tr("Erase Rewritable Disc")) {
                     Button(KroutonL10n.tr("Quick Erase")) {
-                        driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: false) { _ in }
+                        store.requestErase(driveID: activeCardDriveID, fullErase: false, host: .mainWindow, driveController: driveController)
                     }
                     Button(KroutonL10n.tr("Full Erase")) {
-                        driveController.eraseRewritableDisc(driveID: activeCardDriveID, fullErase: true) { _ in }
+                        store.requestErase(driveID: activeCardDriveID, fullErase: true, host: .mainWindow, driveController: driveController)
                     }
                 }
                 .disabled(!driveActionsAllowed(on: activeCardDriveID))

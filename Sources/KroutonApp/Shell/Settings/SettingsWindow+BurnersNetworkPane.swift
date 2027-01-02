@@ -67,7 +67,7 @@ extension SettingsWindowView {
                                 let actionsAllowed = driveController.driveActionRefusal(for: drive.id) == nil
                                 if drive.isMediaErasable {
                                     pillToggleButton(title: "Quick Erase", sfSymbol: "eraser.fill", isSelected: false) {
-                                        driveController.eraseRewritableDisc(driveID: drive.id, fullErase: false) { _ in }
+                                        store.requestErase(driveID: drive.id, fullErase: false, host: .settingsWindow, driveController: driveController)
                                     }
                                     .disabled(!actionsAllowed)
                                 }
