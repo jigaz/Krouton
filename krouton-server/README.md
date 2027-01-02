@@ -212,6 +212,8 @@ cargo fmt --all                         # CI runs `cargo fmt --all --check`
 cargo doc --workspace --no-deps --open  # crate docs, with a map of each crate's modules
 ```
 
+To build release macOS binaries (Apple Silicon and Intel) into `dist/` from a Mac, run `../Scripts/build-server.sh`.
+
 To run a server with no burner, give it its own home folder and the `simulate` backend:
 
 ```sh
