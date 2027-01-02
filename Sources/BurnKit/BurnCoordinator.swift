@@ -142,17 +142,19 @@ public final class BurnCoordinator {
         succeeded: Bool,
         pool: inout BurnPool<Card>,
         mode: PoolDispatchMode,
-        autoLoadNextDisc: Bool
+        autoLoadNextDisc: Bool,
+        claimedTicketSequence: Int? = nil
     ) -> AfterBurnStep {
+        let targetSequence = claimedTicketSequence ?? (card.isPoolTicketClaimed ? card.assignedPoolTicket?.sequenceNumber : nil)
         guard succeeded else {
             // The disc wasn't made: its ticket waits again, offered to the same card.
-            pool.returnClaim(cardID: card.id)
+            pool.returnClaim(cardID: card.id, claimedSequence: targetSequence)
             return .finished
         }
         // The card as the pool has it now: its burn may have claimed a ticket it didn't hold.
         let current = pool.cards.first { $0.id == card.id } ?? card
         if !pool.waiting.isEmpty || current.assignedPoolTicket != nil {
-            let next = pool.advanceAfterBurn(cardID: card.id, mode: mode)
+            let next = pool.advanceAfterBurn(cardID: card.id, mode: mode, claimedSequence: targetSequence)
             if next != nil, mode == .autoAssign, autoLoadNextDisc {
                 // Counted in the pool's discs (every disc of the set, every copy), by all its
                 // burners: a ticket's sequence number skips when another burner takes one.

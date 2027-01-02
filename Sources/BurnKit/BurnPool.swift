@@ -52,11 +52,19 @@ public struct BurnPool<Card: BurnPoolCard> {
     public var waiting: [PoolBurnTicket]
     /// Tickets finished since the pool was last filled.
     public var completedTicketCount: Int
+    /// Sequence numbers of tickets finished since the pool was last filled.
+    public var completedSequenceNumbers: Set<Int>
 
-    public init(cards: [Card], waiting: [PoolBurnTicket], completedTicketCount: Int) {
+    public init(
+        cards: [Card],
+        waiting: [PoolBurnTicket],
+        completedTicketCount: Int,
+        completedSequenceNumbers: Set<Int> = []
+    ) {
         self.cards = cards
         self.waiting = waiting
         self.completedTicketCount = completedTicketCount
+        self.completedSequenceNumbers = completedSequenceNumbers
     }
 
     /// Which tickets the burners hold (claimed or offered) and which wait. Its `finished` list
@@ -72,12 +80,66 @@ public struct BurnPool<Card: BurnPoolCard> {
     /// claims, pending approvals and the finished count.
     public mutating func fill(with tickets: [PoolBurnTicket]) {
         completedTicketCount = 0
+        completedSequenceNumbers.removeAll()
         for index in burnerIndices { clearTickets(at: index) }
         waiting = tickets
         let lookup = ticketsBySequence()
         var claims = ledger()
         for index in burnerIndices where !claims.snapshot.waiting.isEmpty {
             claims.offer(to: key(index))
+        }
+        apply(claims, lookup)
+    }
+
+    /// Updates the pool for a changed burner list or copy count without dropping active claims
+    /// or forgetting tickets that already finished. Newly idle burners receive waiting tickets.
+    public mutating func reconcile(with tickets: [PoolBurnTicket]) {
+        let existingLookup = ticketsBySequence()
+        let incomingBySeq = Dictionary(tickets.map { ($0.sequenceNumber, $0) }, uniquingKeysWith: { first, _ in first })
+        var claimedByCardID: [UUID: PoolBurnTicket] = [:]
+        var offeredByCardID: [UUID: (ticket: PoolBurnTicket, awaitingOperator: Bool)] = [:]
+        for index in burnerIndices {
+            let card = cards[index]
+            if card.isPoolTicketClaimed, let ticket = card.assignedPoolTicket {
+                claimedByCardID[card.id] = mergedTicket(existing: ticket, incoming: incomingBySeq[ticket.sequenceNumber])
+            } else if let ticket = card.assignedPoolTicket,
+                      !completedSequenceNumbers.contains(ticket.sequenceNumber),
+                      let incoming = incomingBySeq[ticket.sequenceNumber] {
+                offeredByCardID[card.id] = (mergedTicket(existing: ticket, incoming: incoming), false)
+            } else if let pending = card.pendingApprovalTicket,
+                      !completedSequenceNumbers.contains(pending.sequenceNumber),
+                      let incoming = incomingBySeq[pending.sequenceNumber] {
+                offeredByCardID[card.id] = (mergedTicket(existing: pending, incoming: incoming), true)
+            }
+        }
+        let claimedSequences = Set(claimedByCardID.values.map(\.sequenceNumber))
+        var lookup: [Int: PoolBurnTicket] = [:]
+        for ticket in claimedByCardID.values {
+            lookup[ticket.sequenceNumber] = ticket
+        }
+        for ticket in tickets {
+            let seq = ticket.sequenceNumber
+            guard !completedSequenceNumbers.contains(seq), !claimedSequences.contains(seq) else { continue }
+            lookup[seq] = mergedTicket(existing: existingLookup[seq], incoming: ticket)
+        }
+        let burners = burnerIndices
+        var claims = BurnClaimLedger(discs: lookup.keys.sorted(), drivesFastestFirst: burners.map(key))
+        for index in burners {
+            guard let claimed = claimedByCardID[cards[index].id] else { continue }
+            let k = key(index)
+            claims.offer(claimed.sequenceNumber, to: k)
+            _ = claims.commit(drive: k)
+        }
+        for index in burners {
+            let k = key(index)
+            guard claims.committed[k] == nil, let offer = offeredByCardID[cards[index].id] else { continue }
+            guard !claimedSequences.contains(offer.ticket.sequenceNumber) else { continue }
+            claims.offer(offer.ticket.sequenceNumber, to: k, awaitingOperator: offer.awaitingOperator)
+        }
+        for index in burners {
+            let k = key(index)
+            guard claims.committed[k] == nil, claims.offered[k] == nil, !claims.snapshot.waiting.isEmpty else { continue }
+            claims.offer(to: k)
         }
         apply(claims, lookup)
     }
@@ -104,9 +166,11 @@ public struct BurnPool<Card: BurnPoolCard> {
     }
 
     /// A claimed burn ended without a disc (it failed, or stopped before writing): the ticket
-    /// waits again, offered to the same card.
-    public mutating func returnClaim(cardID: UUID) {
+    /// waits again, offered to the same card. When `claimedSequence` is given, only that claimed
+    /// ticket is returned.
+    public mutating func returnClaim(cardID: UUID, claimedSequence: Int? = nil) {
         guard let index = cards.firstIndex(where: { $0.id == cardID }), cards[index].isPoolTicketClaimed else { return }
+        if let claimedSequence, cards[index].assignedPoolTicket?.sequenceNumber != claimedSequence { return }
         let lookup = ticketsBySequence()
         var claims = ledger()
         let k = key(index)
@@ -134,44 +198,39 @@ public struct BurnPool<Card: BurnPoolCard> {
         apply(claims, lookup)
     }
 
-    /// Moves a card's tickets back to the waiting tickets.
+    /// Moves an idle card's offered ticket back to the waiting tickets. Refuses a burning card.
     public mutating func demote(cardID: UUID) {
-        guard let index = cards.firstIndex(where: { $0.id == cardID }), cards[index].isPooledBurner else { return }
+        guard let index = cards.firstIndex(where: { $0.id == cardID }),
+              cards[index].isPooledBurner, !cards[index].isPoolTicketClaimed else { return }
         let lookup = ticketsBySequence()
         var claims = ledger()
         claims.release(drive: key(index), succeeded: false, requeue: true)
         apply(claims, lookup)
     }
 
+    /// The operator marks an idle card's offered ticket done by hand ("Next") and pulls the next
+    /// one. Refuses a card whose burn is in flight.
+    @discardableResult
+    public mutating func advanceManually(cardID: UUID, mode: PoolDispatchMode) -> PoolBurnTicket? {
+        guard let index = cards.firstIndex(where: { $0.id == cardID }), cards[index].isPooledBurner else { return nil }
+        guard !cards[index].isPoolTicketClaimed else {
+            return cards[index].assignedPoolTicket ?? cards[index].pendingApprovalTicket
+        }
+        return finishTicket(at: index, mode: mode, claimedSequence: nil)
+    }
+
     /// A card finished its ticket: counts it, then offers the card the next ticket (one pinned to
     /// its drive first, else one no card holds, else one an idle card was offered). With
-    /// `.askOperator` the ticket waits for approval instead. Returns the ticket the card got.
+    /// `.askOperator` the ticket waits for approval instead. When `claimedSequence` is given, only
+    /// that claimed ticket is finished; an unclaimed offer or another ticket is left alone.
     @discardableResult
-    public mutating func advanceAfterBurn(cardID: UUID, mode: PoolDispatchMode) -> PoolBurnTicket? {
-        guard let index = cards.firstIndex(where: { $0.id == cardID }) else { return nil }
-        guard cards[index].isPooledBurner else { return nil }
-        let lookup = ticketsBySequence()
-        var claims = ledger()
-        let k = key(index)
-        // A ticket marked done by hand ("Next") was never claimed; it is claimed now to finish it.
-        let isOffered = claims.offered[k] != nil && !claims.awaitingOperator.contains(k)
-        let held = claims.committed[k] ?? (isOffered ? claims.commit(drive: k) : nil)
-        if held != nil {
-            claims.release(drive: k, succeeded: true, requeue: false)
-            completedTicketCount += 1
-            cards[index].completedCopies += 1
-        } else {
-            claims.withdraw(drive: k)
-        }
-        let waits = mode == .askOperator
-        let driveID = cards[index].targetDriveID
-        if let pinned = claims.snapshot.waiting.first(where: { lookup[$0]?.preferredDriveID == driveID }) {
-            claims.offer(pinned, to: k, awaitingOperator: waits)
-        } else {
-            claims.offer(to: k, awaitingOperator: waits)
-        }
-        apply(claims, lookup)
-        return cards[index].assignedPoolTicket ?? cards[index].pendingApprovalTicket
+    public mutating func advanceAfterBurn(
+        cardID: UUID,
+        mode: PoolDispatchMode,
+        claimedSequence: Int? = nil
+    ) -> PoolBurnTicket? {
+        guard let index = cards.firstIndex(where: { $0.id == cardID }), cards[index].isPooledBurner else { return nil }
+        return finishTicket(at: index, mode: mode, claimedSequence: claimedSequence)
     }
 
     /// The operator approves a card's pending ticket, or, with none pending and none held,
@@ -206,6 +265,55 @@ public struct BurnPool<Card: BurnPoolCard> {
     /// A card's place in the ledger. Two cards may name the same drive (or none, for "first
     /// available"), so cards are told apart by their IDs.
     private func key(_ index: Int) -> DriveID { DriveID(cards[index].id.uuidString) }
+
+    private mutating func finishTicket(at index: Int, mode: PoolDispatchMode, claimedSequence: Int?) -> PoolBurnTicket? {
+        let lookup = ticketsBySequence()
+        var claims = ledger()
+        let k = key(index)
+        let held: Int?
+        if let claimedSequence {
+            guard claims.committed[k] == claimedSequence else {
+                return cards[index].assignedPoolTicket ?? cards[index].pendingApprovalTicket
+            }
+            held = claimedSequence
+        } else {
+            let isOffered = claims.offered[k] != nil && !claims.awaitingOperator.contains(k)
+            held = claims.committed[k] ?? (isOffered ? claims.commit(drive: k) : nil)
+        }
+        if let held {
+            claims.release(drive: k, succeeded: true, requeue: false)
+            completedSequenceNumbers.insert(held)
+            completedTicketCount += 1
+            cards[index].completedCopies += 1
+        } else {
+            claims.withdraw(drive: k)
+        }
+        let waits = mode == .askOperator
+        let driveID = cards[index].targetDriveID
+        if let pinned = claims.snapshot.waiting.first(where: { lookup[$0]?.preferredDriveID == driveID }) {
+            claims.offer(pinned, to: k, awaitingOperator: waits)
+        } else {
+            claims.offer(to: k, awaitingOperator: waits)
+        }
+        apply(claims, lookup)
+        return cards[index].assignedPoolTicket ?? cards[index].pendingApprovalTicket
+    }
+
+    private func mergedTicket(existing: PoolBurnTicket?, incoming: PoolBurnTicket?) -> PoolBurnTicket {
+        switch (existing, incoming) {
+        case (let existing?, let incoming?):
+            var updated = incoming
+            updated.id = existing.id
+            updated.preferredDriveID = existing.preferredDriveID ?? incoming.preferredDriveID
+            return updated
+        case (let existing?, nil):
+            return existing
+        case (nil, let incoming?):
+            return incoming
+        case (nil, nil):
+            preconditionFailure("mergedTicket requires at least one ticket")
+        }
+    }
 
     /// Every ticket not finished, by sequence number.
     private func ticketsBySequence() -> [Int: PoolBurnTicket] {

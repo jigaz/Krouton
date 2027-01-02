@@ -84,4 +84,71 @@ final class BurnPoolClaimTests: XCTestCase {
         XCTAssertEqual(pool.cards[1].assignedPoolTicket?.spannedDiscNumber, 3)
         XCTAssertEqual(pool.waiting.map(\.spannedDiscNumber), [2])
     }
+
+    func testDemoteLeavesABurningCardAlone() {
+        var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
+        pool.fill(with: tickets(discs: 3, copies: 1))
+        _ = pool.claim(cardID: pool.cards[0].id)
+        pool.demote(cardID: pool.cards[0].id)
+        XCTAssertTrue(pool.cards[0].isPoolTicketClaimed)
+        XCTAssertEqual(pool.cards[0].assignedPoolTicket?.spannedDiscNumber, 1)
+        XCTAssertEqual(pool.waiting.map(\.spannedDiscNumber), [2, 3])
+    }
+
+    @MainActor func testManualAdvanceDuringClaimedBurnDoesNotSkipNextDiscOnSuccess() {
+        var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
+        pool.fill(with: tickets(discs: 3, copies: 1))
+        let cardID = pool.cards[0].id
+        _ = pool.claim(cardID: cardID)
+        let started = pool.cards[0]
+
+        // Simulating Next while the card's burn is in flight.
+        _ = pool.advanceManually(cardID: cardID, mode: .autoAssign)
+        _ = BurnCoordinator.stepAfterBurn(
+            of: started, copiesToBurn: 1, succeeded: true, pool: &pool,
+            mode: .autoAssign, autoLoadNextDisc: true)
+
+        XCTAssertEqual(pool.completedTicketCount, 1)
+        XCTAssertEqual(pool.cards[0].assignedPoolTicket?.spannedDiscNumber, 2)
+        XCTAssertEqual(pool.waiting.map(\.spannedDiscNumber), [3])
+    }
+
+    @MainActor func testManualAdvanceDuringClaimedBurnRestoresDisc1OnFailure() {
+        var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
+        pool.fill(with: tickets(discs: 3, copies: 1))
+        let cardID = pool.cards[0].id
+        _ = pool.claim(cardID: cardID)
+        let started = pool.cards[0]
+
+        // Simulating Next while the card's burn is in flight, then the burn fails.
+        _ = pool.advanceManually(cardID: cardID, mode: .autoAssign)
+        _ = BurnCoordinator.stepAfterBurn(
+            of: started, copiesToBurn: 1, succeeded: false, pool: &pool,
+            mode: .autoAssign, autoLoadNextDisc: true)
+
+        XCTAssertEqual(pool.completedTicketCount, 0)
+        XCTAssertEqual(pool.cards[0].assignedPoolTicket?.spannedDiscNumber, 1)
+        XCTAssertFalse(pool.cards[0].isPoolTicketClaimed)
+        XCTAssertEqual(pool.waiting.map(\.spannedDiscNumber), [2, 3])
+    }
+
+    @MainActor func testStepAfterBurnOnlyFinishesItsClaimedSequenceNumber() {
+        var pool = BurnPool(cards: [Card(targetDriveID: "a")], waiting: [], completedTicketCount: 0)
+        pool.fill(with: tickets(discs: 3, copies: 1))
+        let cardID = pool.cards[0].id
+        guard case .claimed(let disc1) = pool.claim(cardID: cardID) else {
+            return XCTFail("Expected claim for Disc 1")
+        }
+        let started = pool.cards[0]
+        // Even if Disc 1 was already finished and Disc 2 is now offered unclaimed, a completion
+        // for Disc 1's sequence number must never mark Disc 2 done.
+        _ = pool.advanceAfterBurn(cardID: cardID, mode: .autoAssign, claimedSequence: disc1.sequenceNumber)
+        _ = BurnCoordinator.stepAfterBurn(
+            of: started, copiesToBurn: 1, succeeded: true, pool: &pool,
+            mode: .autoAssign, autoLoadNextDisc: true, claimedTicketSequence: disc1.sequenceNumber)
+
+        XCTAssertEqual(pool.completedTicketCount, 1)
+        XCTAssertEqual(pool.cards[0].assignedPoolTicket?.spannedDiscNumber, 2)
+        XCTAssertEqual(pool.waiting.map(\.spannedDiscNumber), [3])
+    }
 }
