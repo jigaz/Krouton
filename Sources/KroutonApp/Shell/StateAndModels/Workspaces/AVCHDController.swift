@@ -1,6 +1,7 @@
 import Foundation
 import ImageKit
 import Observation
+import OpticalCore
 import VideoKit
 import os
 
@@ -38,6 +39,7 @@ final class AVCHDController {
         canceled.withLock { $0 = false }
         let capacity = capacityBytes
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "HD Video" : label
+        let asked = Self.fileName(for: name)
         let flag = canceled
         task = Task { @MainActor in
             defer {
@@ -56,7 +58,8 @@ final class AVCHDController {
             case .success(let image):
                 self.fraction = 1
                 self.lastImage = image
-                self.status = "\(image.lastPathComponent) is ready in Movies › Krouton. It's open in Burn Disc Image: put in a blank DVD and burn."
+                let kept = image.lastPathComponent == asked ? "" : " \(asked) was already there and was kept."
+                self.status = "\(image.lastPathComponent) is ready in Movies › Krouton.\(kept) It's open in Burn Disc Image: put in a blank DVD and burn."
                 onImage(image)
             case .failure(let error as AVCHDError) where error == .canceled:
                 self.status = "Stopped. Nothing was kept."
@@ -84,15 +87,10 @@ final class AVCHDController {
             let disc: AVCHDDisc = try AVCHDAuthoring.author(
                 sources: sources, into: work, capacityBytes: capacity,
                 progress: { f, text in progress(f * 0.9, text) }, isCancelled: isCancelled)
-            try fm.createDirectory(at: outputFolder, withIntermediateDirectories: true)
-            let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-            let image = outputFolder.appendingPathComponent(safe).appendingPathExtension("iso")
             progress(0.9, "Writing the UDF 2.50 disc image (\(disc.clips.count) clip\(disc.clips.count == 1 ? "" : "s") at \(disc.videoKbps / 1000) Mbit/s)")
-            let built = try UDFImageWriter.build(
-                folder: disc.root, output: image, label: name,
-                progress: { progress(0.9 + 0.1 * $0, "Writing the disc image") }, isCancelled: isCancelled)
-            guard Int64(built.sectors) * 2048 <= capacity else {
-                try? fm.removeItem(at: image)
+            guard let image = try saveImage(
+                of: disc.root, label: name, in: outputFolder, capacity: capacity,
+                progress: { progress(0.9 + 0.1 * $0, "Writing the disc image") }, isCancelled: isCancelled) else {
                 throw AVCHDError.tooLong(minutes: Int((disc.clips.map(\.analysis.duration).reduce(0, +) / 60).rounded(.up)))
             }
             return .success(image)
@@ -100,6 +98,39 @@ final class AVCHDController {
             return .failure(AVCHDError.canceled)
         } catch {
             return .failure(error)
+        }
+    }
+
+    // MARK: - Saving the Image
+
+    /// The image's file name for the disc title `name`.
+    nonisolated static func fileName(for name: String) -> String {
+        name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-") + ".iso"
+    }
+
+    /// Writes the image of `root` in `folder`, named after the disc title, or with a number when
+    /// that name is taken ("HD Video 2.iso"): nothing already there is replaced. The image is built
+    /// beside its final name and moved there only once it is known to fit, so one of more than
+    /// `capacity` bytes leaves no file. Returns the image, or nil when it doesn't fit.
+    nonisolated static func saveImage(
+        of root: URL, label: String, in folder: URL, capacity: Int64,
+        progress: (Double) -> Void = { _ in }, isCancelled: () -> Bool = { false }
+    ) throws -> URL? {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let free = FreeFileName.first(for: folder.appendingPathComponent(fileName(for: label)).path)
+        let image = URL(fileURLWithPath: free)
+        let output = try OutputFileReplacement.begin(replacing: [image])
+        do {
+            let built = try UDFImageWriter.build(folder: root, output: output.stagedURL(for: image), label: label,
+                                                 progress: progress, isCancelled: isCancelled)
+            guard Int64(built.sectors) * 2048 <= capacity else {
+                output.discard()
+                return nil
+            }
+            return try output.commitReplacingNothing().first
+        } catch {
+            output.discard()
+            throw error
         }
     }
 }

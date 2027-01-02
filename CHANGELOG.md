@@ -112,6 +112,7 @@ All notable changes to Krouton and Krouton Server. The format follows [Keep a Ch
 - Burning: with Run All, a later card on the same drive could burn on the blank an Auto-Load copy was waiting for. It now waits for that card's copies to finish; a card set to any drive uses another drive.
 - App: copying a disc never writes over an image that is already there. **Duplicate Disc** scans the drive again before it names the image, and it, **Rescue a Damaged Disc** and a **Disc Image File** card in Copy carry on an unfinished image only after comparing it with the disc. Another disc, or a name whose image is finished, gets a numbered name ("MOVIE 2.iso"). Before, a second disc with the same name or an old scan emptied the first disc's image, or was reported as copied without being read. Duplicate Disc's banner now ends with the result and the image's name.
 - App: a **Disc Image File** card never replaces a file: when its name is in use, the new image gets a number ("KROUTON_DISC 2.iso") and the report says so. A set keeps one number for all its discs.
+- App: **Make Disc Image** for AVCHD never replaces an image already in Movies › Krouton: the new one gets a number ("HD Video 2.iso") and the panel says so. Before, an image of the same name was overwritten, and deleted altogether when the new one turned out too big for the disc.
 - App: a **Disc Image File** card's **Save As…** is now **Choose Folder…** and changes only the folder. Before, picking an existing image emptied and deleted it at once, even if the card never ran.
 
 ### Removed
