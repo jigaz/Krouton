@@ -24,6 +24,7 @@ missed.
   job the DriveKitTests process crashes on most runs, and `krouton-verify` is then skipped. Finding
   DRV-01 (`01-core-drive-image.md`) is the likely cause, and a test added in that commit triggers it.
   Anyone who runs `swift test` at `758e19f` should expect the crash, though not every time.
+  Pull request 113 carries a fix, the only code change that came with this note.
 - Line numbers are those of `758e19f` and drift as the code changes.
 - A finding here is a claim to test, not a decision. Nothing should change only because this note
   says so.

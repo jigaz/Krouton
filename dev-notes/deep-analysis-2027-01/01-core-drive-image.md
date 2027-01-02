@@ -350,9 +350,10 @@ Worth keeping as it is:
   registered, so on a runner with no optical drive a freed watcher is still called.
 - **Settled from the compiler's source:** `isolated deinit` can be used with this package's macOS 14
   target. Swift 6.4 requires macOS 15.4 for it only on classes isolated to some other actor; for a
-  `@MainActor` class it back-deploys (`test/Concurrency/deinit_isolation_availability.swift`). So
-  `isolated deinit { stop() }` on `DriveHardwareWatcher` should be the whole fix for the crash. It
-  has not been compiled or run.
+  `@MainActor` class it back-deploys (`test/Concurrency/deinit_isolation_availability.swift`).
+- **Fix:** Pull request 113 adds `isolated deinit { stop() }` to `DriveHardwareWatcher`, and a test
+  that releases 50 running watchers. The other half of the suggested fix (the shortcut and the CLI
+  reading drives without building a controller) is not done.
 - **Needs:** a Mac with Xcode 27.2 (Address Sanitizer or Zombies), and a drive or disc event after
   the Shortcut has run
 - **Ask:** Confirm on a Mac that the watcher is deallocated when perform() returns and that an IOKit
