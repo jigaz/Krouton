@@ -5,14 +5,13 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-    types: [ opened, synchronize, reopened, ready_for_review, labeled ]
-  merge_group:
+    types: [ opened, synchronize, reopened, ready_for_review ]
   schedule:
     # Nightly sweep (includes unused-code report).
     - cron: '17 9 * * *'
   workflow_dispatch:
 
-# Cancel superseded PR runs so rapid pushes never stack Mac jobs; never cancel main runs.
+# Cancel superseded PR runs so rapid pushes stop wasting slots; never cancel main runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -20,16 +19,17 @@ concurrency:
 jobs:
   changes:
     # Fast Linux gate deciding whether macOS runners are needed for this event:
-    # - Always true on push to main, merge_group, schedule, workflow_dispatch, or `run-ci` label.
-    # - Draft PRs run only fast Linux checks until marked Ready for review (or labeled `run-ci`).
-    # - Non-draft PRs changing only docs or krouton-server skip macOS jobs.
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
+    # - Always needed on push to main, schedule, and workflow_dispatch.
+    # - On PRs, inspects both filename and previous_filename (fails open if listing fails).
+    # - Draft PRs skip macOS jobs unless labeled `run-ci`; `ci-ok` still fails on drafts whose
+    #   needed macOS jobs did not run.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     outputs:
+      needs_macos: ${{ steps.decide.outputs.needs_macos }}
       run_macos: ${{ steps.decide.outputs.run_macos }}
     steps:
       - id: decide
@@ -38,55 +38,68 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
           HAS_RUN_CI_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-ci') }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "needs_macos=true" >> "$GITHUB_OUTPUT"
             echo "run_macos=true" >> "$GITHUB_OUTPUT"
             echo "Event \`$EVENT_NAME\`: running full macOS CI." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if [ "$HAS_RUN_CI_LABEL" = "true" ]; then
-            echo "run_macos=true" >> "$GITHUB_OUTPUT"
-            echo "PR has \`run-ci\` label: running full macOS CI." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if [ "$PR_DRAFT" = "true" ]; then
-            echo "run_macos=false" >> "$GITHUB_OUTPUT"
-            echo "Draft PR: running fast Linux doc/script checks only. Mark **Ready for review** or add the \`run-ci\` label to run macOS CI." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)
-          if [ -z "$files" ]; then
-            echo "run_macos=true" >> "$GITHUB_OUTPUT"
-            echo "Could not list changed files; defaulting to full macOS CI." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           needs_macos=false
-          while IFS= read -r path; do
-            [ -z "$path" ] && continue
-            case "$path" in
-              docs/schema/*)
-                needs_macos=true
-                ;;
-              dev-notes/*|docs/*|krouton-server/*|.github/workflows/krouton-server.yml|.github/pull_request_template.md|README.md|CHANGELOG.md|CONTRIBUTING.md|CLAUDE.md|ARCHITECTURE.md|AGENTS.md|GEMINI.md|SECURITY.md|LICENSE|LICENSE.md)
-                ;;
-              *)
-                needs_macos=true
-                ;;
-            esac
-          done <<< "$files"
-          echo "run_macos=$needs_macos" >> "$GITHUB_OUTPUT"
-          if [ "$needs_macos" = "true" ]; then
-            echo "PR touches Swift/Xcode/schema/workflow files: running full macOS CI." >> "$GITHUB_STEP_SUMMARY"
+          list_failed=false
+          if ! raw=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | "F:\(.filename)", (if .previous_filename then "P:\(.previous_filename)" else empty end)'); then
+            list_failed=true
+            needs_macos=true
+          elif [ -z "$raw" ]; then
+            list_failed=true
+            needs_macos=true
           else
+            file_count=$(printf '%s\n' "$raw" | grep -c '^F:' || true)
+            if [ "$file_count" -lt "${PR_CHANGED_FILES:-0}" ]; then
+              list_failed=true
+              needs_macos=true
+            else
+              while IFS= read -r line; do
+                path="${line#?:}"
+                [ -z "$path" ] && continue
+                case "$path" in
+                  docs/schema/*)
+                    needs_macos=true
+                    ;;
+                  dev-notes/*|docs/*|krouton-server/*|.github/workflows/krouton-server.yml|.github/pull_request_template.md|README.md|CHANGELOG.md|CONTRIBUTING.md|CLAUDE.md|ARCHITECTURE.md|AGENTS.md|GEMINI.md|SECURITY.md|LICENSE|LICENSE.md)
+                    ;;
+                  *)
+                    needs_macos=true
+                    ;;
+                esac
+              done <<< "$raw"
+            fi
+          fi
+          if [ "$needs_macos" = "false" ]; then
+            echo "needs_macos=false" >> "$GITHUB_OUTPUT"
+            echo "run_macos=false" >> "$GITHUB_OUTPUT"
             echo "Docs/Rust-only PR: skipping macOS CI jobs (Linux doc/script and server checks still run)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "needs_macos=true" >> "$GITHUB_OUTPUT"
+          if [ "$PR_DRAFT" = "true" ] && [ "$HAS_RUN_CI_LABEL" != "true" ]; then
+            echo "run_macos=false" >> "$GITHUB_OUTPUT"
+            echo "Draft PR touches macOS-tested files: skipping macOS runners until Ready for review (or \`run-ci\` label). \`ci-ok\` will fail until macOS checks run." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run_macos=true" >> "$GITHUB_OUTPUT"
+            if [ "$list_failed" = "true" ]; then
+              echo "Could not list all changed files; defaulting to full macOS CI." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Running full macOS CI." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
   docs-and-scripts:
     # Pure Python checks run on every PR (including drafts) in ~20s without using a Mac runner.
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -108,6 +121,9 @@ jobs:
     if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
+    concurrency:
+      group: mac-1
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -145,6 +161,9 @@ jobs:
     if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
     timeout-minutes: 25
+    concurrency:
+      group: mac-1
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -169,6 +188,9 @@ jobs:
     if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
+    concurrency:
+      group: mac-2
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -215,6 +237,9 @@ jobs:
     if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
+    concurrency:
+      group: mac-3
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -249,6 +274,9 @@ jobs:
     if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
+    concurrency:
+      group: mac-3
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -282,6 +310,9 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     continue-on-error: true
+    concurrency:
+      group: mac-1
+      queue: max
     env:
       GH_TOKEN: ${{ github.token }}
       OUTSKIRTS_VERSION: 3.31.0
@@ -356,6 +387,9 @@ jobs:
     if: needs.changes.outputs.run_macos == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
+    concurrency:
+      group: mac-2
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - name: Xcode 27.2 and Swift 6.4
@@ -375,3 +409,72 @@ jobs:
             fi
           done
           exit "$failed"
+
+  ci-ok:
+    # Single required check for branch protection / auto-merge.
+    # GitHub treats skipped jobs as green, so this explicitly checks every gating job:
+    # passes only when each succeeded, or was skipped because `changes` said macOS wasn't needed.
+    # Fails on failed/canceled jobs and on draft PRs whose needed macOS jobs did not run.
+    if: always()
+    needs:
+      - changes
+      - docs-and-scripts
+      - verify-macos
+      - hfs-linux-mount
+      - string-catalog-format-keys
+      - avchd-real-encode
+      - xcode-app
+      - bundle-app
+      - ipados-portable-core
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEEDS_MACOS: ${{ needs.changes.outputs.needs_macos }}
+      RES_CHANGES: ${{ needs.changes.result }}
+      RES_DOCS: ${{ needs.docs-and-scripts.result }}
+      RES_VERIFY: ${{ needs.verify-macos.result }}
+      RES_HFS: ${{ needs.hfs-linux-mount.result }}
+      RES_STRINGS: ${{ needs.string-catalog-format-keys.result }}
+      RES_AVCHD: ${{ needs.avchd-real-encode.result }}
+      RES_XCODE: ${{ needs.xcode-app.result }}
+      RES_BUNDLE: ${{ needs.bundle-app.result }}
+      RES_IPADOS: ${{ needs.ipados-portable-core.result }}
+    steps:
+      - name: Verify all gating CI jobs
+        run: |
+          set -euo pipefail
+          fail=0
+          check_always() {
+            local name="$1" result="$2"
+            echo "  $name: $result"
+            if [ "$result" != "success" ]; then
+              echo "::error::$name did not succeed (result: $result)"
+              fail=1
+            fi
+          }
+          check_macos() {
+            local name="$1" result="$2"
+            echo "  $name: $result (needs_macos=$NEEDS_MACOS)"
+            if [ "$result" = "success" ]; then
+              return 0
+            fi
+            if [ "$result" = "skipped" ] && [ "$NEEDS_MACOS" = "false" ]; then
+              return 0
+            fi
+            if [ "$result" = "skipped" ]; then
+              echo "::error::$name was skipped while macOS checks are needed (draft PR or upstream failure)"
+            else
+              echo "::error::$name did not succeed (result: $result)"
+            fi
+            fail=1
+          }
+          check_always "changes" "$RES_CHANGES"
+          check_always "docs-and-scripts" "$RES_DOCS"
+          check_macos "verify-macos" "$RES_VERIFY"
+          check_macos "hfs-linux-mount" "$RES_HFS"
+          check_macos "string-catalog-format-keys" "$RES_STRINGS"
+          check_macos "avchd-real-encode" "$RES_AVCHD"
+          check_macos "xcode-app" "$RES_XCODE"
+          check_macos "bundle-app" "$RES_BUNDLE"
+          check_macos "ipados-portable-core" "$RES_IPADOS"
+          exit "$fail"

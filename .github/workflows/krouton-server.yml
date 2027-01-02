@@ -6,9 +6,7 @@ on:
     paths: [ "krouton-server/**", "Vectors/**", ".github/workflows/krouton-server.yml" ]
   pull_request:
     branches: [ main ]
-    types: [ opened, synchronize, reopened, ready_for_review, labeled ]
-    paths: [ "krouton-server/**", "Vectors/**", ".github/workflows/krouton-server.yml" ]
-  merge_group:
+    types: [ opened, synchronize, reopened, ready_for_review ]
   workflow_dispatch:
 
 # Cancel superseded PR runs; never cancel main runs.
@@ -25,8 +23,87 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  changes:
+    # Replaces pull_request path filtering so `server-ok` always reports a status instead of
+    # staying pending forever on PRs that don't touch krouton-server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      needs_server: ${{ steps.decide.outputs.needs_server }}
+      run_server_linux: ${{ steps.decide.outputs.run_server_linux }}
+      run_server_full: ${{ steps.decide.outputs.run_server_full }}
+    steps:
+      - id: decide
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          HAS_RUN_CI_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-ci') }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "needs_server=true" >> "$GITHUB_OUTPUT"
+            echo "run_server_linux=true" >> "$GITHUB_OUTPUT"
+            echo "run_server_full=true" >> "$GITHUB_OUTPUT"
+            echo "Event \`$EVENT_NAME\`: running full Krouton Server CI." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          needs_server=false
+          list_failed=false
+          if ! raw=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | "F:\(.filename)", (if .previous_filename then "P:\(.previous_filename)" else empty end)'); then
+            list_failed=true
+            needs_server=true
+          elif [ -z "$raw" ]; then
+            list_failed=true
+            needs_server=true
+          else
+            file_count=$(printf '%s\n' "$raw" | grep -c '^F:' || true)
+            if [ "$file_count" -lt "${PR_CHANGED_FILES:-0}" ]; then
+              list_failed=true
+              needs_server=true
+            else
+              while IFS= read -r line; do
+                path="${line#?:}"
+                [ -z "$path" ] && continue
+                case "$path" in
+                  krouton-server/*|Vectors/*|.github/workflows/krouton-server.yml)
+                    needs_server=true
+                    ;;
+                esac
+              done <<< "$raw"
+            fi
+          fi
+          if [ "$needs_server" = "false" ]; then
+            echo "needs_server=false" >> "$GITHUB_OUTPUT"
+            echo "run_server_linux=false" >> "$GITHUB_OUTPUT"
+            echo "run_server_full=false" >> "$GITHUB_OUTPUT"
+            echo "PR does not touch krouton-server or Vectors: skipping server jobs." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "needs_server=true" >> "$GITHUB_OUTPUT"
+          echo "run_server_linux=true" >> "$GITHUB_OUTPUT"
+          if [ "$PR_DRAFT" = "true" ] && [ "$HAS_RUN_CI_LABEL" != "true" ]; then
+            echo "run_server_full=false" >> "$GITHUB_OUTPUT"
+            echo "Draft PR touches krouton-server: running Linux checks only until Ready for review (or \`run-ci\` label). \`server-ok\` will fail until macOS/Windows checks run." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run_server_full=true" >> "$GITHUB_OUTPUT"
+            if [ "$list_failed" = "true" ]; then
+              echo "Could not list all changed files; defaulting to full Krouton Server CI." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Running full Krouton Server CI." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
   lint:
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
+    needs: [ changes ]
+    if: needs.changes.outputs.run_server_linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -38,9 +115,10 @@ jobs:
       # --locked: builds use the committed Cargo.lock, and fail if it's out of date.
       - run: cargo clippy --workspace --all-targets --locked
 
-  # Native Linux tests (always run, including on draft PRs, with kernel UDF mounting).
+  # Native Linux tests (always run when server files change, including on draft PRs).
   test-linux:
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
+    needs: [ changes ]
+    if: needs.changes.outputs.run_server_linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -62,18 +140,23 @@ jobs:
         shell: bash
         run: python3 scripts/check_disc_images.py "${{ runner.temp }}/discs"
 
-  # Native macOS and Windows tests (hdiutil / IMAPI2FS): run on main, merge_group, dispatch,
-  # Ready-for-review PRs, or draft PRs labeled `run-ci`.
+  # Native macOS and Windows tests (hdiutil / IMAPI2FS): run on main, dispatch, Ready-for-review
+  # PRs, or draft PRs labeled `run-ci`. Mac legs share the repo-wide mac-1/mac-2 lanes.
   test:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-ci'))
+    needs: [ changes ]
+    if: needs.changes.outputs.run_server_full == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-latest, macos-15-intel, windows-latest ]
+        include:
+          - { os: macos-latest,   mac_lane: mac-1 }
+          - { os: macos-15-intel, mac_lane: mac-2 }
+          - { os: windows-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    concurrency:
+      group: ${{ matrix.mac_lane || format('server-test-{0}-{1}', matrix.os, github.run_id) }}
+      queue: max
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -87,7 +170,8 @@ jobs:
 
   # ARM Linux under QEMU: 64-bit Raspberry Pi OS, and 32-bit ARMv7 where usize is 32 bits.
   test-arm:
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci'
+    needs: [ changes ]
+    if: needs.changes.outputs.run_server_linux == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -108,12 +192,11 @@ jobs:
             -v ${{ github.workspace }}/Vectors:${{ github.workspace }}/Vectors:ro
 
   # Release binaries for every supported burn box.
-  # Runs on main, merge_group, dispatch, non-draft PRs, or draft PRs labeled `run-ci`.
+  # Runs on main, dispatch, Ready-for-review PRs, or draft PRs labeled `run-ci`.
+  # Mac legs share the repo-wide mac-2/mac-3 lanes.
   build:
-    needs: [ lint ]
-    if: >-
-      (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-ci') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-ci'))
+    needs: [ changes, lint ]
+    if: needs.changes.outputs.run_server_full == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -129,10 +212,13 @@ jobs:
           - { name: windows-x86,   os: windows-latest, target: i686-pc-windows-msvc }
           - { name: windows-arm64, os: windows-latest, target: aarch64-pc-windows-msvc }
           # macOS 12 Monterey or later
-          - { name: macos-arm64,   os: macos-latest,   target: aarch64-apple-darwin }
-          - { name: macos-x86_64,  os: macos-latest,   target: x86_64-apple-darwin }
+          - { name: macos-arm64,   os: macos-latest,   target: aarch64-apple-darwin, mac_lane: mac-3 }
+          - { name: macos-x86_64,  os: macos-latest,   target: x86_64-apple-darwin,  mac_lane: mac-2 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
+    concurrency:
+      group: ${{ matrix.mac_lane || format('server-build-{0}-{1}', matrix.name, github.run_id) }}
+      queue: max
     env:
       MACOSX_DEPLOYMENT_TARGET: "12.0"
     steps:
@@ -200,3 +286,59 @@ jobs:
           path: krouton-server/dist/krouton-server-${{ matrix.name }}.tar.gz
           # Already compressed.
           compression-level: 0
+
+  server-ok:
+    # Single required check for branch protection / auto-merge.
+    # Passes only when every gating server job succeeded, or was skipped because `changes` said
+    # server files weren't touched. Fails on failed/canceled jobs and draft-skipped Mac/Win jobs.
+    if: always()
+    needs:
+      - changes
+      - lint
+      - test-linux
+      - test
+      - test-arm
+      - build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEEDS_SERVER: ${{ needs.changes.outputs.needs_server }}
+      RES_CHANGES: ${{ needs.changes.result }}
+      RES_LINT: ${{ needs.lint.result }}
+      RES_TEST_LINUX: ${{ needs.test-linux.result }}
+      RES_TEST: ${{ needs.test.result }}
+      RES_TEST_ARM: ${{ needs.test-arm.result }}
+      RES_BUILD: ${{ needs.build.result }}
+    steps:
+      - name: Verify all gating Krouton Server jobs
+        working-directory: .
+        run: |
+          set -euo pipefail
+          fail=0
+          echo "  changes: $RES_CHANGES (needs_server=$NEEDS_SERVER)"
+          if [ "$RES_CHANGES" != "success" ]; then
+            echo "::error::changes did not succeed (result: $RES_CHANGES)"
+            fail=1
+          fi
+          check_server() {
+            local name="$1" result="$2"
+            echo "  $name: $result (needs_server=$NEEDS_SERVER)"
+            if [ "$result" = "success" ]; then
+              return 0
+            fi
+            if [ "$result" = "skipped" ] && [ "$NEEDS_SERVER" = "false" ]; then
+              return 0
+            fi
+            if [ "$result" = "skipped" ]; then
+              echo "::error::$name was skipped while Krouton Server checks are needed (draft PR or upstream failure)"
+            else
+              echo "::error::$name did not succeed (result: $result)"
+            fi
+            fail=1
+          }
+          check_server "lint" "$RES_LINT"
+          check_server "test-linux" "$RES_TEST_LINUX"
+          check_server "test" "$RES_TEST"
+          check_server "test-arm" "$RES_TEST_ARM"
+          check_server "build" "$RES_BUILD"
+          exit "$fail"
