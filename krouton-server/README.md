@@ -93,7 +93,7 @@ are errors, so a typo cannot silently fall back to a default. Restart the servic
 | `name` | the host name | the name Krouton shows (1 to 64 characters) |
 | `listen` | `0.0.0.0:7420` | address and port; repeat the line to listen on several (for example `[::]:7420`) |
 | `backend` | `auto` | `auto` picks `macos`, `linux` or `windows` for the system it runs on; `simulate` burns nothing |
-| `drive` | every drive found | only use this drive, for example `/dev/sr0` on Linux or `E:` on Windows; repeatable |
+| `drive` | every drive found | only use this drive: `/dev/sr0` on Linux, `E:` on Windows, or on macOS a `mac-<n>` id, a `drutil list` index (`1`, `2`, …), or an `IOService:…` path from `hdiutil burn -list`; repeatable |
 | `max_image_gib` | `128` | largest image a client may send |
 | `min_free_gib` | `2` | space to keep free on the spool disk |
 | `spool_dir` | `spool` | where uploads and images go; a relative path is inside the home folder |
