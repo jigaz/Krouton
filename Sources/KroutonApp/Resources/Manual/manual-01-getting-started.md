@@ -51,7 +51,7 @@ Krouton starts with a plain window: what goes on the disc, how long or how big i
 
 ## Projects
 
-Krouton remembers what you were working on and restores it the next time you open it. To keep a disc layout for later, choose **File › Save Project (.krut)…** (⌘S). A project file stores the file list of every kind (the audio tracks, the data files, the video sources and the image), disc breaks and label. It refers to your files where they are; it does not copy them.
+Krouton remembers what you were working on and restores it the next time you open it. To keep a disc layout for later, choose **File › Save Project (.krut)…** (⌘S). A project file stores the file list of every kind (the audio tracks, the data files, the video sources and the image), Audio CD edits (titles, performers, pauses, crossfades, UPC, ISRC codes and manual disc breaks), disc breaks and label. It refers to your files where they are; it does not copy them.
 
 ## What works today
 

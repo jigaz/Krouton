@@ -37,14 +37,33 @@ extension StateStore {
         otherKindFiles[activeContentKind] = stagedFiles.isEmpty ? nil : stagedFiles
         stagedFiles = otherKindFiles.removeValue(forKey: kind) ?? []
         activeContentKind = kind
-        // The Depot's "on the deck" mark belongs to the disc image slot.
-        if kind != .single(.imageBurn) { self.stagedDepotItemID = nil }
         if kind == .audio { syncAudioDeckWithProject() }
+    }
+
+    /// The disc image currently staged in the Burn Image slot, regardless of which deck is open.
+    var stagedImageDeckEntry: StagedFileEntry? {
+        if activeContentKind == .single(.imageBurn) {
+            return stagedFiles.first
+        }
+        return otherKindFiles[.single(.imageBurn)]?.first
+    }
+
+    /// Clears only the Burn Image slot and Depot's staged mark, leaving every other deck (such as
+    /// the Audio CD project or a data disc) untouched.
+    func clearStagedImageDeck() {
+        if activeContentKind == .single(.imageBurn) {
+            stagedFiles.removeAll()
+        } else {
+            otherKindFiles.removeValue(forKey: .single(.imageBurn))
+        }
+        self.stagedDepotItemID = nil
     }
 
     /// Every file on any deck, for what must not be deleted while it is in use.
     var allDeckURLs: [URL] {
-        stagedFiles.map(\.url) + otherKindFiles.values.flatMap { $0.map(\.url) }
+        stagedFiles.map(\.url)
+            + otherKindFiles.values.flatMap { $0.map(\.url) }
+            + audioController.project.tracks.map(\.source)
     }
 
     // MARK: - The Audio Deck Follows the Audio Project

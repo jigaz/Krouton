@@ -137,19 +137,42 @@ extension StateStore {
         }
     }
 
-    private func stageDepotImage(_ url: URL, for item: DepotCatalogItem, jumpToInspector: Bool) async {
+    func stageDepotImage(_ url: URL, for item: DepotCatalogItem, jumpToInspector: Bool) async {
         let entry = await Self.inspectedOffMain(url)
-        // A Depot image is a disc image: it goes on the Burn Image deck, not on the one on screen.
-        activateContentKind(.single(.imageBurn))
-        stagedFiles = [entry]
+        // A Depot image always belongs to the Burn Image slot. Only switch screens or change the
+        // disc title and session options when the user is still in the Depot and asked to jump, or
+        // is already working on the Burn Image deck.
         self.stagedDepotItemID = item.id
+        let shouldJump = jumpToInspector && selectedCategory == .depot
+        let isOnImageDeck = selectedCategory == .burn && activeContentKind == .single(.imageBurn)
+        if shouldJump || isOnImageDeck {
+            activateContentKind(.single(.imageBurn))
+            stagedFiles = [entry]
+            applyDepotBurnMetadata(for: item)
+            if shouldJump {
+                selectedCategory = .burn
+                selectedTaskID = "image-burn"
+            }
+        } else if activeContentKind == .single(.imageBurn) {
+            stagedFiles = [entry]
+        } else {
+            otherKindFiles[.single(.imageBurn)] = [entry]
+        }
+    }
+
+    /// Opens the staged Depot image in Burn Disc Image and applies its disc title and session option.
+    func openStagedDepotImage() {
+        selectedCategory = .burn
+        selectedTaskID = "image-burn"
+        if let id = self.stagedDepotItemID, let item = self.depotItems.first(where: { $0.id == id }) {
+            applyDepotBurnMetadata(for: item)
+        }
+    }
+
+    private func applyDepotBurnMetadata(for item: DepotCatalogItem) {
         self.leaveDiscOpenForMoreSessions = item.feed?.burn?.leaveOpen ?? false
         discVolumeTitle = String(item.id.uppercased().replacingOccurrences(of: "-", with: "_")
             .replacingOccurrences(of: ".", with: "_").prefix(32))
-        if jumpToInspector {
-            selectedCategory = .burn
-            selectedTaskID = "image-burn"
-        }
     }
 
     private func downloadInternetArchiveResult(_ item: DepotCatalogItem, jumpToInspector: Bool) {

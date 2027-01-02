@@ -30,7 +30,7 @@ struct DepotHeroBannerView: View {
     let isNarrow: Bool
 
     var body: some View {
-        let isStaged = (store.stagedDepotItemID == item.id && !store.stagedFiles.isEmpty)
+        let isStaged = (store.stagedDepotItemID == item.id && store.stagedImageDeckEntry != nil)
         let treeFiles = item.blueprintRootFiles
 
         return ZStack(alignment: .leading) {
@@ -116,7 +116,7 @@ struct DepotHeroBannerView: View {
 
     @ViewBuilder
     var depotCardLeftDetailsColumn: some View {
-        let isStaged = (store.stagedDepotItemID == item.id && !store.stagedFiles.isEmpty)
+        let isStaged = (store.stagedDepotItemID == item.id && store.stagedImageDeckEntry != nil)
         let activeProgress = store.depotDownloadProgress[item.id]
         let segments = item.blueprintSectorSegments
         VStack(alignment: .leading, spacing: 8) {
