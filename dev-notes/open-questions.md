@@ -554,7 +554,7 @@ without that Mac can still open a PR and let CI check it.
 
 ### 37. What does macOS give for a scratched audio CD?
 - **Status:** open (2027-01-02).
-- **Known:** rips read the AIFF files macOS shows for the CD, with `ExtAudioFileRead`. Since PR 119 a track fails when a read returns an error, or fewer frames come than the file says it has (`RipTrackCopy`). If macOS fills an unreadable sector with silence, or hides a shortfall some other way, the rip still counts as complete, and only AccurateRip shows it.
+- **Known:** rips read the AIFF files macOS shows for the CD, with `ExtAudioFileRead`. Since PR 120 a track fails when a read returns an error, or fewer frames come than the file says it has (`RipTrackCopy`). If macOS fills an unreadable sector with silence, or hides a shortfall some other way, the rip still counts as complete, and only AccurateRip shows it.
 - **Needs:** a CD drive and a CD scratched until a player skips.
 - **Answer by:** rip the scratched track and a clean copy of it as WAV. Note the message, or the two CRC-32s in Extraction.log and where the samples differ.
 - **Who decides:** Contributor.

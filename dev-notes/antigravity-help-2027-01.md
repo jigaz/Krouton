@@ -81,7 +81,7 @@ The deep analysis still shows these as open (HELP-13 asks you to mark them).
 | Pull request 113 | DRV-01, the crash in the DriveKit tests. What's left is small: `KroutonShortcutsIntents.swift:54` and `CLIRunner.swift:78` still build their own `DriveController`. |
 | Pull request 115 | FEAT-02, UX-02, VID-01, BRN-01, DATA-01, DATA-03: disc images overwritten. Also the first half of UX-03. |
 | Pull request 116 | BRN-08: the AVCHD builder replaced an image of the same name. |
-| Pull request 119 | SND-01 and FEAT-06: a bad rip passed as good, and rips and video titles replaced earlier files. Also most of FEAT-04: see what's left below. |
+| Pull request 120 | SND-01 and FEAT-06: a bad rip passed as good, and rips and video titles replaced earlier files. Also most of FEAT-04: see what's left below. |
 
 Paths that start with `Shell/` or `Features/` are under `Sources/KroutonApp/`. After its first mention in this
 note, or beside another file, a file may be named without its folder; Swift file names are unique (except
@@ -233,7 +233,7 @@ requests. ACD-01 and ACD-02 don't touch it and can be done at any time.
 
 - **Needs:** Mac with a drive and two CDs without names. **Priority:** medium.
 - **Where:** `rescanOpticalDiscForCopyTask` in `Features/Copy/CopyAndRipWorkspaceView+AudioExtraction.swift`.
-- **What's left:** pull request 119 compares the disc when a rip starts: another disc shows its own track
+- **What's left:** pull request 120 compares the disc when a rip starts: another disc shows its own track
   list, and nothing is ripped until you ask again. If the disc is swapped during a rip, the tracks left fail
   with a message to scan again. A scan still replaces the album title only
   when it is empty or starts with "Audio CD", so disc A's title and artist stay for disc B unless MusicBrainz
